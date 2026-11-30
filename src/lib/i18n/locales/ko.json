@@ -391,5 +391,15 @@
   "cards.style.tank": "탱커",
   "cards.style.enchanter": "유틸 서포터",
   "cards.tagBuild": "내 빌드에 어울림",
-  "cards.offBuild": "내 빌드에 맞지 않음"
+  "cards.offBuild": "내 빌드에 맞지 않음",
+  "scout.solo": "솔로",
+  "scout.flex": "자유",
+  "scout.champion": "챔피언",
+  "scout.off": "비주 라인",
+  "scout.main": "주력",
+  "scout.new": "초보",
+  "scout.private": "비공개",
+  "scout.hidden": "게임이 숨김: {n}",
+  "settings.overlayScout": "적 팀 정보 (로딩 화면 및 점수판 키를 누르는 동안)",
+  "settings.overlayScoutHint": "티어, 연승·연패, 챔피언 판수를 내 클라이언트에서 읽습니다. 게임이 숨긴 플레이어(스트리머 모드)와 비공개 프로필은 표시하지 않습니다. 이름은 읽지 않으며 저장하거나 전송하지 않습니다."
 }

@@ -18,6 +18,7 @@ use crate::hud::{self, HudConfig, Rect};
 use crate::live::{self, Game, Player, Team};
 use crate::mayhem::Cards;
 use crate::mode::MAYHEM_GAME_MODE;
+use crate::scout::{self, Scouting};
 use crate::settings::OverlaySettings;
 use serde::Serialize;
 use std::path::Path;
@@ -66,6 +67,8 @@ pub struct OverlayState {
     board: Mutex<Option<Board>>,
     /// Contagens dos feitiços inimigos. Trava sempre depois da `board`.
     spells: Mutex<Vec<Timer>>,
+    /// Scout do time inimigo desta partida (`scout.rs`).
+    scout: Mutex<Scouting>,
 }
 
 /// O placar no último quadro, para o Alt+clique.
@@ -333,6 +336,10 @@ pub struct Frame {
     pub cards: Option<Arc<Cards>>,
     /// Feitiços inimigos que você marcou.
     pub spells: Vec<enemy_spells::View>,
+    /// Scout do time inimigo (a janela mostra no carregamento e com a tecla do placar).
+    pub scout: Option<scout::View>,
+    /// Tela de carregamento: a API da partida ainda não responde.
+    pub loading: bool,
     pub settings: OverlaySettings,
 }
 
@@ -793,6 +800,8 @@ pub fn preview_frame(settings: &OverlaySettings, hud_cfg: &HudConfig, w: f64, h:
                 }
             })
             .to_vec(),
+        scout: Some(scout::preview()),
+        loading: false,
         settings: settings.clone(),
     }
 }
@@ -1311,6 +1320,64 @@ fn board(
     })
 }
 
+/// A janela no lugar do jogo: cria ou move só quando o lugar ou o modo de ajuste mudam, ou se ela
+/// não existe (a criação falhou ou alguém a fechou).
+fn ensure_window(
+    app: &AppHandle,
+    rect: GameRect,
+    edit: bool,
+    placed: &mut Option<(GameRect, bool)>,
+) {
+    let geometry = GameRect {
+        foreground: false,
+        ..rect
+    };
+    if *placed != Some((geometry, edit)) || app.get_webview_window(LABEL).is_none() {
+        place_window(app, rect, edit);
+        *placed = Some((geometry, edit));
+    }
+}
+
+/// Começa a busca do scout (uma por partida; ela para sozinha quando a partida acaba). `false` = sem
+/// o cliente: tenta de novo na próxima volta.
+async fn start_scout(shared: &Arc<Shared>, st: &Arc<OverlayState>, session: u32) -> bool {
+    let Some(lcu) = shared.lcu.read().await.clone() else {
+        return false;
+    };
+    let alias = lock(&st.me).alias.clone();
+    let assets = shared.assets.read().await.clone();
+    let champion = alias.zip(assets).and_then(|(alias, assets)| {
+        assets
+            .champions
+            .iter()
+            .find(|(_, c)| c.alias.eq_ignore_ascii_case(&alias))
+            .map(|(id, _)| *id)
+    });
+    let st = st.clone();
+    tauri::async_runtime::spawn(async move {
+        let running = || st.session.load(Ordering::SeqCst) == session;
+        let with = |f: &mut dyn FnMut(&mut Scouting)| {
+            let mut s = lock(&st.scout);
+            // Conferido com a trava na mão: a partida seguinte zera o scout com ela.
+            if running() {
+                f(&mut s);
+            }
+        };
+        scout::run(lcu, champion.unwrap_or(0), running, with).await;
+    });
+    true
+}
+
+/// O scout de agora para o quadro. `game` = a partida e o seu lado (não há no carregamento).
+fn scout_view(
+    st: &OverlayState,
+    game: Option<(&Game, Team)>,
+    assets: Option<&Assets>,
+) -> Option<scout::View> {
+    let alias = |id| assets?.champion(id).map(|c| c.alias.clone());
+    lock(&st.scout).view(game, &alias)
+}
+
 /// Uma partida: até a fase sair de `GameStart`/`InProgress`/`Reconnect`.
 async fn follow_game(
     app: &AppHandle,
@@ -1325,7 +1392,11 @@ async fn follow_game(
     *lock(&st.scan) = None;
     st.clear_board();
     lock(&st.spells).clear();
-    let session = st.session.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
+    let session = {
+        let mut scout = lock(&st.scout);
+        *scout = Scouting::default();
+        st.session.fetch_add(1, Ordering::SeqCst).wrapping_add(1)
+    };
     // Tecla do placar: lida a cada 30 ms em outra thread (o laço principal é de 1 s); com o placar
     // aberto, a cada 10 ms, para não perder o Alt+clique (só leitura: o jogo recebe o clique igual).
     {
@@ -1396,6 +1467,8 @@ async fn follow_game(
     let mut ticks: u32 = 0;
     // Campeão, build e volta da última vez que pedimos as cartas (a base pode falhar: tenta de novo).
     let mut cards_asked: Option<(String, Option<[u8; 7]>, u32)> = None;
+    // Scout: já pedido nesta partida; e se a API já respondeu (o carregamento acabou).
+    let (mut scout_asked, mut started) = (false, false);
     loop {
         if !in_game(&shared.snapshot.lock().await.phase) {
             break;
@@ -1420,10 +1493,14 @@ async fn follow_game(
             hud_cfg = cfg.hud;
             note(&mut last_mode, &window_mode_note(&cfg));
         }
+        if settings.enabled && settings.scout && !scout_asked {
+            scout_asked = start_scout(shared, st, session).await;
+        }
         let game = live::fetch(http).await.and_then(live::parse);
+        started |= game.is_some();
         let (game, rect) = match (game, win::game_rect()) {
             (Some(game), Some(rect)) => (game, rect),
-            (game, _) => {
+            (game, rect) => {
                 note(
                     &mut last_state,
                     if game.is_none() {
@@ -1435,31 +1512,35 @@ async fn follow_game(
                 st.foreground.store(false, Ordering::Relaxed);
                 *lock(&st.scan) = None;
                 st.clear_board();
+                // Tela de carregamento: só o scout (a API da partida ainda não responde).
+                let assets = shared.assets.read().await.clone();
+                let loading = rect
+                    .filter(|_| !started && settings.scout)
+                    .and_then(|r| Some((r, scout_view(st, None, assets.as_deref())?)));
+                let mut frame = Frame {
+                    settings,
+                    edit,
+                    ..Default::default()
+                };
+                if let Some((r, view)) = loading {
+                    ensure_window(app, r, edit, &mut placed);
+                    frame.width = f64::from(r.w);
+                    frame.height = f64::from(r.h);
+                    frame.scale = hud::ui_scale(frame.width, frame.height);
+                    frame.visible = r.foreground || edit;
+                    frame.scout = Some(view);
+                    frame.loading = true;
+                }
                 if placed.is_some() {
-                    let _ = app.emit_to(
-                        LABEL,
-                        "overlay",
-                        Frame {
-                            settings,
-                            edit,
-                            ..Default::default()
-                        },
-                    );
+                    let _ = app.emit_to(LABEL, "overlay", &frame);
+                    *lock(&LAST) = Some(frame);
                 }
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
             }
         };
         st.foreground.store(rect.foreground, Ordering::Relaxed);
-        let geometry = GameRect {
-            foreground: false,
-            ..rect
-        };
-        // Sem a janela (a criação falhou ou alguém a fechou): cria de novo.
-        if placed != Some((geometry, edit)) || app.get_webview_window(LABEL).is_none() {
-            place_window(app, rect, edit);
-            placed = Some((geometry, edit));
-        }
+        ensure_window(app, rect, edit, &mut placed);
         if (settings.cards || settings.offered)
             && game.mode == MAYHEM_GAME_MODE
             && let Some(assets) = shared.assets.read().await.clone()
@@ -1532,6 +1613,10 @@ async fn follow_game(
         match board {
             Some(b) => frame.spells = st.set_board(b),
             None => st.clear_board(),
+        }
+        if settings.scout && game.map == RIFT_MAP {
+            let mine = find_me(&game, lock(&st.me).alias.as_deref()).map(|p| p.team);
+            frame.scout = scout_view(st, mine.map(|t| (&game, t)), assets.as_deref());
         }
         if !settings.spells {
             lock(&st.spells).clear();
@@ -1608,6 +1693,7 @@ mod tests {
             items: items.iter().map(|i| (*i, 1)).collect(),
             cs,
             spells: Default::default(),
+            hidden: false,
         }
     }
 

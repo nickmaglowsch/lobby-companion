@@ -391,5 +391,15 @@
   "cards.style.tank": "Tank",
   "cards.style.enchanter": "Enchanter",
   "cards.tagBuild": "cocok dengan build-mu",
-  "cards.offBuild": "tidak cocok dengan build-mu"
+  "cards.offBuild": "tidak cocok dengan build-mu",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Champion",
+  "scout.off": "off-role",
+  "scout.main": "main",
+  "scout.new": "baru",
+  "scout.private": "profil pribadi",
+  "scout.hidden": "Disembunyikan game: {n}",
+  "settings.overlayScout": "Scout tim musuh (saat loading dan menahan tombol papan skor)",
+  "settings.overlayScoutHint": "Rank, streak, dan game dengan champion, dibaca dari client-mu sendiri. Pemain yang disembunyikan game (mode streamer) dan profil pribadi tidak tampil. Tanpa nama; tidak ada yang disimpan atau dikirim."
 }

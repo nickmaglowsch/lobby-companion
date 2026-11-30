@@ -531,5 +531,15 @@
   "cards.style.tank": "دبابة",
   "cards.style.enchanter": "داعم",
   "cards.tagBuild": "يناسب بناءك",
-  "cards.offBuild": "لا يناسب بناءك"
+  "cards.offBuild": "لا يناسب بناءك",
+  "scout.solo": "فردي",
+  "scout.flex": "مرن",
+  "scout.champion": "البطل",
+  "scout.off": "خارج الدور",
+  "scout.main": "أساسي",
+  "scout.new": "جديد",
+  "scout.private": "ملف خاص",
+  "scout.hidden": "أخفتهم اللعبة: {n}",
+  "settings.overlayScout": "استطلاع الفريق المنافس (شاشة التحميل ومع الضغط على مفتاح لوحة النتائج)",
+  "settings.overlayScoutHint": "الرتبة والسلسلة والمباريات بالبطل، تُقرأ من عميلك. لا يظهر من تخفيهم اللعبة (وضع البث) ولا الملفات الخاصة. بلا أسماء، ولا يُحفظ أو يُرسل أي شيء."
 }

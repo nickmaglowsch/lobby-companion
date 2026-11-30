@@ -24,6 +24,7 @@ pub mod overlay;
 pub mod own_runes;
 pub mod picks;
 pub mod replay;
+pub mod scout;
 pub mod settings;
 pub mod update;
 
@@ -193,6 +194,7 @@ async fn save_settings(
         settings.overlay.item_pos = cur.overlay.item_pos;
         settings.overlay.cards_pos = cur.overlay.cards_pos;
         settings.overlay.spells_pos = cur.overlay.spells_pos;
+        settings.overlay.scout_pos = cur.overlay.scout_pos;
         settings
             .save(&shared.settings_path)
             .map_err(|e| e.to_string())?;
@@ -425,7 +427,7 @@ fn overlay_edit(app: AppHandle, on: bool) {
     overlay::set_edit(&app, on);
 }
 
-/// Posição de uma janelinha do overlay ("cs", "item", "cards" ou "spells"), em fração da tela do jogo.
+/// Posição de uma janelinha do overlay ("cs", "item", "cards", "spells" ou "scout"), em fração da tela do jogo.
 #[tauri::command]
 async fn save_overlay_pos(
     shared: State<'_, Arc<Shared>>,
@@ -440,6 +442,7 @@ async fn save_overlay_pos(
         "item" => s.overlay.item_pos = pos,
         "cards" => s.overlay.cards_pos = pos,
         "spells" => s.overlay.spells_pos = pos,
+        "scout" => s.overlay.scout_pos = pos,
         _ => return Err(format!("janelinha desconhecida: {widget}")),
     }
     s.save(&shared.settings_path).map_err(|e| e.to_string())
@@ -589,6 +592,10 @@ pub fn cli(args: &[String]) -> bool {
         }
         Some("--maestria") => {
             tauri::async_runtime::block_on(mastery_cli());
+            true
+        }
+        Some("--scout") => {
+            tauri::async_runtime::block_on(scout::diag());
             true
         }
         Some("--hud") => {

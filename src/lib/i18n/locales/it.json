@@ -419,5 +419,15 @@
   "cards.style.tank": "Tank",
   "cards.style.enchanter": "Incantatore",
   "cards.tagBuild": "adatto alla tua build",
-  "cards.offBuild": "non adatto alla tua build"
+  "cards.offBuild": "non adatto alla tua build",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Campione",
+  "scout.off": "fuori ruolo",
+  "scout.main": "main",
+  "scout.new": "nuovo",
+  "scout.private": "profilo privato",
+  "scout.hidden": "Nascosti dal gioco: {n}",
+  "settings.overlayScout": "Scout della squadra nemica (nel caricamento e tenendo il tasto del tabellone)",
+  "settings.overlayScoutHint": "Grado, serie e partite con il campione, letti dal tuo client. I giocatori nascosti dal gioco (modalità streamer) e i profili privati non compaiono. Nessun nome; nulla viene salvato o inviato."
 }

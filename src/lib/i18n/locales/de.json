@@ -419,5 +419,15 @@
   "cards.style.tank": "Tank",
   "cards.style.enchanter": "Verzauberer",
   "cards.tagBuild": "passt zu deinem Build",
-  "cards.offBuild": "passt nicht zu deinem Build"
+  "cards.offBuild": "passt nicht zu deinem Build",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Champion",
+  "scout.off": "Off-Role",
+  "scout.main": "Main",
+  "scout.new": "neu",
+  "scout.private": "privates Profil",
+  "scout.hidden": "Vom Spiel verborgen: {n}",
+  "settings.overlayScout": "Scouting des Gegnerteams (Ladebildschirm und bei gehaltener Punktetafel-Taste)",
+  "settings.overlayScoutHint": "Rang, Serie und Spiele mit dem Champion, aus deinem eigenen Client gelesen. Vom Spiel verborgene Spieler (Streamer-Modus) und private Profile erscheinen nicht. Keine Namen; nichts wird gespeichert oder gesendet."
 }

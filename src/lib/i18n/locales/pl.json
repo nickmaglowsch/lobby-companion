@@ -475,5 +475,15 @@
   "cards.style.tank": "Obrońca",
   "cards.style.enchanter": "Zaklinacz",
   "cards.tagBuild": "pasuje do twojego buildu",
-  "cards.offBuild": "nie pasuje do twojego buildu"
+  "cards.offBuild": "nie pasuje do twojego buildu",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Bohater",
+  "scout.off": "poza rolą",
+  "scout.main": "main",
+  "scout.new": "nowy",
+  "scout.private": "profil prywatny",
+  "scout.hidden": "Ukryci przez grę: {n}",
+  "settings.overlayScout": "Zwiad drużyny przeciwnej (ekran ładowania i przytrzymany klawisz tablicy wyników)",
+  "settings.overlayScoutHint": "Ranga, seria i gry bohaterem, odczytane z twojego klienta. Gracze ukryci przez grę (tryb streamera) i profile prywatne się nie pokazują. Bez nazw; nic nie jest zapisywane ani wysyłane."
 }

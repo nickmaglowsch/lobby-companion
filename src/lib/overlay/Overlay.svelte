@@ -4,12 +4,12 @@
   // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, o CS/min e o próximo item
   // se arrastam e a posição é salva em fração da tela.
   import { onMount } from "svelte";
-  import { api, championIcon, icon, type Assets, type Cards, type Offered, type OverlayFrame } from "$lib/api";
+  import { api, championIcon, icon, type Assets, type Cards, type Offered, type OverlayFrame, type Rank, type ScoutRow } from "$lib/api";
   import { fixed, num, setLocale, t } from "$lib/i18n/index.svelte";
 
-  type Widget = "cs" | "item" | "cards" | "spells";
-  // As cartas ficam à esquerda do placar (em 16:9 cabem sem encostar nele).
-  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.2], spells: [0.885, 0.1] };
+  type Widget = "cs" | "item" | "cards" | "spells" | "scout";
+  // As cartas e o scout ficam à esquerda do placar (em 16:9 cabem sem encostar nele), o scout em cima.
+  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.2], spells: [0.885, 0.1], scout: [0.004, 0.06] };
   const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   /** Quantas cartas por raridade cabem na janelinha. */
   const CARDS = 5;
@@ -66,7 +66,7 @@
   const showTab = $derived(!!frame && (tab || editing));
 
   function pos(w: Widget): [number, number] {
-    const saved = w === "cs" ? s?.csPos : w === "item" ? s?.itemPos : w === "cards" ? s?.cardsPos : s?.spellsPos;
+    const saved = w === "cs" ? s?.csPos : w === "item" ? s?.itemPos : w === "cards" ? s?.cardsPos : w === "scout" ? s?.scoutPos : s?.spellsPos;
     return moved[w] ?? saved ?? DEFAULT_POS[w];
   }
 
@@ -74,6 +74,14 @@
     const x = Math.max(0, Math.ceil(sec));
     return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
   };
+
+  /** "E2", "M 120": sigla do elo com a divisão, ou com os PdL de Mestre para cima. */
+  const TIERS: Record<string, string> = { IRON: "I", BRONZE: "B", SILVER: "S", GOLD: "G", PLATINUM: "P", EMERALD: "E", DIAMOND: "D", MASTER: "M", GRANDMASTER: "GM", CHALLENGER: "C" };
+  const rankName = (x: Rank) => `${TIERS[x.tier] ?? x.tier[0]}${x.division || ` ${num(x.lp)}`}`;
+  const whole = (wins: number, n: number) => `${Math.round((wins / n) * 100)}%`;
+  const short = (n: number) => (n >= 1e6 ? `${fixed(n / 1e6, 1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : num(n));
+  /** Cor do WR com o campeão, só com amostra. */
+  const wrClass = (x: ScoutRow) => (x.games < 4 ? "" : x.wins * 100 >= x.games * 55 ? "good" : x.wins * 100 <= x.games * 45 ? "bad" : "");
 
   function down(e: PointerEvent, w: Widget) {
     if (!editing) return;
@@ -166,6 +174,37 @@
           <span class="name">{it?.name ?? `#${f.nextItem.id}`}</span>
         </span>
         <span class="gold">{num(f.nextItem.cost)}</span>
+      </div>
+    {/if}
+
+    <!-- Scout do time inimigo: no carregamento e com a tecla do placar. -->
+    {#if s.scout && f.scout && (f.loading || showTab)}
+      {@const [x, y] = pos("scout")}
+      <div class="widget scout" class:movable={editing} style:left="{x * 100}%" style:top="{y * 100}%" role="presentation" onpointerdown={(e) => down(e, "scout")}>
+        <span class="h"></span><span class="h">{t("scout.solo")}</span><span class="h">{t("scout.flex")}</span><span class="h">{t("scout.champion")}</span><span class="h"></span>
+        {#each f.scout.rows as e (e.championId)}
+          <img src={championIcon(e.championId)} alt="" />
+          {#if e.hidden}
+            <span class="muted wide">{t("scout.private")}</span>
+          {:else}
+            {#each [e.solo, e.flex] as q, i (i)}
+              <span>
+                {#if q}<b class="rank {q.tier.toLowerCase()}">{rankName(q)}</b>{#if i === 0 && q.wins + q.losses > 0}&nbsp;<span class="muted">{whole(q.wins, q.wins + q.losses)}</span>{/if}
+                {:else}<span class="muted">{e.loading && e.mastery === null ? "…" : "—"}</span>{/if}
+              </span>
+            {/each}
+            <span>
+              {#if e.games}{e.games}× <span class={wrClass(e)}>{whole(e.wins, e.games)}</span>{:else if e.loading}<span class="muted">…</span>{/if}
+              {#if e.mastery !== null}<small class="muted">{short(e.mastery)}</small>{/if}
+            </span>
+            <span class="pills">
+              {#if Math.abs(e.streak) >= 2}<i class={e.streak > 0 ? "good" : "bad"}>{e.streak > 0 ? "▲" : "▼"}{Math.abs(e.streak)}</i>{/if}
+              {#if e.offRole}<i class="off">{t("scout.off")}</i>{/if}
+              {#if e.habit}<i class={e.habit}>{t(`scout.${e.habit}`)}</i>{/if}
+            </span>
+          {/if}
+        {/each}
+        {#if f.scout.hidden}<span class="muted foot">{t("scout.hidden", { n: f.scout.hidden })}</span>{/if}
       </div>
     {/if}
 
@@ -265,6 +304,32 @@
     position: absolute; transform: translate(-50%, -50%); padding: 0 calc(2px * var(--k)); border-radius: 3px;
     background: rgba(0, 0, 0, 0.82); color: #ff6b7d; font-size: calc(12px * var(--k)); text-shadow: 0 0 2px #000;
   }
+  .widget.scout {
+    display: grid; grid-template-columns: auto auto auto auto auto; gap: calc(3px * var(--k)) calc(7px * var(--k)); padding: calc(4px * var(--k)) calc(6px * var(--k));
+    background: rgba(1, 10, 19, 0.86); font-size: calc(12px * var(--k));
+  }
+  .scout img { width: calc(22px * var(--k)); height: calc(22px * var(--k)); border-radius: 50%; }
+  .scout .h { color: #c8aa6e; font-size: calc(9px * var(--k)); text-transform: uppercase; }
+  .scout .wide { grid-column: 2 / -1; }
+  .scout .foot { grid-column: 1 / -1; font-size: calc(10px * var(--k)); }
+  .scout small { font-size: calc(10px * var(--k)); }
+  .good { color: #2fbf71; }
+  .bad { color: #ff6b7d; }
+  .pills { display: flex; gap: calc(3px * var(--k)); }
+  .pills i { font-style: normal; font-size: calc(10px * var(--k)); line-height: 1.4; padding: 0 calc(3px * var(--k)); border: 1px solid currentColor; border-radius: 3px; }
+  .pills .off { color: #ff9d5c; }
+  .pills .main { color: #e5c76b; }
+  .pills .new { color: #5cb8ff; }
+  .rank { font-weight: 700; color: #a09b8c; }
+  .rank.bronze { color: #c08457; }
+  .rank.silver { color: #b8c4cc; }
+  .rank.gold { color: #e5c76b; }
+  .rank.platinum { color: #4fc3b0; }
+  .rank.emerald { color: #2fbf71; }
+  .rank.diamond { color: #7fa8ff; }
+  .rank.master { color: #c77dff; }
+  .rank.grandmaster { color: #ff6b6b; }
+  .rank.challenger { color: #7fe0ff; }
   .item { border-color: #2fbf71; box-shadow: 0 0 calc(8px * var(--k)) rgba(47, 191, 113, 0.5); }
   .item img { width: calc(30px * var(--k)); height: calc(30px * var(--k)); border-radius: 3px; }
   .item .txt { display: grid; }

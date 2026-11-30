@@ -419,5 +419,15 @@
   "cards.style.tank": "Tanque",
   "cards.style.enchanter": "Encantador",
   "cards.tagBuild": "combina com a sua build",
-  "cards.offBuild": "não combina com a sua build"
+  "cards.offBuild": "não combina com a sua build",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Campeão",
+  "scout.off": "off role",
+  "scout.main": "main",
+  "scout.new": "novo",
+  "scout.private": "perfil privado",
+  "scout.hidden": "Escondidos pelo jogo: {n}",
+  "settings.overlayScout": "Scout do time inimigo (no carregamento e segurando a tecla do placar)",
+  "settings.overlayScoutHint": "Elo, sequência e partidas com o campeão, lidos do seu próprio cliente. Quem o jogo esconde (modo streamer) e perfis privados não aparecem. Sem nomes; nada é salvo nem enviado."
 }

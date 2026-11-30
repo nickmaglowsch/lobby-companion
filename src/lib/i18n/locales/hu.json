@@ -419,5 +419,15 @@
   "cards.style.tank": "Tank",
   "cards.style.enchanter": "Bűvölő",
   "cards.tagBuild": "illik a buildedhez",
-  "cards.offBuild": "nem illik a buildedhez"
+  "cards.offBuild": "nem illik a buildedhez",
+  "scout.solo": "Szóló",
+  "scout.flex": "Flex",
+  "scout.champion": "Hős",
+  "scout.off": "más szerep",
+  "scout.main": "main",
+  "scout.new": "új",
+  "scout.private": "privát profil",
+  "scout.hidden": "A játék elrejti: {n}",
+  "settings.overlayScout": "Ellenfelek felderítése (töltéskor és az eredményjelző gombját tartva)",
+  "settings.overlayScoutHint": "Rang, sorozat és a hőssel játszott meccsek, a saját kliensedből olvasva. A játék által elrejtett játékosok (streamer mód) és a privát profilok nem jelennek meg. Nincsenek nevek; semmi sem kerül mentésre vagy elküldésre."
 }

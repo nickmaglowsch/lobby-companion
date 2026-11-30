@@ -447,5 +447,15 @@
   "cards.style.tank": "Tank",
   "cards.style.enchanter": "Podpora",
   "cards.tagBuild": "hodí se k tvému buildu",
-  "cards.offBuild": "nehodí se k tvému buildu"
+  "cards.offBuild": "nehodí se k tvému buildu",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Šampion",
+  "scout.off": "mimo roli",
+  "scout.main": "main",
+  "scout.new": "nový",
+  "scout.private": "soukromý profil",
+  "scout.hidden": "Skryto hrou: {n}",
+  "settings.overlayScout": "Průzkum soupeřů (při načítání a při držení klávesy tabulky)",
+  "settings.overlayScoutHint": "Rank, série a hry za šampiona, načtené z vašeho klienta. Hráči skrytí hrou (režim streamera) a soukromé profily se nezobrazí. Žádná jména; nic se neukládá ani neodesílá."
 }
