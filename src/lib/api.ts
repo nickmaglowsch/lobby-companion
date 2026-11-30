@@ -125,15 +125,27 @@ export interface Augment {
   rarity: "silver" | "gold" | "prismatic";
   pickRate: number;
   /** Por que está na lista, do mais forte para o mais fraco. */
-  tag: "strong" | "combo" | "class" | "popular";
+  tag: "strong" | "combo" | "build" | "class" | "popular";
+  /** Não combina com a sua build. */
+  off: boolean;
 }
+/** Estilo da build (`fit.rs`). */
+export type BuildStyle = "ap" | "attack" | "ad" | "tank" | "enchanter";
+export const BUILD_STYLES: BuildStyle[] = ["ap", "attack", "ad", "tank", "enchanter"];
 export interface Cards {
   championId: number; patch: string; date: string;
   prismatic: Augment[]; gold: Augment[]; silver: Augment[];
   combos: { cards: Augment[]; strong: boolean }[];
   avoid: Augment[];
+  /** A ordem leva a build em conta; `style` null = build misturada. */
+  byBuild: boolean; style: BuildStyle | null;
 }
-export interface CardAdvice { loading: boolean; cards: Cards | null; note: string | null }
+export interface CardAdvice {
+  championId: number;
+  loading: boolean; cards: Cards | null; note: string | null;
+  /** Estilo escolhido na janela (null = o da build em tela). */
+  choice: BuildStyle | null;
+}
 /** ARAM: o seu campeão ou um do banco. `wr` só no ARAM comum; `combos`/`strong` só no Desordem. */
 export interface BenchOption { championId: number; mine: boolean; wr: number | null; games: number; combos: number; strong: boolean }
 export interface BenchAdvice { loading: boolean; options: BenchOption[]; note: string | null; pageUrl: string | null }
@@ -277,7 +289,7 @@ export interface Offered {
   x: number; y: number; name: string;
   /** 1 = a melhor das oferecidas; null = carta sem dados. */
   place: number | null;
-  tag: Augment["tag"]; avoid: boolean;
+  tag: Augment["tag"]; avoid: boolean; off: boolean;
 }
 
 /** Versão nova no GitHub Releases (`update.rs`). */
@@ -362,6 +374,8 @@ export const api = {
   setVs: (vsChampionId: number | null, vsLane: string | null) => call<void>("set_vs", { vsChampionId, vsLane }),
   /** Modo do build em tela (Summoner's Rift, ARAM, ARAM: Desordem). */
   setMode: (mode: GameMode) => call<void>("set_mode", { mode }),
+  /** Estilo de build para as cartas (null = o da build em tela). */
+  setCardStyle: (style: BuildStyle | null) => call<void>("set_card_style", { style }),
   reimport: () => call<ImportReport>("reimport"),
   composition: (allies: number[], enemies: number[]) => call<Composition>("get_composition", { allies, enemies }),
   /** Na sua vez de banir: marca e trava o ban desse campeão no cliente. */

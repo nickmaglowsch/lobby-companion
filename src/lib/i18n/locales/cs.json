@@ -422,7 +422,7 @@
   "cards.tagClass": "hodí se k třídě šampiona",
   "cards.tagPopular": "oblíbené v tomto režimu",
   "cards.pickRate": "vybíráno {pr}",
-  "cards.explain": "Pořadí: silná komba šampiona, pak oblíbenost upravená podle třídy. Bez procenta výher: Riot je u augmentů nedovoluje.",
+  "cards.explain": "Pořadí: silná komba šampiona, pak oblíbenost upravená podle tvého buildu (nebo třídy). Bez procenta výher: Riot je u augmentů nedovoluje.",
   "cards.source": "Data: arammayhem.com ({patch}, {date})",
   "cards.none": "Vyber nebo vyhledej šampiona a uvidíš jeho augmenty.",
   "cards.aramBuild": "Build z běžného ARAMu",
@@ -432,5 +432,15 @@
   "bench.combos": "komba: {n}",
   "settings.overlayCards": "Augmenty v ARAM: Mela (s klávesou tabulky skóre)",
   "settings.overlayOffered": "Seřadit nabízené augmenty v ARAM: Mela (čte obrazovku)",
-  "settings.overlayOfferedHint": "Čte jen názvy augmentů na obrazovce hry, v tomto počítači; nic se neukládá ani neodesílá. Riot o čtení obrazovky žádné pravidlo nezveřejnil: použití na vlastní riziko."
+  "settings.overlayOfferedHint": "Čte jen názvy augmentů na obrazovce hry, v tomto počítači; nic se neukládá ani neodesílá. Riot o čtení obrazovky žádné pravidlo nezveřejnil: použití na vlastní riziko.",
+  "cards.build": "Build:",
+  "cards.buildHint": "Ve hře rozhodují předměty, které koupíš.",
+  "cards.styleAuto": "Automaticky",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Útoky",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tank",
+  "cards.style.enchanter": "Podpora",
+  "cards.tagBuild": "hodí se k tvému buildu",
+  "cards.offBuild": "nehodí se k tvému buildu"
 }

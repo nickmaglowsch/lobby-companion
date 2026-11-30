@@ -10,6 +10,7 @@
 use crate::assets::{Assets, lolalytics_slug};
 use crate::bans::{self, BanPick};
 use crate::champselect::{self, Ally, Draft, Me};
+use crate::fit::{Profile, Style};
 use crate::i18n::{self, Lang};
 use crate::import::{ban, itemset, runes, spells};
 use crate::lcu::ws::{self, LcuEvent};
@@ -193,9 +194,12 @@ pub struct PickAdvice {
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct CardAdvice {
+    pub champion_id: i64,
     pub loading: bool,
     pub cards: Option<Arc<Cards>>,
     pub note: Option<String>,
+    /// Estilo de build escolhido na janela (`None` = o da build em tela).
+    pub choice: Option<Style>,
 }
 
 /// Um campeão que você pode jogar no ARAM (o seu ou um do banco). Só mostra: a troca é no cliente.
@@ -776,10 +780,11 @@ pub async fn load_build(
         return;
     };
     // Cartas do Desordem em paralelo: vêm de outro site e não esperam o build.
+    let cards_champ = champ.clone();
     {
         let (app, shared, champ) = (app.clone(), shared.clone(), champ.clone());
         tauri::async_runtime::spawn(async move {
-            refresh_cards(&app, &shared, mode, champ, cards_gen).await
+            refresh_cards(&app, &shared, mode, champ, cards_gen, None).await
         });
     }
     let settings = shared.settings.lock().await.clone();
@@ -865,6 +870,14 @@ pub async fn load_build(
     };
     if shown.is_none() {
         return; // trocou de campeão enquanto buscava
+    }
+    // Com o build na mão, as cartas passam a ser as dele.
+    if ok && mode == Mode::Mayhem {
+        let (app, shared) = (app.clone(), shared.clone());
+        tauri::async_runtime::spawn(async move {
+            let path = shown_path(&shared, champion_id).await;
+            refresh_cards(&app, &shared, mode, cards_champ, cards_gen, Some(&path)).await
+        });
     }
     if ok && do_import {
         // Só o build desta busca: se outra começou enquanto esperava a vez, ela decide o dela.
@@ -1451,57 +1464,131 @@ async fn refresh_bench(
 
 /// Cartas do ARAM: Desordem para o campeão em tela (e para o overlay, se é o seu). Nos outros
 /// modos, limpa. Só aqui e no banco a base do arammayhem.com é consultada (cache de 12 h).
+///
+/// `path` = a ordem de compra do build em tela, quando ele já chegou (antes, só o campeão).
 async fn refresh_cards(
     app: &AppHandle,
     shared: &Arc<Shared>,
     mode: Mode,
     champ: crate::assets::Champion,
     generation: u64,
+    path: Option<&[i64]>,
 ) {
     let current = &shared.cards_gen;
     if mode != Mode::Mayhem {
         update_if(app, shared, current, generation, |s| s.cards = None).await;
         return;
     }
-    update_if(app, shared, current, generation, |s| {
-        s.cards = Some(CardAdvice {
-            loading: true,
-            ..Default::default()
-        });
+    // O estilo escolhido é do campeão em tela: outro campeão começa no automático.
+    let choice = update_if(app, shared, current, generation, |s| {
+        let choice = (s.cards.as_ref())
+            .filter(|c| c.champion_id == champ.id)
+            .and_then(|c| c.choice);
+        if path.is_none() {
+            s.cards = Some(CardAdvice {
+                champion_id: champ.id,
+                loading: true,
+                choice,
+                ..Default::default()
+            });
+        }
+        choice
     })
-    .await;
+    .await
+    .flatten();
+    if let Some(path) = path {
+        shared.overlay.set_shown_path(&champ.alias, path.to_vec());
+    }
     let data = shared.mayhem.get().await;
     let assets = shared.assets.read().await.clone();
     let advice = match (data, assets) {
         (Ok(data), Some(assets)) => {
-            let cards = Arc::new(data.rank(&champ, &assets, Lang::current()));
+            let build = choice
+                .map(Profile::of_style)
+                .or_else(|| Profile::of_path(path?, &assets));
+            let cards = Arc::new(data.rank(&champ, &assets, Lang::current(), build.as_ref()));
             shared.overlay.set_cards(&champ.alias, cards.clone());
             CardAdvice {
+                champion_id: champ.id,
                 cards: Some(cards),
+                choice,
                 ..Default::default()
             }
         }
         (Err(e), _) => CardAdvice {
+            champion_id: champ.id,
             note: Some(e),
+            choice,
             ..Default::default()
         },
         (Ok(_), None) => CardAdvice {
+            champion_id: champ.id,
             note: Some(crate::t!("import.assetsNotLoaded")),
+            choice,
             ..Default::default()
         },
     };
-    update_if(app, shared, current, generation, |s| s.cards = Some(advice)).await;
+    update_if(app, shared, current, generation, |s| {
+        // A conta sem build não passa por cima da que já tem (as duas saem da mesma busca).
+        let ready = s.cards.as_ref().and_then(|c| c.cards.as_ref());
+        if path.is_none() && ready.is_some_and(|c| c.champion_id == champ.id && c.by_build) {
+            return;
+        }
+        s.cards = Some(advice);
+    })
+    .await;
 }
 
-/// Cartas do campeão da partida (o overlay pede quando o app não viu a seleção ou a última troca).
-pub async fn cards_for(shared: &Shared, alias: &str) -> Option<Arc<Cards>> {
+/// Ordem de compra do build em tela, para as cartas.
+async fn shown_path(shared: &Shared, champion_id: i64) -> Vec<i64> {
+    let build = {
+        let s = shared.snapshot.lock().await;
+        s.build.clone().filter(|_| s.champion_id == champion_id)
+    };
+    let min = shared.settings.lock().await.min_games;
+    match (build, shared.assets.read().await.as_ref()) {
+        (Some(b), Some(a)) => itemset::build_path(&b, a, b.min_games(min)),
+        _ => Vec::new(),
+    }
+}
+
+/// Estilo de build escolhido na janela para as cartas (`None` = o da build em tela): vale para o
+/// campeão em tela e, se é o seu, para o overlay até os itens comprados dizerem outra coisa.
+pub async fn set_card_style(app: &AppHandle, shared: &Arc<Shared>, style: Option<Style>) {
+    let (mode, champion_id) = {
+        let s = shared.snapshot.lock().await;
+        (s.mode, s.champion_id)
+    };
+    let assets = shared.assets.read().await.clone();
+    let Some(champ) = assets.and_then(|a| a.champion(champion_id).cloned()) else {
+        return;
+    };
+    shared.overlay.set_style(&champ.alias, style);
+    let generation = update(app, shared, |s| {
+        if let Some(c) = s.cards.as_mut() {
+            c.choice = style;
+        }
+        next_gen(&shared.cards_gen)
+    })
+    .await;
+    let path = shown_path(shared, champion_id).await;
+    refresh_cards(app, shared, mode, champ, generation, Some(&path)).await;
+}
+
+/// Cartas do campeão da partida (o overlay pede a cada mudança da sua build, e quando o app não viu a
+/// seleção ou a última troca).
+pub async fn cards_for(
+    shared: &Shared,
+    alias: &str,
+    build: Option<&Profile>,
+) -> Option<Arc<Cards>> {
     let assets = shared.assets.read().await.clone()?;
     let champ = assets
         .champions
         .values()
         .find(|c| c.alias.eq_ignore_ascii_case(alias))?;
     let data = shared.mayhem.get().await.ok()?;
-    Some(Arc::new(data.rank(champ, &assets, Lang::current())))
+    Some(Arc::new(data.rank(champ, &assets, Lang::current(), build)))
 }
 
 /// Modo escolhido na janela (a sala volta a mandar quando o cliente muda de fase). Recarrega o

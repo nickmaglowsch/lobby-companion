@@ -10,7 +10,7 @@
   type Widget = "cs" | "item" | "cards";
   // As cartas ficam à esquerda do placar (em 16:9 cabem sem encostar nele).
   const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.2] };
-  const MARK = { strong: "★", combo: "◆", class: "▲", popular: "" } as const;
+  const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   /** Quantas cartas por raridade cabem na janelinha. */
   const CARDS = 5;
   const rarities = (c: Cards) => [["prismatic", c.prismatic], ["gold", c.gold], ["silver", c.silver]] as const;
@@ -19,7 +19,7 @@
   let tab = $state(false);
   /** Cartas oferecidas agora (o Rust lê os nomes na tela e manda quando mudam). */
   let offered = $state<Offered[]>([]);
-  const TAG = { strong: "cards.tagStrong", combo: "cards.tagCombo", class: "cards.tagClass", popular: "cards.tagPopular" } as const;
+  const TAG = { strong: "cards.tagStrong", combo: "cards.tagCombo", build: "cards.tagBuild", class: "cards.tagClass", popular: "cards.tagPopular" } as const;
   let assets = $state<Assets | null>(null);
   let vw = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
   /** Posições arrastadas nesta sessão (antes de o próximo quadro trazer as salvas). */
@@ -36,9 +36,9 @@
       // ?ofertas=1: três cartas oferecidas de exemplo (1920×1080).
       if (q.get("ofertas") === "1") {
         offered = [
-          { x: 596, y: 213, name: "Manopla Adornada", place: 2, tag: "class", avoid: false },
-          { x: 960, y: 213, name: "Golias", place: 1, tag: "strong", avoid: false },
-          { x: 1324, y: 213, name: "Shake Proteico", place: 3, tag: "popular", avoid: true },
+          { x: 596, y: 213, name: "Manopla Adornada", place: 2, tag: "build", avoid: false, off: false },
+          { x: 960, y: 213, name: "Golias", place: 1, tag: "strong", avoid: false, off: false },
+          { x: 1324, y: 213, name: "Shake Proteico", place: 3, tag: "popular", avoid: false, off: true },
         ];
       }
     }
@@ -153,8 +153,8 @@
     {#if s.offered}
       {#each offered as o, i (i)}
         {#if o.place !== null}
-          <div class="offer" class:best={o.place === 1 && !o.avoid} class:bad={o.avoid} style:left="{o.x * r}px" style:top="{o.y * r}px">
-            <b>#{o.place}</b> <span><i class={o.tag}>{MARK[o.tag]}</i> {o.avoid ? t("cards.avoid") : t(TAG[o.tag])}</span>
+          <div class="offer" class:best={o.place === 1 && !o.avoid && !o.off} class:bad={o.avoid || o.off} style:left="{o.x * r}px" style:top="{o.y * r}px">
+            <b>#{o.place}</b> <span><i class={o.tag}>{MARK[o.tag]}</i> {o.avoid ? t("cards.avoid") : o.off ? t("cards.offBuild") : t(TAG[o.tag])}</span>
           </div>
         {/if}
       {/each}
@@ -175,7 +175,7 @@
         {#if f.cards.avoid.length}
           <div class="rar avoid"><span class="r-name">{t("cards.avoid")}</span><span class="c-name">{f.cards.avoid.map((c) => c.name).join(", ")}</span></div>
         {/if}
-        <span class="src">arammayhem.com</span>
+        <span class="src">{f.cards.style ? `${t("cards.build")} ${t(`cards.style.${f.cards.style}`)} · ` : ""}arammayhem.com</span>
       </div>
     {/if}
 
@@ -255,6 +255,7 @@
   .c i { font-style: normal; font-size: calc(11px * var(--k)); }
   .c i.strong { color: #e5c76b; }
   .c i.combo { color: #2fbf71; }
+  .c i.build { color: #ff9d5c; }
   .c i.class { color: #5cb8ff; }
   .offer {
     position: absolute; transform: translate(-50%, calc(-100% - 6px * var(--k))); display: flex; align-items: center; gap: calc(7px * var(--k));
@@ -268,6 +269,7 @@
   .offer i { font-style: normal; }
   .offer i.strong { color: #e5c76b; }
   .offer i.combo { color: #2fbf71; }
+  .offer i.build { color: #ff9d5c; }
   .offer i.class { color: #5cb8ff; }
   .src { color: #a09b8c; font-weight: 400; font-size: calc(9px * var(--k)); }
   .lane {

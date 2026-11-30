@@ -11,6 +11,7 @@
 
 use crate::app::Shared;
 use crate::assets::Assets;
+use crate::fit::{Profile, Style};
 use crate::hud::{self, HudConfig, Rect};
 use crate::live::{self, Game, Player, Team};
 use crate::mayhem::Cards;
@@ -72,9 +73,24 @@ pub struct Me {
     pub path: Vec<i64>,
     /// Cartas do ARAM: Desordem e o campeão (alias) delas.
     pub cards: Option<(String, Arc<Cards>)>,
+    /// Perfil da build (arredondado) com que as cartas foram ordenadas.
+    pub cards_build: Option<[u8; 7]>,
+    /// Estilo de build escolhido na janela (no lugar da build importada).
+    pub style: Option<Style>,
+    /// Ordem de compra do build em tela, para as cartas quando ele não foi importado.
+    pub shown_path: Vec<i64>,
 }
 
 impl Me {
+    /// A build planejada: o estilo escolhido na janela, senão a importada.
+    fn plan(&self, assets: &Assets) -> Option<Profile> {
+        match self.style {
+            Some(s) => Some(Profile::of_style(s)),
+            None => Profile::of_path(&self.path, assets)
+                .or_else(|| Profile::of_path(&self.shown_path, assets)),
+        }
+    }
+
     /// As cartas do campeão `alias`, se são as dele.
     fn cards_of(&self, alias: &str) -> Option<&Arc<Cards>> {
         self.cards
@@ -100,7 +116,17 @@ impl OverlayState {
         if me.alias.as_deref() != Some(alias.as_str()) {
             me.alias = Some(alias);
             me.path.clear();
+            me.shown_path.clear();
             me.cards = None;
+            me.cards_build = None;
+            me.style = None;
+        }
+    }
+    /// Estilo de build escolhido na janela (só vale para o seu campeão).
+    pub fn set_style(&self, alias: &str, style: Option<Style>) {
+        let mut me = lock(&self.me);
+        if me.alias.as_deref() == Some(alias) {
+            me.style = style;
         }
     }
     /// Cartas do campeão (só valem se ele ainda é o seu: olhar outro na janela não troca).
@@ -108,22 +134,39 @@ impl OverlayState {
         let mut me = lock(&self.me);
         if me.alias.as_deref() == Some(alias) {
             me.cards = Some((alias.to_string(), cards));
+            // Na partida, a ordem é refeita com os itens comprados.
+            me.cards_build = None;
+        }
+    }
+    /// Ordem de compra do build em tela (só vale para o seu campeão).
+    pub fn set_shown_path(&self, alias: &str, path: Vec<i64>) {
+        let mut me = lock(&self.me);
+        if me.alias.as_deref() == Some(alias) {
+            me.shown_path = path;
         }
     }
     /// Cartas do campeão que está na partida (achado pela API): o app não viu a seleção ou a troca.
-    fn set_game_cards(&self, alias: &str, cards: Arc<Cards>) {
-        lock(&self.me).cards = Some((alias.to_string(), cards));
+    fn set_game_cards(&self, alias: &str, cards: Arc<Cards>, build: Option<[u8; 7]>) {
+        let mut me = lock(&self.me);
+        me.cards = Some((alias.to_string(), cards));
+        me.cards_build = build;
     }
     /// Seleção nova: as cartas eram da partida anterior (o modo pode ser outro).
     pub fn clear_cards(&self) {
-        lock(&self.me).cards = None;
+        let mut me = lock(&self.me);
+        me.cards = None;
+        me.cards_build = None;
+        me.style = None;
     }
     /// Ordem de compra do build importado (chamado na importação dos itens).
     pub fn set_path(&self, alias: Option<String>, path: Vec<i64>) {
         let mut me = lock(&self.me);
         if alias.is_some() && me.alias != alias {
             me.alias = alias;
+            me.shown_path.clear();
             me.cards = None;
+            me.cards_build = None;
+            me.style = None;
         }
         me.path = path;
     }
@@ -568,7 +611,7 @@ fn preview_cards() -> Arc<Cards> {
         [
             Tag::Strong,
             Tag::Combo,
-            Tag::Class,
+            Tag::Build,
             Tag::Popular,
             Tag::Popular,
             Tag::Popular,
@@ -581,6 +624,7 @@ fn preview_cards() -> Arc<Cards> {
             rarity,
             pick_rate: 60.0 - 7.0 * i as f64,
             tag,
+            off: false,
         })
         .collect()
     };
@@ -593,6 +637,8 @@ fn preview_cards() -> Arc<Cards> {
         silver: list(Rarity::Silver, "○"),
         combos: Vec::new(),
         avoid: Vec::new(),
+        by_build: true,
+        style: Some(Style::Ap),
         ranked: Vec::new(),
     })
 }
@@ -1071,11 +1117,22 @@ fn scan_offers(app: &AppHandle, st: &OverlayState, session: u32, locale: &str) {
 #[cfg(not(windows))]
 fn scan_offers(_app: &AppHandle, _st: &OverlayState, _session: u32, _locale: &str) {}
 
-/// Seu campeão na partida, se faltam as cartas dele.
-fn missing_cards(st: &OverlayState, game: &Game) -> Option<String> {
-    let me = lock(&st.me);
+/// Seu campeão na partida e o perfil da sua build agora, se faltam as cartas dele ou se a build
+/// mudou desde a última ordem.
+fn cards_wanted(me: &Me, game: &Game, assets: &Assets) -> Option<(String, Option<Profile>)> {
     let p = find_me(game, me.alias.as_deref())?;
-    me.cards_of(&p.alias).is_none().then(|| p.alias.clone())
+    let owned: Vec<i64> = p.items.iter().map(|(id, _)| *id).collect();
+    // A build planejada é do campeão da seleção: se ele mudou, só vale o que está na mochila.
+    let plan = me
+        .alias
+        .as_deref()
+        .is_some_and(|a| a.eq_ignore_ascii_case(&p.alias))
+        .then(|| me.plan(assets))
+        .flatten();
+    let build = Profile::of_game(&owned, plan, assets);
+    let same =
+        me.cards_of(&p.alias).is_some() && me.cards_build == build.as_ref().map(Profile::rounded);
+    (!same).then(|| (p.alias.clone(), build))
 }
 
 /// Uma partida: até a fase sair de `GameStart`/`InProgress`/`Reconnect`.
@@ -1134,8 +1191,8 @@ async fn follow_game(
     eprintln!("[overlay] partida: laço começou");
     note(&mut last_mode, &window_mode_note(&cfg));
     let mut ticks: u32 = 0;
-    // Campeão e volta da última vez que pedimos as cartas (a base pode falhar: tenta de novo).
-    let mut cards_asked: Option<(String, u32)> = None;
+    // Campeão, build e volta da última vez que pedimos as cartas (a base pode falhar: tenta de novo).
+    let mut cards_asked: Option<(String, Option<[u8; 7]>, u32)> = None;
     loop {
         if !in_game(&shared.snapshot.lock().await.phase) {
             break;
@@ -1200,18 +1257,24 @@ async fn follow_game(
         }
         if (settings.cards || settings.offered)
             && game.mode == MAYHEM_GAME_MODE
-            && let Some(alias) = missing_cards(st, &game)
-            && cards_asked
-                .as_ref()
-                .is_none_or(|(a, at)| *a != alias || ticks.wrapping_sub(*at) >= CARDS_RETRY)
+            && let Some(assets) = shared.assets.read().await.clone()
+            && let Some((alias, build)) = cards_wanted(&lock(&st.me), &game, &assets)
         {
-            cards_asked = Some((alias.clone(), ticks));
-            let (shared, st) = (shared.clone(), st.clone());
-            tauri::async_runtime::spawn(async move {
-                if let Some(cards) = crate::app::cards_for(&shared, &alias).await {
-                    st.set_game_cards(&alias, cards);
-                }
+            let key = build.as_ref().map(Profile::rounded);
+            let again = cards_asked.as_ref().is_none_or(|(a, b, at)| {
+                (a, b) != (&alias, &key) || ticks.wrapping_sub(*at) >= CARDS_RETRY
             });
+            if again {
+                cards_asked = Some((alias.clone(), key, ticks));
+                let (shared, st) = (shared.clone(), st.clone());
+                tauri::async_runtime::spawn(async move {
+                    if let Some(cards) =
+                        crate::app::cards_for(&shared, &alias, build.as_ref()).await
+                    {
+                        st.set_game_cards(&alias, cards, key);
+                    }
+                });
+            }
         }
         let assets = shared.assets.read().await.clone();
         let mut frame = {
@@ -1260,14 +1323,15 @@ async fn follow_game(
         note(
             &mut last_state_frame,
             &format!(
-                "quadro: inibidores {:?}, próximo item {:?}, cartas {:?}",
+                "quadro: inibidores {:?}, próximo item {:?}, cartas {:?}, build {:?}",
                 frame
                     .inhibitors
                     .iter()
                     .map(|t| (t.ally, t.x.round(), t.y.round()))
                     .collect::<Vec<_>>(),
                 frame.next_item.as_ref().map(|n| n.id),
-                frame.cards.as_ref().map(|c| c.champion_id)
+                frame.cards.as_ref().map(|c| c.champion_id),
+                frame.cards.as_ref().and_then(|c| c.style)
             ),
         );
         frame.edit = edit;
@@ -1673,10 +1737,64 @@ mod tests {
         st.clear_cards();
         assert!(frame(&g, &settings).cards.is_none());
         // o app não viu a troca: as cartas são do campeão que a partida mostra
-        st.set_game_cards("Viego", Arc::new(crate::mayhem::tests::rank(8)));
+        st.set_game_cards("Viego", Arc::new(crate::mayhem::tests::rank(8)), None);
         assert!(frame(&g, &settings).cards.is_some());
-        st.set_game_cards("Pyke", Arc::new(crate::mayhem::tests::rank(8)));
+        st.set_game_cards("Pyke", Arc::new(crate::mayhem::tests::rank(8)), None);
         assert!(frame(&g, &settings).cards.is_none());
+    }
+
+    /// As cartas são pedidas de novo quando a build muda, não a cada volta.
+    #[test]
+    fn cards_follow_the_build_in_the_game() {
+        let mut a = assets();
+        a.items.insert(3089, item(3500, &[], &["SpellDamage"]));
+        a.items.insert(6653, item(3000, &[], &["SpellDamage"]));
+        a.items
+            .insert(3153, item(3200, &[], &["Damage", "AttackSpeed"]));
+        let st = OverlayState::default();
+        st.set_champion(Some("KogMaw".into()));
+        st.set_path(Some("KogMaw".into()), vec![3153]);
+        let game = |items: &[i64]| {
+            game(
+                vec![player("KogMaw", Team::Order, "NONE", items, 0)],
+                vec![],
+                600.0,
+            )
+        };
+        let wanted = |items: &[i64]| cards_wanted(&lock(&st.me), &game(items), &a);
+        let cards = || Arc::new(crate::mayhem::tests::rank(8));
+        let take = |items: &[i64]| {
+            let (alias, build) = wanted(items).unwrap();
+            let style = build.as_ref().and_then(Profile::style);
+            st.set_game_cards(&alias, cards(), build.as_ref().map(Profile::rounded));
+            style
+        };
+        // sem itens: a build importada
+        assert_eq!(take(&[]), Some(Style::Attack));
+        assert!(wanted(&[]).is_none(), "nada mudou");
+        assert!(wanted(&[2003]).is_none(), "poção não muda a build");
+        // comprou AP: a ordem muda
+        assert_eq!(take(&[3089, 6653]), Some(Style::Ap));
+        assert!(wanted(&[3089, 6653]).is_none());
+        // estilo escolhido na janela vale no lugar da importada, até você comprar
+        st.set_style("KogMaw", Some(Style::Tank));
+        assert_eq!(take(&[]), Some(Style::Tank));
+        // olhar outro campeão na janela não mexe no seu
+        st.set_style("Lux", Some(Style::Ap));
+        assert!(wanted(&[]).is_none());
+        // a janela refez a ordem: na partida ela é refeita com a mochila
+        st.set_cards("KogMaw", cards());
+        assert!(wanted(&[]).is_some());
+        // seleção nova: esquece
+        st.clear_cards();
+        assert_eq!(take(&[]), Some(Style::Attack));
+        // build não importado: vale o que a janela mostra (só para o seu campeão)
+        st.set_champion(Some("Lux".into()));
+        st.set_champion(Some("KogMaw".into()));
+        st.set_shown_path("Lux", vec![3153]);
+        assert!(wanted(&[]).unwrap().1.is_none());
+        st.set_shown_path("KogMaw", vec![3089]);
+        assert_eq!(take(&[]), Some(Style::Ap));
     }
 
     #[test]
@@ -1693,7 +1811,7 @@ mod tests {
         let me = Me {
             alias: Some("chogath".into()),
             path: vec![1001, 1037],
-            cards: None,
+            ..Default::default()
         };
         let settings = OverlaySettings::default();
         let mut h = GoldHistory::default();

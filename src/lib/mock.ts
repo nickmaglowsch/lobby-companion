@@ -245,27 +245,27 @@ export const mockOverlay: OverlayFrame = {
 const augIcon = (file: string) =>
   `/lol-game-data/assets/ASSETS/UX/${file.startsWith("kiwi:") ? "Kiwi" : "Cherry"}/Augments/Icons/${file.replace("kiwi:", "")}_small.png`;
 const aug = (name: string, file: string, rarity: Augment["rarity"], pickRate: number, tag: Augment["tag"]): Augment =>
-  ({ name, icon: augIcon(file), rarity, pickRate, tag });
+  ({ name, icon: augIcon(file), rarity, pickRate, tag, off: false });
 
 /** Cartas do ARAM: Desordem (nomes e ícones do jogo; popularidade e marcas inventadas). */
 export const mockCards: Cards = {
   championId: 31, patch: "26.23", date: "2026-11-29",
   prismatic: [
     aug("Golias", "Goliath", "prismatic", 36, "strong"), aug("Manopla Adornada", "JeweledGauntlet", "prismatic", 60, "combo"),
-    aug("Soco Místico", "MysticPunch", "prismatic", 32, "class"), aug("Arquimago", "Eureka", "prismatic", 39, "popular"),
+    aug("Soco Místico", "MysticPunch", "prismatic", 32, "build"), aug("Arquimago", "Eureka", "prismatic", 39, "popular"),
     aug("Cientista Louco", "MadScientist", "prismatic", 36, "popular"), aug("Eureca", "Eureka", "prismatic", 45, "popular"),
   ],
   gold: [
-    aug("Motor de Tanque", "Tank_Engine", "gold", 33, "combo"), aug("Engenho do Encolhimento", "kiwi:ShrinkEngine", "gold", 49, "class"),
+    aug("Motor de Tanque", "Tank_Engine", "gold", 33, "combo"), aug("Engenho do Encolhimento", "kiwi:ShrinkEngine", "gold", 49, "build"),
     aug("Recursão", "Recursion", "gold", 54, "popular"), aug("ABELHAS!!!", "kiwi:Bees", "gold", 55, "popular"),
     aug("Sifão da Alma", "SoulSiphon", "gold", 30, "popular"), aug("Projétil Mágico", "MagicMissile", "gold", 22, "popular"),
   ],
   silver: [
-    aug("ADAPte-se", "ADAPt", "silver", 38, "class"), aug("Força Bruta", "BluntForce", "silver", 48, "popular"),
+    aug("ADAPte-se", "ADAPt", "silver", 38, "build"), aug("Força Bruta", "BluntForce", "silver", 48, "popular"),
     aug("Hemodrenagem", "GoreDrink", "silver", 34, "popular"), aug("Plano de Fuga", "kiwi:EscapePlan", "silver", 31, "popular"),
     aug("Fogo Duplo", "kiwi:TwinFire", "silver", 32, "popular"), aug("Zelote", "Zealot", "silver", 27, "popular"),
   ],
-  combos: [], avoid: [],
+  combos: [], avoid: [], byBuild: true, style: "ap",
 };
 mockCards.combos = [
   { cards: [mockCards.prismatic[0], mockCards.gold[0]], strong: true },
@@ -283,7 +283,7 @@ export async function mockAram(mode: "aram" | "mayhem") {
     mode, banning: false, canBan: false, bans: null, picks: null, synergy: null, enemyPicks: [], lane: null,
     allyPicks: [31, 99, 19, 254, 266],
     pageUrl: "https://lolalytics.com/lol/chogath/aram/build/?tier=all",
-    cards: mode === "mayhem" ? { loading: false, cards: mockCards, note: null } : null,
+    cards: mode === "mayhem" ? { championId: 31, loading: false, cards: mockCards, note: null, choice: null } : null,
     bench: {
       loading: false, note: null, pageUrl: mode === "aram" ? "https://lolalytics.com/lol/tierlist/aram/?tier=all" : null,
       options: ids.map((championId, i) => ({

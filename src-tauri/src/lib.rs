@@ -7,6 +7,7 @@ pub mod assets;
 pub mod bans;
 pub mod champselect;
 pub mod composition;
+pub mod fit;
 pub mod hud;
 pub mod i18n;
 pub mod import;
@@ -284,6 +285,18 @@ async fn set_mode(
     Ok(())
 }
 
+/// Estilo de build para as cartas do ARAM: Desordem (vazio = o da build em tela).
+#[tauri::command]
+async fn set_card_style(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    style: Option<fit::Style>,
+) -> Result<(), String> {
+    let shared = shared.inner().clone();
+    tauri::async_runtime::spawn(async move { app::set_card_style(&app, &shared, style).await });
+    Ok(())
+}
+
 #[tauri::command]
 async fn reimport(app: AppHandle, shared: State<'_, Arc<Shared>>) -> Result<ImportReport, String> {
     app::reimport(&app, &shared).await
@@ -481,6 +494,7 @@ pub fn run() {
             lookup,
             set_vs,
             set_mode,
+            set_card_style,
             reimport,
             get_composition,
             ban_champion,
@@ -536,7 +550,11 @@ pub fn cli(args: &[String]) -> bool {
         }
         Some("--cartas") => {
             let alias = args.get(1).cloned().unwrap_or_else(|| "Ashe".into());
-            tauri::async_runtime::block_on(cards_cli(alias));
+            let items = args
+                .get(2)
+                .map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+                .unwrap_or_default();
+            tauri::async_runtime::block_on(cards_cli(alias, items));
             true
         }
         Some("--picks") => {
@@ -807,9 +825,10 @@ async fn api_cli(filters: &[String]) {
     }
 }
 
-/// `--cartas Ashe`: cartas do ARAM: Desordem para o campeão (alias do cliente). Nomes e ícones da
+/// `--cartas Ashe [item,item,…]`: cartas do ARAM: Desordem para o campeão (alias do cliente), pela
+/// build se vierem itens. Nomes e ícones da
 /// cópia dos dados do cliente; sem ela, os da base e sem a afinidade de classe.
-async fn cards_cli(alias: String) {
+async fn cards_cli(alias: String, items: Vec<i64>) {
     let (champ, assets) = cli_champion(alias).await;
     println!(
         "{} {:?}; {} cartas no cliente",
@@ -821,8 +840,10 @@ async fn cards_cli(alias: String) {
     match client.get().await {
         Err(e) => println!("erro: {e}"),
         Ok(data) => {
-            let c = data.rank(&champ, &assets, i18n::Lang { locale: "pt_BR" });
-            println!("patch {} ({})", c.patch, c.date);
+            let build = fit::Profile::of_path(&items, &assets);
+            let lang = i18n::Lang { locale: "pt_BR" };
+            let c = data.rank(&champ, &assets, lang, build.as_ref());
+            println!("patch {} ({}), build {:?}", c.patch, c.date, c.style);
             for (label, list) in [
                 ("prismática", &c.prismatic),
                 ("ouro", &c.gold),
@@ -830,7 +851,11 @@ async fn cards_cli(alias: String) {
                 ("evite", &c.avoid),
             ] {
                 for x in list {
-                    println!("{label}: {} ({:.1}%, {:?})", x.name, x.pick_rate, x.tag);
+                    let off = if x.off { ", fora da build" } else { "" };
+                    println!(
+                        "{label}: {} ({:.1}%, {:?}{off})",
+                        x.name, x.pick_rate, x.tag
+                    );
                 }
             }
             for l in &c.combos {
@@ -856,7 +881,7 @@ async fn offer_cli(alias: String, file: Option<String>) {
         Err(e) => return println!("erro: {e}"),
     };
     let lang = i18n::Lang { locale: "pt_BR" };
-    let cards = data.rank(&champ, &assets, lang);
+    let cards = data.rank(&champ, &assets, lang, None);
     let Some(engine) = offer::win::engine(lang.locale) else {
         return println!("sem leitor de texto no Windows");
     };

@@ -422,7 +422,7 @@
   "cards.tagClass": "se potrivește clasei campionului",
   "cards.tagPopular": "populară în acest mod",
   "cards.pickRate": "aleasă {pr}",
-  "cards.explain": "Ordine: combinațiile puternice ale campionului, apoi popularitatea ajustată după clasă. Fără rata victoriilor: Riot nu o permite pentru augmentări.",
+  "cards.explain": "Ordine: combinațiile puternice ale campionului, apoi popularitatea ajustată după build-ul tău (sau clasă). Fără rata victoriilor: Riot nu o permite pentru augmentări.",
   "cards.source": "Date: arammayhem.com ({patch}, {date})",
   "cards.none": "Alege sau caută un campion ca să-i vezi augmentările.",
   "cards.aramBuild": "Build din ARAM-ul obișnuit",
@@ -432,5 +432,15 @@
   "bench.combos": "combinații: {n}",
   "settings.overlayCards": "Augmentări în ARAM: Haos (cu tasta tabelei de scor)",
   "settings.overlayOffered": "Clasează augmentările oferite în ARAM: Haos (citește ecranul)",
-  "settings.overlayOfferedHint": "Citește doar numele augmentărilor de pe ecranul jocului, pe acest PC; nimic nu este salvat sau trimis. Riot nu a publicat nicio regulă despre citirea ecranului: folosește pe propriul risc."
+  "settings.overlayOfferedHint": "Citește doar numele augmentărilor de pe ecranul jocului, pe acest PC; nimic nu este salvat sau trimis. Riot nu a publicat nicio regulă despre citirea ecranului: folosește pe propriul risc.",
+  "cards.build": "Build:",
+  "cards.buildHint": "În joc decid obiectele pe care le cumperi.",
+  "cards.styleAuto": "Automat",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Atacuri",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tanc",
+  "cards.style.enchanter": "Vrăjitor de sprijin",
+  "cards.tagBuild": "se potrivește cu build-ul tău",
+  "cards.offBuild": "nu se potrivește cu build-ul tău"
 }

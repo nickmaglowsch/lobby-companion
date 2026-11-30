@@ -366,7 +366,7 @@
   "cards.tagClass": "适合该英雄的定位",
   "cards.tagPopular": "该模式中热门",
   "cards.pickRate": "选取率 {pr}",
-  "cards.explain": "排序: 先是该英雄的强力组合，再按定位修正后的热门程度。不显示胜率: Riot 不允许展示强化符文的胜率。",
+  "cards.explain": "排序: 先是该英雄的强力组合，再按你的出装(或定位)修正后的热门程度。不显示胜率: Riot 不允许展示强化符文的胜率。",
   "cards.source": "数据: arammayhem.com ({patch}, {date})",
   "cards.none": "选择或搜索英雄以查看其强化符文。",
   "cards.aramBuild": "普通极地大乱斗的出装",
@@ -376,5 +376,15 @@
   "bench.combos": "组合: {n}",
   "settings.overlayCards": "海克斯大乱斗的强化符文 (按住计分板键)",
   "settings.overlayOffered": "为海克斯大乱斗中出现的强化符文排序 (读取屏幕)",
-  "settings.overlayOfferedHint": "仅在本机读取游戏画面上的强化符文名称，不保存也不发送。Riot 没有公布关于读取屏幕的规定: 使用风险自负。"
+  "settings.overlayOfferedHint": "仅在本机读取游戏画面上的强化符文名称，不保存也不发送。Riot 没有公布关于读取屏幕的规定: 使用风险自负。",
+  "cards.build": "出装:",
+  "cards.buildHint": "对局中以你购买的装备为准。",
+  "cards.styleAuto": "自动",
+  "cards.style.ap": "法强",
+  "cards.style.attack": "普攻",
+  "cards.style.ad": "物理技能",
+  "cards.style.tank": "坦克",
+  "cards.style.enchanter": "辅助",
+  "cards.tagBuild": "适合你的出装",
+  "cards.offBuild": "不适合你的出装"
 }

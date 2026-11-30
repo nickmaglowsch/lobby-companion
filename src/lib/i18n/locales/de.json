@@ -394,7 +394,7 @@
   "cards.tagClass": "passt zur Klasse des Champions",
   "cards.tagPopular": "beliebt in diesem Modus",
   "cards.pickRate": "gewählt {pr}",
-  "cards.explain": "Reihenfolge: starke Kombos des Champions, dann Beliebtheit nach Klasse angepasst. Keine Siegesraten: Riot erlaubt sie für Augments nicht.",
+  "cards.explain": "Reihenfolge: starke Kombos des Champions, dann Beliebtheit nach deinem Build (oder der Klasse) angepasst. Keine Siegesraten: Riot erlaubt sie für Augments nicht.",
   "cards.source": "Daten: arammayhem.com ({patch}, {date})",
   "cards.none": "Wähle oder suche einen Champion, um seine Augments zu sehen.",
   "cards.aramBuild": "Build aus dem normalen ARAM",
@@ -404,5 +404,15 @@
   "bench.combos": "Kombos: {n}",
   "settings.overlayCards": "Augments in ARAM: Chaos (mit der Punktestand-Taste)",
   "settings.overlayOffered": "Angebotene Augments in ARAM: Chaos einstufen (liest den Bildschirm)",
-  "settings.overlayOfferedHint": "Liest nur die Augment-Namen auf dem Spielbildschirm, auf diesem PC; nichts wird gespeichert oder gesendet. Riot hat keine Regel zum Lesen des Bildschirms veröffentlicht: Nutzung auf eigene Gefahr."
+  "settings.overlayOfferedHint": "Liest nur die Augment-Namen auf dem Spielbildschirm, auf diesem PC; nichts wird gespeichert oder gesendet. Riot hat keine Regel zum Lesen des Bildschirms veröffentlicht: Nutzung auf eigene Gefahr.",
+  "cards.build": "Build:",
+  "cards.buildHint": "Im Spiel entscheiden die gekauften Gegenstände.",
+  "cards.styleAuto": "Automatisch",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Angriffe",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tank",
+  "cards.style.enchanter": "Verzauberer",
+  "cards.tagBuild": "passt zu deinem Build",
+  "cards.offBuild": "passt nicht zu deinem Build"
 }

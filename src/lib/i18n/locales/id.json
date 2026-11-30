@@ -366,7 +366,7 @@
   "cards.tagClass": "cocok dengan kelas champion",
   "cards.tagPopular": "populer di mode ini",
   "cards.pickRate": "dipilih {pr}",
-  "cards.explain": "Urutan: kombo kuat champion, lalu popularitas yang disesuaikan dengan kelas. Tanpa win rate: Riot tidak mengizinkannya untuk augment.",
+  "cards.explain": "Urutan: kombo kuat champion, lalu popularitas yang disesuaikan dengan build-mu (atau kelas). Tanpa win rate: Riot tidak mengizinkannya untuk augment.",
   "cards.source": "Data: arammayhem.com ({patch}, {date})",
   "cards.none": "Pilih atau cari champion untuk melihat augment-nya.",
   "cards.aramBuild": "Build dari ARAM biasa",
@@ -376,5 +376,15 @@
   "bench.combos": "kombo: {n}",
   "settings.overlayCards": "Augment di ARAM: Mayhem (tahan tombol papan skor)",
   "settings.overlayOffered": "Urutkan augment yang ditawarkan di ARAM: Mayhem (membaca layar)",
-  "settings.overlayOfferedHint": "Hanya membaca nama augment di layar game, di PC ini; tidak ada yang disimpan atau dikirim. Riot belum menerbitkan aturan tentang membaca layar: gunakan dengan risiko sendiri."
+  "settings.overlayOfferedHint": "Hanya membaca nama augment di layar game, di PC ini; tidak ada yang disimpan atau dikirim. Riot belum menerbitkan aturan tentang membaca layar: gunakan dengan risiko sendiri.",
+  "cards.build": "Build:",
+  "cards.buildHint": "Di dalam game, item yang kamu beli menentukan.",
+  "cards.styleAuto": "Otomatis",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Serangan",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tank",
+  "cards.style.enchanter": "Enchanter",
+  "cards.tagBuild": "cocok dengan build-mu",
+  "cards.offBuild": "tidak cocok dengan build-mu"
 }

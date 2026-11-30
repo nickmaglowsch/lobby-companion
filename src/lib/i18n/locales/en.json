@@ -394,7 +394,7 @@
   "cards.tagClass": "fits the champion's class",
   "cards.tagPopular": "popular in the mode",
   "cards.pickRate": "picked {pr}",
-  "cards.explain": "Order: the champion's strong combos, then popularity adjusted by class. No win rates: Riot does not allow them for augments.",
+  "cards.explain": "Order: the champion's strong combos, then popularity adjusted by your build (or class). No win rates: Riot does not allow them for augments.",
   "cards.source": "Data: arammayhem.com ({patch}, {date})",
   "cards.none": "Pick or search for a champion to see its augments.",
   "cards.aramBuild": "Build from regular ARAM",
@@ -404,5 +404,15 @@
   "bench.combos": "combos: {n}",
   "settings.overlayCards": "Augments in ARAM: Mayhem (hold the scoreboard key)",
   "settings.overlayOffered": "Rank the augments offered in ARAM: Mayhem (reads the screen)",
-  "settings.overlayOfferedHint": "Reads only the augment names on the game screen, on this PC; nothing is saved or sent. Riot has not published a rule about screen reading: use it at your own risk."
+  "settings.overlayOfferedHint": "Reads only the augment names on the game screen, on this PC; nothing is saved or sent. Riot has not published a rule about screen reading: use it at your own risk.",
+  "cards.build": "Build:",
+  "cards.buildHint": "In the game, the items you buy decide.",
+  "cards.styleAuto": "Automatic",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Attacks",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tank",
+  "cards.style.enchanter": "Enchanter",
+  "cards.tagBuild": "fits your build",
+  "cards.offBuild": "doesn't fit your build"
 }

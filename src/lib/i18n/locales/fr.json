@@ -394,7 +394,7 @@
   "cards.tagClass": "convient à la classe du champion",
   "cards.tagPopular": "populaire dans ce mode",
   "cards.pickRate": "choisie {pr}",
-  "cards.explain": "Ordre : les combos forts du champion, puis la popularité ajustée selon la classe. Pas de taux de victoire : Riot ne l'autorise pas pour les optimisations.",
+  "cards.explain": "Ordre : les combos forts du champion, puis la popularité ajustée selon votre build (ou la classe). Pas de taux de victoire : Riot ne l'autorise pas pour les optimisations.",
   "cards.source": "Données : arammayhem.com ({patch}, {date})",
   "cards.none": "Choisissez ou cherchez un champion pour voir ses optimisations.",
   "cards.aramBuild": "Build de l'ARAM classique",
@@ -404,5 +404,15 @@
   "bench.combos": "combos : {n}",
   "settings.overlayCards": "Optimisations en ARAM du chaos (touche du tableau des scores)",
   "settings.overlayOffered": "Classer les optimisations proposées en ARAM du chaos (lit l'écran)",
-  "settings.overlayOfferedHint": "Lit uniquement les noms des optimisations à l'écran du jeu, sur ce PC ; rien n'est enregistré ni envoyé. Riot n'a publié aucune règle sur la lecture de l'écran : à vos risques."
+  "settings.overlayOfferedHint": "Lit uniquement les noms des optimisations à l'écran du jeu, sur ce PC ; rien n'est enregistré ni envoyé. Riot n'a publié aucune règle sur la lecture de l'écran : à vos risques.",
+  "cards.build": "Build :",
+  "cards.buildHint": "En partie, les objets achetés décident.",
+  "cards.styleAuto": "Automatique",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Attaques",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tank",
+  "cards.style.enchanter": "Enchanteur",
+  "cards.tagBuild": "convient à votre build",
+  "cards.offBuild": "ne convient pas à votre build"
 }

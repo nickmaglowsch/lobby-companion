@@ -394,7 +394,7 @@
   "cards.tagClass": "illik a hős osztályához",
   "cards.tagPopular": "népszerű ebben a módban",
   "cards.pickRate": "választva: {pr}",
-  "cards.explain": "Sorrend: a hős erős kombói, majd az osztályhoz igazított népszerűség. Győzelmi arány nélkül: a Riot a fejlesztéseknél nem engedi.",
+  "cards.explain": "Sorrend: a hős erős kombói, majd a buildedhez (vagy az osztályhoz) igazított népszerűség. Győzelmi arány nélkül: a Riot a fejlesztéseknél nem engedi.",
   "cards.source": "Adatok: arammayhem.com ({patch}, {date})",
   "cards.none": "Válassz vagy keress egy hőst a fejlesztéseihez.",
   "cards.aramBuild": "Build a sima ARAM-ból",
@@ -404,5 +404,15 @@
   "bench.combos": "kombók: {n}",
   "settings.overlayCards": "Fejlesztések az ARAM: Káoszban (az eredményjelző gombjával)",
   "settings.overlayOffered": "A felkínált fejlesztések rangsorolása az ARAM: Káoszban (olvassa a képernyőt)",
-  "settings.overlayOfferedHint": "Csak a fejlesztések nevét olvassa a játék képernyőjéről, ezen a gépen; semmit sem ment vagy küld el. A Riot nem tett közzé szabályt a képernyőolvasásról: csak saját felelősségre."
+  "settings.overlayOfferedHint": "Csak a fejlesztések nevét olvassa a játék képernyőjéről, ezen a gépen; semmit sem ment vagy küld el. A Riot nem tett közzé szabályt a képernyőolvasásról: csak saját felelősségre.",
+  "cards.build": "Build:",
+  "cards.buildHint": "A meccsen a megvett tárgyak döntenek.",
+  "cards.styleAuto": "Automatikus",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Támadások",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tank",
+  "cards.style.enchanter": "Bűvölő",
+  "cards.tagBuild": "illik a buildedhez",
+  "cards.offBuild": "nem illik a buildedhez"
 }

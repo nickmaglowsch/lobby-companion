@@ -44,6 +44,8 @@ pub struct Offered {
     pub tag: Tag,
     /// Armadilha para o campeão.
     pub avoid: bool,
+    /// Não combina com a sua build.
+    pub off: bool,
 }
 
 /// Espaço (em unidades de 1600×1200) que separa o nome de uma carta do da vizinha. As palavras do
@@ -222,6 +224,7 @@ pub fn offered(words: Vec<Word>, cards: &[Ranked], w: f64, h: f64) -> Vec<Offere
             place: place(c),
             tag: c.tag,
             avoid: c.avoid,
+            off: c.off,
         })
         .collect()
 }
@@ -246,10 +249,12 @@ impl Shown {
     /// Recebe a leitura nova; `Some` = mudou o que deve aparecer.
     pub fn update(&mut self, found: Vec<Offered>) -> Option<&[Offered]> {
         let same = found.len() == self.cards.len()
-            && found
-                .iter()
-                .zip(&self.cards)
-                .all(|(a, b)| a.name == b.name && a.place == b.place && (a.x - b.x).abs() < 4.0);
+            && found.iter().zip(&self.cards).all(|(a, b)| {
+                // O motivo também: a build muda com a tela das cartas aberta.
+                (&a.name, a.place, a.tag, a.avoid, a.off)
+                    == (&b.name, b.place, b.tag, b.avoid, b.off)
+                    && (a.x - b.x).abs() < 4.0
+            });
         if same {
             self.worse = 0;
             return None;
@@ -437,6 +442,7 @@ mod tests {
             order,
             tag,
             avoid: false,
+            off: false,
         }
     }
 

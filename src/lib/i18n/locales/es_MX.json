@@ -394,7 +394,7 @@
   "cards.tagClass": "va con la clase del campeón",
   "cards.tagPopular": "popular en el modo",
   "cards.pickRate": "elegido {pr}",
-  "cards.explain": "Orden: combos fuertes del campeón y luego la popularidad, ajustada por la clase. Sin porcentaje de victorias: Riot no lo permite para los aumentos.",
+  "cards.explain": "Orden: combos fuertes del campeón y luego la popularidad, ajustada por tu build (o clase). Sin porcentaje de victorias: Riot no lo permite para los aumentos.",
   "cards.source": "Datos: arammayhem.com ({patch}, {date})",
   "cards.none": "Elige o busca un campeón para ver sus aumentos.",
   "cards.aramBuild": "Build del ARAM normal",
@@ -404,5 +404,15 @@
   "bench.combos": "combos: {n}",
   "settings.overlayCards": "Aumentos en ARAM: Caos (con la tecla del marcador)",
   "settings.overlayOffered": "Clasificar los aumentos ofrecidos en ARAM: Caos (lee la pantalla)",
-  "settings.overlayOfferedHint": "Solo lee los nombres de los aumentos en la pantalla del juego, en esta PC; no se guarda ni se envía nada. Riot no ha publicado ninguna regla sobre leer la pantalla: úsalo bajo tu propio riesgo."
+  "settings.overlayOfferedHint": "Solo lee los nombres de los aumentos en la pantalla del juego, en esta PC; no se guarda ni se envía nada. Riot no ha publicado ninguna regla sobre leer la pantalla: úsalo bajo tu propio riesgo.",
+  "cards.build": "Build:",
+  "cards.buildHint": "En la partida deciden los objetos que compras.",
+  "cards.styleAuto": "Automático",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Ataques",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tanque",
+  "cards.style.enchanter": "Encantador",
+  "cards.tagBuild": "va con tu build",
+  "cards.offBuild": "no va con tu build"
 }

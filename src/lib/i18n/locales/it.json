@@ -394,7 +394,7 @@
   "cards.tagClass": "adatto alla classe del campione",
   "cards.tagPopular": "popolare nella modalità",
   "cards.pickRate": "scelto {pr}",
-  "cards.explain": "Ordine: combo forti del campione, poi la popolarità corretta per la classe. Niente percentuali di vittoria: Riot non le consente per i potenziamenti.",
+  "cards.explain": "Ordine: combo forti del campione, poi la popolarità corretta per la tua build (o classe). Niente percentuali di vittoria: Riot non le consente per i potenziamenti.",
   "cards.source": "Dati: arammayhem.com ({patch}, {date})",
   "cards.none": "Scegli o cerca un campione per vedere i suoi potenziamenti.",
   "cards.aramBuild": "Build dell'ARAM normale",
@@ -404,5 +404,15 @@
   "bench.combos": "combo: {n}",
   "settings.overlayCards": "Potenziamenti in ARAM: Pandemonio (con il tasto del tabellone)",
   "settings.overlayOffered": "Classifica i potenziamenti offerti in ARAM: Pandemonio (legge lo schermo)",
-  "settings.overlayOfferedHint": "Legge solo i nomi dei potenziamenti sullo schermo di gioco, su questo PC; nulla viene salvato o inviato. Riot non ha pubblicato regole sulla lettura dello schermo: usalo a tuo rischio."
+  "settings.overlayOfferedHint": "Legge solo i nomi dei potenziamenti sullo schermo di gioco, su questo PC; nulla viene salvato o inviato. Riot non ha pubblicato regole sulla lettura dello schermo: usalo a tuo rischio.",
+  "cards.build": "Build:",
+  "cards.buildHint": "In partita decidono gli oggetti che compri.",
+  "cards.styleAuto": "Automatico",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Attacchi",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tank",
+  "cards.style.enchanter": "Incantatore",
+  "cards.tagBuild": "adatto alla tua build",
+  "cards.offBuild": "non adatto alla tua build"
 }

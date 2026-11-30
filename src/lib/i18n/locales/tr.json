@@ -394,7 +394,7 @@
   "cards.tagClass": "şampiyonun sınıfına uygun",
   "cards.tagPopular": "modda popüler",
   "cards.pickRate": "seçilme {pr}",
-  "cards.explain": "Sıra: şampiyonun güçlü komboları, ardından sınıfa göre düzeltilmiş popülerlik. Kazanma oranı yok: Riot eklentiler için izin vermiyor.",
+  "cards.explain": "Sıra: şampiyonun güçlü komboları, ardından dizilimine (veya sınıfa) göre düzeltilmiş popülerlik. Kazanma oranı yok: Riot eklentiler için izin vermiyor.",
   "cards.source": "Veri: arammayhem.com ({patch}, {date})",
   "cards.none": "Eklentilerini görmek için bir şampiyon seç veya ara.",
   "cards.aramBuild": "Normal ARAM dizilimi",
@@ -404,5 +404,15 @@
   "bench.combos": "kombo: {n}",
   "settings.overlayCards": "ARAM: Şamata'da eklentiler (skor tablosu tuşuyla)",
   "settings.overlayOffered": "ARAM: Şamata'da sunulan eklentileri sırala (ekranı okur)",
-  "settings.overlayOfferedHint": "Yalnızca oyun ekranındaki eklenti adlarını bu bilgisayarda okur; hiçbir şey kaydedilmez veya gönderilmez. Riot'un ekran okumayla ilgili yayımlanmış bir kuralı yok: riski size ait."
+  "settings.overlayOfferedHint": "Yalnızca oyun ekranındaki eklenti adlarını bu bilgisayarda okur; hiçbir şey kaydedilmez veya gönderilmez. Riot'un ekran okumayla ilgili yayımlanmış bir kuralı yok: riski size ait.",
+  "cards.build": "Dizilim:",
+  "cards.buildHint": "Oyunda satın aldığın eşyalar belirler.",
+  "cards.styleAuto": "Otomatik",
+  "cards.style.ap": "AP",
+  "cards.style.attack": "Saldırılar",
+  "cards.style.ad": "AD",
+  "cards.style.tank": "Tank",
+  "cards.style.enchanter": "Büyüleyici",
+  "cards.tagBuild": "dizilimine uygun",
+  "cards.offBuild": "dizilimine uygun değil"
 }

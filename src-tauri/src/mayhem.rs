@@ -13,11 +13,16 @@
 //!    de campeões da sua classe (`roles` do cliente), mais ela sobe, com suavização bayesiana;
 //! 3. carta de um combo comum do campeão ganha um bônus (`COMBO_BONUS`).
 //!
+//! Com a build (`fit.rs`: os itens comprados e os planejados), a nota é multiplicada pelo quanto a
+//! carta combina com ela, a classe passa a ser a da build (Kog'Maw de AP conta como mago) e combo que
+//! não combina com a build perde a vantagem.
+//!
 //! Combo de uma carta só marcado como armadilha vai para "evite". Nada aqui olha as três cartas
 //! oferecidas: é uma lista fixa por campeão, que já existe antes da partida. Quem lê a oferta na tela
 //! (opcional) é o `offer.rs`, que só usa a ordem daqui (`Cards::ranked`).
 
 use crate::assets::{Assets, Augment, Champion, augment_key};
+use crate::fit::{Profile, Style};
 use crate::i18n::Lang;
 use crate::lola::USER_AGENT;
 use crate::offer::normalize;
@@ -45,6 +50,11 @@ const PRIOR: f64 = 4.0;
 /// A partir daqui a carta leva a marca "da sua classe".
 const CLASS_LIFT: f64 = 1.3;
 const COMBO_BONUS: f64 = 1.5;
+/// Quanto a carta combina com a build (`Profile::fit`, 0,4 a 1,6): abaixo do primeiro não combina;
+/// abaixo do segundo um combo dela não conta; a partir do terceiro leva a marca "da sua build".
+const OFF_FIT: f64 = 0.6;
+const COMBO_FIT: f64 = 0.8;
+const BUILD_FIT: f64 = 1.4;
 
 /// Id da carta no arammayhem.com → `augmentNameId` do cliente, quando os nomes não coincidem.
 /// Conferido com as 227 cartas do 26.23 em 2026-11-30 (as outras 199 casam pelo id).
@@ -95,6 +105,8 @@ pub enum Tag {
     Popular,
     /// Os combos dela são, em boa parte, de campeões da sua classe.
     Class,
+    /// Combina com a sua build.
+    Build,
     /// Faz parte de um combo do campeão.
     Combo,
     /// Faz parte de um combo do campeão marcado como forte.
@@ -112,6 +124,8 @@ pub struct Card {
     /// % de escolha da carta no modo (todos os campeões).
     pub pick_rate: f64,
     pub tag: Tag,
+    /// Não combina com a sua build.
+    pub off: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -134,6 +148,9 @@ pub struct Cards {
     pub silver: Vec<Card>,
     pub combos: Vec<ComboLine>,
     pub avoid: Vec<Card>,
+    /// A ordem leva a build em conta, e o estilo dela (`None` = misturada).
+    pub by_build: bool,
+    pub style: Option<Style>,
     /// Todas as cartas do modo na ordem para o campeão, sem separar raridade (`offer.rs`).
     #[serde(skip)]
     pub ranked: Vec<Ranked>,
@@ -149,6 +166,8 @@ pub struct Ranked {
     pub order: Option<usize>,
     pub tag: Tag,
     pub avoid: bool,
+    /// Não combina com a sua build.
+    pub off: bool,
 }
 
 #[derive(Debug)]
@@ -300,11 +319,17 @@ impl Data {
 
     /// Afinidade de cada carta com a classe do campeão: quanto a fração dos combos da carta que são
     /// de campeões da mesma classe passa da fração geral (1 = igual; sem classe, sempre 1).
-    fn class_lift(&self, champ: &Champion, assets: &Assets) -> Vec<f64> {
+    /// Com o estilo da build, a classe é a dele.
+    fn class_lift(&self, champ: &Champion, assets: &Assets, style: Option<Style>) -> Vec<f64> {
         let same: HashSet<String> = assets
             .champions
             .values()
-            .filter(|c| c.roles.iter().any(|r| champ.roles.contains(r)))
+            .filter(|c| {
+                c.roles.iter().any(|r| match style {
+                    Some(s) => s.roles().contains(&r.as_str()),
+                    None => champ.roles.contains(r),
+                })
+            })
             .map(|c| c.alias.to_ascii_lowercase())
             .collect();
         let mut users: Vec<HashSet<&str>> = vec![HashSet::new(); self.augs.len()];
@@ -332,7 +357,20 @@ impl Data {
     }
 
     /// As melhores cartas para o campeão, por raridade, com os combos e o que evitar.
-    pub fn rank(&self, champ: &Champion, assets: &Assets, lang: Lang) -> Cards {
+    /// `build` = o perfil da build (comprada ou planejada); sem ela, só o campeão.
+    pub fn rank(
+        &self,
+        champ: &Champion,
+        assets: &Assets,
+        lang: Lang,
+        build: Option<&Profile>,
+    ) -> Cards {
+        let style = build.and_then(Profile::style);
+        let fits: Vec<f64> = self
+            .augs
+            .iter()
+            .map(|a| build.map_or(1.0, |p| p.fit(&a.id)))
+            .collect();
         let client: HashMap<&str, &Augment> = assets
             .augments
             .iter()
@@ -358,6 +396,7 @@ impl Data {
                 rarity: a.rarity,
                 pick_rate: a.pick_rate,
                 tag,
+                off: fits[i] < OFF_FIT,
             }
         };
         let mine: Vec<&Combo> = self
@@ -385,19 +424,26 @@ impl Data {
                 *t = (*t).max(tag);
             }
         }
-        let lift = self.class_lift(champ, assets);
+        let lift = self.class_lift(champ, assets, style);
         // Todas as cartas, da melhor para a pior; as armadilhas do campeão por último.
         let order: Vec<(usize, Tag)> = {
             let mut list: Vec<(usize, Tag, f64)> = (0..self.augs.len())
                 .map(|i| {
-                    let by_class = if lift[i] >= CLASS_LIFT {
+                    let alone = if fits[i] >= BUILD_FIT {
+                        Tag::Build
+                    } else if lift[i] >= CLASS_LIFT && fits[i] >= COMBO_FIT && style.is_none() {
                         Tag::Class
                     } else {
                         Tag::Popular
                     };
-                    let tag = in_combo.get(&i).copied().unwrap_or(by_class);
+                    // Combo do campeão que é de outra build não conta.
+                    let tag = in_combo
+                        .get(&i)
+                        .copied()
+                        .filter(|_| fits[i] >= COMBO_FIT)
+                        .unwrap_or(alone);
                     let bonus = if tag >= Tag::Combo { COMBO_BONUS } else { 1.0 };
-                    (i, tag, self.augs[i].pick_rate * lift[i] * bonus)
+                    (i, tag, self.augs[i].pick_rate * lift[i] * bonus * fits[i])
                 })
                 .collect();
             list.sort_by(|a, b| {
@@ -432,6 +478,7 @@ impl Data {
                     order: Some(n),
                     tag: *tag,
                     avoid: avoid.contains(i),
+                    off: fits[*i] < OFF_FIT,
                 }
             })
             .chain(
@@ -445,6 +492,7 @@ impl Data {
                         order: None,
                         tag: Tag::Popular,
                         avoid: false,
+                        off: false,
                     }),
             )
             .collect();
@@ -453,8 +501,10 @@ impl Data {
             .copied()
             .filter(|c| (2..=MAX_COMBO_SIZE).contains(&c.augs.len()))
             .collect();
-        // Fortes primeiro; entre iguais, o combo menor (mais fácil de completar).
-        lines.sort_by_key(|c| (c.kind != Kind::Strong, c.augs.len()));
+        // Os que combinam com a build primeiro; depois os fortes; entre iguais, o combo menor (mais
+        // fácil de completar).
+        let off = |c: &Combo| c.augs.iter().any(|i| fits[*i] < COMBO_FIT);
+        lines.sort_by_key(|c| (off(c), c.kind != Kind::Strong, c.augs.len()));
         Cards {
             champion_id: champ.id,
             patch: self.patch.clone(),
@@ -479,6 +529,8 @@ impl Data {
                 .take(MAX_AVOID)
                 .map(|i| card(*i, Tag::Popular))
                 .collect(),
+            by_build: build.is_some(),
+            style,
             ranked,
         }
     }
@@ -668,7 +720,7 @@ pub mod tests {
     /// Cartas de exemplo (também para o teste do overlay).
     pub fn rank(id: i64) -> Cards {
         let a = assets();
-        data().rank(&a.champions[&id], &a, Lang { locale: "pt_BR" })
+        data().rank(&a.champions[&id], &a, Lang { locale: "pt_BR" }, None)
     }
 
     fn names(l: &[Card]) -> Vec<&str> {
@@ -718,7 +770,7 @@ pub mod tests {
             name: "Só no Cliente".into(),
             icon: String::new(),
         });
-        let c = data().rank(&a.champions[&7], &a, Lang { locale: "pt_BR" });
+        let c = data().rank(&a.champions[&7], &a, Lang { locale: "pt_BR" }, None);
         let get = |n: &str| c.ranked.iter().find(|r| r.name == n).unwrap();
         assert_eq!(c.ranked.len(), 9);
         let trap = get("TRAP_CARD");
@@ -736,7 +788,7 @@ pub mod tests {
         assert_eq!(vex.prismatic[0].icon, "/x.png");
         // sem a carta no cliente: o nome da base, no idioma se houver
         let a = assets();
-        let ja = data().rank(&a.champions[&7], &a, Lang { locale: "ja_JP" });
+        let ja = data().rank(&a.champions[&7], &a, Lang { locale: "ja_JP" }, None);
         assert_eq!(ja.gold[0].name, "カード");
     }
 
@@ -746,9 +798,56 @@ pub mod tests {
         for c in a.champions.values_mut() {
             c.roles.clear();
         }
-        let c = data().rank(&a.champions[&8], &a, Lang { locale: "en_US" });
+        let c = data().rank(&a.champions[&8], &a, Lang { locale: "en_US" }, None);
         assert_eq!(names(&c.gold)[..2], ["PLAIN", "TRAP_CARD"]);
         assert!(c.gold.iter().all(|x| x.tag == Tag::Popular));
+    }
+
+    /// O mesmo campeão, duas builds: a ordem das cartas muda (e o combo da outra build não conta).
+    #[test]
+    fn the_build_changes_the_order() {
+        let augments = json!({"schemaVersion": 1, "meta": {}, "rows": [
+            aug("witchful_thinking", "gold", 40.0), aug("dual_wield", "gold", 45.0),
+            aug("transmute_prismatic", "gold", 42.0), aug("typhoon", "gold", 5.0)
+        ]});
+        let combos = json!({"schemaVersion": 1, "rows": [
+            combo("Jinx", &["typhoon"], &["god"]),
+            combo("Jinx", &["witchful_thinking", "transmute_prismatic"], &[]),
+            combo("Jinx", &["dual_wield", "typhoon"], &["strong"])
+        ]});
+        let data = Data::parse(&augments, &combos).unwrap();
+        let a = assets();
+        let rank = |p: Option<Profile>| {
+            data.rank(&a.champions[&4], &a, Lang { locale: "en_US" }, p.as_ref())
+        };
+        let ap = rank(Some(Profile::of_style(Style::Ap)));
+        assert!(ap.by_build && ap.style == Some(Style::Ap));
+        assert_eq!(ap.gold[0].name, "WITCHFUL_THINKING");
+        assert!(!ap.gold[0].off);
+        let typhoon = ap.gold.iter().find(|c| c.name == "TYPHOON").unwrap();
+        assert!(typhoon.off && typhoon.tag == Tag::Popular);
+        assert_eq!(ap.gold[3].name, "TYPHOON", "combo forte de outra build");
+        assert!(
+            !ap.combos[0].strong,
+            "o combo que combina vem antes do forte"
+        );
+        let attack = rank(Some(Profile::of_style(Style::Attack)));
+        assert_eq!(names(&attack.gold)[..2], ["DUAL_WIELD", "TYPHOON"]);
+        assert!(attack.combos[0].strong);
+        assert!(attack.gold[3].off && attack.gold[3].name == "WITCHFUL_THINKING");
+        // sem build, como antes
+        let none = rank(None);
+        assert!(!none.by_build && none.style.is_none());
+        assert_eq!(none.gold[0].tag, Tag::Strong);
+        assert!(none.gold.iter().all(|c| !c.off));
+        // "da sua build": combina e não é de combo nenhum
+        let r = data.rank(
+            &a.champions[&8],
+            &a,
+            Lang { locale: "en_US" },
+            Some(&Profile::of_style(Style::Ap)),
+        );
+        assert_eq!(r.gold[0].tag, Tag::Build);
     }
 
     #[test]
