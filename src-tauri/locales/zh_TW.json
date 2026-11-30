@@ -64,6 +64,8 @@
   "ban.notYourTurn": "用戶端裡還沒輪到你禁用",
   "ban.unavailable": "這個英雄已被禁用、選擇或預選",
   "ban.notInSelect": "不在選擇英雄階段",
+  "jungleTimers.inGame": "請先結束對戰再變更野區計時器",
+  "jungleTimers.notApplied": "用戶端沒有保存野區計時器的變更",
   "comp.armor": "敵方傷害集中: 物理防禦有幫助。",
   "comp.armorItem": "敵方傷害集中: 物理防禦有幫助。在你的出裝中，{item} 的 WR 為 {wr}。",
   "comp.magicResist": "敵方傷害集中: 魔法防禦有幫助。",

@@ -68,6 +68,11 @@ pub struct OverlaySettings {
     pub cards: bool,
     /// Marca as cartas oferecidas no ARAM: Desordem lendo a tela (`offer.rs`). Desligado por padrão.
     pub offered: bool,
+    /// Timer dos feitiços inimigos, marcado com Alt+clique no placar (`enemy_spells.rs`). Desligado
+    /// por padrão.
+    pub spells: bool,
+    /// Com o timer ligado, o clique copia o texto para você colar no chat.
+    pub spells_copy: bool,
     /// Tecla do placar (código virtual do Windows; 9 = Tab).
     pub scoreboard_key: u32,
     /// Posição da janelinha do CS/min (fração da tela, canto superior esquerdo). `None` = padrão.
@@ -76,6 +81,8 @@ pub struct OverlaySettings {
     pub item_pos: Option<(f64, f64)>,
     /// Idem para as cartas do ARAM: Desordem.
     pub cards_pos: Option<(f64, f64)>,
+    /// Idem para os feitiços inimigos.
+    pub spells_pos: Option<(f64, f64)>,
 }
 
 impl Default for OverlaySettings {
@@ -89,10 +96,13 @@ impl Default for OverlaySettings {
             gold_graph: true,
             cards: true,
             offered: false,
+            spells: false,
+            spells_copy: true,
             scoreboard_key: 9,
             cs_pos: None,
             item_pos: None,
             cards_pos: None,
+            spells_pos: None,
         }
     }
 }
@@ -188,6 +198,8 @@ mod tests {
         assert_eq!(s.overlay, OverlaySettings::default());
         assert!(s.overlay.enabled && s.overlay.gold_graph);
         assert_eq!(s.overlay.scoreboard_key, 9);
+        // Zona cinza da política da Riot: só liga quem marcar a caixa.
+        assert!(!s.overlay.spells && s.overlay.spells_copy);
         // Bloco do overlay incompleto: o resto no padrão.
         let s: Settings =
             serde_json::from_str(r#"{"overlay": {"goldDiff": false, "csPos": [0.5, 0.25]}}"#)

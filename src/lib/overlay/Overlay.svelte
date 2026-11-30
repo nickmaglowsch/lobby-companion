@@ -4,12 +4,12 @@
   // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, o CS/min e o próximo item
   // se arrastam e a posição é salva em fração da tela.
   import { onMount } from "svelte";
-  import { api, icon, type Assets, type Cards, type Offered, type OverlayFrame } from "$lib/api";
+  import { api, championIcon, icon, type Assets, type Cards, type Offered, type OverlayFrame } from "$lib/api";
   import { fixed, num, setLocale, t } from "$lib/i18n/index.svelte";
 
-  type Widget = "cs" | "item" | "cards";
+  type Widget = "cs" | "item" | "cards" | "spells";
   // As cartas ficam à esquerda do placar (em 16:9 cabem sem encostar nele).
-  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.2] };
+  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.2], spells: [0.885, 0.1] };
   const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   /** Quantas cartas por raridade cabem na janelinha. */
   const CARDS = 5;
@@ -44,7 +44,9 @@
     }
     api.snapshot().then((s) => setLocale(s.locale)).catch(() => {});
     api.assets().then((a) => (assets = a)).catch(() => {});
-    const uns = [api.onOverlay((f) => (frame = f)), api.onOverlayTab((d) => (tab = d)), api.onOverlayOffered((o) => (offered = o))];
+    const uns = [api.onOverlay((f) => (frame = f)), api.onOverlayTab((d) => (tab = d)), api.onOverlayOffered((o) => (offered = o)),
+      // O clique aparece na hora; o próximo quadro (1 s) traz o mesmo.
+      api.onOverlaySpells((v) => void (frame && (frame.spells = v)))];
     // Último quadro já calculado; um que chegou pelo evento nesse meio-tempo é mais novo e fica.
     api.overlayFrame().then((f) => void (f && !frame && (frame = f)), () => {});
     const resize = () => (vw = window.innerWidth);
@@ -64,7 +66,7 @@
   const showTab = $derived(!!frame && (tab || editing));
 
   function pos(w: Widget): [number, number] {
-    const saved = w === "cs" ? s?.csPos : w === "item" ? s?.itemPos : s?.cardsPos;
+    const saved = w === "cs" ? s?.csPos : w === "item" ? s?.itemPos : w === "cards" ? s?.cardsPos : s?.spellsPos;
     return moved[w] ?? saved ?? DEFAULT_POS[w];
   }
 
@@ -126,6 +128,24 @@
       {#each f.inhibitors as inh, i (i)}
         <div class="inhib" class:ally={inh.ally} style:left="{inh.x * r}px" style:top="{inh.y * r}px">{mmss(inh.seconds)}</div>
       {/each}
+    {/if}
+
+    {#if s.spells && f.spells.length}
+      {@const [x, y] = pos("spells")}
+      <div class="widget spells" class:movable={editing} style:left="{x * 100}%" style:top="{y * 100}%" role="presentation" onpointerdown={(e) => down(e, "spells")}>
+        {#each f.spells as sp (`${sp.championId}:${sp.spell}`)}
+          {@const it = assets?.spells[String(sp.spell)]}
+          <img class="champ" src={championIcon(sp.championId)} alt="" />
+          {#if it?.icon}<img src={icon(it.icon)} alt="" />{:else}<span>{it?.name ?? ""}</span>{/if}
+          <b>{mmss(sp.seconds)}</b>
+          <span class="muted">~{mmss(sp.ready)}</span>
+        {/each}
+      </div>
+      {#if showTab}
+        {#each f.spells as sp (`${sp.championId}:${sp.spell}`)}
+          <div class="spell" style:left="{sp.x * r}px" style:top="{sp.y * r}px">{mmss(sp.seconds)}</div>
+        {/each}
+      {/if}
     {/if}
 
     {#if s.csPerMin && f.cs}
@@ -237,6 +257,14 @@
   .widget.movable { pointer-events: auto; cursor: grab; outline: 1px dashed #c8aa6e; }
   .cs b { color: #c8aa6e; font-size: calc(15px * var(--k)); }
   .muted { color: #a09b8c; font-weight: 400; }
+  .spells { display: grid; grid-template-columns: repeat(4, auto); row-gap: calc(3px * var(--k)); }
+  .spells img { width: calc(20px * var(--k)); height: calc(20px * var(--k)); border-radius: 3px; }
+  .spells .champ { border-radius: 50%; }
+  .spells b { color: #ff6b7d; text-align: end; }
+  .spell {
+    position: absolute; transform: translate(-50%, -50%); padding: 0 calc(2px * var(--k)); border-radius: 3px;
+    background: rgba(0, 0, 0, 0.82); color: #ff6b7d; font-size: calc(12px * var(--k)); text-shadow: 0 0 2px #000;
+  }
   .item { border-color: #2fbf71; box-shadow: 0 0 calc(8px * var(--k)) rgba(47, 191, 113, 0.5); }
   .item img { width: calc(30px * var(--k)); height: calc(30px * var(--k)); border-radius: 3px; }
   .item .txt { display: grid; }

@@ -64,6 +64,8 @@
   "ban.notYourTurn": "bukan giliranmu untuk ban di klien",
   "ban.unavailable": "champion ini sudah di-ban, dipilih, atau di-hover",
   "ban.notInSelect": "tidak sedang di pemilihan champion",
+  "jungleTimers.inGame": "tutup game untuk mengubah timer jungle",
+  "jungleTimers.notApplied": "klien tidak menyimpan perubahan timer jungle",
   "comp.armor": "Damage musuh terkonsentrasi: armor membantu.",
   "comp.armorItem": "Damage musuh terkonsentrasi: armor membantu. Di build-mu, {item} punya WR {wr}.",
   "comp.magicResist": "Damage musuh terkonsentrasi: magic resist membantu.",

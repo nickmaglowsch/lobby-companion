@@ -143,6 +143,9 @@ pub struct Snapshot {
     pub locale: String,
     /// Nesta seleção o app trocou a tela cheia do jogo por "Sem bordas" (overlay ligado).
     pub borderless_switched: bool,
+    /// Opção "mostrar todos os timers no minimapa" do jogo, como está em uso (`game_settings`).
+    /// `None` = não deu para ler.
+    pub jungle_timers: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -305,6 +308,7 @@ impl Shared {
             snapshot: Mutex::new(Snapshot {
                 phase: "None".into(),
                 locale: locale.into(),
+                jungle_timers: crate::game_settings::read_file(),
                 ..Default::default()
             }),
             classic_layout: AtomicBool::new(settings.is_classic()),
@@ -478,6 +482,7 @@ pub async fn worker(app: AppHandle) {
             continue;
         };
         let ws_task = tokio::spawn(events);
+        refresh_jungle_timers(&app, &shared).await;
         let phase = match client.get("/lol-gameflow/v1/gameflow-phase").await {
             Ok(Value::String(p)) => p,
             _ => "None".into(),
@@ -492,6 +497,7 @@ pub async fn worker(app: AppHandle) {
             match ev {
                 LcuEvent::Phase(p) => handle_phase(&app, &shared, &p).await,
                 LcuEvent::ChampSelect(s) => handle_session(&app, &shared, s).await,
+                LcuEvent::AllTimers(on) => show_jungle_timers(&app, &shared, on).await,
             }
         }
         let _ = ws_task.await;
@@ -625,8 +631,43 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
             let (app, shared) = (app.clone(), shared.clone());
             tauri::async_runtime::spawn(async move { crate::overlay::run(app, shared).await });
         }
-        _ => update(app, shared, |s| s.phase = phase.into()).await,
+        _ => {
+            update(app, shared, |s| s.phase = phase.into()).await;
+            // Depois da partida: a opção pode ter sido trocada dentro do jogo.
+            refresh_jungle_timers(app, shared).await;
+        }
     }
+}
+
+/// Lê do cliente (só GET) a opção dos timers da selva e mostra na janela.
+async fn refresh_jungle_timers(app: &AppHandle, shared: &Shared) {
+    let lcu = shared.lcu.read().await.clone();
+    let Some(lcu) = lcu else { return };
+    if let Some(on) = crate::game_settings::read(&lcu).await {
+        show_jungle_timers(app, shared, on).await;
+    }
+}
+
+async fn show_jungle_timers(app: &AppHandle, shared: &Shared, on: bool) {
+    if shared.snapshot.lock().await.jungle_timers != Some(on) {
+        update(app, shared, |s| s.jungle_timers = Some(on)).await;
+    }
+}
+
+/// Clique na caixa: troca a opção no cliente. Dando errado, a janela volta ao valor em uso.
+pub async fn set_jungle_timers(app: &AppHandle, shared: &Shared, on: bool) -> Result<(), String> {
+    let lcu = shared
+        .lcu
+        .read()
+        .await
+        .clone()
+        .ok_or_else(|| crate::t!("err.clientClosed"))?;
+    let result = crate::game_settings::set(&lcu, on).await;
+    match &result {
+        Ok(now) => show_jungle_timers(app, shared, *now).await,
+        Err(_) => refresh_jungle_timers(app, shared).await,
+    }
+    result.map(drop)
 }
 
 async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, session: Option<Value>) {

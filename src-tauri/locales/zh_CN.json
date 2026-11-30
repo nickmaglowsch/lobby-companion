@@ -64,6 +64,8 @@
   "ban.notYourTurn": "客户端里还没轮到你禁用",
   "ban.unavailable": "这个英雄已被禁用、选择或预选",
   "ban.notInSelect": "不在英雄选择中",
+  "jungleTimers.inGame": "请先结束对局再更改野区计时器",
+  "jungleTimers.notApplied": "客户端没有保存野区计时器的更改",
   "comp.armor": "敌方伤害集中: 护甲有用。",
   "comp.armorItem": "敌方伤害集中: 护甲有用。在你的出装中，{item}的 WR 为 {wr}。",
   "comp.magicResist": "敌方伤害集中: 魔法抗性有用。",

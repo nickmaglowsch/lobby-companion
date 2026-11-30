@@ -10,6 +10,13 @@
     await app.save();
     if ((e.target as HTMLInputElement).name === "checkUpdates" && app.settings?.checkUpdates) app.checkUpdateNow();
   }
+  /** A caixa volta ao valor em uso se o cliente recusar. */
+  async function toggleTimers(e: Event) {
+    e.stopPropagation();
+    const box = e.target as HTMLInputElement;
+    await app.setJungleTimers(box.checked);
+    box.checked = !!app.snap?.jungleTimers;
+  }
   /** "campeão:lane" da página própria esperando a confirmação para apagar. */
   let confirmDelete = $state<string | null>(null);
   /** Nome nativo de um locale do cliente ("pt_BR" → "Português (Brasil)"). */
@@ -78,6 +85,11 @@
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.cards} /> {t("settings.overlayCards")}</label>
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.offered} /> {t("settings.overlayOffered")}</label>
       {#if settings.overlay.offered}<span class="sub muted small">{t("settings.overlayOfferedHint")}</span>{/if}
+      <label class="sub"><input type="checkbox" bind:checked={settings.overlay.spells} /> {t("settings.overlaySpells")}</label>
+      {#if settings.overlay.spells}
+        <span class="sub muted small">{t("settings.overlaySpellsHint")}</span>
+        <label class="sub"><input type="checkbox" bind:checked={settings.overlay.spellsCopy} /> {t("settings.overlaySpellsCopy")}</label>
+      {/if}
       <label class="sub">{t("settings.overlayKey")}
         <select bind:value={settings.overlay.scoreboardKey}>
           <option value={9}>Tab</option>
@@ -85,6 +97,15 @@
         </select>
       </label>
       <span class="sub"><button onclick={() => api.overlayEdit(true)}>{t("settings.overlayAdjust")}</button></span>
+    {/if}
+    {#if app.snap && app.snap.jungleTimers !== null}
+      <!-- Opção do jogo, não do app: não passa pelo `save` do formulário (o `change` para aqui). -->
+      <label title={t("settings.jungleTimersHint")}>
+        <input type="checkbox" checked={app.snap.jungleTimers} disabled={!app.canSetTimers} onchange={toggleTimers} />
+        {t("settings.jungleTimers")}
+      </label>
+      {#if app.timersError}<span class="sub small bad">{app.timersError}</span>
+      {:else if !app.canSetTimers && !app.timersBusy}<span class="sub muted small">{t("settings.jungleTimersHint")}</span>{/if}
     {/if}
   </div>
   <div class="own">

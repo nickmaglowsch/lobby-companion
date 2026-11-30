@@ -5,12 +5,14 @@
 //!
 //! Recursos (cada um ligável em `OverlaySettings`): timer de volta dos inibidores no minimapa,
 //! próximo item do build importado quando o ouro dá, CS por minuto, diferença de ouro em itens por
-//! rota e gráfico do ouro em itens (os dois com a tecla do placar segurada).
+//! rota e gráfico do ouro em itens (os dois com a tecla do placar segurada), e o timer dos feitiços
+//! inimigos marcado com Alt+clique no placar (`enemy_spells.rs`; mouse e teclado só de leitura).
 //!
 //! As contas ficam aqui (testáveis); a janela (`src/lib/overlay/`) só desenha o `Frame`.
 
 use crate::app::Shared;
 use crate::assets::Assets;
+use crate::enemy_spells::{self, Slot, Timer};
 use crate::fit::{Profile, Style};
 use crate::hud::{self, HudConfig, Rect};
 use crate::live::{self, Game, Player, Team};
@@ -21,7 +23,7 @@ use serde::Serialize;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const LABEL: &str = "overlay";
@@ -29,6 +31,8 @@ pub const LABEL: &str = "overlay";
 pub const INHIB_RESPAWN: f64 = 300.0;
 /// Lado do Summoner's Rift no minimapa (`mCustomMinimapBackgrounds.mSize` do `map11.bin`).
 const MAP_SIZE: f64 = 14850.0;
+/// Mapa do Summoner's Rift na API da partida (`mapNumber`).
+const RIFT_MAP: i64 = 11;
 /// Mapa do ARAM na API da partida (`mapNumber`).
 const ARAM_MAP: i64 = 12;
 /// Voltas do laço (≈ segundos) até pedir de novo as cartas que não vieram.
@@ -58,6 +62,26 @@ pub struct OverlayState {
     history: Mutex<GoldHistory>,
     /// O que a leitura das cartas oferecidas usa; `None` = parada (modo, configuração, Alt+Tab).
     scan: Mutex<Option<Scan>>,
+    /// Feitiços inimigos clicáveis no placar; `None` = desligado, fora do Rift ou no modo de ajuste.
+    board: Mutex<Option<Board>>,
+    /// Contagens dos feitiços inimigos. Trava sempre depois da `board`.
+    spells: Mutex<Vec<Timer>>,
+}
+
+/// O placar no último quadro, para o Alt+clique.
+struct Board {
+    rect: GameRect,
+    slots: Vec<Slot>,
+    /// Relógio do jogo no quadro e quando ele foi lido (o laço é de 1 s).
+    time: f64,
+    at: Instant,
+    copy: bool,
+}
+
+impl Board {
+    fn now(&self) -> f64 {
+        self.time + self.at.elapsed().as_secs_f64()
+    }
 }
 
 /// Área do jogo na tela e a ordem das cartas para o seu campeão.
@@ -173,6 +197,66 @@ impl OverlayState {
     pub fn editing(&self) -> bool {
         self.edit.load(Ordering::Relaxed)
     }
+    /// Alt+clique no ponto (x, y) da tela: marca ou cancela o feitiço que está ali. Devolve as
+    /// contagens de agora e o texto para copiar, ou `None` se não havia feitiço no ponto.
+    fn mark_spell(&self, x: i32, y: i32) -> Option<(Vec<enemy_spells::View>, Option<String>)> {
+        let board = lock(&self.board);
+        let b = board.as_ref()?;
+        let (gx, gy) = (f64::from(x - b.rect.x), f64::from(y - b.rect.y));
+        let slot = enemy_spells::hit(&b.slots, gx, gy)?;
+        let now = b.now();
+        let mut timers = lock(&self.spells);
+        let ready = enemy_spells::toggle(&mut timers, slot, now);
+        let text = ready
+            .filter(|_| b.copy)
+            .map(|at| enemy_spells::chat_text(slot, at));
+        Some((enemy_spells::views(&timers, &b.slots, now), text))
+    }
+    /// Diagnóstico no terminal: o que o app viu de um clique com o placar aberto ou com o Alt.
+    fn click_note(&self, (x, y): (i32, i32), tab: bool, alt: bool) -> Option<String> {
+        let board = lock(&self.board);
+        let b = board.as_ref()?;
+        let (gx, gy) = (f64::from(x - b.rect.x), f64::from(y - b.rect.y));
+        let near = b
+            .slots
+            .iter()
+            .map(|s| {
+                let (dx, dy) = (
+                    gx - (s.icon.x + s.icon.w / 2.0),
+                    gy - (s.icon.y + s.icon.h / 2.0),
+                );
+                (dx.hypot(dy), dx, dy, s)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or("nenhum".into(), |(_, dx, dy, s)| {
+                let hit = if enemy_spells::hit(&b.slots, gx, gy).is_some() {
+                    "DENTRO"
+                } else {
+                    "fora"
+                };
+                format!(
+                    "{} {} a ({dx:.0}, {dy:.0}) px do centro, {hit}",
+                    s.alias, s.spell
+                )
+            });
+        Some(format!(
+            "clique em ({gx:.0}, {gy:.0}), placar {tab}, Alt {alt}; {} ícones; mais perto: {near}",
+            b.slots.len()
+        ))
+    }
+    /// Sem placar para clicar (as contagens em andamento continuam).
+    fn clear_board(&self) {
+        *lock(&self.board) = None;
+    }
+    /// Placar do quadro de agora e as contagens que ainda valem.
+    fn set_board(&self, b: Board) -> Vec<enemy_spells::View> {
+        let mut board = lock(&self.board);
+        let mut timers = lock(&self.spells);
+        enemy_spells::prune(&mut timers, b.time);
+        let views = enemy_spells::views(&timers, &b.slots, b.time);
+        *board = Some(b);
+        views
+    }
 }
 
 // ---------------------------------------------------------------- contas (sem janela)
@@ -247,6 +331,8 @@ pub struct Frame {
     pub graph: Option<Graph>,
     /// Cartas do ARAM: Desordem (a janela mostra com a tecla do placar).
     pub cards: Option<Arc<Cards>>,
+    /// Feitiços inimigos que você marcou.
+    pub spells: Vec<enemy_spells::View>,
     pub settings: OverlaySettings,
 }
 
@@ -694,6 +780,19 @@ pub fn preview_frame(settings: &OverlaySettings, hud_cfg: &HudConfig, w: f64, h:
             points,
         }),
         cards: Some(preview_cards()),
+        spells: [(103, 4, 0, 272.0), (31, 14, 2, 95.0)]
+            .map(|(champion_id, spell, row, seconds)| {
+                let r = hud::scoreboard_enemy_spell(row, 0, w, h);
+                enemy_spells::View {
+                    champion_id,
+                    spell,
+                    ready: 900.0 + seconds,
+                    seconds,
+                    x: r.x + r.w / 2.0,
+                    y: r.y + r.h / 2.0,
+                }
+            })
+            .to_vec(),
         settings: settings.clone(),
     }
 }
@@ -713,11 +812,17 @@ pub struct GameRect {
 #[cfg(windows)]
 mod win {
     use super::GameRect;
-    use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+    use windows_sys::Win32::Foundation::{GlobalFree, HWND, POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+    use windows_sys::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+    };
+    use windows_sys::Win32::System::Memory::{
+        GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock,
+    };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetClientRect, GetForegroundWindow, IsIconic,
+        FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, IsIconic,
     };
 
     /// Texto ASCII terminado em zero para UTF-16, na compilação (o laço não aloca nada).
@@ -788,6 +893,42 @@ mod win {
         // Bit mais alto ligado (valor negativo) = tecla segurada.
         unsafe { GetAsyncKeyState(vk) < 0 }
     }
+
+    /// Posição do cursor na tela, em pixels físicos.
+    pub fn cursor() -> Option<(i32, i32)> {
+        let mut p = POINT { x: 0, y: 0 };
+        // SAFETY: só lê a posição, com buffer válido durante a chamada.
+        (unsafe { GetCursorPos(&mut p) } != 0).then_some((p.x, p.y))
+    }
+
+    /// Põe o texto na área de transferência. `false` = outro programa está com ela aberta.
+    pub fn copy(text: &str) -> bool {
+        const CF_UNICODETEXT: u32 = 13;
+        let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+        // SAFETY: a memória é alocada com o tamanho do texto, copiada com ela travada, e passa a
+        // ser do sistema se `SetClipboardData` der certo (senão é liberada aqui).
+        unsafe {
+            if OpenClipboard(std::ptr::null_mut()) == 0 {
+                return false;
+            }
+            EmptyClipboard();
+            let mem = GlobalAlloc(GMEM_MOVEABLE, std::mem::size_of_val(wide.as_slice()));
+            let mut ok = false;
+            if !mem.is_null() {
+                let dst = GlobalLock(mem).cast::<u16>();
+                if !dst.is_null() {
+                    std::ptr::copy_nonoverlapping(wide.as_ptr(), dst, wide.len());
+                    GlobalUnlock(mem);
+                    ok = !SetClipboardData(CF_UNICODETEXT, mem).is_null();
+                }
+                if !ok {
+                    GlobalFree(mem);
+                }
+            }
+            CloseClipboard();
+            ok
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -801,6 +942,12 @@ mod win {
         false
     }
     pub fn key_down(_vk: u32) -> bool {
+        false
+    }
+    pub fn cursor() -> Option<(i32, i32)> {
+        None
+    }
+    pub fn copy(_text: &str) -> bool {
         false
     }
 }
@@ -892,6 +1039,11 @@ fn read_game_cfg(path: Option<&Path>) -> hud::GameCfg {
 
 fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+/// Jogo aberto (mesmo minimizado).
+pub fn game_running() -> bool {
+    win::game_running()
 }
 
 /// Com o overlay ligado, troca a tela cheia do jogo por "Sem bordas" no `game.cfg` (pedido do
@@ -1135,6 +1287,30 @@ fn cards_wanted(me: &Me, game: &Game, assets: &Assets) -> Option<(String, Option
     (!same).then(|| (p.alias.clone(), build))
 }
 
+/// Os feitiços inimigos clicáveis agora. `None` = desligado, no modo de ajuste (a janela recebe o
+/// clique), fora do Summoner's Rift ou sem saber qual é o seu time.
+fn board(
+    game: &Game,
+    me: &Me,
+    assets: Option<&Assets>,
+    settings: &OverlaySettings,
+    rect: GameRect,
+    edit: bool,
+) -> Option<Board> {
+    if !settings.enabled || !settings.spells || edit || game.map != RIFT_MAP {
+        return None;
+    }
+    let my_team = find_me(game, me.alias.as_deref())?.team;
+    let (_, enemies) = teams(game, my_team);
+    Some(Board {
+        rect,
+        slots: enemy_spells::slots(&enemies, assets?, f64::from(rect.w), f64::from(rect.h)),
+        time: game.time,
+        at: Instant::now(),
+        copy: settings.spells_copy,
+    })
+}
+
 /// Uma partida: até a fase sair de `GameStart`/`InProgress`/`Reconnect`.
 async fn follow_game(
     app: &AppHandle,
@@ -1147,18 +1323,45 @@ async fn follow_game(
     st.tab.store(false, Ordering::Relaxed);
     st.foreground.store(false, Ordering::Relaxed);
     *lock(&st.scan) = None;
+    st.clear_board();
+    lock(&st.spells).clear();
     let session = st.session.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
-    // Tecla do placar: lida a cada 30 ms em outra thread (o laço principal é de 1 s).
+    // Tecla do placar: lida a cada 30 ms em outra thread (o laço principal é de 1 s); com o placar
+    // aberto, a cada 10 ms, para não perder o Alt+clique (só leitura: o jogo recebe o clique igual).
     {
         let (st, app) = (st.clone(), app.clone());
         let spawned = std::thread::Builder::new().spawn(move || {
+            const LEFT_BUTTON: u32 = 0x01;
+            const ALT: u32 = 0x12;
+            let mut pressed = false;
             while st.session.load(Ordering::SeqCst) == session {
                 let down = st.foreground.load(Ordering::Relaxed)
                     && win::key_down(st.key.load(Ordering::Relaxed));
                 if st.tab.swap(down, Ordering::Relaxed) != down {
                     let _ = app.emit_to(LABEL, "overlay-tab", down);
                 }
-                std::thread::sleep(Duration::from_millis(30));
+                let was = std::mem::replace(&mut pressed, win::key_down(LEFT_BUTTON));
+                let alt = win::key_down(ALT);
+                if pressed
+                    && !was
+                    && (down || alt)
+                    && let Some(note) = win::cursor().and_then(|p| st.click_note(p, down, alt))
+                {
+                    eprintln!("[overlay] {note}");
+                }
+                if down
+                    && pressed
+                    && !was
+                    && alt
+                    && let Some((x, y)) = win::cursor()
+                    && let Some((views, text)) = st.mark_spell(x, y)
+                {
+                    let _ = app.emit_to(LABEL, "overlay-spells", views);
+                    if text.is_some_and(|t| !win::copy(&t)) {
+                        eprintln!("[overlay] feitiço: área de transferência ocupada");
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(if down { 10 } else { 30 }));
             }
         });
         if let Err(e) = spawned {
@@ -1203,6 +1406,7 @@ async fn follow_game(
         if !settings.enabled && !edit {
             note(&mut last_state, "desligado nas configurações");
             *lock(&st.scan) = None;
+            st.clear_board();
             if placed.take().is_some() {
                 close_window(app);
             }
@@ -1230,6 +1434,7 @@ async fn follow_game(
                 );
                 st.foreground.store(false, Ordering::Relaxed);
                 *lock(&st.scan) = None;
+                st.clear_board();
                 if placed.is_some() {
                     let _ = app.emit_to(
                         LABEL,
@@ -1320,10 +1525,21 @@ async fn follow_game(
                 &mut lock(&st.history),
             )
         };
+        let board = {
+            let me = lock(&st.me);
+            board(&game, &me, assets.as_deref(), &settings, rect, edit)
+        };
+        match board {
+            Some(b) => frame.spells = st.set_board(b),
+            None => st.clear_board(),
+        }
+        if !settings.spells {
+            lock(&st.spells).clear();
+        }
         note(
             &mut last_state_frame,
             &format!(
-                "quadro: inibidores {:?}, próximo item {:?}, cartas {:?}, build {:?}",
+                "quadro: inibidores {:?}, próximo item {:?}, cartas {:?}, build {:?}, feitiços {:?}",
                 frame
                     .inhibitors
                     .iter()
@@ -1331,7 +1547,13 @@ async fn follow_game(
                     .collect::<Vec<_>>(),
                 frame.next_item.as_ref().map(|n| n.id),
                 frame.cards.as_ref().map(|c| c.champion_id),
-                frame.cards.as_ref().and_then(|c| c.style)
+                frame.cards.as_ref().and_then(|c| c.style),
+                lock(&st.board).as_ref().map(|b| {
+                    b.slots
+                        .iter()
+                        .map(|s| (s.alias.clone(), s.spell, s.icon.x.round(), s.icon.y.round()))
+                        .collect::<Vec<_>>()
+                })
             ),
         );
         frame.edit = edit;
@@ -1358,6 +1580,7 @@ mod tests {
             price,
             from: from.to_vec(),
             special: 0,
+            cooldown: 0,
         }
     }
 
@@ -1384,6 +1607,7 @@ mod tests {
             position: pos.into(),
             items: items.iter().map(|i| (*i, 1)).collect(),
             cs,
+            spells: Default::default(),
         }
     }
 
@@ -1867,6 +2091,81 @@ mod tests {
             &mut h,
         );
         assert!(f.cs.is_none() && f.next_item.is_none() && f.lanes.is_empty());
+    }
+
+    #[test]
+    fn alt_click_marks_only_when_the_board_is_on() {
+        let assets = enemy_spells::tests::assets();
+        let flash = "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName";
+        let mut enemy = player("Ahri", Team::Order, "MIDDLE", &[], 0);
+        enemy.spells = [flash.into(), String::new()];
+        let mut me = player("Chogath", Team::Chaos, "JUNGLE", &[], 0);
+        me.spells = [flash.into(), String::new()];
+        let mut g = game(vec![me, enemy], vec![], 572.0);
+        let st = OverlayState::default();
+        st.set_champion(Some("Chogath".into()));
+        // Jogo no segundo monitor: o clique vem em coordenadas da tela.
+        let rect = GameRect {
+            x: 2560,
+            y: 100,
+            w: 1920,
+            h: 1080,
+            foreground: true,
+        };
+        let on = OverlaySettings {
+            spells: true,
+            ..Default::default()
+        };
+        let make = |g: &Game, s: &OverlaySettings, edit: bool| {
+            board(g, &lock(&st.me), Some(&assets), s, rect, edit)
+        };
+        // desligado por padrão, com o overlay desligado, no modo de ajuste ou fora do Rift
+        assert!(make(&g, &OverlaySettings::default(), false).is_none());
+        let no_overlay = OverlaySettings {
+            enabled: false,
+            ..on.clone()
+        };
+        assert!(make(&g, &no_overlay, false).is_none());
+        assert!(make(&g, &on, true).is_none());
+        g.map = 12;
+        assert!(make(&g, &on, false).is_none());
+        g.map = 11;
+        let b = make(&g, &on, false).unwrap();
+        // só o inimigo, mesmo com você do lado vermelho
+        assert_eq!(b.slots.len(), 1);
+        assert_eq!(b.slots[0].champion, "Ahri");
+        let icon = b.slots[0].icon;
+        let (x, y) = (2560 + icon.x as i32 + 10, 100 + icon.y as i32 + 10);
+        assert!(st.mark_spell(x, y).is_none(), "sem placar, nada");
+        assert!(st.set_board(b).is_empty());
+        assert!(st.mark_spell(x - 2560, y).is_none(), "outro monitor");
+        let (views, text) = st.mark_spell(x, y).unwrap();
+        assert_eq!((views[0].champion_id, views[0].spell), (103, 4));
+        assert_eq!(text.as_deref(), Some("Ahri Flash ~14:33"));
+        // cancelar não copia nada
+        let (views, text) = st.mark_spell(x, y).unwrap();
+        assert!(views.is_empty() && text.is_none());
+        // sem a cópia, marca igual
+        let quiet = OverlaySettings {
+            spells_copy: false,
+            ..on.clone()
+        };
+        st.set_board(make(&g, &quiet, false).unwrap());
+        let (views, text) = st.mark_spell(x, y).unwrap();
+        assert!(views.len() == 1 && text.is_none());
+        // a contagem segue nos quadros até o feitiço voltar
+        g.time = 700.0;
+        assert_eq!(st.set_board(make(&g, &on, false).unwrap()).len(), 1);
+        g.time = 873.5;
+        assert!(st.set_board(make(&g, &on, false).unwrap()).is_empty());
+        assert!(lock(&st.spells).is_empty());
+    }
+
+    /// Troca o que está na área de transferência do PC: só à mão (`--ignored`).
+    #[test]
+    #[ignore = "escreve na área de transferência"]
+    fn copies_to_the_clipboard() {
+        assert!(win::copy("Cho'Gath Exaustão ~14:32"));
     }
 
     #[test]

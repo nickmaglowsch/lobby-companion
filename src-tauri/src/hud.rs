@@ -57,6 +57,14 @@ const SCOREBOARD: Elem = Elem {
 /// Primeira linha de jogador (`SB_PlayerSlotHeightRef`); as outras descem de 84 em 84.
 const SCOREBOARD_ROW0_Y: f64 = 346.0;
 const SCOREBOARD_ROW_H: f64 = 84.0;
+/// Primeiro feitiço da primeira linha inimiga (`SB_T2P0_Spell0_`); o segundo fica 30 abaixo. O
+/// placar espelhado (`sb_mirrored`) só troca a coluna do seu time: a inimiga é a mesma.
+const SCOREBOARD_ENEMY_SPELL: Elem = Elem {
+    pos: (810.0, 359.0),
+    size: (28.0, 28.0),
+    anchor: (0.5, 0.5),
+};
+const SCOREBOARD_SPELL_STEP: f64 = 30.0;
 /// Centro do divisor entre os dois times (`SB_DividerOverlay`: x 777, largura 45).
 const SCOREBOARD_DIVIDER_X: f64 = 777.0 + 45.0 / 2.0;
 
@@ -138,6 +146,13 @@ pub fn scoreboard_row_center(row: usize, w: f64, h: f64) -> (f64, f64) {
     (p.x, p.y)
 }
 
+/// Ícone do feitiço `slot` (0 = de cima) do inimigo na linha `row` do placar.
+pub fn scoreboard_enemy_spell(row: usize, slot: usize, w: f64, h: f64) -> Rect {
+    let mut e = SCOREBOARD_ENEMY_SPELL;
+    e.pos.1 += SCOREBOARD_ROW_H * row as f64 + SCOREBOARD_SPELL_STEP * slot as f64;
+    place(e, w, h, 1.0)
+}
+
 /// Tela das cartas do ARAM: Desordem (`kiwiaugmentselection/uibase`): presa embaixo, no centro.
 const AUGMENT_ANCHOR: (f64, f64) = (0.5, 1.0);
 
@@ -172,6 +187,8 @@ pub struct GameCfg {
     /// 0 = tela cheia, 1 = janela, 2 = sem bordas (valores comuns; só para o diagnóstico).
     pub window_mode: Option<u32>,
     pub hud: HudConfig,
+    /// "Mostrar todos os timers no minimapa" (`game_settings.rs`). `None` = chave ausente.
+    pub all_timers: Option<bool>,
 }
 
 /// Seção do `game.cfg` que importa (as outras são ignoradas).
@@ -192,6 +209,11 @@ fn section_of(line: &str) -> Option<Section> {
     } else {
         Section::Other
     })
+}
+
+/// Opção liga/desliga do arquivo (`1`/`0`).
+fn flag(v: &str) -> bool {
+    v == "1" || v.eq_ignore_ascii_case("true")
 }
 
 /// Lê o `game.cfg`. Chaves sem diferença de maiúsculas; o que faltar fica no padrão.
@@ -223,8 +245,9 @@ pub fn parse_game_cfg(text: &str) -> GameCfg {
             }
             // "Mostrar minimapa à esquerda" nas opções do jogo.
             Section::Hud if is("flipminimap") => {
-                out.hud.minimap_left = v == "1" || v.eq_ignore_ascii_case("true");
+                out.hud.minimap_left = flag(v);
             }
+            Section::Hud if is("minimapenablealltimers") => out.all_timers = Some(flag(v)),
             _ => {}
         }
     }
@@ -411,6 +434,11 @@ mod tests {
             parse_game_cfg("[General]\nWidth=1920\n").hud,
             HudConfig::default()
         );
+        assert_eq!(cfg.all_timers, None);
+        let timers = |t: &str| parse_game_cfg(t).all_timers;
+        assert_eq!(timers("[HUD]\nMinimapEnableAllTimers=1\n"), Some(true));
+        assert_eq!(timers("[HUD]\nMinimapEnableAllTimers=0\n"), Some(false));
+        assert_eq!(timers("[Replay]\nMinimapEnableAllTimers=1\n"), None);
         // Chave igual em outra seção não conta.
         assert!(!parse_game_cfg("[Replay]\nFlipMiniMap=1\n").hud.minimap_left);
     }

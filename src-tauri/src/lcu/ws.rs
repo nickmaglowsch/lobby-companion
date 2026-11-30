@@ -1,5 +1,5 @@
 //! WebSocket do LCU (WAMP 1.0): eventos em vez de polling.
-//! Assina só a fase do gameflow e a sessão da seleção de campeões.
+//! Assina só a fase do gameflow, a sessão da seleção de campeões e as configurações do jogo.
 
 use super::Credentials;
 use futures_util::{SinkExt, StreamExt};
@@ -10,12 +10,15 @@ use tokio_tungstenite::{Connector, connect_async_tls_with_config};
 
 const TOPIC_PHASE: &str = "OnJsonApiEvent_lol-gameflow_v1_gameflow-phase";
 const TOPIC_SESSION: &str = "OnJsonApiEvent_lol-champ-select_v1_session";
+const TOPIC_GAME_SETTINGS: &str = "OnJsonApiEvent_lol-game-settings_v1_game-settings";
 
 #[derive(Debug)]
 pub enum LcuEvent {
     Phase(String),
     /// `None` = a sessão acabou (seleção encerrada ou alguém desistiu).
     ChampSelect(Option<Value>),
+    /// Opção "mostrar todos os timers no minimapa" (o resto das configurações é descartado aqui).
+    AllTimers(bool),
 }
 
 /// Conecta e assina os tópicos. Devolve a tarefa que repassa os eventos até o socket fechar
@@ -40,7 +43,7 @@ pub async fn subscribe(
         connect_async_tls_with_config(req, None, false, Some(Connector::NativeTls(tls)))
             .await
             .map_err(|e| format!("websocket: {e}"))?;
-    for topic in [TOPIC_PHASE, TOPIC_SESSION] {
+    for topic in [TOPIC_PHASE, TOPIC_SESSION, TOPIC_GAME_SETTINGS] {
         ws.send(Message::Text(format!("[5, \"{topic}\"]").into()))
             .await
             .map_err(|e| e.to_string())?;
@@ -81,6 +84,7 @@ pub fn parse_event(text: &str) -> Option<LcuEvent> {
         "/lol-champ-select/v1/session" => Some(LcuEvent::ChampSelect(
             (!delete && !data.is_null()).then_some(data),
         )),
+        crate::game_settings::PATH => crate::game_settings::parse(&data).map(LcuEvent::AllTimers),
         _ => None,
     }
 }
@@ -101,6 +105,8 @@ mod tests {
             parse_event(s),
             Some(LcuEvent::ChampSelect(Some(_)))
         ));
+        let g = r#"[8,"x",{"data":{"HUD":{"MinimapEnableAllTimers":true}},"eventType":"Update","uri":"/lol-game-settings/v1/game-settings"}]"#;
+        assert!(matches!(parse_event(g), Some(LcuEvent::AllTimers(true))));
         assert!(parse_event("[0, \"welcome\"]").is_none());
         assert!(parse_event("lixo").is_none());
     }

@@ -65,6 +65,8 @@
   "ban.notYourTurn": "ce n'est pas votre tour de bannir dans le client",
   "ban.unavailable": "ce champion est déjà banni, choisi ou annoncé",
   "ban.notInSelect": "pas en sélection des champions",
+  "jungleTimers.inGame": "fermez la partie pour changer les minuteurs de la jungle",
+  "jungleTimers.notApplied": "le client n'a pas gardé le changement des minuteurs de la jungle",
   "comp.armor": "Dégâts adverses concentrés : l'armure aide.",
   "comp.armorItem": "Dégâts adverses concentrés : l'armure aide. Dans votre build, {item} a {wr} de WR.",
   "comp.magicResist": "Dégâts adverses concentrés : la résistance magique aide.",

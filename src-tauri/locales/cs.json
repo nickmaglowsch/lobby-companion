@@ -66,6 +66,8 @@
   "ban.notYourTurn": "v klientu nejsi na řadě s banem",
   "ban.unavailable": "tento šampion je už zabanovaný, vybraný nebo označený",
   "ban.notInSelect": "mimo výběr šampionů",
+  "jungleTimers.inGame": "pro změnu časovačů džungle zavřete hru",
+  "jungleTimers.notApplied": "klient změnu časovačů džungle neuložil",
   "comp.armor": "Soustředěné nepřátelské poškození: pomůže brnění.",
   "comp.armorItem": "Soustředěné nepřátelské poškození: pomůže brnění. Ve tvém buildu má {item} WR {wr}.",
   "comp.magicResist": "Soustředěné nepřátelské poškození: pomůže odolnost vůči magii.",

@@ -65,6 +65,8 @@
   "ban.notYourTurn": "não é a sua vez de banir no cliente",
   "ban.unavailable": "esse campeão já foi banido, escolhido ou declarado",
   "ban.notInSelect": "fora da seleção de campeões",
+  "jungleTimers.inGame": "feche a partida para trocar os timers da selva",
+  "jungleTimers.notApplied": "o cliente não guardou a troca dos timers da selva",
   "comp.armor": "Dano inimigo concentrado: armadura ajuda.",
   "comp.armorItem": "Dano inimigo concentrado: armadura ajuda. No seu build, {item} tem WR {wr}.",
   "comp.magicResist": "Dano inimigo concentrado: resistência mágica ajuda.",

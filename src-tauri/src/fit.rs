@@ -339,6 +339,7 @@ mod tests {
             price,
             from: Vec::new(),
             special: 0,
+            cooldown: 0,
         };
         Assets {
             items: [

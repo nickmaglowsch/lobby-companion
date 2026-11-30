@@ -29,6 +29,10 @@ const PLAYER_FIELDS: &[&str] = &[
 const ITEM_FIELDS: &[&str] = &["itemID", "count", "slot", "price", "consumable", "canUse"];
 /// Campos do seu jogador (`activePlayer`): ouro, nível, atributos.
 const ACTIVE_FIELDS: &[&str] = &["currentGold", "level", "teamRelativeColors"];
+/// Os dois feitiços de um jogador (`summonerSpells`) e o único campo lido de cada um: o nome
+/// interno do feitiço ("GeneratedTip_SummonerSpell_SummonerFlash_DisplayName").
+const SPELL_SLOTS: [&str; 2] = ["summonerSpellOne", "summonerSpellTwo"];
+const SPELL_FIELDS: &[&str] = &["rawDisplayName"];
 /// Campos dos eventos (`events.Events[]`). Nomes de quem matou ficam de fora.
 const EVENT_FIELDS: &[&str] = &[
     "EventID",
@@ -74,7 +78,17 @@ pub fn sanitize(mut all: Value) -> Value {
             .into_iter()
             .map(|mut p| {
                 let items = take(&mut p, "/items");
+                let spells: Map<String, Value> = SPELL_SLOTS
+                    .iter()
+                    .filter_map(|slot| {
+                        let v = take(&mut p, &format!("/summonerSpells/{slot}"))?;
+                        Some(((*slot).to_string(), keep(v, SPELL_FIELDS)))
+                    })
+                    .collect();
                 let mut q = keep(p, PLAYER_FIELDS);
+                if let Some(obj) = q.as_object_mut() {
+                    obj.insert("summonerSpells".into(), Value::Object(spells));
+                }
                 if let (Some(Value::Array(items)), Some(obj)) = (items, q.as_object_mut()) {
                     obj.insert(
                         "items".into(),
@@ -134,6 +148,8 @@ pub struct Player {
     /// `(itemID, count)`.
     pub items: Vec<(i64, u32)>,
     pub cs: u32,
+    /// Nomes internos dos dois feitiços (`enemy_spells::spell_id`).
+    pub spells: [String; 2],
 }
 
 #[derive(Debug)]
@@ -211,6 +227,8 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
                     })
                     .collect(),
                 cs: u32_of(p.pointer("/scores/creepScore")),
+                spells: SPELL_SLOTS
+                    .map(|slot| str_of(&p["summonerSpells"][slot], "rawDisplayName").to_string()),
             })
         })
         .collect();
@@ -352,6 +370,12 @@ mod tests {
                 "summonerName": "Fulano#BR1", "rawChampionName": "game_character_displayname_Chogath",
                 "items": [{"itemID": 3068, "count": 1, "slot": 0, "price": 900,
                            "displayName": "Égide Solar", "rawDisplayName": "x"}],
+                "summonerSpells": {
+                    "summonerSpellOne": {"displayName": "Flash", "rawDescription": "x",
+                        "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"},
+                    "summonerSpellTwo": {"rawDisplayName": "GeneratedTip_SummonerSpell_SummonerDot_DisplayName"},
+                    "outro": {"riotId": "Fulano#BR1"}
+                },
                 "scores": {"creepScore": 85, "kills": 8, "deaths": 2, "assists": 1, "wardScore": 3.0}
             }],
             "events": {"Events": [
@@ -399,6 +423,16 @@ mod tests {
         assert_eq!(p.position, "JUNGLE");
         assert_eq!(p.items, vec![(3068, 1)]);
         assert_eq!(p.cs, 85);
+        assert_eq!(
+            s["allPlayers"][0]["summonerSpells"]["summonerSpellOne"],
+            json!({"rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"})
+        );
+        assert_eq!(
+            p.spells
+                .each_ref()
+                .map(|s| crate::enemy_spells::spell_id(s)),
+            [Some(4), Some(14)]
+        );
         assert_eq!(g.events[1].target.as_deref(), Some("Barracks_T2_L1"));
         assert_eq!(g.events[0].target, None);
         // Fora da partida (sem tempo de jogo): nada.

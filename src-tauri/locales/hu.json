@@ -65,6 +65,8 @@
   "ban.notYourTurn": "a kliensben most nem te tiltasz",
   "ban.unavailable": "ezt a hőst már kitiltották, kiválasztották vagy jelölték",
   "ban.notInSelect": "nem vagy hősválasztásban",
+  "jungleTimers.inGame": "a dzsungelidőzítők módosításához zárd be a játékot",
+  "jungleTimers.notApplied": "a kliens nem őrizte meg a dzsungelidőzítők módosítását",
   "comp.armor": "Koncentrált ellenséges sebzés: a páncél segít.",
   "comp.armorItem": "Koncentrált ellenséges sebzés: a páncél segít. A buildedben: {item}, WR {wr}.",
   "comp.magicResist": "Koncentrált ellenséges sebzés: a mágiaellenállás segít.",

@@ -182,6 +182,8 @@ export interface Snapshot {
   locale: string;
   /** Nesta seleção o app trocou a tela cheia do jogo por "Sem bordas" (overlay ligado). */
   borderlessSwitched: boolean;
+  /** Opção "mostrar todos os timers no minimapa" do jogo, como está em uso; null = não deu para ler. */
+  jungleTimers: boolean | null;
 }
 
 export type DamageType = "physical" | "magic" | "mixed";
@@ -253,12 +255,20 @@ export interface OverlaySettings {
   cards: boolean;
   /** Marca as cartas oferecidas lendo a tela (`offer.rs`); desligado por padrão. */
   offered: boolean;
+  /** Timer dos feitiços inimigos marcado com Alt+clique no placar; desligado por padrão. */
+  spells: boolean;
+  /** O clique copia o texto para você colar no chat. */
+  spellsCopy: boolean;
   /** Código virtual da tecla do placar (9 = Tab). */
   scoreboardKey: number;
   csPos: [number, number] | null;
   itemPos: [number, number] | null;
   cardsPos: [number, number] | null;
+  spellsPos: [number, number] | null;
 }
+
+/** Feitiço inimigo que você marcou (`enemy_spells::View`): hora da volta no relógio do jogo. */
+export interface EnemySpell { championId: number; spell: number; ready: number; seconds: number; x: number; y: number }
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -281,6 +291,7 @@ export interface OverlayFrame {
   lanes: { x: number; y: number; gold: number; allyAhead: boolean }[];
   graph: { rect: Rect; points: [number, number][] } | null;
   cards: Cards | null;
+  spells: EnemySpell[];
   settings: OverlaySettings;
 }
 
@@ -337,6 +348,10 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     m.mockSnapshot.canBan = false;
     return undefined as T;
   }
+  if (cmd === "set_jungle_timers") {
+    m.mockSnapshot.jungleTimers = !!args?.on;
+    return undefined as T;
+  }
   // ?offline=1: só a janela aberta, sem o cliente do League (montar a página no app).
   if (q.get("offline") === "1") Object.assign(m.mockSnapshot, { connected: false, phase: "None", inChampSelect: false, canBan: false });
   if (["get_own_pages", "save_own_runes", "save_own_runes_page", "delete_own_runes", "choose_runes"].includes(cmd)) {
@@ -359,7 +374,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
       ...m.mockOverlay,
       edit: q.get("edit") !== "0",
       preview: q.get("edit") !== "0",
-      settings: m.mockSettings.overlay,
+      settings: { ...m.mockSettings.overlay, spells: q.get("feiticos") === "1" },
     },
   };
   return fake[cmd] as T;
@@ -380,6 +395,8 @@ export const api = {
   composition: (allies: number[], enemies: number[]) => call<Composition>("get_composition", { allies, enemies }),
   /** Na sua vez de banir: marca e trava o ban desse campeão no cliente. */
   banChampion: (championId: number) => call<void>("ban_champion", { championId }),
+  /** Liga/desliga, no cliente, a opção dos timers da selva no minimapa do próprio jogo. */
+  setJungleTimers: (on: boolean) => call<void>("set_jungle_timers", { on }),
   /** Páginas de runas próprias (todas). */
   ownPages: () => call<OwnPage[]>("get_own_pages"),
   /** Copia a página atual do cliente (só GET) como página sua do campeão: nova (`pageId` null) ou por cima. */
@@ -405,9 +422,10 @@ export const api = {
   /** Liga/desliga o modo de ajuste do overlay. */
   overlayEdit: (on: boolean) => call<void>("overlay_edit", { on }),
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
-  saveOverlayPos: (widget: "cs" | "item" | "cards", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
+  saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
   onOverlay: (cb: (f: OverlayFrame) => void) => on("overlay", cb),
   onOverlayOffered: (cb: (o: Offered[]) => void) => on("overlay-offered", cb),
+  onOverlaySpells: (cb: (v: EnemySpell[]) => void) => on("overlay-spells", cb),
   onOverlayTab: (cb: (down: boolean) => void) => on("overlay-tab", cb),
   /** Versão instalada ("dev" no navegador); o comando do `getVersion` de `@tauri-apps/api/app`. */
   version: () => (browserMock ? Promise.resolve("dev") : invoke<string>("plugin:app|version")),
