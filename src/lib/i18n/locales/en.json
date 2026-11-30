@@ -419,5 +419,15 @@
   "cards.style.tank": "Tank",
   "cards.style.enchanter": "Enchanter",
   "cards.tagBuild": "fits your build",
-  "cards.offBuild": "doesn't fit your build"
+  "cards.offBuild": "doesn't fit your build",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Champion",
+  "scout.off": "off-role",
+  "scout.main": "main",
+  "scout.new": "new",
+  "scout.private": "private profile",
+  "scout.hidden": "Hidden by the game: {n}",
+  "settings.overlayScout": "Enemy team scout (loading screen and holding the scoreboard key)",
+  "settings.overlayScoutHint": "Rank, streak and games on the champion, read from your own client. Players the game hides (streamer mode) and private profiles do not show. No names; nothing is saved or sent."
 }

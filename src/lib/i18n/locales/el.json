@@ -419,5 +419,15 @@
   "cards.style.tank": "Τανκ",
   "cards.style.enchanter": "Υποστηρικτής",
   "cards.tagBuild": "ταιριάζει στο build σας",
-  "cards.offBuild": "δεν ταιριάζει στο build σας"
+  "cards.offBuild": "δεν ταιριάζει στο build σας",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Ήρωας",
+  "scout.off": "εκτός ρόλου",
+  "scout.main": "main",
+  "scout.new": "νέος",
+  "scout.private": "ιδιωτικό προφίλ",
+  "scout.hidden": "Κρυμμένοι από το παιχνίδι: {n}",
+  "settings.overlayScout": "Ανάλυση αντίπαλης ομάδας (στη φόρτωση και κρατώντας το πλήκτρο του πίνακα)",
+  "settings.overlayScoutHint": "Βαθμίδα, σερί και παιχνίδια με τον ήρωα, από τον δικό σου client. Όσοι κρύβονται από το παιχνίδι (λειτουργία streamer) και τα ιδιωτικά προφίλ δεν εμφανίζονται. Χωρίς ονόματα· τίποτα δεν αποθηκεύεται ούτε στέλνεται."
 }

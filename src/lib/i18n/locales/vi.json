@@ -391,5 +391,15 @@
   "cards.style.tank": "Đỡ đòn",
   "cards.style.enchanter": "Hỗ trợ",
   "cards.tagBuild": "hợp với build của bạn",
-  "cards.offBuild": "không hợp với build của bạn"
+  "cards.offBuild": "không hợp với build của bạn",
+  "scout.solo": "Đơn",
+  "scout.flex": "Linh hoạt",
+  "scout.champion": "Tướng",
+  "scout.off": "trái vị trí",
+  "scout.main": "tủ",
+  "scout.new": "mới",
+  "scout.private": "hồ sơ riêng tư",
+  "scout.hidden": "Bị trò chơi ẩn: {n}",
+  "settings.overlayScout": "Thông tin đội địch (màn hình tải và khi giữ phím bảng điểm)",
+  "settings.overlayScoutHint": "Bậc hạng, chuỗi trận và số trận với tướng, đọc từ client của bạn. Người chơi bị trò chơi ẩn (chế độ streamer) và hồ sơ riêng tư không hiện. Không đọc tên; không lưu hay gửi gì."
 }

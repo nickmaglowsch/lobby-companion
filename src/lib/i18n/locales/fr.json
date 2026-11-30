@@ -419,5 +419,15 @@
   "cards.style.tank": "Tank",
   "cards.style.enchanter": "Enchanteur",
   "cards.tagBuild": "convient à votre build",
-  "cards.offBuild": "ne convient pas à votre build"
+  "cards.offBuild": "ne convient pas à votre build",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Champion",
+  "scout.off": "hors rôle",
+  "scout.main": "main",
+  "scout.new": "nouveau",
+  "scout.private": "profil privé",
+  "scout.hidden": "Masqués par le jeu : {n}",
+  "settings.overlayScout": "Analyse de l’équipe ennemie (chargement et touche du tableau des scores)",
+  "settings.overlayScoutHint": "Rang, série et parties avec le champion, lus depuis votre client. Les joueurs masqués par le jeu (mode streamer) et les profils privés n’apparaissent pas. Aucun nom ; rien n’est enregistré ni envoyé."
 }

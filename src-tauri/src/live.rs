@@ -77,6 +77,8 @@ pub fn sanitize(mut all: Value) -> Value {
         Some(Value::Array(ps)) => ps
             .into_iter()
             .map(|mut p| {
+                // Só se o Riot ID veio vazio (o jogo esconde o jogador): o valor é descartado.
+                let hidden = p.get("riotIdGameName").and_then(Value::as_str) == Some("");
                 let items = take(&mut p, "/items");
                 let spells: Map<String, Value> = SPELL_SLOTS
                     .iter()
@@ -88,6 +90,9 @@ pub fn sanitize(mut all: Value) -> Value {
                 let mut q = keep(p, PLAYER_FIELDS);
                 if let Some(obj) = q.as_object_mut() {
                     obj.insert("summonerSpells".into(), Value::Object(spells));
+                    if hidden {
+                        obj.insert("hidden".into(), Value::Bool(true));
+                    }
                 }
                 if let (Some(Value::Array(items)), Some(obj)) = (items, q.as_object_mut()) {
                     obj.insert(
@@ -150,6 +155,8 @@ pub struct Player {
     pub cs: u32,
     /// Nomes internos dos dois feitiços (`enemy_spells::spell_id`).
     pub spells: [String; 2],
+    /// O jogo esconde este jogador (modo streamer): o scout não mostra nada dele.
+    pub hidden: bool,
 }
 
 #[derive(Debug)]
@@ -229,6 +236,7 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
                 cs: u32_of(p.pointer("/scores/creepScore")),
                 spells: SPELL_SLOTS
                     .map(|slot| str_of(&p["summonerSpells"][slot], "rawDisplayName").to_string()),
+                hidden: p.get("hidden").and_then(Value::as_bool) == Some(true),
             })
         })
         .collect();
@@ -423,6 +431,7 @@ mod tests {
         assert_eq!(p.position, "JUNGLE");
         assert_eq!(p.items, vec![(3068, 1)]);
         assert_eq!(p.cs, 85);
+        assert!(!p.hidden);
         assert_eq!(
             s["allPlayers"][0]["summonerSpells"]["summonerSpellOne"],
             json!({"rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"})

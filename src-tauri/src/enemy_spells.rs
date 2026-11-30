@@ -221,6 +221,7 @@ pub(crate) mod tests {
             items: Vec::new(),
             cs: 0,
             spells: [raw(one), raw(two)],
+            hidden: false,
         }
     }
 

@@ -447,5 +447,15 @@
   "cards.style.tank": "Tanc",
   "cards.style.enchanter": "Vrăjitor de sprijin",
   "cards.tagBuild": "se potrivește cu build-ul tău",
-  "cards.offBuild": "nu se potrivește cu build-ul tău"
+  "cards.offBuild": "nu se potrivește cu build-ul tău",
+  "scout.solo": "Solo",
+  "scout.flex": "Flex",
+  "scout.champion": "Campion",
+  "scout.off": "alt rol",
+  "scout.main": "main",
+  "scout.new": "nou",
+  "scout.private": "profil privat",
+  "scout.hidden": "Ascunși de joc: {n}",
+  "settings.overlayScout": "Analiza echipei inamice (la încărcare și ținând tasta tabelei de scor)",
+  "settings.overlayScoutHint": "Rang, serie și meciuri cu campionul, citite din clientul tău. Jucătorii ascunși de joc (modul streamer) și profilurile private nu apar. Fără nume; nimic nu se salvează și nu se trimite."
 }

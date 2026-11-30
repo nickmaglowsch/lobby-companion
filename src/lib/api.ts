@@ -255,6 +255,8 @@ export interface OverlaySettings {
   cards: boolean;
   /** Marca as cartas oferecidas lendo a tela (`offer.rs`); desligado por padrão. */
   offered: boolean;
+  /** Scout do time inimigo, no carregamento e com a tecla do placar (`scout.rs`). */
+  scout: boolean;
   /** Timer dos feitiços inimigos marcado com Alt+clique no placar; desligado por padrão. */
   spells: boolean;
   /** O clique copia o texto para você colar no chat. */
@@ -265,10 +267,34 @@ export interface OverlaySettings {
   itemPos: [number, number] | null;
   cardsPos: [number, number] | null;
   spellsPos: [number, number] | null;
+  scoutPos: [number, number] | null;
 }
 
 /** Feitiço inimigo que você marcou (`enemy_spells::View`): hora da volta no relógio do jogo. */
 export interface EnemySpell { championId: number; spell: number; ready: number; seconds: number; x: number; y: number }
+
+/** Elo de uma fila; `division` 0 = sem divisão (Mestre para cima). */
+export interface Rank { tier: string; division: number; lp: number; wins: number; losses: number }
+
+/** Um inimigo no scout (`scout::Row`): nada que o identifique além do campeão. */
+export interface ScoutRow {
+  championId: number;
+  /** Perfil privado ou escondido pelo jogo: só o campeão. */
+  hidden: boolean;
+  loading: boolean;
+  solo: Rank | null;
+  flex: Rank | null;
+  /** 3 = três vitórias seguidas; -3 = três derrotas. */
+  streak: number;
+  /** Partidas recentes com o campeão. */
+  games: number;
+  wins: number;
+  mastery: number | null;
+  habit: "main" | "new" | null;
+  /** Lane que mais joga, só quando está fora da rota. */
+  offRole: string | null;
+}
+export interface Scout { rows: ScoutRow[]; hidden: number }
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -292,6 +318,9 @@ export interface OverlayFrame {
   graph: { rect: Rect; points: [number, number][] } | null;
   cards: Cards | null;
   spells: EnemySpell[];
+  scout: Scout | null;
+  /** Tela de carregamento: só o scout aparece. */
+  loading: boolean;
   settings: OverlaySettings;
 }
 
@@ -375,6 +404,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
       edit: q.get("edit") !== "0",
       preview: q.get("edit") !== "0",
       settings: { ...m.mockSettings.overlay, spells: q.get("feiticos") === "1" },
+      // ?carregando=1: a tela de carregamento (só o scout).
+      ...(q.get("carregando") === "1" ? { loading: true, edit: false, preview: false, minimap: null, inhibitors: [], nextItem: null, cs: null, lanes: [], graph: null, spells: [] } : {}),
     },
   };
   return fake[cmd] as T;
@@ -422,7 +453,7 @@ export const api = {
   /** Liga/desliga o modo de ajuste do overlay. */
   overlayEdit: (on: boolean) => call<void>("overlay_edit", { on }),
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
-  saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
+  saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells" | "scout", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
   onOverlay: (cb: (f: OverlayFrame) => void) => on("overlay", cb),
   onOverlayOffered: (cb: (o: Offered[]) => void) => on("overlay-offered", cb),
   onOverlaySpells: (cb: (v: EnemySpell[]) => void) => on("overlay-spells", cb),

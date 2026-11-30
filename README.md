@@ -24,6 +24,7 @@ A janela mostra o build completo: runas, feitiços, ordem de habilidades, iníci
 
 - **Overlay na partida** (opcional): próximo item, timer de inibidor, CS por minuto e, com o Tab, diferença de ouro em itens por rota e o gráfico dos times. Em tela cheia janela nenhuma aparece por cima do jogo, então, com o overlay ligado, o app troca para "Sem bordas" antes da partida.
 - **Timer dos feitiços inimigos** (opcional, **desligado por padrão**): com o Tab segurado, Alt+clique no feitiço de um inimigo começa a contagem e copia "Ahri Flash ~14:32" para você colar no chat. Marcado à mão, com a recarga base; nunca ultimates. A Riot não aprovou este recurso: use por sua conta e risco.
+- **Scout do time inimigo** (no overlay, dá para desligar): na tela de carregamento e com o Tab segurado, uma janelinha com o elo solo e flex de cada inimigo, a sequência de vitórias ou derrotas, quanto joga com o campeão e se está fora da rota. Só no Summoner's Rift, lido do seu cliente, sem nomes e sem salvar nem enviar nada. Quem o jogo esconde (modo streamer) e perfis privados não aparecem.
 - **Timers da selva do próprio jogo:** uma caixa nas configurações liga e desliga a opção do League, com o cliente aberto e fora de partida.
 
 A janela abre sozinha na seleção de campeões e **fecha quando a partida começa**; fora disso, só um ícone na bandeja e o overlay, se ligado.
@@ -42,7 +43,7 @@ A janela abre sozinha na seleção de campeões e **fecha quando a partida come�
 
 Configurações (na própria janela, ⚙): **idioma** (automático, pelo cliente, ou um fixo), **layout** (Por fase, padrão: a janela mostra só a etapa da seleção, bans → escolha → build; Grade: três colunas; Abas; Clássico: a lista completa com rolagem), elo (padrão **Esmeralda+**), região (padrão **global**), período (patch atual / 7 / 30 dias), o que importar, amostra mínima por item, métrica dos bans, picks e itens (WPA ou WR), tecla do Flash, substituir a página atual quando não houver espaço para uma nova.
 
-O app **nunca** escolhe campeão, aceita fila, age sozinho nem lê nomes de outros jogadores. O único ban é o que você clica na sua vez. Ele só escreve em:
+O app **nunca** escolhe campeão, aceita fila, age sozinho nem lê nomes de outros jogadores (o scout usa o identificador interno dos inimigos que o jogo mostra, só depois da seleção e só na memória). O único ban é o que você clica na sua vez. Ele só escreve em:
 `/lol-perks/v1/pages`, `/lol-perks/v1/currentpage`, `/lol-item-sets/v1/item-sets/{id}/sets`, `/lol-champ-select/v1/session/my-selection` e, para o ban no clique, `/lol-champ-select/v1/session/actions/{id}` (só a sua ação de ban em andamento).
 A página de runas criada se chama `LC: <Campeão> <Lane>` (`LC: <Campeão> <nome da página>` quando é uma página sua; a lane no idioma do app); o conjunto de itens, `LC: …`. O idioma do cliente é lido com um GET (`/riotclient/region-locale`). Salvar a sua página só lê a página atual do cliente. Os seus conjuntos e páginas ficam intactos.
 

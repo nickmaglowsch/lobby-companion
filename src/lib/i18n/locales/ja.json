@@ -391,5 +391,15 @@
   "cards.style.tank": "タンク",
   "cards.style.enchanter": "エンチャンター",
   "cards.tagBuild": "ビルドに合う",
-  "cards.offBuild": "ビルドに合わない"
+  "cards.offBuild": "ビルドに合わない",
+  "scout.solo": "ソロ",
+  "scout.flex": "フレックス",
+  "scout.champion": "チャンピオン",
+  "scout.off": "専門外",
+  "scout.main": "メイン",
+  "scout.new": "初心者",
+  "scout.private": "非公開",
+  "scout.hidden": "ゲームが非表示: {n}",
+  "settings.overlayScout": "敵チームのスカウト（ロード画面とスコアボードキー長押し中）",
+  "settings.overlayScoutHint": "ランク、連勝・連敗、チャンピオンの試合数を自分のクライアントから読み取ります。ゲームが隠しているプレイヤー（配信者モード）と非公開プロフィールは表示しません。名前は読まず、保存も送信もしません。"
 }

@@ -391,5 +391,15 @@
   "cards.style.tank": "坦克",
   "cards.style.enchanter": "辅助",
   "cards.tagBuild": "适合你的出装",
-  "cards.offBuild": "不适合你的出装"
+  "cards.offBuild": "不适合你的出装",
+  "scout.solo": "单双",
+  "scout.flex": "灵活",
+  "scout.champion": "英雄",
+  "scout.off": "非本位",
+  "scout.main": "主玩",
+  "scout.new": "新手",
+  "scout.private": "资料未公开",
+  "scout.hidden": "被游戏隐藏：{n}",
+  "settings.overlayScout": "敌方侦查（载入界面和按住计分板键时）",
+  "settings.overlayScoutHint": "段位、连胜连败和该英雄的场次，均从你自己的客户端读取。被游戏隐藏的玩家（主播模式）和未公开的资料不会显示。不读取名字；不保存也不发送任何内容。"
 }
