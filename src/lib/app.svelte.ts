@@ -37,6 +37,9 @@ class AppState {
   /** Campeão sendo banido agora (clique na sugestão) e o erro do último ban. */
   banBusy = $state<number | null>(null);
   banError = $state<string | null>(null);
+  /** Troca da opção dos timers da selva em andamento e o erro da última. */
+  timersBusy = $state(false);
+  timersError = $state<string | null>(null);
   private compSeq = 0;
   private savedLanguage = "";
   private compKey = "";
@@ -272,6 +275,26 @@ class AppState {
       this.banError = t("app.banFailed", { error: String(e) });
     } finally {
       this.banBusy = null;
+    }
+  }
+
+  /** A opção mora no jogo: só com o cliente aberto e fora da partida (o jogo regrava ao sair). */
+  canSetTimers = $derived(
+    !!this.snap?.connected && !this.timersBusy && !["GameStart", "InProgress", "Reconnect"].includes(this.snap.phase),
+  );
+
+  /** Timers da selva do próprio jogo. A caixa mostra sempre o valor em uso, que volta no snapshot. */
+  async setJungleTimers(on: boolean) {
+    if (!this.canSetTimers) return;
+    this.timersBusy = true;
+    this.timersError = null;
+    try {
+      await api.setJungleTimers(on);
+      if (this.snap) this.snap.jungleTimers = on;
+    } catch (e) {
+      this.timersError = String(e);
+    } finally {
+      this.timersBusy = false;
     }
   }
 

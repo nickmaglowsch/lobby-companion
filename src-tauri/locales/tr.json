@@ -65,6 +65,8 @@
   "ban.notYourTurn": "istemcide yasaklama sırası sende değil",
   "ban.unavailable": "bu şampiyon zaten yasaklandı, seçildi ya da işaretlendi",
   "ban.notInSelect": "şampiyon seçiminde değilsin",
+  "jungleTimers.inGame": "orman sayaçlarını değiştirmek için oyunu kapatın",
+  "jungleTimers.notApplied": "istemci orman sayaçları değişikliğini kaydetmedi",
   "comp.armor": "Rakip hasarı tek türde yoğun: zırh işe yarar.",
   "comp.armorItem": "Rakip hasarı tek türde yoğun: zırh işe yarar. Diziliminde {item}: {wr} WR.",
   "comp.magicResist": "Rakip hasarı tek türde yoğun: büyü direnci işe yarar.",

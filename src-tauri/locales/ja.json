@@ -64,6 +64,8 @@
   "ban.notYourTurn": "クライアントではまだあなたのBANの番ではありません",
   "ban.unavailable": "このチャンピオンはすでにBAN、ピック、または宣言されています",
   "ban.notInSelect": "チャンピオン選択中ではありません",
+  "jungleTimers.inGame": "ジャングルタイマーを変更するには試合を終了してください",
+  "jungleTimers.notApplied": "クライアントがジャングルタイマーの変更を保存しませんでした",
   "comp.armor": "敵のダメージが偏っています: 物理防御が有効です。",
   "comp.armorItem": "敵のダメージが偏っています: 物理防御が有効です。あなたのビルドでは{item}のWRは{wr}です。",
   "comp.magicResist": "敵のダメージが偏っています: 魔法防御が有効です。",

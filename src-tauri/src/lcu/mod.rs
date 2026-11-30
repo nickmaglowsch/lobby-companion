@@ -4,7 +4,8 @@
 //! - o token nunca é impresso, logado nem gravado (`Credentials` não implementa Debug com o token);
 //! - TLS sem verificação só para `127.0.0.1` (o certificado do cliente é autoassinado);
 //! - escrita (POST/PUT/PATCH/DELETE) só nos caminhos de [`WRITE_ALLOW`]: runas, conjuntos de itens,
-//!   feitiços e o ban no clique (`import::ban`, que só manda ação de ban na sua vez).
+//!   feitiços, o ban no clique (`import::ban`, que só manda ação de ban na sua vez) e a opção dos
+//!   timers da selva do jogo (`game_settings`, que só manda essa chave).
 
 pub mod ws;
 
@@ -178,6 +179,10 @@ const WRITE_ALLOW: &[(&str, &str, bool)] = &[
     // Ban no clique (pedido explícito do usuário). `import::ban` só usa com a SUA ação de ban em
     // andamento; picks continuam fora.
     ("PATCH", "/lol-champ-select/v1/session/actions/", false),
+    // Timers da selva no minimapa (pedido explícito do usuário em 2026-11-30). `game_settings::set`
+    // só manda essa chave; as outras configurações do jogo continuam fora.
+    ("PATCH", crate::game_settings::PATH, true),
+    ("POST", crate::game_settings::SAVE_PATH, true),
 ];
 
 pub fn write_allowed(method: &str, path: &str) -> bool {

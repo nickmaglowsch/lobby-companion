@@ -64,6 +64,8 @@
   "ban.notYourTurn": "클라이언트에서 아직 내 밴 차례가 아님",
   "ban.unavailable": "이 챔피언은 이미 밴, 픽 또는 선언됨",
   "ban.notInSelect": "챔피언 선택 중이 아님",
+  "jungleTimers.inGame": "정글 타이머를 바꾸려면 게임을 종료하세요",
+  "jungleTimers.notApplied": "클라이언트가 정글 타이머 변경을 저장하지 않았습니다",
   "comp.armor": "상대 피해가 한쪽에 몰려 있음: 방어력이 도움이 됩니다.",
   "comp.armorItem": "상대 피해가 한쪽에 몰려 있음: 방어력이 도움이 됩니다. 내 빌드에서 {item}의 승률은 {wr}입니다.",
   "comp.magicResist": "상대 피해가 한쪽에 몰려 있음: 마법 저항력이 도움이 됩니다.",

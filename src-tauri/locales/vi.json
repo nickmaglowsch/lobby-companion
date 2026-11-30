@@ -64,6 +64,8 @@
   "ban.notYourTurn": "chưa đến lượt bạn cấm trong client",
   "ban.unavailable": "tướng này đã bị cấm, đã được chọn hoặc đang được chọn tạm",
   "ban.notInSelect": "không ở trong màn chọn tướng",
+  "jungleTimers.inGame": "đóng trận đấu để đổi bộ đếm giờ rừng",
+  "jungleTimers.notApplied": "máy khách không lưu thay đổi bộ đếm giờ rừng",
   "comp.armor": "Sát thương địch dồn về một loại: giáp có ích.",
   "comp.armorItem": "Sát thương địch dồn về một loại: giáp có ích. Trong build của bạn, {item} có WR {wr}.",
   "comp.magicResist": "Sát thương địch dồn về một loại: kháng phép có ích.",

@@ -66,6 +66,8 @@
   "ban.notYourTurn": "nu e rândul tău la ban în client",
   "ban.unavailable": "acest campion e deja banat, ales sau declarat",
   "ban.notInSelect": "nu ești la selecția campionilor",
+  "jungleTimers.inGame": "închide meciul pentru a schimba cronometrele junglei",
+  "jungleTimers.notApplied": "clientul nu a păstrat schimbarea cronometrelor junglei",
   "comp.armor": "Daunele inamice sunt concentrate: armura ajută.",
   "comp.armorItem": "Daunele inamice sunt concentrate: armura ajută. În build-ul tău, {item} are {wr} WR.",
   "comp.magicResist": "Daunele inamice sunt concentrate: rezistența magică ajută.",

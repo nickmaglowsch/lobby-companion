@@ -7,7 +7,9 @@ pub mod assets;
 pub mod bans;
 pub mod champselect;
 pub mod composition;
+pub mod enemy_spells;
 pub mod fit;
+pub mod game_settings;
 pub mod hud;
 pub mod i18n;
 pub mod import;
@@ -190,6 +192,7 @@ async fn save_settings(
         settings.overlay.cs_pos = cur.overlay.cs_pos;
         settings.overlay.item_pos = cur.overlay.item_pos;
         settings.overlay.cards_pos = cur.overlay.cards_pos;
+        settings.overlay.spells_pos = cur.overlay.spells_pos;
         settings
             .save(&shared.settings_path)
             .map_err(|e| e.to_string())?;
@@ -335,6 +338,16 @@ async fn ban_champion(shared: State<'_, Arc<Shared>>, champion_id: i64) -> Resul
     app::ban_champion(&shared, champion_id).await
 }
 
+/// Liga/desliga a opção "mostrar todos os timers no minimapa" do próprio jogo.
+#[tauri::command]
+async fn set_jungle_timers(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    on: bool,
+) -> Result<(), String> {
+    app::set_jungle_timers(&app, &shared, on).await
+}
+
 /// Páginas de runas próprias (todas, para a janela e as configurações).
 #[tauri::command]
 async fn get_own_pages(shared: State<'_, Arc<Shared>>) -> Result<Vec<own_runes::OwnEntry>, String> {
@@ -412,7 +425,7 @@ fn overlay_edit(app: AppHandle, on: bool) {
     overlay::set_edit(&app, on);
 }
 
-/// Posição de uma janelinha do overlay ("cs", "item" ou "cards"), em fração da tela do jogo.
+/// Posição de uma janelinha do overlay ("cs", "item", "cards" ou "spells"), em fração da tela do jogo.
 #[tauri::command]
 async fn save_overlay_pos(
     shared: State<'_, Arc<Shared>>,
@@ -426,6 +439,7 @@ async fn save_overlay_pos(
         "cs" => s.overlay.cs_pos = pos,
         "item" => s.overlay.item_pos = pos,
         "cards" => s.overlay.cards_pos = pos,
+        "spells" => s.overlay.spells_pos = pos,
         _ => return Err(format!("janelinha desconhecida: {widget}")),
     }
     s.save(&shared.settings_path).map_err(|e| e.to_string())
@@ -498,6 +512,7 @@ pub fn run() {
             reimport,
             get_composition,
             ban_champion,
+            set_jungle_timers,
             get_own_pages,
             save_own_runes,
             save_own_runes_page,
@@ -668,6 +683,15 @@ async fn diag() {
                 .unwrap_or("(não reconhecido)")
         ),
         Err(e) => println!("idioma: erro {e}"),
+    }
+    // Opção "mostrar todos os timers no minimapa" do jogo (`game_settings.rs`): só esta chave.
+    match client.get(game_settings::PATH).await {
+        Ok(v) => println!(
+            "timers no minimapa: {:?} → {:?}",
+            v.pointer("/HUD/MinimapEnableAllTimers"),
+            game_settings::parse(&v)
+        ),
+        Err(e) => println!("timers no minimapa: erro {e}"),
     }
     match client.get("/lol-perks/v1/inventory").await {
         Ok(v) => println!("runas: {v}"),

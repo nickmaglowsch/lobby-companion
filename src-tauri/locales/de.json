@@ -65,6 +65,8 @@
   "ban.notYourTurn": "du bist im Client nicht mit Bannen dran",
   "ban.unavailable": "dieser Champion ist schon gebannt, gewählt oder vorgewählt",
   "ban.notInSelect": "nicht in der Championauswahl",
+  "jungleTimers.inGame": "schließe das Spiel, um die Dschungel-Timer zu ändern",
+  "jungleTimers.notApplied": "der Client hat die Änderung der Dschungel-Timer nicht übernommen",
   "comp.armor": "Gebündelter gegnerischer Schaden: Rüstung hilft.",
   "comp.armorItem": "Gebündelter gegnerischer Schaden: Rüstung hilft. In deinem Build hat {item} {wr} WR.",
   "comp.magicResist": "Gebündelter gegnerischer Schaden: Magieresistenz hilft.",

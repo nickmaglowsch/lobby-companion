@@ -65,6 +65,8 @@
   "ban.notYourTurn": "non è il tuo turno di bannare nel client",
   "ban.unavailable": "questo campione è già bannato, scelto o dichiarato",
   "ban.notInSelect": "non sei nella selezione dei campioni",
+  "jungleTimers.inGame": "chiudi la partita per cambiare i timer della giungla",
+  "jungleTimers.notApplied": "il client non ha salvato la modifica dei timer della giungla",
   "comp.armor": "Danni avversari concentrati: l'armatura aiuta.",
   "comp.armorItem": "Danni avversari concentrati: l'armatura aiuta. Nella tua build, {item} ha il {wr} di WR.",
   "comp.magicResist": "Danni avversari concentrati: la resistenza magica aiuta.",

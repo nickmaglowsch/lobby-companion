@@ -54,6 +54,9 @@ pub struct Named {
     /// World Atlas → Runic Compass → Bounty of Worlds). 0 nos itens comuns.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub special: i64,
+    /// Só feitiços: recarga base em segundos (`cooldown` do `summoner-spells.json`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cooldown: u32,
 }
 
 fn is_zero<T: Default + PartialEq>(x: &T) -> bool {
@@ -132,6 +135,10 @@ fn named_map(list: &Value) -> HashMap<i64, Named> {
                         .flatten()
                         .filter_map(|c| c.as_str().map(String::from))
                         .collect(),
+                    cooldown: e
+                        .get("cooldown")
+                        .and_then(Value::as_f64)
+                        .map_or(0, |c| c.max(0.0) as u32),
                     price: e
                         .get("priceTotal")
                         .and_then(Value::as_u64)

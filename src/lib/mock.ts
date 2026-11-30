@@ -39,7 +39,7 @@ export const mockAssets: Assets = {
     { id: 8400, name: "Determinação", icon: "", perks: [8437, 8439, 8465, 8446, 8463, 8401, 8429, 8444, 8473, 8451, 8453, 8242],
       slots: [[8437, 8439, 8465], [8446, 8463, 8401], [8429, 8444, 8473], [8451, 8453, 8242]] },
   ],
-  spells: { "4": item("Flash"), "11": item("Golpear"), "6": item("Fantasma") },
+  spells: { "4": item("Flash"), "11": item("Golpear"), "6": item("Fantasma"), "14": item("Incendiar") },
   shardSlots: [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]],
 };
 
@@ -71,6 +71,7 @@ export const mockSnapshot: Snapshot = {
   bench: null,
   locale: "pt_BR",
   borderlessSwitched: false,
+  jungleTimers: true,
   vsChampionId: 0,
   vsLane: null,
   enemyPicks: [234, 122, 876, 62],
@@ -210,8 +211,8 @@ export const mockSettings: Settings = {
   suggestBans: true, suggestPicks: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
   language: "", clientLocale: "pt_BR",
   overlay: {
-    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true,
-    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null,
+    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true, spells: false, spellsCopy: true,
+    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null,
   },
 };
 
@@ -235,9 +236,14 @@ export const mockOverlay: OverlayFrame = {
     }),
   },
   cards: null,
+  // Só aparecem com ?feiticos=1 (desligado por padrão; os prints do site saem sem eles).
+  spells: [
+    { championId: 99, spell: 4, ready: 1130, seconds: 272, x: 981.6, y: 335.7 },
+    { championId: 234, spell: 14, ready: 953, seconds: 95, x: 981.6, y: 513.9 },
+  ].sort((a, b) => a.ready - b.ready),
   settings: {
-    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true,
-    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null,
+    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true, spells: false, spellsCopy: true,
+    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null,
   },
 };
 
@@ -263,7 +269,7 @@ export const mockCards: Cards = {
   silver: [
     aug("ADAPte-se", "ADAPt", "silver", 38, "build"), aug("Força Bruta", "BluntForce", "silver", 48, "popular"),
     aug("Hemodrenagem", "GoreDrink", "silver", 34, "popular"), aug("Plano de Fuga", "kiwi:EscapePlan", "silver", 31, "popular"),
-    aug("Fogo Duplo", "kiwi:TwinFire", "silver", 32, "popular"), aug("Zelote", "Zealot", "silver", 27, "popular"),
+    aug("Fogo Duplo", "kiwi:TwinFire", "silver", 32, "popular"), aug("Zelote", "kiwi:Zealot", "silver", 27, "popular"),
   ],
   combos: [], avoid: [], byBuild: true, style: "ap",
 };

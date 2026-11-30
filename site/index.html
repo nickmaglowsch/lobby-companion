@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Lobby Companion</title>
-  <meta name="description" content="Runas, feitiços e conjunto de itens do lolalytics importados na seleção de campeões do League of Legends, e um overlay opcional na partida. Leve, gratuito e de código aberto." />
+  <meta name="description" content="Runas, feitiços e conjunto de itens do lolalytics importados na seleção de campeões do League of Legends, ARAM e as cartas do ARAM: Desordem, e um overlay opcional na partida. Leve, gratuito e de código aberto." />
   <meta property="og:title" content="Lobby Companion" />
   <meta property="og:description" content="Runas, feitiços e itens do lolalytics na seleção de campeões, e um overlay leve na partida." />
   <meta property="og:image" content="img/fase-build.png" />
@@ -93,6 +93,14 @@
     .ov-note strong { color: var(--text); }
     [hidden] { display: none !important; }
 
+    /* ARAM e Desordem */
+    .showcase + .ov-grid { margin-top: 28px; }
+    @media (min-width: 901px) { .showcase.flip { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } .flip > .shot { order: 2; } }
+    .showcase + .showcase { margin-top: 28px; }
+    .card img.piece { width: auto; max-height: 260px; margin: 0 auto 10px; }
+    .card.wide img.piece { max-height: 110px; margin-left: 0; }
+    .opt { font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--warn); border: 1px solid var(--warn); border-radius: 10px; padding: 0 8px; }
+
     /* recursos: cartões como os do app */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
@@ -136,6 +144,7 @@
       <a class="brand" href="#"><img src="img/icon.png" alt="" />Lobby Companion</a>
       <div class="links">
         <a href="#layouts">Layouts</a>
+        <a href="#aram">ARAM</a>
         <a href="#overlay">Overlay</a>
         <a href="#recursos">Recursos</a>
         <a href="#seguranca">Segurança</a>
@@ -150,7 +159,7 @@
       <div>
         <div class="eyebrow">League of Legends · seleção de campeões</div>
         <h1>Trave o campeão.<br /><span>O build já está no cliente.</span></h1>
-        <p class="lead">Runas, feitiços e um conjunto de itens com o win rate de cada item, direto do lolalytics, importados assim que você trava o campeão. Sugere bans e picks para o seu time. Na partida, um overlay leve e opcional: timer de inibidor, próximo item, CS por minuto e a diferença de ouro com o Tab.</p>
+        <p class="lead">Runas, feitiços e um conjunto de itens com o win rate de cada item, direto do lolalytics, importados assim que você trava o campeão. Sugere bans e picks para o seu time; no ARAM e no ARAM: Desordem, o build do modo e as melhores cartas. Na partida, um overlay leve e opcional: próximo item, timer de inibidor, CS por minuto e a diferença de ouro com o Tab.</p>
         <div class="cta">
           <a class="btn primary" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
@@ -217,10 +226,46 @@
     </div>
   </section>
 
+  <section id="aram">
+    <div class="wrap">
+      <h2>ARAM e ARAM: Desordem <span class="muted" style="font-size: 15px; font-weight: 400">· novo</span></h2>
+      <p class="sub">O app reconhece o modo da sala (ou você escolhe no seletor, no topo da janela) e mostra o que vale para ele. As imagens usam dados de exemplo.</p>
+      <div class="showcase">
+        <div class="shot"><img src="img/desordem.png" width="1440" height="1200" alt="ARAM: Desordem: as melhores cartas para o Cho'Gath em três colunas (prismáticas, ouro e prata), com os combos e a carta a evitar" loading="lazy" /></div>
+        <div class="panel-text">
+          <h3>Cartas do Desordem</h3>
+          <p><strong>As melhores para o seu campeão,</strong> separadas em prismáticas, ouro e prata, com os combos que funcionam e o que evitar.</p>
+          <p><strong>Pela sua build:</strong> um Kog'Maw de AP e um de velocidade de ataque recebem listas diferentes. Antes da partida vale a build importada ou o estilo que você escolher; durante, os itens que você compra mudam a ordem.</p>
+          <p><strong>Sem win rate de carta:</strong> a Riot não permite. A ordem vem dos combos, da popularidade e da build, com dados abertos do <a href="https://arammayhem.com/data/">arammayhem.com</a> (CC BY 4.0).</p>
+        </div>
+      </div>
+      <div class="showcase flip">
+        <div class="shot"><img src="img/aram.png" width="1440" height="1200" alt="ARAM: o seu campeão e os do banco, cada um com o win rate no ARAM" loading="lazy" /></div>
+        <div class="panel-text">
+          <h3>ARAM</h3>
+          <p><strong>Build do modo:</strong> runas, feitiços e itens das partidas de ARAM, importados para o mapa certo. O build do Rift nunca vai para o ARAM, nem o contrário.</p>
+          <p><strong>Banco:</strong> o seu campeão e os disponíveis, cada um com o win rate no ARAM. Clicar só mostra o build; a troca é com você, no cliente.</p>
+          <p>O Desordem usa o build do ARAM comum, porque o lolalytics não tem o modo separado. A janela avisa.</p>
+        </div>
+      </div>
+      <div class="ov-grid">
+        <div class="card">
+          <img class="piece" src="img/overlay-cartas.png" width="449" height="878" alt="Janelinha do overlay com as cartas do Desordem por raridade e a carta a evitar" loading="lazy" />
+        </div>
+        <div class="card wide">
+          <h3>Na partida</h3>
+          <p>Com o Tab segurado, a lista de cartas do seu campeão aparece ao lado do placar e acompanha os itens que você compra. Diferença por rota, CS por minuto e inibidores saem da frente no ARAM.</p>
+          <h3 style="margin-top: 16px">Cartas oferecidas <span class="opt">desligado por padrão</span></h3>
+          <p>Se você ligar, o overlay lê na tela o nome das cartas que o jogo oferece e marca #1, #2 e #3 em cima delas, com o motivo. A leitura é feita no seu PC pelo leitor de texto do Windows, só na faixa dos nomes, e nada é salvo nem enviado. Escolher a carta é com você. A Riot não tem regra publicada sobre ler a tela: use por sua conta e risco.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="overlay" class="alt">
     <div class="wrap">
       <h2>Overlay na partida <span class="muted" style="font-size: 15px; font-weight: 400">· novo na 0.8.0</span></h2>
-      <p class="sub">Uma camada transparente por cima do jogo, que deixa o clique passar e só mostra o que o jogo já mostra ou anuncia para todos. Cada recurso liga e desliga nas configurações. As imagens são um print de uma partida real com o overlay de exemplo por cima.</p>
+      <p class="sub">Uma camada transparente por cima do jogo, que deixa o clique passar. Só usa o que o jogo já mostra ou anuncia para todos e o que você mesmo marca. Cada recurso liga e desliga nas configurações. As imagens são um print de uma partida real com o overlay de exemplo por cima.</p>
       <div class="shot"><img src="img/overlay-tab.jpg" width="1920" height="1080" alt="Partida com o Tab segurado: o overlay mostra a diferença de ouro em itens no meio de cada linha do placar, o gráfico do ouro dos times embaixo dele, o CS por minuto, o próximo item e o timer de um inibidor no minimapa" loading="lazy" /></div>
       <div class="ov-grid">
         <div class="card wide">
@@ -231,8 +276,13 @@
           <h3>CS por minuto</h3><p>Sempre à vista, embaixo das estatísticas do jogo. Ele e o próximo item se arrastam para onde você preferir em <em>Ajustar overlay</em>.</p></div>
         <div class="card">
           <h3>Com o Tab segurado</h3><p>No meio de cada linha do placar, a diferença de ouro em itens da sua rota: seta azul para o seu lado quando você está na frente, vermelha para o inimigo. Embaixo do placar, o gráfico do ouro em itens dos times na partida toda.</p></div>
+        <div class="card wide">
+          <img class="piece" src="img/overlay-feiticos.png" width="419" height="174" alt="Dois feitiços inimigos marcados: campeão, feitiço, quanto falta e a hora aproximada da volta" loading="lazy" />
+          <h3>Feitiços inimigos <span class="muted" style="text-transform: none; font-weight: 400">· novo</span> <span class="opt">desligado por padrão</span></h3><p>Viu o Flash sair? Com o Tab segurado, Alt+clique no feitiço do inimigo e a contagem começa, no placar e numa janelinha. O clique copia "Ahri Flash ~14:32" para você colar no chat; outro clique cancela. Usa a recarga base, por isso o ~. Só feitiços, nunca ultimates, e só no Summoner's Rift. A Riot não aprovou este recurso: use por sua conta e risco.</p></div>
+        <div class="card">
+          <h3>Timers da selva <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3><p>Os do próprio jogo. Uma caixa nas configurações liga e desliga a opção do League que mostra todos os timers no minimapa, sem você abrir as opções do jogo.</p></div>
       </div>
-      <p class="muted ov-note"><strong>Encaixe automático:</strong> a posição do minimapa e do placar vem do layout do próprio jogo (16:9, 21:9 ou 4:3, minimapa à direita ou à esquerda, em qualquer tamanho). Funciona em tela cheia e sem bordas, sem ajuste à mão.</p>
+      <p class="muted ov-note"><strong>Encaixe automático:</strong> a posição do minimapa e do placar vem do layout do próprio jogo (16:9, 21:9 ou 4:3, minimapa à direita ou à esquerda, em qualquer tamanho). Precisa do modo Sem bordas: com o overlay ligado, o app troca a tela cheia por ele antes da partida e avisa.</p>
     </div>
   </section>
 
@@ -259,6 +309,8 @@
           <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></span>Atualiza no clique</h3><p>Avisa quando sai versão nova e instala quando você clicar, conferindo a assinatura do pacote. Nunca sozinho, nunca na seleção.</p></div>
         <div class="card">
           <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></span>Leve</h3><p>A janela abre na seleção e é destruída quando a partida começa. Durante o jogo ficam só o overlay (se ligado) e um ícone na bandeja.</p></div>
+        <div class="card">
+          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="11" height="15" rx="1.5"/><path d="M9 5V3.5h11V18h-5"/></svg></span>ARAM e cartas</h3><p>Build do ARAM, banco com win rate e, no Desordem, as melhores cartas para o seu campeão e a sua build. <a href="#aram">Veja como é</a>.</p></div>
       </div>
     </div>
   </section>
@@ -266,15 +318,17 @@
   <section id="seguranca" class="alt">
     <div class="wrap">
       <h2>O que ele nunca faz</h2>
-      <p class="sub">Usa só a API local do cliente do League e a API de dados da partida que o próprio jogo oferece. Não lê memória e não mexe no jogo: o overlay é uma janela à parte.</p>
+      <p class="sub">Usa só a API local do cliente do League e a API de dados da partida que o próprio jogo oferece. Não lê a memória do jogo e não manda tecla nem clique para ele: o overlay é uma janela à parte.</p>
       <div class="two">
         <ul class="check no">
           <li><strong>Não escolhe nem age sozinho.</strong> Nada de pick, aceitar fila ou trocar posição. O único ban é o que você clica numa sugestão, na sua vez de banir.</li>
           <li><strong>Não revela ninguém.</strong> Dos outros jogadores lê só campeões e posições, o que a própria tela mostra. Nunca nomes ou Riot IDs.</li>
-          <li><strong>Não mostra o que está escondido.</strong> O overlay só usa o que o jogo já mostra ou anuncia para todos: nada de recarga de ultimate ou feitiço do inimigo, timer da selva ou anúncio na tela.</li>
+          <li><strong>Não mostra o que está escondido.</strong> O overlay só usa o que o jogo já mostra ou anuncia para todos: nada de recarga de ultimate (nem marcada à mão), nada de descobrir sozinho a recarga de um feitiço e nada de anúncio na tela. O timer de feitiço inimigo só conta o que você marca.</li>
+          <li><strong>Não mostra win rate de carta.</strong> A Riot não permite, e o app não usa.</li>
         </ul>
         <ul class="check">
-          <li><strong>Escreve só o que você faria à mão:</strong> página de runas, conjunto de itens, feitiços e o ban que você clicou. Suas páginas e conjuntos ficam intactos.</li>
+          <li><strong>Escreve só o que você faria à mão:</strong> página de runas, conjunto de itens, feitiços, o ban que você clicou, a opção dos timers da selva (só quando você clica na caixa) e, com o overlay ligado, a tela cheia trocada por Sem bordas. Suas páginas e conjuntos ficam intactos.</li>
+          <li><strong>Opcionais de verdade:</strong> o timer dos feitiços inimigos e a leitura das cartas oferecidas vêm desligados e avisam do risco antes de você ligar.</li>
           <li><strong>Privacidade:</strong> conversa com o cliente no seu PC, com o lolalytics (campeão, lane e filtros), com o arammayhem.com (só no ARAM: Desordem) e com o GitHub, para saber se há versão nova. Nada pessoal é enviado.</li>
           <li><strong>Código aberto:</strong> o instalador é gerado pelo GitHub Actions a partir do código de cada versão, com SHA-256 publicado.</li>
         </ul>
@@ -301,15 +355,18 @@
     <div class="wrap">
       <h2>Perguntas</h2>
       <details><summary>É permitido pela Riot?</summary>
-        <p>O app usa a API local do cliente para importar runas, itens e feitiços, como os apps conhecidos de build. Ele não age sozinho (o único ban é o que você clica, na sua vez) e não revela nomes ocultos. O overlay segue as regras da Riot para apps de terceiros: lê só a API de dados da partida que o próprio jogo oferece, numa janela separada, sem injetar nada no jogo e sem ler memória, e não mostra informação que o jogador não teria. Não é afiliado nem endossado pela Riot Games.</p></details>
+        <p>O app usa a API local do cliente para importar runas, itens e feitiços, como os apps conhecidos de build. Ele não age sozinho (o único ban é o que você clica, na sua vez) e não revela nomes ocultos. O overlay lê a API de dados da partida que o próprio jogo oferece, numa janela separada, sem injetar nada no jogo e sem ler memória. Não é afiliado nem endossado pela Riot Games.</p>
+        <p>Dois recursos são zona cinza e por isso vêm <strong>desligados</strong>: o timer dos feitiços inimigos (a Riot proíbe rastrear ultimates, o que o app não faz, e não cita feitiços; a plataforma Overwolf proíbe os dois nos apps dela) e a leitura das cartas oferecidas no Desordem (não há regra publicada sobre ler a tela). Ligue só se aceitar esse risco.</p></details>
+      <details><summary>Como marco o feitiço do inimigo?</summary>
+        <p>Ligue "Timer dos feitiços inimigos" nas configurações do overlay. Na partida, segure o Tab, segure o Alt e clique no feitiço quando vir o inimigo usar. O texto com a hora da volta fica na área de transferência (dá para desligar) e você cola onde quiser. O clique também chega ao jogo (Alt+clique pode ser o seu atalho de ping). Golpear fica de fora, porque tem cargas.</p></details>
       <details><summary>O overlay funciona em tela cheia?</summary>
-        <p>Sim, no modo de tela cheia padrão do Windows 10 e 11 e no sem bordas. Se você desligou as "otimizações de tela cheia" do League, use o modo sem bordas. Dá para desligar o overlay inteiro ou cada recurso nas configurações.</p></details>
+        <p>Não: em tela cheia o League não deixa janela nenhuma aparecer por cima. Por isso, com o overlay ligado, o app troca o jogo para "Sem bordas" na seleção de campeões (com o jogo fechado) e avisa na janela. Dá para desligar o overlay inteiro ou cada recurso nas configurações.</p></details>
       <details><summary>Por que o Smart App Control ou o SmartScreen bloqueiam?</summary>
         <p>Porque o instalador ainda não tem certificado de assinatura de código do Windows, que é pago. O SmartScreen deixa executar em "Mais informações"; o Smart App Control, quando ligado, pode bloquear.</p></details>
       <details><summary>Dá para usar as minhas próprias runas?</summary>
         <p>Sim, a partir da 0.6.0. Busque o campeão e clique em "+ Nova página" no cartão de runas (dê um nome; dá para ter várias por campeão): o editor funciona na própria janela, até sem o cliente do League aberto (a partir da 0.6.1; o app guarda os dados das runas da última vez que achou o cliente). Também dá para montar no cliente, até na seleção de campeões, e usar "Copiar do cliente". Cada página aparece pelo nome ao lado da mais jogada e da de maior WR; a escolhida é importada no lugar da do lolalytics, e dá para voltar à mais jogada, editar ou apagar quando quiser. Montar ou copiar a página só grava no seu computador; nada muda no cliente até a importação.</p></details>
       <details><summary>De onde vêm os números?</summary>
-        <p>Do lolalytics.com, com cache de 6 horas e no máximo uma consulta por segundo. São tendência estatística das partidas do elo escolhido, não leitura do outro time. O app sempre mostra o link para a página original.</p></details>
+        <p>Do lolalytics.com, com cache de 6 horas e no máximo uma consulta por segundo. As cartas do Desordem vêm da base aberta do arammayhem.com (CC BY 4.0), só com popularidade e combos. São tendência estatística das partidas do elo escolhido, não leitura do outro time. O app sempre mostra o link para a página original.</p></details>
       <details><summary>Funciona em Mac ou Linux?</summary>
         <p>Por enquanto só Windows 10 e 11.</p></details>
     </div>
@@ -317,8 +374,8 @@
 
   <footer>
     <div class="wrap">
-      <div>Lobby Companion · <a href="https://github.com/nickmaglowsch/lobby-companion">GitHub</a> · <a href="https://github.com/nickmaglowsch/lobby-companion/issues">Relatar um problema</a> · Licença MIT · Dados de <a href="https://lolalytics.com">lolalytics.com</a></div>
-      <div class="legal">Lobby Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Não afiliado ao lolalytics.</div>
+      <div>Lobby Companion · <a href="https://github.com/nickmaglowsch/lobby-companion">GitHub</a> · <a href="https://github.com/nickmaglowsch/lobby-companion/issues">Relatar um problema</a> · Licença MIT · Dados de <a href="https://lolalytics.com">lolalytics.com</a> e <a href="https://arammayhem.com/data/">arammayhem.com</a> (CC BY 4.0)</div>
+      <div class="legal">Lobby Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Não afiliado ao lolalytics nem ao arammayhem.com.</div>
     </div>
   </footer>
 

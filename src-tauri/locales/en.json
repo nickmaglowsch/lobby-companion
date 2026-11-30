@@ -65,6 +65,8 @@
   "ban.notYourTurn": "it's not your turn to ban in the client",
   "ban.unavailable": "this champion is already banned, picked or hovered",
   "ban.notInSelect": "not in champion select",
+  "jungleTimers.inGame": "close the game to change the jungle timers",
+  "jungleTimers.notApplied": "the client didn't keep the jungle timers change",
   "comp.armor": "Concentrated enemy damage: armor helps.",
   "comp.armorItem": "Concentrated enemy damage: armor helps. In your build, {item} has {wr} WR.",
   "comp.magicResist": "Concentrated enemy damage: magic resist helps.",

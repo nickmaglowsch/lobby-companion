@@ -67,6 +67,8 @@
   "ban.notYourTurn": "w kliencie nie jest twoja kolej na ban",
   "ban.unavailable": "ten bohater jest już zbanowany, wybrany lub zadeklarowany",
   "ban.notInSelect": "poza wyborem bohatera",
+  "jungleTimers.inGame": "zamknij grę, aby zmienić liczniki dżungli",
+  "jungleTimers.notApplied": "klient nie zachował zmiany liczników dżungli",
   "comp.armor": "Skupione obrażenia wroga: pancerz pomaga.",
   "comp.armorItem": "Skupione obrażenia wroga: pancerz pomaga. W twoim buildzie {item} ma WR {wr}.",
   "comp.magicResist": "Skupione obrażenia wroga: odporność na magię pomaga.",
