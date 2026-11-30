@@ -28,7 +28,6 @@
   "picks.noSynergy": "tidak ada data sinergi untuk {name}",
   "import.assetsNotLoaded": "data klien belum dimuat",
   "import.noBuild": "belum ada build yang dimuat",
-  "import.notRift": "bukan mode Summoner's Rift: hanya menampilkan build, tidak ada yang diimpor",
   "import.noRunes": "lolalytics tidak punya halaman rune",
   "import.noSpells": "lolalytics tidak punya spell",
   "import.spellsAlready": "spell sudah benar",
@@ -83,5 +82,10 @@
   "item.unknown": "item {id}",
   "own.pageGone": "halaman ini sudah tidak ada",
   "own.defaultName": "Halaman {n}",
-  "metric.pp": "poin %"
+  "metric.pp": "poin %",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "mode permainan tanpa data: hanya menampilkan build, tidak ada yang diimpor",
+  "import.otherMode": "build ini dari mode permainan lain: tidak ada yang diimpor",
+  "cards.unavailable": "augment tidak tersedia: {error}",
+  "cards.invalid": "augment: respons tak terduga dari arammayhem.com"
 }

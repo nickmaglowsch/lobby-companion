@@ -137,7 +137,10 @@ pub struct VsInfo {
 #[serde(rename_all = "camelCase")]
 pub struct Build {
     pub slug: String,
+    /// Vazia no ARAM.
     pub lane: String,
+    /// Build do ARAM (fila 450): sem lanes, confrontos nem bans.
+    pub aram: bool,
     pub patch: String,
     pub wr: f64,
     pub pr: f64,
@@ -455,6 +458,8 @@ pub fn parse_build_full(v: &Value) -> Result<Build, String> {
         .ok_or_else(|| crate::t!("lola.missing", field = "header"))?;
     let pick = v.pointer("/summary/pick");
     let win = v.pointer("/summary/win");
+    // No ARAM o site preenche a lane com "middle" (100%): não quer dizer nada.
+    let aram = header.get("queue").and_then(Value::as_i64) == Some(super::ARAM_QUEUE);
     let lanes = v
         .pointer("/nav/lanes")
         .and_then(Value::as_object)
@@ -466,12 +471,15 @@ pub fn parse_build_full(v: &Value) -> Result<Build, String> {
             l.sort_by(|a, b| b.1.total_cmp(&a.1));
             l
         })
+        .filter(|_| !aram)
         .unwrap_or_default();
     Ok(Build {
         slug: String::new(),
+        aram,
         lane: header
             .get("lane")
             .and_then(Value::as_str)
+            .filter(|_| !aram)
             .unwrap_or("")
             .to_string(),
         patch: header
@@ -602,6 +610,17 @@ pub mod tests {
         h.insert("wr".into(), json!(48.0));
         v.as_object_mut().unwrap().remove("enemy");
         v
+    }
+
+    #[test]
+    fn aram_build_has_no_lane() {
+        let mut v = fixture();
+        assert!(!parse_build_full(&v).unwrap().aram);
+        v["header"]["queue"] = json!(450);
+        v["header"]["lane"] = json!("middle");
+        let b = parse_build_full(&v).unwrap();
+        assert!(b.aram && b.lane.is_empty() && b.lanes.is_empty());
+        assert_eq!(b.n, 13000);
     }
 
     #[test]

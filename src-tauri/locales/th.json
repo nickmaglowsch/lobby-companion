@@ -28,7 +28,6 @@
   "picks.noSynergy": "ไม่มีข้อมูลซินเนอร์จีของ {name}",
   "import.assetsNotLoaded": "ยังไม่ได้โหลดข้อมูลไคลเอนต์",
   "import.noBuild": "ยังไม่ได้โหลดบิลด์",
-  "import.notRift": "ไม่ใช่โหมด Summoner's Rift: แสดงแค่บิลด์ ไม่ได้นำเข้าอะไร",
   "import.noRunes": "lolalytics ไม่มีหน้ารูน",
   "import.noSpells": "lolalytics ไม่มีสเปล",
   "import.spellsAlready": "สเปลถูกต้องอยู่แล้ว",
@@ -83,5 +82,10 @@
   "item.unknown": "ไอเทม {id}",
   "own.pageGone": "หน้านี้ไม่มีแล้ว",
   "own.defaultName": "หน้า {n}",
-  "metric.pp": "จุด%"
+  "metric.pp": "จุด%",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "โหมดเกมนี้ไม่มีข้อมูล: แสดงแค่บิลด์ ไม่ได้นำเข้าอะไร",
+  "import.otherMode": "บิลด์นี้มาจากโหมดเกมอื่น: ไม่ได้นำเข้าอะไร",
+  "cards.unavailable": "โหลดออกเมนต์ไม่ได้: {error}",
+  "cards.invalid": "ออกเมนต์: arammayhem.com ตอบกลับผิดรูปแบบ"
 }

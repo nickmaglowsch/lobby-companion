@@ -13,6 +13,8 @@ use crate::app::Shared;
 use crate::assets::Assets;
 use crate::hud::{self, HudConfig, Rect};
 use crate::live::{self, Game, Player, Team};
+use crate::mayhem::Cards;
+use crate::mode::MAYHEM_GAME_MODE;
 use crate::settings::OverlaySettings;
 use serde::Serialize;
 use std::path::Path;
@@ -26,6 +28,10 @@ pub const LABEL: &str = "overlay";
 pub const INHIB_RESPAWN: f64 = 300.0;
 /// Lado do Summoner's Rift no minimapa (`mCustomMinimapBackgrounds.mSize` do `map11.bin`).
 const MAP_SIZE: f64 = 14850.0;
+/// Mapa do ARAM na API da partida (`mapNumber`).
+const ARAM_MAP: i64 = 12;
+/// Voltas do laço (≈ segundos) até pedir de novo as cartas que não vieram.
+const CARDS_RETRY: u32 = 60;
 /// Um ponto do gráfico a cada 10 s de jogo.
 const GRAPH_STEP: f64 = 10.0;
 const POSITIONS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
@@ -49,12 +55,33 @@ pub struct OverlayState {
     /// Seu campeão (alias do cliente) e a ordem de compra do build importado.
     me: Mutex<Me>,
     history: Mutex<GoldHistory>,
+    /// O que a leitura das cartas oferecidas usa; `None` = parada (modo, configuração, Alt+Tab).
+    scan: Mutex<Option<Scan>>,
+}
+
+/// Área do jogo na tela e a ordem das cartas para o seu campeão.
+#[derive(Clone)]
+struct Scan {
+    rect: GameRect,
+    cards: Arc<Cards>,
 }
 
 #[derive(Debug, Default)]
 pub struct Me {
     pub alias: Option<String>,
     pub path: Vec<i64>,
+    /// Cartas do ARAM: Desordem e o campeão (alias) delas.
+    pub cards: Option<(String, Arc<Cards>)>,
+}
+
+impl Me {
+    /// As cartas do campeão `alias`, se são as dele.
+    fn cards_of(&self, alias: &str) -> Option<&Arc<Cards>> {
+        self.cards
+            .as_ref()
+            .filter(|(a, _)| a.eq_ignore_ascii_case(alias))
+            .map(|(_, c)| c)
+    }
 }
 
 /// Trava sem se importar com envenenamento (os dados continuam válidos: só números e textos).
@@ -73,13 +100,30 @@ impl OverlayState {
         if me.alias.as_deref() != Some(alias.as_str()) {
             me.alias = Some(alias);
             me.path.clear();
+            me.cards = None;
         }
+    }
+    /// Cartas do campeão (só valem se ele ainda é o seu: olhar outro na janela não troca).
+    pub fn set_cards(&self, alias: &str, cards: Arc<Cards>) {
+        let mut me = lock(&self.me);
+        if me.alias.as_deref() == Some(alias) {
+            me.cards = Some((alias.to_string(), cards));
+        }
+    }
+    /// Cartas do campeão que está na partida (achado pela API): o app não viu a seleção ou a troca.
+    fn set_game_cards(&self, alias: &str, cards: Arc<Cards>) {
+        lock(&self.me).cards = Some((alias.to_string(), cards));
+    }
+    /// Seleção nova: as cartas eram da partida anterior (o modo pode ser outro).
+    pub fn clear_cards(&self) {
+        lock(&self.me).cards = None;
     }
     /// Ordem de compra do build importado (chamado na importação dos itens).
     pub fn set_path(&self, alias: Option<String>, path: Vec<i64>) {
         let mut me = lock(&self.me);
-        if alias.is_some() {
+        if alias.is_some() && me.alias != alias {
             me.alias = alias;
+            me.cards = None;
         }
         me.path = path;
     }
@@ -158,6 +202,8 @@ pub struct Frame {
     pub cs: Option<Cs>,
     pub lanes: Vec<LaneDiff>,
     pub graph: Option<Graph>,
+    /// Cartas do ARAM: Desordem (a janela mostra com a tecla do placar).
+    pub cards: Option<Arc<Cards>>,
     pub settings: OverlaySettings,
 }
 
@@ -292,10 +338,14 @@ pub fn remaining_cost(target: i64, owned: &[i64], assets: &Assets) -> u32 {
 pub fn next_item(path: &[i64], me: &Player, gold: f64, assets: &Assets) -> Option<NextItem> {
     let owned: Vec<i64> = me.items.iter().map(|(id, _)| *id).collect();
     let roots: Vec<i64> = owned.iter().map(|id| assets.item_root(*id)).collect();
+    // Só cabe uma bota: com qualquer uma completa na mochila (mesmo outra que não a do build), as
+    // botas do build saem do lembrete. Com a simples, a completa continua nele.
+    let has_boots = owned.iter().any(|id| assets.is_finished_boots(*id));
     let (target, cost) = path
         .iter()
         .map(|id| assets.item_root(*id))
         .filter(|root| !roots.contains(root))
+        .filter(|root| !(has_boots && assets.item_has(*root, "Boots")))
         // Custo zero (item fora do `items.json`): pula em vez de travar o lembrete.
         .map(|root| (root, cost_without(root, &mut owned.clone(), assets, 0)))
         .find(|(_, cost)| *cost > 0)?;
@@ -472,7 +522,14 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
     if s.inhibitors && i.game.map == 11 {
         f.inhibitors = inhib_timers(i.game, my_team, &minimap);
     }
+    let aram = i.game.map == ARAM_MAP;
+    // Cartas: só no Desordem, e só as do campeão que você está jogando mesmo.
+    if s.cards && i.game.mode == MAYHEM_GAME_MODE {
+        f.cards = me.and_then(|p| i.me.cards_of(&p.alias)).cloned();
+    }
+    // No ARAM não há rotas: CS por minuto e diferença por rota não dizem nada.
     if s.cs_per_min
+        && !aram
         && let Some(p) = me
         && i.game.time >= 60.0
     {
@@ -487,7 +544,7 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
         {
             f.next_item = next_item(&i.me.path, p, i.game.gold, assets);
         }
-        if s.gold_diff && me.is_some() {
+        if s.gold_diff && !aram && me.is_some() {
             f.lanes = lane_diffs(i.game, my_team, assets, w, h);
         }
         if me.is_some() {
@@ -502,6 +559,42 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
         }
     }
     f
+}
+
+/// Cartas de exemplo do modo de ajuste (sem nomes de cartas de verdade: só para posicionar).
+fn preview_cards() -> Arc<Cards> {
+    use crate::mayhem::{Card, Rarity, Tag};
+    let list = |rarity: Rarity, label: &str| -> Vec<Card> {
+        [
+            Tag::Strong,
+            Tag::Combo,
+            Tag::Class,
+            Tag::Popular,
+            Tag::Popular,
+            Tag::Popular,
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, tag)| Card {
+            name: format!("{label} {}", i + 1),
+            icon: String::new(),
+            rarity,
+            pick_rate: 60.0 - 7.0 * i as f64,
+            tag,
+        })
+        .collect()
+    };
+    Arc::new(Cards {
+        champion_id: 0,
+        patch: String::new(),
+        date: String::new(),
+        prismatic: list(Rarity::Prismatic, "◆"),
+        gold: list(Rarity::Gold, "●"),
+        silver: list(Rarity::Silver, "○"),
+        combos: Vec::new(),
+        avoid: Vec::new(),
+        ranked: Vec::new(),
+    })
 }
 
 /// Quadro de exemplo para o modo de ajuste fora da partida.
@@ -554,6 +647,7 @@ pub fn preview_frame(settings: &OverlaySettings, hud_cfg: &HudConfig, w: f64, h:
             rect: graph_rect(w, h),
             points,
         }),
+        cards: Some(preview_cards()),
         settings: settings.clone(),
     }
 }
@@ -885,7 +979,7 @@ pub async fn run(app: AppHandle, shared: Arc<Shared>) {
     loop {
         follow_game(&app, &shared, &st, &http).await;
         eprintln!("[overlay] partida acabou");
-        // A thread da tecla do placar sai.
+        // As threads da tecla do placar e da leitura das cartas saem.
         st.session.fetch_add(1, Ordering::SeqCst);
         st.edit.store(false, Ordering::Relaxed);
         *lock(&LAST) = None;
@@ -901,10 +995,93 @@ pub async fn run(app: AppHandle, shared: Arc<Shared>) {
     }
 }
 
+/// Copia e lê a faixa dos nomes das cartas no jogo aberto (diagnóstico `--ler-tela`).
+#[cfg(windows)]
+pub fn read_game_band(
+    engine: &windows::Media::Ocr::OcrEngine,
+) -> Option<(f64, f64, Vec<crate::offer::Word>)> {
+    let r = win::game_rect()?;
+    let words = read_band(engine, r)?;
+    Some((f64::from(r.w), f64::from(r.h), words))
+}
+
+/// Palavras da faixa dos nomes, em pixels da área do jogo. A imagem é descartada aqui.
+#[cfg(windows)]
+fn read_band(
+    engine: &windows::Media::Ocr::OcrEngine,
+    r: GameRect,
+) -> Option<Vec<crate::offer::Word>> {
+    let b = crate::offer::band(f64::from(r.w), f64::from(r.h));
+    let (bx, by) = (b.x.round(), b.y.round());
+    let img = crate::offer::win::capture(
+        r.x + bx as i32,
+        r.y + by as i32,
+        b.w.round() as i32,
+        b.h.round() as i32,
+    )?;
+    let mut words = crate::offer::win::read(engine, &img).ok()?;
+    for w in &mut words {
+        w.x += bx;
+        w.y += by;
+    }
+    Some(words)
+}
+
+/// Procura as cartas oferecidas na tela até a partida acabar e manda para a janela quando mudam
+/// (`overlay-offered`). Com elas na tela, lê mais vezes (para o rerrolar aparecer logo).
+#[cfg(windows)]
+fn scan_offers(app: &AppHandle, st: &OverlayState, session: u32, locale: &str) {
+    use crate::offer::{self, Offered};
+    const IDLE: Duration = Duration::from_millis(600);
+    const SHOWING: Duration = Duration::from_millis(250);
+    let mut engine = None;
+    let mut shown = offer::Shown::default();
+    while st.session.load(Ordering::SeqCst) == session {
+        let scan = lock(&st.scan).clone();
+        let found = match scan {
+            None => Vec::new(),
+            Some(scan) => {
+                if engine.is_none() {
+                    engine = offer::win::engine(locale);
+                    if engine.is_none() {
+                        eprintln!("[overlay] cartas: o Windows não tem leitor de texto");
+                        return;
+                    }
+                    eprintln!("[overlay] cartas: leitura da tela ligada");
+                }
+                let words = engine.as_ref().and_then(|e| read_band(e, scan.rect));
+                let (w, h) = (f64::from(scan.rect.w), f64::from(scan.rect.h));
+                offer::offered(words.unwrap_or_default(), &scan.cards.ranked, w, h)
+            }
+        };
+        if let Some(now) = shown.update(found) {
+            eprintln!(
+                "[overlay] cartas oferecidas: {:?}",
+                now.iter()
+                    .map(|o| (o.place, o.name.as_str()))
+                    .collect::<Vec<_>>()
+            );
+            let _ = app.emit_to(LABEL, "overlay-offered", now);
+        }
+        std::thread::sleep(if shown.is_empty() { IDLE } else { SHOWING });
+    }
+    let _ = app.emit_to(LABEL, "overlay-offered", Vec::<Offered>::new());
+}
+
+#[cfg(not(windows))]
+fn scan_offers(_app: &AppHandle, _st: &OverlayState, _session: u32, _locale: &str) {}
+
+/// Seu campeão na partida, se faltam as cartas dele.
+fn missing_cards(st: &OverlayState, game: &Game) -> Option<String> {
+    let me = lock(&st.me);
+    let p = find_me(game, me.alias.as_deref())?;
+    me.cards_of(&p.alias).is_none().then(|| p.alias.clone())
+}
+
 /// Uma partida: até a fase sair de `GameStart`/`InProgress`/`Reconnect`.
 async fn follow_game(
     app: &AppHandle,
-    shared: &Shared,
+    shared: &Arc<Shared>,
     st: &Arc<OverlayState>,
     http: &reqwest::Client,
 ) {
@@ -912,6 +1089,7 @@ async fn follow_game(
     lock(&st.history).clear();
     st.tab.store(false, Ordering::Relaxed);
     st.foreground.store(false, Ordering::Relaxed);
+    *lock(&st.scan) = None;
     let session = st.session.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
     // Tecla do placar: lida a cada 30 ms em outra thread (o laço principal é de 1 s).
     {
@@ -930,6 +1108,23 @@ async fn follow_game(
             eprintln!("[overlay] tecla do placar: thread não abriu ({e})");
         }
     }
+    // Cartas oferecidas: a leitura da tela roda em outra thread, só quando há o que ler (`scan`).
+    {
+        let (st, app) = (st.clone(), app.clone());
+        let locale = crate::i18n::Lang::current().locale;
+        let client_locale = shared.settings.lock().await.client_locale.clone();
+        // Os nomes na tela estão no idioma do cliente, que pode não ser o da janela.
+        let locale = if client_locale.is_empty() {
+            locale.to_string()
+        } else {
+            client_locale
+        };
+        let spawned =
+            std::thread::Builder::new().spawn(move || scan_offers(&app, &st, session, &locale));
+        if let Err(e) = spawned {
+            eprintln!("[overlay] leitura das cartas: thread não abriu ({e})");
+        }
+    }
     let mut placed: Option<(GameRect, bool)> = None;
     let cfg_path = crate::lcu::game_cfg_path();
     let cfg = read_game_cfg(cfg_path.as_deref());
@@ -939,6 +1134,8 @@ async fn follow_game(
     eprintln!("[overlay] partida: laço começou");
     note(&mut last_mode, &window_mode_note(&cfg));
     let mut ticks: u32 = 0;
+    // Campeão e volta da última vez que pedimos as cartas (a base pode falhar: tenta de novo).
+    let mut cards_asked: Option<(String, u32)> = None;
     loop {
         if !in_game(&shared.snapshot.lock().await.phase) {
             break;
@@ -948,6 +1145,7 @@ async fn follow_game(
         st.key.store(settings.scoreboard_key, Ordering::Relaxed);
         if !settings.enabled && !edit {
             note(&mut last_state, "desligado nas configurações");
+            *lock(&st.scan) = None;
             if placed.take().is_some() {
                 close_window(app);
             }
@@ -974,6 +1172,7 @@ async fn follow_game(
                     },
                 );
                 st.foreground.store(false, Ordering::Relaxed);
+                *lock(&st.scan) = None;
                 if placed.is_some() {
                     let _ = app.emit_to(
                         LABEL,
@@ -999,9 +1198,32 @@ async fn follow_game(
             place_window(app, rect, edit);
             placed = Some((geometry, edit));
         }
+        if (settings.cards || settings.offered)
+            && game.mode == MAYHEM_GAME_MODE
+            && let Some(alias) = missing_cards(st, &game)
+            && cards_asked
+                .as_ref()
+                .is_none_or(|(a, at)| *a != alias || ticks.wrapping_sub(*at) >= CARDS_RETRY)
+        {
+            cards_asked = Some((alias.clone(), ticks));
+            let (shared, st) = (shared.clone(), st.clone());
+            tauri::async_runtime::spawn(async move {
+                if let Some(cards) = crate::app::cards_for(&shared, &alias).await {
+                    st.set_game_cards(&alias, cards);
+                }
+            });
+        }
         let assets = shared.assets.read().await.clone();
         let mut frame = {
             let me = lock(&st.me);
+            let mayhem = settings.offered && rect.foreground && game.mode == MAYHEM_GAME_MODE;
+            *lock(&st.scan) = find_me(&game, me.alias.as_deref())
+                .filter(|_| mayhem)
+                .and_then(|p| me.cards_of(&p.alias))
+                .map(|cards| Scan {
+                    rect,
+                    cards: cards.clone(),
+                });
             note(
                 &mut last_state,
                 &format!(
@@ -1038,13 +1260,14 @@ async fn follow_game(
         note(
             &mut last_state_frame,
             &format!(
-                "quadro: inibidores {:?}, próximo item {:?}",
+                "quadro: inibidores {:?}, próximo item {:?}, cartas {:?}",
                 frame
                     .inhibitors
                     .iter()
                     .map(|t| (t.ally, t.x.round(), t.y.round()))
                     .collect::<Vec<_>>(),
-                frame.next_item.as_ref().map(|n| n.id)
+                frame.next_item.as_ref().map(|n| n.id),
+                frame.cards.as_ref().map(|c| c.champion_id)
             ),
         );
         frame.edit = edit;
@@ -1104,6 +1327,7 @@ mod tests {
         Game {
             time,
             map: 11,
+            mode: "CLASSIC".into(),
             gold: 1500.0,
             ability_ids: Vec::new(),
             players,
@@ -1218,6 +1442,32 @@ mod tests {
         assert_eq!(a.item_root(3071), 3071);
         assert_eq!(a.item_root(3006), 3006);
         assert_eq!(a.item_root(99999), 99999);
+    }
+
+    #[test]
+    fn next_item_skips_the_boots_when_another_pair_was_bought() {
+        let mut a = assets();
+        let boots = ["Boots"];
+        a.items.insert(3006, item(1100, &[1001], &boots));
+        a.items.insert(3111, item(1250, &[1001], &boots));
+        a.items.insert(3173, item(1250, &[3111], &boots)); // nível 3 da 3111
+        a.items.insert(2422, item(300, &[], &boots)); // Botas Levemente Mágicas
+        a.items.insert(223111, item(500, &[], &boots)); // sem componentes (Arena)
+        let path = [3006, 3071];
+        let next = |owned: &[i64]| {
+            let me = player("Jinx", Team::Order, "BOTTOM", owned, 0);
+            next_item(&path, &me, 5000.0, &a).map(|n| (n.id, n.cost))
+        };
+        // sem bota, ou só com a simples: a do build (descontando a simples)
+        assert_eq!(next(&[]), Some((3006, 1100)));
+        assert_eq!(next(&[1001]), Some((3006, 800)));
+        assert_eq!(next(&[2422]), Some((3006, 1100)));
+        // outra bota completa, de qualquer nível: pula para o próximo item
+        for other in [3111, 3173, 223111] {
+            assert_eq!(next(&[other]), Some((3071, 3000)), "com {other}");
+        }
+        assert_eq!(next(&[3006]), Some((3071, 3000)));
+        assert_eq!(next(&[3111, 3071]), None);
     }
 
     #[test]
@@ -1369,6 +1619,67 @@ mod tests {
     }
 
     #[test]
+    fn aram_shows_the_cards_and_hides_what_needs_lanes() {
+        let a = assets();
+        let mut g = game(
+            vec![
+                player("Vex", Team::Chaos, "", &[1001], 90),
+                player("Viego", Team::Order, "", &[3071], 100),
+            ],
+            vec![],
+            600.0,
+        );
+        g.map = 12;
+        g.mode = "KIWI".into();
+        let cards = Arc::new(crate::mayhem::tests::rank(7));
+        let st = OverlayState::default();
+        st.set_champion(Some("Vex".into()));
+        // olhar outro campeão na janela não troca as cartas do seu
+        st.set_cards("Viego", cards.clone());
+        assert!(lock(&st.me).cards.is_none());
+        st.set_cards("Vex", cards.clone());
+        let settings = OverlaySettings::default();
+        let off = OverlaySettings {
+            cards: false,
+            ..settings.clone()
+        };
+        let frame = |g: &Game, settings: &OverlaySettings| {
+            build_frame(
+                &Inputs {
+                    game: g,
+                    me: &lock(&st.me),
+                    assets: Some(&a),
+                    hud: HudConfig::default(),
+                    settings,
+                    w: 1920.0,
+                    h: 1080.0,
+                },
+                &mut GoldHistory::default(),
+            )
+        };
+        let f = frame(&g, &settings);
+        assert_eq!(f.cards, Some(cards));
+        assert!(f.cs.is_none() && f.lanes.is_empty() && f.inhibitors.is_empty());
+        assert!(f.graph.is_some());
+        assert!(frame(&g, &off).cards.is_none());
+        // no ARAM comum, nunca; trocou de campeão ou começou outra seleção, também não
+        g.mode = "ARAM".into();
+        assert!(frame(&g, &settings).cards.is_none());
+        g.mode = "KIWI".into();
+        st.set_champion(Some("Viego".into()));
+        assert!(frame(&g, &settings).cards.is_none());
+        st.set_cards("Viego", Arc::new(crate::mayhem::tests::rank(8)));
+        assert!(frame(&g, &settings).cards.is_some());
+        st.clear_cards();
+        assert!(frame(&g, &settings).cards.is_none());
+        // o app não viu a troca: as cartas são do campeão que a partida mostra
+        st.set_game_cards("Viego", Arc::new(crate::mayhem::tests::rank(8)));
+        assert!(frame(&g, &settings).cards.is_some());
+        st.set_game_cards("Pyke", Arc::new(crate::mayhem::tests::rank(8)));
+        assert!(frame(&g, &settings).cards.is_none());
+    }
+
+    #[test]
     fn frame_uses_my_champion_and_the_settings() {
         let a = assets();
         let g = game(
@@ -1382,6 +1693,7 @@ mod tests {
         let me = Me {
             alias: Some("chogath".into()),
             path: vec![1001, 1037],
+            cards: None,
         };
         let settings = OverlaySettings::default();
         let mut h = GoldHistory::default();

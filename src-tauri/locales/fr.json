@@ -28,7 +28,6 @@
   "picks.noSynergy": "pas de données de synergie pour {name}",
   "import.assetsNotLoaded": "données du client pas encore chargées",
   "import.noBuild": "aucun build chargé",
-  "import.notRift": "mode hors de la Faille de l'invocateur : build affiché seulement, rien n'est importé",
   "import.noRunes": "lolalytics n'a pas de page de runes",
   "import.noSpells": "lolalytics n'a pas de sorts",
   "import.spellsAlready": "les sorts étaient déjà bons",
@@ -84,5 +83,10 @@
   "item.unknown": "objet {id}",
   "own.pageGone": "cette page n'existe plus",
   "own.defaultName": "Page {n}",
-  "metric.pp": "pp"
+  "metric.pp": "pp",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "mode de jeu sans données : build affiché seulement, rien n'est importé",
+  "import.otherMode": "ce build vient d'un autre mode de jeu : rien n'est importé",
+  "cards.unavailable": "optimisations indisponibles : {error}",
+  "cards.invalid": "optimisations : réponse inattendue d'arammayhem.com"
 }

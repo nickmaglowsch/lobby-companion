@@ -28,7 +28,6 @@
   "picks.noSynergy": "sem dados de sinergia de {name}",
   "import.assetsNotLoaded": "dados do cliente ainda não carregados",
   "import.noBuild": "nenhum build carregado",
-  "import.notRift": "modo fora do Summoner's Rift: só mostrando o build, nada importado",
   "import.noRunes": "lolalytics sem página de runas",
   "import.noSpells": "lolalytics sem feitiços",
   "import.spellsAlready": "feitiços já estavam certos",
@@ -84,5 +83,10 @@
   "item.unknown": "item {id}",
   "own.pageGone": "essa página não existe mais",
   "own.defaultName": "Página {n}",
-  "metric.pp": "pp"
+  "metric.pp": "pp",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "modo de jogo sem dados: só mostrando o build, nada importado",
+  "import.otherMode": "esse build é de outro modo de jogo: nada importado",
+  "cards.unavailable": "cartas indisponíveis: {error}",
+  "cards.invalid": "cartas: resposta inesperada do arammayhem.com"
 }

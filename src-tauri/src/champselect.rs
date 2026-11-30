@@ -124,6 +124,18 @@ pub struct Draft {
     pub unavailable: Vec<i64>,
     /// Ainda há ban por fazer (ou a fase de declarar, antes dos bans): a janela mostra os bans.
     pub banning: bool,
+    /// ARAM: campeões do banco (a faixa de cima da tela), na ordem do cliente.
+    pub bench: Vec<i64>,
+}
+
+/// Ids de campeão de uma lista do cliente (`[12, 34]` ou `[{"championId": 12}, …]`).
+pub fn champion_ids(v: &Value) -> Vec<i64> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.as_i64().or_else(|| e.get("championId")?.as_i64()))
+        .filter(|id| *id > 0)
+        .collect()
 }
 
 pub fn parse_draft(session: &Value) -> Option<Draft> {
@@ -180,6 +192,10 @@ pub fn parse_draft(session: &Value) -> Option<Draft> {
         enemies,
         unavailable,
         banning,
+        bench: session
+            .get("benchChampions")
+            .map(champion_ids)
+            .unwrap_or_default(),
     })
 }
 
@@ -319,6 +335,21 @@ mod tests {
         let me = parse(&s).unwrap();
         assert!(me.locked);
         assert_eq!(me.position, None);
+    }
+
+    #[test]
+    fn aram_bench() {
+        let s = json!({"localPlayerCellId": 0, "myTeam": [{"cellId": 0, "championId": 157}],
+            "benchEnabled": true, "benchChampions": [{"championId": 22, "isPriority": false}, {"championId": 0}, {"championId": 99}]});
+        assert_eq!(parse_draft(&s).unwrap().bench, vec![22, 99]);
+        assert_eq!(champion_ids(&json!([3, 0, 7])), vec![3, 7]);
+        assert!(champion_ids(&json!({"errorCode": "x"})).is_empty());
+        assert!(
+            parse_draft(&session(true, "BAN_PICK"))
+                .unwrap()
+                .bench
+                .is_empty()
+        );
     }
 
     #[test]

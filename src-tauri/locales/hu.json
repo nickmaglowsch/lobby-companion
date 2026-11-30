@@ -28,7 +28,6 @@
   "picks.noSynergy": "nincs szinergia-adat: {name}",
   "import.assetsNotLoaded": "a kliensadatok még nem töltődtek be",
   "import.noBuild": "nincs betöltött build",
-  "import.notRift": "nem az Idézők Szurdoka: csak a build látható, semmi sem lett importálva",
   "import.noRunes": "a lolalyticsen nincs rúnaoldal",
   "import.noSpells": "a lolalyticsen nincsenek varázslatok",
   "import.spellsAlready": "a varázslatok már jók voltak",
@@ -84,5 +83,10 @@
   "item.unknown": "tárgy: {id}",
   "own.pageGone": "ez az oldal már nem létezik",
   "own.defaultName": "{n}. oldal",
-  "metric.pp": "%pont"
+  "metric.pp": "%pont",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "ehhez a játékmódhoz nincs adat: csak a build látható, semmi sem lett importálva",
+  "import.otherMode": "ez a build másik játékmódból való: semmi sem lett importálva",
+  "cards.unavailable": "a fejlesztések nem érhetők el: {error}",
+  "cards.invalid": "fejlesztések: váratlan válasz az arammayhem.com oldaltól"
 }

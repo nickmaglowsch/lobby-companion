@@ -28,7 +28,6 @@
   "picks.noSynergy": "{name} 沒有搭配資料",
   "import.assetsNotLoaded": "用戶端資料尚未載入",
   "import.noBuild": "沒有載入出裝",
-  "import.notRift": "不是召喚峽谷模式: 只顯示出裝，不匯入任何內容",
   "import.noRunes": "lolalytics 沒有符文頁",
   "import.noSpells": "lolalytics 沒有召喚師技能",
   "import.spellsAlready": "召喚師技能已經正確",
@@ -83,5 +82,10 @@
   "item.unknown": "裝備 {id}",
   "own.pageGone": "該頁面已不存在",
   "own.defaultName": "頁面 {n}",
-  "metric.pp": "百分點"
+  "metric.pp": "百分點",
+  "mode.aram": "隨機單中",
+  "import.unsupportedMode": "此遊戲模式沒有資料: 只顯示出裝，不匯入任何內容",
+  "import.otherMode": "這套出裝屬於其他遊戲模式: 不匯入任何內容",
+  "cards.unavailable": "無法取得增幅裝置: {error}",
+  "cards.invalid": "增幅裝置: arammayhem.com 的回應不符預期"
 }

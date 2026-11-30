@@ -76,17 +76,42 @@ pub struct Query {
     pub vs: Option<String>,
     /// Lane do campeão do outro lado (`None` = a mais comum dele contra você).
     pub vs_lane: Option<String>,
+    /// ARAM (`queue=aram`, fila 450) em vez da ranqueada. Ver `Query::into_aram`.
+    pub aram: bool,
 }
 
+/// Fila que o lolalytics diz ter respondido (`header.queue` no build, `queue` na tier list). Fila
+/// que ele não conhece volta como a ranqueada (420), sem erro: é preciso conferir.
+fn answered_queue(v: &Value) -> Option<i64> {
+    v.pointer("/header/queue")
+        .or_else(|| v.get("queue"))
+        .and_then(Value::as_i64)
+}
+pub const ARAM_QUEUE: i64 = 450;
+
 impl Query {
+    /// A mesma consulta no ARAM: sem lane nem confronto, com todos os elos (o ARAM não tem elo; é
+    /// também o padrão da página do site) e a amostra bem maior.
+    pub fn into_aram(self) -> Self {
+        Self {
+            aram: true,
+            tier: "all".into(),
+            lane: None,
+            vs: None,
+            vs_lane: None,
+            ..self
+        }
+    }
+
     pub fn api_url(&self) -> String {
         let mut url = String::with_capacity(160);
+        let queue = if self.aram { "aram" } else { "ranked" };
         let (slug, tier, region) = (Enc(&self.slug), Enc(&self.tier), Enc(&self.region));
         match (self.ep, &self.vs) {
             (Ep::BuildFull, None) => {
                 let _ = write!(
                     url,
-                    "{API}?ep=build-full&v=1&c={slug}&tier={tier}&queue=ranked&region={region}"
+                    "{API}?ep=build-full&v=1&c={slug}&tier={tier}&queue={queue}&region={region}"
                 );
                 param(&mut url, "lane", self.lane.as_deref());
             }
@@ -109,7 +134,7 @@ impl Query {
                 if ep == Ep::Counter {
                     param(&mut url, "vslane", self.vs_lane.as_deref());
                 }
-                let _ = write!(url, "&tier={tier}&queue=ranked&region={region}");
+                let _ = write!(url, "&tier={tier}&queue={queue}&region={region}");
             }
         }
         param(&mut url, "patch", self.patch.as_deref());
@@ -123,6 +148,15 @@ impl Query {
         // A sinergia (`build-team`) aparece na página do build do campeão.
         let build = matches!(self.ep, Ep::BuildFull | Ep::BuildTeam);
         let _ = match (self.ep, &self.vs) {
+            (Ep::List, _) if self.aram => {
+                write!(url, "https://lolalytics.com/lol/tierlist/aram/?tier={tier}")
+            }
+            (_, None) if self.aram => {
+                write!(
+                    url,
+                    "https://lolalytics.com/lol/{slug}/aram/build/?tier={tier}"
+                )
+            }
             (Ep::List, _) => write!(url, "https://lolalytics.com/lol/tierlist/?tier={tier}"),
             (Ep::Counter, _) => write!(
                 url,
@@ -153,6 +187,9 @@ impl Query {
             o.unwrap_or("default")
         }
         let mut key = String::with_capacity(96);
+        if self.aram {
+            key.push_str("aram_");
+        }
         // O build geral mantém a chave antiga (o cache de quem atualiza continua valendo).
         let _ = match self.ep {
             Ep::BuildFull => Ok(()),
@@ -314,6 +351,9 @@ impl Lolalytics {
         let invalid = |e: &dyn fmt::Display| crate::t!("lola.invalid", error = e);
         let body = resp.bytes().await.map_err(|e| invalid(&e))?;
         let data: Value = serde_json::from_slice(&body).map_err(|e| invalid(&e))?;
+        if q.aram && q.ep.valid(&data) && answered_queue(&data) != Some(ARAM_QUEUE) {
+            return Err(crate::t!("lola.missing", field = "queue=450"));
+        }
         // Erros "de dados" ({"status": 404x}) não vão para o cache.
         if q.ep.valid(&data) {
             let _ = crate::assets::write_atomic(path, &body);
@@ -368,6 +408,57 @@ mod tests {
         };
         assert!(!evil.api_url().contains("&b="));
         assert!(!evil.cache_key().contains('/'));
+    }
+
+    #[test]
+    fn aram_urls() {
+        let q = Query {
+            slug: "ashe".into(),
+            lane: Some("bottom".into()),
+            vs: Some("lux".into()),
+            tier: "emerald_plus".into(),
+            region: "br".into(),
+            ..Default::default()
+        }
+        .into_aram();
+        assert_eq!(
+            q.api_url(),
+            "https://a1.lolalytics.com/mega/?ep=build-full&v=1&c=ashe&tier=all&queue=aram&region=br"
+        );
+        assert_eq!(
+            q.page_url(),
+            "https://lolalytics.com/lol/ashe/aram/build/?tier=all&region=br"
+        );
+        assert_eq!(q.cache_key(), "aram_ashe_default_all_br_atual.json");
+        let list = Query {
+            ep: Ep::List,
+            slug: String::new(),
+            region: "all".into(),
+            ..q
+        };
+        assert_eq!(
+            list.api_url(),
+            "https://a1.lolalytics.com/mega/?ep=list&v=1&tier=all&queue=aram&region=all"
+        );
+        assert_eq!(
+            list.page_url(),
+            "https://lolalytics.com/lol/tierlist/aram/?tier=all"
+        );
+        assert_eq!(list.cache_key(), "aram_list__default_all_all_atual.json");
+    }
+
+    #[test]
+    fn answered_queue_of_each_endpoint() {
+        let v = |s: &str| serde_json::from_str::<Value>(s).unwrap();
+        assert_eq!(
+            answered_queue(&v(r#"{"header": {"queue": 450}}"#)),
+            Some(450)
+        );
+        assert_eq!(
+            answered_queue(&v(r#"{"queue": 420, "cid": {}}"#)),
+            Some(420)
+        );
+        assert_eq!(answered_queue(&v(r#"{"header": {}}"#)), None);
     }
 
     #[test]

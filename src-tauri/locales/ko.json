@@ -28,7 +28,6 @@
   "picks.noSynergy": "{name} 시너지 데이터 없음",
   "import.assetsNotLoaded": "클라이언트 데이터를 아직 불러오지 않음",
   "import.noBuild": "불러온 빌드 없음",
-  "import.notRift": "소환사의 협곡 모드가 아님: 빌드만 표시하고 아무것도 가져오지 않음",
   "import.noRunes": "lolalytics에 룬 페이지가 없음",
   "import.noSpells": "lolalytics에 소환사 주문이 없음",
   "import.spellsAlready": "소환사 주문이 이미 맞게 설정됨",
@@ -83,5 +82,10 @@
   "item.unknown": "아이템 {id}",
   "own.pageGone": "이 페이지는 더 이상 없습니다",
   "own.defaultName": "페이지 {n}",
-  "metric.pp": "%p"
+  "metric.pp": "%p",
+  "mode.aram": "무작위 총력전",
+  "import.unsupportedMode": "데이터가 없는 게임 모드: 빌드만 표시하고 아무것도 가져오지 않음",
+  "import.otherMode": "다른 게임 모드의 빌드: 아무것도 가져오지 않음",
+  "cards.unavailable": "증강을 불러올 수 없음: {error}",
+  "cards.invalid": "증강: arammayhem.com의 응답이 예상과 다름"
 }

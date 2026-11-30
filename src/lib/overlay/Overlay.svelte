@@ -4,14 +4,22 @@
   // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, o CS/min e o próximo item
   // se arrastam e a posição é salva em fração da tela.
   import { onMount } from "svelte";
-  import { api, icon, type Assets, type OverlayFrame } from "$lib/api";
+  import { api, icon, type Assets, type Cards, type Offered, type OverlayFrame } from "$lib/api";
   import { fixed, num, setLocale, t } from "$lib/i18n/index.svelte";
 
-  type Widget = "cs" | "item";
-  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8] };
+  type Widget = "cs" | "item" | "cards";
+  // As cartas ficam à esquerda do placar (em 16:9 cabem sem encostar nele).
+  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.2] };
+  const MARK = { strong: "★", combo: "◆", class: "▲", popular: "" } as const;
+  /** Quantas cartas por raridade cabem na janelinha. */
+  const CARDS = 5;
+  const rarities = (c: Cards) => [["prismatic", c.prismatic], ["gold", c.gold], ["silver", c.silver]] as const;
 
   let frame = $state<OverlayFrame | null>(null);
   let tab = $state(false);
+  /** Cartas oferecidas agora (o Rust lê os nomes na tela e manda quando mudam). */
+  let offered = $state<Offered[]>([]);
+  const TAG = { strong: "cards.tagStrong", combo: "cards.tagCombo", class: "cards.tagClass", popular: "cards.tagPopular" } as const;
   let assets = $state<Assets | null>(null);
   let vw = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
   /** Posições arrastadas nesta sessão (antes de o próximo quadro trazer as salvas). */
@@ -23,11 +31,20 @@
     if (!("__TAURI_INTERNALS__" in window)) {
       // Navegador (`npm run dev`): placar "segurado", a não ser com &tab=0.
       document.documentElement.classList.add("overlay-dev");
-      tab = new URLSearchParams(location.search).get("tab") !== "0";
+      const q = new URLSearchParams(location.search);
+      tab = q.get("tab") !== "0";
+      // ?ofertas=1: três cartas oferecidas de exemplo (1920×1080).
+      if (q.get("ofertas") === "1") {
+        offered = [
+          { x: 596, y: 213, name: "Manopla Adornada", place: 2, tag: "class", avoid: false },
+          { x: 960, y: 213, name: "Golias", place: 1, tag: "strong", avoid: false },
+          { x: 1324, y: 213, name: "Shake Proteico", place: 3, tag: "popular", avoid: true },
+        ];
+      }
     }
     api.snapshot().then((s) => setLocale(s.locale)).catch(() => {});
     api.assets().then((a) => (assets = a)).catch(() => {});
-    const uns = [api.onOverlay((f) => (frame = f)), api.onOverlayTab((d) => (tab = d))];
+    const uns = [api.onOverlay((f) => (frame = f)), api.onOverlayTab((d) => (tab = d)), api.onOverlayOffered((o) => (offered = o))];
     // Último quadro já calculado; um que chegou pelo evento nesse meio-tempo é mais novo e fica.
     api.overlayFrame().then((f) => void (f && !frame && (frame = f)), () => {});
     const resize = () => (vw = window.innerWidth);
@@ -47,7 +64,7 @@
   const showTab = $derived(!!frame && (tab || editing));
 
   function pos(w: Widget): [number, number] {
-    const saved = w === "cs" ? s?.csPos : s?.itemPos;
+    const saved = w === "cs" ? s?.csPos : w === "item" ? s?.itemPos : s?.cardsPos;
     return moved[w] ?? saved ?? DEFAULT_POS[w];
   }
 
@@ -132,6 +149,36 @@
       </div>
     {/if}
 
+    <!-- Cartas oferecidas agora: a posição entre elas e o motivo, em cima de cada carta. -->
+    {#if s.offered}
+      {#each offered as o, i (i)}
+        {#if o.place !== null}
+          <div class="offer" class:best={o.place === 1 && !o.avoid} class:bad={o.avoid} style:left="{o.x * r}px" style:top="{o.y * r}px">
+            <b>#{o.place}</b> <span><i class={o.tag}>{MARK[o.tag]}</i> {o.avoid ? t("cards.avoid") : t(TAG[o.tag])}</span>
+          </div>
+        {/if}
+      {/each}
+    {/if}
+
+    <!-- Cartas do ARAM: Desordem: a lista fixa do campeão (sem WR), com a tecla do placar. -->
+    {#if showTab && s.cards && f.cards}
+      {@const [x, y] = pos("cards")}
+      <div class="widget cards" class:movable={editing} style:left="{x * 100}%" style:top="{y * 100}%" role="presentation" onpointerdown={(e) => down(e, "cards")}>
+        {#each rarities(f.cards) as [rarity, list] (rarity)}
+          <div class="rar {rarity}">
+            <span class="r-name">{t(`cards.${rarity}`)}</span>
+            {#each list.slice(0, CARDS) as c (c.name)}
+              <span class="c">{#if c.icon}<img src={icon(c.icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.visibility = "hidden")} />{:else}<span class="noimg"></span>{/if}<span class="c-name">{c.name}</span><i class={c.tag}>{MARK[c.tag]}</i></span>
+            {/each}
+          </div>
+        {/each}
+        {#if f.cards.avoid.length}
+          <div class="rar avoid"><span class="r-name">{t("cards.avoid")}</span><span class="c-name">{f.cards.avoid.map((c) => c.name).join(", ")}</span></div>
+        {/if}
+        <span class="src">arammayhem.com</span>
+      </div>
+    {/if}
+
     {#if showTab && s.goldDiff}
       {#each f.lanes as lane, i (i)}
         <div class="lane" class:ally={lane.allyAhead} style:left="{lane.x * r}px" style:top="{lane.y * r}px">
@@ -195,6 +242,34 @@
   .item .txt { display: grid; }
   .item .label { color: #2fbf71; font-size: calc(10px * var(--k)); text-transform: uppercase; }
   .item .gold { color: #e5c76b; }
+  .widget.cards { display: grid; gap: calc(6px * var(--k)); width: calc(220px * var(--k)); align-items: start; padding: calc(7px * var(--k)); background: rgba(1, 10, 19, 0.88); white-space: normal; }
+  .prismatic { --r: #b98cff; }
+  .gold:not(span) { --r: #e5c76b; }
+  .silver { --r: #b8c4cc; }
+  .avoid { --r: #ff6b7d; }
+  .rar { display: grid; gap: calc(2px * var(--k)); border-inline-start: 2px solid var(--r); padding-inline-start: calc(6px * var(--k)); }
+  .r-name { color: var(--r); font-size: calc(10px * var(--k)); text-transform: uppercase; }
+  .c { display: grid; grid-template-columns: calc(22px * var(--k)) 1fr auto; gap: calc(5px * var(--k)); align-items: center; }
+  .c img, .c .noimg { width: calc(22px * var(--k)); height: calc(22px * var(--k)); }
+  .c-name { font-size: calc(12px * var(--k)); line-height: 1.15; }
+  .c i { font-style: normal; font-size: calc(11px * var(--k)); }
+  .c i.strong { color: #e5c76b; }
+  .c i.combo { color: #2fbf71; }
+  .c i.class { color: #5cb8ff; }
+  .offer {
+    position: absolute; transform: translate(-50%, calc(-100% - 6px * var(--k))); display: flex; align-items: center; gap: calc(7px * var(--k));
+    background: rgba(1, 10, 19, 0.92); border: 1px solid #a09b8c; border-radius: 5px; padding: calc(3px * var(--k)) calc(9px * var(--k));
+    font-size: calc(13px * var(--k)); white-space: nowrap; max-width: calc(340px * var(--k));
+  }
+  .offer b { font-size: calc(19px * var(--k)); color: #a09b8c; }
+  .offer.best { border-color: #2fbf71; box-shadow: 0 0 calc(10px * var(--k)) rgba(47, 191, 113, 0.55); }
+  .offer.best b { color: #2fbf71; }
+  .offer.bad { border-color: #ff6b7d; color: #ff6b7d; }
+  .offer i { font-style: normal; }
+  .offer i.strong { color: #e5c76b; }
+  .offer i.combo { color: #2fbf71; }
+  .offer i.class { color: #5cb8ff; }
+  .src { color: #a09b8c; font-weight: 400; font-size: calc(9px * var(--k)); }
   .lane {
     position: absolute; transform: translate(-50%, -50%); display: flex; gap: calc(2px * var(--k)); align-items: center;
     color: #ff6b7d; font-size: calc(14px * var(--k)); text-shadow: 0 0 3px #000, 0 0 2px #000;

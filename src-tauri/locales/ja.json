@@ -28,7 +28,6 @@
   "picks.noSynergy": "{name}のシナジーデータなし",
   "import.assetsNotLoaded": "クライアントのデータをまだ読み込んでいません",
   "import.noBuild": "ビルドが読み込まれていません",
-  "import.notRift": "サモナーズリフトのモードではありません: ビルドの表示のみで、インポートはしません",
   "import.noRunes": "lolalyticsにルーンページがありません",
   "import.noSpells": "lolalyticsにスペルがありません",
   "import.spellsAlready": "スペルはすでに設定済みです",
@@ -83,5 +82,10 @@
   "item.unknown": "アイテム{id}",
   "own.pageGone": "このページはもう存在しません",
   "own.defaultName": "ページ {n}",
-  "metric.pp": "pt"
+  "metric.pp": "pt",
+  "mode.aram": "ランダムミッド",
+  "import.unsupportedMode": "データのないゲームモードです: ビルドの表示のみで、インポートはしません",
+  "import.otherMode": "別のゲームモードのビルドです: インポートはしません",
+  "cards.unavailable": "オーグメントを取得できません: {error}",
+  "cards.invalid": "オーグメント: arammayhem.com から想定外の応答"
 }

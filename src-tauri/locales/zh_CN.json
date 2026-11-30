@@ -28,7 +28,6 @@
   "picks.noSynergy": "{name}没有协同数据",
   "import.assetsNotLoaded": "客户端数据尚未加载",
   "import.noBuild": "没有加载出装",
-  "import.notRift": "不是召唤师峡谷模式: 只显示出装，不导入任何内容",
   "import.noRunes": "lolalytics 没有符文页",
   "import.noSpells": "lolalytics 没有召唤师技能",
   "import.spellsAlready": "召唤师技能已经正确",
@@ -83,5 +82,10 @@
   "item.unknown": "装备 {id}",
   "own.pageGone": "该页面已不存在",
   "own.defaultName": "页面 {n}",
-  "metric.pp": "百分点"
+  "metric.pp": "百分点",
+  "mode.aram": "极地大乱斗",
+  "import.unsupportedMode": "该游戏模式没有数据: 只显示出装，不导入任何内容",
+  "import.otherMode": "这套出装属于其他游戏模式: 不导入任何内容",
+  "cards.unavailable": "无法获取强化符文: {error}",
+  "cards.invalid": "强化符文: arammayhem.com 返回了意外的内容"
 }

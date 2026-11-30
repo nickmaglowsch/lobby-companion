@@ -3,7 +3,7 @@
 use crate::lcu::{Lcu, LcuError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -12,6 +12,28 @@ pub struct Champion {
     pub id: i64,
     pub name: String,
     pub alias: String,
+    /// Classes do cliente ("mage", "marksman"…), para as cartas do ARAM: Desordem.
+    #[serde(default)]
+    pub roles: Vec<String>,
+}
+
+/// Carta (augment) do ARAM: Desordem, no idioma do cliente.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Augment {
+    /// `augmentNameId` normalizado (`augment_key`): casa com os ids do arammayhem.com.
+    pub key: String,
+    pub name: String,
+    pub icon: String,
+}
+
+/// Nome interno da carta sem prefixo do modo, caixa e separadores: "ARAM_Upgrade_IE" → "upgradeie".
+pub fn augment_key(id: &str) -> String {
+    id.strip_prefix("ARAM_")
+        .unwrap_or(id)
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,6 +84,8 @@ pub struct Assets {
     /// Fileiras dos fragmentos (ataque, flexível, defesa), iguais em todas as árvores.
     #[serde(rename = "shardSlots")]
     pub shard_slots: Vec<Vec<i64>>,
+    /// Cartas do ARAM: Desordem (vazio se o cliente não tem os arquivos).
+    pub augments: Vec<Augment>,
 }
 
 /// Grava num temporário ao lado e troca pelo nome final: quem lê (outra tarefa, ou o app na
@@ -166,6 +190,13 @@ impl Assets {
                             id,
                             name: s(e, "name"),
                             alias: s(e, "alias"),
+                            roles: e
+                                .get("roles")
+                                .and_then(Value::as_array)
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|r| r.as_str().map(String::from))
+                                .collect(),
                         },
                     )
                 })
@@ -219,7 +250,36 @@ impl Assets {
             styles,
             spells: named_map(spells),
             shard_slots,
+            augments: Vec::new(),
         }
+    }
+
+    /// Cartas do ARAM: Desordem: as de `cherry-augments.json` (todas, com as da Arena) que estão na
+    /// lista do modo ("KIWI") em `augment-lists.json`.
+    pub fn augments_from_values(augments: &Value, lists: &Value) -> Vec<Augment> {
+        let in_mode: HashSet<&str> = lists
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|l| l.get("modeName").and_then(Value::as_str) == Some("KIWI"))
+            .filter_map(|l| l.get("augmentList")?.as_array())
+            .flatten()
+            .filter_map(|p| p.as_str()?.rsplit('/').next())
+            .collect();
+        augments
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|a| {
+                let id = a.get("augmentNameId")?.as_str()?;
+                in_mode.contains(id).then(|| Augment {
+                    key: augment_key(id),
+                    name: s(a, "nameTRA"),
+                    icon: s(a, "augmentSmallIconPath"),
+                })
+            })
+            .filter(|a| !a.name.is_empty())
+            .collect()
     }
 
     /// Os cinco arquivos ao mesmo tempo (só GET local).
@@ -232,7 +292,17 @@ impl Assets {
             lcu.get("/lol-game-data/assets/v1/summoner-spells.json"),
         )
         .await?;
-        Ok(Self::from_values(&champs, &items, &perks, &styles, &spells))
+        let mut all = Self::from_values(&champs, &items, &perks, &styles, &spells);
+        // Cartas do Desordem: sem elas (cliente antigo), o resto do app funciona igual.
+        let (augments, lists) = futures_util::future::join(
+            lcu.get("/lol-game-data/assets/v1/cherry-augments.json"),
+            lcu.get("/lol-game-data/assets/v1/augment-lists.json"),
+        )
+        .await;
+        if let (Ok(augments), Ok(lists)) = (augments, lists) {
+            all.augments = Self::augments_from_values(&augments, &lists);
+        }
+        Ok(all)
     }
 
     /// Árvore de uma runa. Runas "splashable" podem aparecer em mais de uma árvore;
@@ -316,6 +386,16 @@ impl Assets {
             .is_some_and(|i| i.categories.iter().any(|c| c == category))
     }
 
+    /// Bota completa (nível 2 ou 3). As simples (Botas, Botas Levemente Mágicas) custam 300 e não
+    /// têm componentes; as completas têm, ou custam 500 ou mais (conferido no `items.json`, 16.23).
+    pub fn is_finished_boots(&self, id: i64) -> bool {
+        self.item_has(id, "Boots")
+            && self
+                .items
+                .get(&id)
+                .is_some_and(|i| !i.from.is_empty() || i.price >= 500)
+    }
+
     pub fn item_name(&self, id: i64) -> String {
         self.items
             .get(&id)
@@ -331,6 +411,27 @@ pub use tests::sample as sample_assets;
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn mayhem_augments_come_from_the_mode_list() {
+        let augments = json!([
+            {"id": 1, "augmentNameId": "ARAM_Upgrade_IE", "nameTRA": "Gume", "augmentSmallIconPath": "/a.png"},
+            {"id": 2, "augmentNameId": "Arena_Only", "nameTRA": "Arena", "augmentSmallIconPath": "/b.png"},
+            {"id": 3, "augmentNameId": "ARAM_NoName", "nameTRA": ""}
+        ]);
+        let lists = json!([
+            {"modeName": "CHERRY", "augmentList": ["Maps/X/Arena_Only"]},
+            {"modeName": "KIWI", "augmentList": ["Maps/X/ARAM_Upgrade_IE", "Maps/X/ARAM_NoName"]}
+        ]);
+        let a = Assets::augments_from_values(&augments, &lists);
+        assert_eq!(a.len(), 1);
+        assert_eq!(
+            (a[0].key.as_str(), a[0].name.as_str()),
+            ("upgradeie", "Gume")
+        );
+        assert_eq!(augment_key("upgrade_ie"), a[0].key);
+        assert!(Assets::augments_from_values(&json!({}), &json!(null)).is_empty());
+    }
 
     pub fn sample() -> Assets {
         let styles = json!({"styles": [

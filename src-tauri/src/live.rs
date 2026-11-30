@@ -150,6 +150,8 @@ pub struct Event {
 pub struct Game {
     pub time: f64,
     pub map: i64,
+    /// `gameData.gameMode`: "CLASSIC", "ARAM", "KIWI" (ARAM: Desordem)…
+    pub mode: String,
     /// Ouro na sua mochila.
     pub gold: f64,
     /// Ids das suas habilidades ("ChogathQ", "ChogathPassive").
@@ -229,6 +231,7 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
             .pointer("/gameData/mapNumber")
             .and_then(Value::as_i64)
             .unwrap_or(0),
+        mode: s["gameData"]["gameMode"].as_str().unwrap_or("").to_string(),
         gold: s
             .pointer("/activePlayer/currentGold")
             .and_then(Value::as_f64)

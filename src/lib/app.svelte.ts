@@ -2,9 +2,9 @@
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import {
   api, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems,
-  type Assets, type Champion, type Combo, type Composition, type OwnPage, type RuneChoice, type Settings, type Snapshot,
+  type Assets, type Build, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot,
 } from "./api";
-import { compare, lower, setLocale, t } from "./i18n/index.svelte";
+import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
 
 export type Layout = "phase" | "grid" | "tabs" | "classic";
@@ -12,8 +12,9 @@ export type Layout = "phase" | "grid" | "tabs" | "classic";
 export const layouts = (): [Layout, string][] =>
   (["phase", "grid", "tabs", "classic"] as Layout[]).map((l) => [l, t(`layout.${l}`)]);
 
-/** Etapa da seleção para os layouts de uma tela: bans → escolha → build (ou fora da seleção). */
-export type Stage = "bans" | "picks" | "build" | "idle";
+/** Etapa da seleção para os layouts de uma tela: bans → escolha → build (ou fora da seleção).
+ *  "cards" (cartas do ARAM: Desordem) só se escolhe à mão. */
+export type Stage = "bans" | "picks" | "build" | "cards" | "idle";
 
 class AppState {
   snap = $state<Snapshot | null>(null);
@@ -47,6 +48,9 @@ class AppState {
   private updateSeq = 0;
 
   build = $derived(this.snap?.build ?? null);
+  mode = $derived<GameMode>(this.snap?.mode ?? "rift");
+  /** ARAM ou ARAM: Desordem: sem bans, lanes nem confronto. */
+  aram = $derived(this.mode === "aram" || this.mode === "mayhem");
   champ = $derived(this.snap && this.assets ? this.assets.champions[this.snap.championId] : undefined);
   champions = $derived<Champion[]>(
     this.assets ? Object.values(this.assets.champions).sort((a, b) => compare(a.name, b.name)) : [],
@@ -98,6 +102,15 @@ class AppState {
     const k = list.findIndex((x) => x.ids.join() === c.ids.join());
     return scoreText(this.metric, c.wr, k >= 0 ? comboWpa(list, b.wr)[k] : undefined);
   };
+
+  /** Onde o build vale: a lane ou, no ARAM, o modo. */
+  place = (b: Build) => (b.aram ? t("mode.aram") : laneName(b.lane));
+
+  setMode(mode: GameMode) {
+    // Aparece logo (o backend confirma no snapshot); no navegador é só isso.
+    if (this.snap) this.snap.mode = mode;
+    return api.setMode(mode);
+  }
 
   champName = (id: number) => this.assets?.champions[id]?.name ?? `#${id}`;
 

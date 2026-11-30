@@ -28,7 +28,6 @@
   "picks.noSynergy": "brak danych o synergii: {name}",
   "import.assetsNotLoaded": "dane klienta jeszcze niewczytane",
   "import.noBuild": "nie wczytano buildu",
-  "import.notRift": "tryb poza Rozpadliną Przywoływaczy: tylko pokazuję build, nic nie zaimportowano",
   "import.noRunes": "lolalytics nie ma strony run",
   "import.noSpells": "lolalytics nie ma czarów",
   "import.spellsAlready": "czary były już ustawione",
@@ -86,5 +85,10 @@
   "item.unknown": "przedmiot {id}",
   "own.pageGone": "ta strona już nie istnieje",
   "own.defaultName": "Strona {n}",
-  "metric.pp": "pp"
+  "metric.pp": "pp",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "tryb gry bez danych: tylko pokazuję build, nic nie zaimportowano",
+  "import.otherMode": "ten build jest z innego trybu gry: nic nie zaimportowano",
+  "cards.unavailable": "ulepszenia niedostępne: {error}",
+  "cards.invalid": "ulepszenia: nieoczekiwana odpowiedź z arammayhem.com"
 }

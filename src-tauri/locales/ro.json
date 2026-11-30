@@ -28,7 +28,6 @@
   "picks.noSynergy": "fără date de sinergie pentru {name}",
   "import.assetsNotLoaded": "datele clientului nu s-au încărcat încă",
   "import.noBuild": "niciun build încărcat",
-  "import.notRift": "nu e un mod pe Summoner's Rift: doar se arată build-ul, nu se importă nimic",
   "import.noRunes": "lolalytics nu are pagină de rune",
   "import.noSpells": "lolalytics nu are vrăji",
   "import.spellsAlready": "vrăjile erau deja corecte",
@@ -85,5 +84,10 @@
   "item.unknown": "obiect {id}",
   "own.pageGone": "pagina aceasta nu mai există",
   "own.defaultName": "Pagina {n}",
-  "metric.pp": "pp"
+  "metric.pp": "pp",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "mod de joc fără date: doar se arată build-ul, nu se importă nimic",
+  "import.otherMode": "acest build este din alt mod de joc: nu se importă nimic",
+  "cards.unavailable": "augmentări indisponibile: {error}",
+  "cards.invalid": "augmentări: răspuns neașteptat de la arammayhem.com"
 }

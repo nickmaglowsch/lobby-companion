@@ -138,6 +138,31 @@ pub fn scoreboard_row_center(row: usize, w: f64, h: f64) -> (f64, f64) {
     (p.x, p.y)
 }
 
+/// Tela das cartas do ARAM: Desordem (`kiwiaugmentselection/uibase`): presa embaixo, no centro.
+const AUGMENT_ANCHOR: (f64, f64) = (0.5, 1.0);
+
+/// Faixa onde ficam os nomes das cartas oferecidas, na largura da lista de cartas. O arquivo põe o
+/// nome em y 498, mas o jogo desenha a lista uns 24 acima (print de 2560×1080, 2026-11-30: topo das
+/// cartas em 213, meio do nome em 493, etiqueta em 522). A faixa cobre os dois lugares.
+pub fn augment_names(w: f64, h: f64) -> Rect {
+    let e = Elem {
+        pos: (94.0, 462.0),
+        size: (1412.0, 84.0),
+        anchor: AUGMENT_ANCHOR,
+    };
+    place(e, w, h, 1.0)
+}
+
+/// Topo das cartas oferecidas (medido no print: 213; no arquivo, 237).
+pub fn augment_top(w: f64, h: f64) -> f64 {
+    let e = Elem {
+        pos: (94.0, 213.0),
+        size: (0.0, 0.0),
+        anchor: AUGMENT_ANCHOR,
+    };
+    place(e, w, h, 1.0).y
+}
+
 /// O que o overlay lê do `Config/game.cfg` do jogo (formato INI).
 #[derive(Debug, Default)]
 pub struct GameCfg {

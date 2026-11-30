@@ -75,6 +75,9 @@
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.csPerMin} /> {t("settings.overlayCs")}</label>
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.goldDiff} /> {t("settings.overlayGoldDiff")}</label>
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.goldGraph} /> {t("settings.overlayGraph")}</label>
+      <label class="sub"><input type="checkbox" bind:checked={settings.overlay.cards} /> {t("settings.overlayCards")}</label>
+      <label class="sub"><input type="checkbox" bind:checked={settings.overlay.offered} /> {t("settings.overlayOffered")}</label>
+      {#if settings.overlay.offered}<span class="sub muted small">{t("settings.overlayOfferedHint")}</span>{/if}
       <label class="sub">{t("settings.overlayKey")}
         <select bind:value={settings.overlay.scoreboardKey}>
           <option value={9}>Tab</option>
