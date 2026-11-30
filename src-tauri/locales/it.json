@@ -28,7 +28,6 @@
   "picks.noSynergy": "nessun dato di sinergia per {name}",
   "import.assetsNotLoaded": "dati del client non ancora caricati",
   "import.noBuild": "nessuna build caricata",
-  "import.notRift": "modalità diversa dalla Landa degli evocatori: mostro solo la build, non importo niente",
   "import.noRunes": "lolalytics non ha una pagina delle rune",
   "import.noSpells": "lolalytics non ha incantesimi",
   "import.spellsAlready": "gli incantesimi erano già giusti",
@@ -84,5 +83,10 @@
   "item.unknown": "oggetto {id}",
   "own.pageGone": "questa pagina non esiste più",
   "own.defaultName": "Pagina {n}",
-  "metric.pp": "pp"
+  "metric.pp": "pp",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "modalità senza dati: mostro solo la build, non importo niente",
+  "import.otherMode": "questa build è di un'altra modalità: non importo niente",
+  "cards.unavailable": "potenziamenti non disponibili: {error}",
+  "cards.invalid": "potenziamenti: risposta inattesa da arammayhem.com"
 }

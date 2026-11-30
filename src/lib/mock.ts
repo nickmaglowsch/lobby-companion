@@ -1,6 +1,6 @@
 // Dados sintéticos para ver a interface no navegador (`npm run dev`), fora do Tauri.
 // Números inventados: não redistribuímos dados do lolalytics.
-import type { Assets, Composition, OverlayFrame, OwnPage, Settings, Snapshot, UpdateInfo } from "./api";
+import type { Assets, Augment, Cards, Composition, OverlayFrame, OwnPage, Settings, Snapshot, UpdateInfo } from "./api";
 
 const item = (name: string, categories: string[] = []) => ({ name, icon: "", categories });
 
@@ -66,6 +66,9 @@ export const mockSnapshot: Snapshot = {
     items: { ok: true, msg: "conjunto gravado (9 blocos)" },
     spells: { ok: false, msg: "fora da seleção de campeões" },
   },
+  mode: "rift",
+  cards: null,
+  bench: null,
   locale: "pt_BR",
   borderlessSwitched: false,
   vsChampionId: 0,
@@ -140,7 +143,7 @@ export const mockSnapshot: Snapshot = {
     lines: [{ allyChampionId: 99, lane: "middle", wr: 55.0, delta: 0.8, n: 300 }],
   },
   build: {
-    slug: "chogath", lane: "jungle", patch: "16.23", wr: 53.3, pr: 5.1, br: 7.0, n: 14000, rank: 7, rankTotal: 79,
+    slug: "chogath", lane: "jungle", aram: false, patch: "16.23", wr: 53.3, pr: 5.1, br: 7.0, n: 14000, rank: 7, rankTotal: 79,
     runesPick: { primary: [9923, 8126, 8140, 8106], secondary: [8224, 8234], shards: [5008, 5010, 5001], wr: 53.4, n: 13000 },
     runesWin: { primary: [9923, 8126, 8140, 8106], secondary: [8446, 8242], shards: [5005, 5008, 5013], wr: 54.2, n: 900 },
     spells: [{ ids: ["4", "11"], wr: 53.4, pr: 98.8, n: 13100 }, { ids: ["6", "11"], wr: 53.3, pr: 1.1, n: 150 }],
@@ -207,8 +210,8 @@ export const mockSettings: Settings = {
   suggestBans: true, suggestPicks: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
   language: "", clientLocale: "pt_BR",
   overlay: {
-    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true,
-    scoreboardKey: 9, csPos: null, itemPos: null,
+    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true,
+    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null,
   },
 };
 
@@ -231,11 +234,67 @@ export const mockOverlay: OverlayFrame = {
       return [t, Math.round(2800 * (t / 858) ** 1.6 + 300 * Math.sin(t / 90))] as [number, number];
     }),
   },
+  cards: null,
   settings: {
-    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true,
-    scoreboardKey: 9, csPos: null, itemPos: null,
+    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true,
+    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null,
   },
 };
+
+/** "kiwi:X" = ícone da pasta do Desordem; o resto vem da pasta da Arena. */
+const augIcon = (file: string) =>
+  `/lol-game-data/assets/ASSETS/UX/${file.startsWith("kiwi:") ? "Kiwi" : "Cherry"}/Augments/Icons/${file.replace("kiwi:", "")}_small.png`;
+const aug = (name: string, file: string, rarity: Augment["rarity"], pickRate: number, tag: Augment["tag"]): Augment =>
+  ({ name, icon: augIcon(file), rarity, pickRate, tag, off: false });
+
+/** Cartas do ARAM: Desordem (nomes e ícones do jogo; popularidade e marcas inventadas). */
+export const mockCards: Cards = {
+  championId: 31, patch: "26.23", date: "2026-11-29",
+  prismatic: [
+    aug("Golias", "Goliath", "prismatic", 36, "strong"), aug("Manopla Adornada", "JeweledGauntlet", "prismatic", 60, "combo"),
+    aug("Soco Místico", "MysticPunch", "prismatic", 32, "build"), aug("Arquimago", "Eureka", "prismatic", 39, "popular"),
+    aug("Cientista Louco", "MadScientist", "prismatic", 36, "popular"), aug("Eureca", "Eureka", "prismatic", 45, "popular"),
+  ],
+  gold: [
+    aug("Motor de Tanque", "Tank_Engine", "gold", 33, "combo"), aug("Engenho do Encolhimento", "kiwi:ShrinkEngine", "gold", 49, "build"),
+    aug("Recursão", "Recursion", "gold", 54, "popular"), aug("ABELHAS!!!", "kiwi:Bees", "gold", 55, "popular"),
+    aug("Sifão da Alma", "SoulSiphon", "gold", 30, "popular"), aug("Projétil Mágico", "MagicMissile", "gold", 22, "popular"),
+  ],
+  silver: [
+    aug("ADAPte-se", "ADAPt", "silver", 38, "build"), aug("Força Bruta", "BluntForce", "silver", 48, "popular"),
+    aug("Hemodrenagem", "GoreDrink", "silver", 34, "popular"), aug("Plano de Fuga", "kiwi:EscapePlan", "silver", 31, "popular"),
+    aug("Fogo Duplo", "kiwi:TwinFire", "silver", 32, "popular"), aug("Zelote", "Zealot", "silver", 27, "popular"),
+  ],
+  combos: [], avoid: [], byBuild: true, style: "ap",
+};
+mockCards.combos = [
+  { cards: [mockCards.prismatic[0], mockCards.gold[0]], strong: true },
+  { cards: [mockCards.prismatic[1], mockCards.gold[1], mockCards.silver[0]], strong: false },
+];
+mockCards.avoid = [aug("Shake Proteico", "kiwi:ProteinShake", "prismatic", 3, "popular")];
+
+/** `?modo=aram|mayhem`: deixa o snapshot e o overlay como numa sala desse modo (uma vez). */
+let aramDone = false;
+export async function mockAram(mode: "aram" | "mayhem") {
+  if (aramDone) return;
+  aramDone = true;
+  const ids = [31, 99, 19, 254, 266, 412, 222];
+  Object.assign(mockSnapshot, {
+    mode, banning: false, canBan: false, bans: null, picks: null, synergy: null, enemyPicks: [], lane: null,
+    allyPicks: [31, 99, 19, 254, 266],
+    pageUrl: "https://lolalytics.com/lol/chogath/aram/build/?tier=all",
+    cards: mode === "mayhem" ? { championId: 31, loading: false, cards: mockCards, note: null, choice: null } : null,
+    bench: {
+      loading: false, note: null, pageUrl: mode === "aram" ? "https://lolalytics.com/lol/tierlist/aram/?tier=all" : null,
+      options: ids.map((championId, i) => ({
+        championId, mine: i === 0, wr: mode === "aram" ? 53.4 - i : null, games: mode === "aram" ? 40000 - i * 4100 : 0,
+        combos: mode === "mayhem" ? [4, 6, 2, 1, 1, 0, 0][i] : 0, strong: mode === "mayhem" && i < 2,
+      })),
+    },
+  });
+  Object.assign(mockSnapshot.build!, { aram: true, lane: "", lanes: [] });
+  Object.assign(mockOverlay, { cards: mode === "mayhem" ? mockCards : null, inhibitors: [], cs: null, lanes: [] });
+}
 
 // Mensagens que no app vêm traduzidas pelo Rust: no navegador, dos mesmos arquivos do backend.
 const rustLocales = import.meta.glob<Record<string, string>>("../../src-tauri/locales/*.json", { import: "default" });

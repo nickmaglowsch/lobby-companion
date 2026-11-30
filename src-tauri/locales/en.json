@@ -28,7 +28,6 @@
   "picks.noSynergy": "no synergy data for {name}",
   "import.assetsNotLoaded": "client data not loaded yet",
   "import.noBuild": "no build loaded",
-  "import.notRift": "not a Summoner's Rift mode: only showing the build, nothing imported",
   "import.noRunes": "lolalytics has no rune page",
   "import.noSpells": "lolalytics has no spells",
   "import.spellsAlready": "spells were already right",
@@ -84,5 +83,10 @@
   "item.unknown": "item {id}",
   "own.pageGone": "this page no longer exists",
   "own.defaultName": "Page {n}",
-  "metric.pp": "pp"
+  "metric.pp": "pp",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "game mode without data: only showing the build, nothing imported",
+  "import.otherMode": "this build is from another game mode: nothing imported",
+  "cards.unavailable": "augments unavailable: {error}",
+  "cards.invalid": "augments: unexpected response from arammayhem.com"
 }

@@ -28,7 +28,6 @@
   "picks.noSynergy": "لا توجد بيانات تناغم لـ{name}",
   "import.assetsNotLoaded": "لم تُحمَّل بيانات العميل بعد",
   "import.noBuild": "لم يُحمَّل أي بناء",
-  "import.notRift": "ليس طور صدع المستدعين: يُعرض البناء فقط ولا يُستورد شيء",
   "import.noRunes": "لا توجد صفحة رونيات في lolalytics",
   "import.noSpells": "لا توجد تعويذات في lolalytics",
   "import.spellsAlready": "التعويذات صحيحة بالفعل",
@@ -88,5 +87,10 @@
   "item.unknown": "العنصر {id}",
   "own.pageGone": "هذه الصفحة لم تعد موجودة",
   "own.defaultName": "الصفحة {n}",
-  "metric.pp": "نقطة مئوية"
+  "metric.pp": "نقطة مئوية",
+  "mode.aram": "آرام",
+  "import.unsupportedMode": "طور لعب بلا بيانات: يُعرض البناء فقط ولا يُستورد شيء",
+  "import.otherMode": "هذا البناء من طور لعب آخر: لم يُستورد شيء",
+  "cards.unavailable": "التعزيزات غير متاحة: {error}",
+  "cards.invalid": "التعزيزات: رد غير متوقع من arammayhem.com"
 }

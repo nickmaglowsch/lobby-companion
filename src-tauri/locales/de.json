@@ -28,7 +28,6 @@
   "picks.noSynergy": "keine Synergie-Daten zu {name}",
   "import.assetsNotLoaded": "Client-Daten noch nicht geladen",
   "import.noBuild": "kein Build geladen",
-  "import.notRift": "kein Modus auf der Kluft der Beschwörer: nur Build-Anzeige, nichts importiert",
   "import.noRunes": "lolalytics hat keine Runenseite",
   "import.noSpells": "lolalytics hat keine Zauber",
   "import.spellsAlready": "Zauber waren schon richtig",
@@ -84,5 +83,10 @@
   "item.unknown": "Item {id}",
   "own.pageGone": "diese Seite existiert nicht mehr",
   "own.defaultName": "Seite {n}",
-  "metric.pp": "PP"
+  "metric.pp": "PP",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "Spielmodus ohne Daten: nur Build-Anzeige, nichts importiert",
+  "import.otherMode": "dieser Build gehört zu einem anderen Spielmodus: nichts importiert",
+  "cards.unavailable": "Augments nicht verfügbar: {error}",
+  "cards.invalid": "Augments: unerwartete Antwort von arammayhem.com"
 }

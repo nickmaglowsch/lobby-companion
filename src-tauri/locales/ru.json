@@ -28,7 +28,6 @@
   "picks.noSynergy": "нет данных о синергии для {name}",
   "import.assetsNotLoaded": "данные клиента ещё не загружены",
   "import.noBuild": "сборка не загружена",
-  "import.notRift": "режим не на Ущелье призывателей: сборка только показана, ничего не импортировано",
   "import.noRunes": "у lolalytics нет страницы рун",
   "import.noSpells": "у lolalytics нет заклинаний",
   "import.spellsAlready": "заклинания уже были правильные",
@@ -86,5 +85,10 @@
   "item.unknown": "предмет {id}",
   "own.pageGone": "этой страницы больше нет",
   "own.defaultName": "Страница {n}",
-  "metric.pp": "п.п."
+  "metric.pp": "п.п.",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "для этого режима нет данных: сборка только показана, ничего не импортировано",
+  "import.otherMode": "эта сборка из другого режима: ничего не импортировано",
+  "cards.unavailable": "усиления недоступны: {error}",
+  "cards.invalid": "усиления: неожиданный ответ arammayhem.com"
 }

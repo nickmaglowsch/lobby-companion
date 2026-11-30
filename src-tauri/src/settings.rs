@@ -64,12 +64,18 @@ pub struct OverlaySettings {
     pub cs_per_min: bool,
     /// Gráfico do ouro em itens dos times (com a tecla do placar).
     pub gold_graph: bool,
+    /// Cartas do ARAM: Desordem (com a tecla do placar).
+    pub cards: bool,
+    /// Marca as cartas oferecidas no ARAM: Desordem lendo a tela (`offer.rs`). Desligado por padrão.
+    pub offered: bool,
     /// Tecla do placar (código virtual do Windows; 9 = Tab).
     pub scoreboard_key: u32,
     /// Posição da janelinha do CS/min (fração da tela, canto superior esquerdo). `None` = padrão.
     pub cs_pos: Option<(f64, f64)>,
     /// Idem para o próximo item.
     pub item_pos: Option<(f64, f64)>,
+    /// Idem para as cartas do ARAM: Desordem.
+    pub cards_pos: Option<(f64, f64)>,
 }
 
 impl Default for OverlaySettings {
@@ -81,9 +87,12 @@ impl Default for OverlaySettings {
             gold_diff: true,
             cs_per_min: true,
             gold_graph: true,
+            cards: true,
+            offered: false,
             scoreboard_key: 9,
             cs_pos: None,
             item_pos: None,
+            cards_pos: None,
         }
     }
 }

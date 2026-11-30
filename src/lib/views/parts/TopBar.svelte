@@ -5,6 +5,7 @@
   import { phaseName } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
+  import ModeSelect from "./ModeSelect.svelte";
   import Search from "./Search.svelte";
 
   let { children, status = true }: { children?: Snippet; status?: boolean } = $props();
@@ -17,7 +18,8 @@
   {/if}
   {@render children?.()}
   <span class="grow"></span>
-  <Search width={130} />
+  <ModeSelect />
+  <Search width={118} />
   <button class="icon" title={t("parts.settings")} onclick={() => (app.settingsOpen = true)}>⚙</button>
 </header>
 

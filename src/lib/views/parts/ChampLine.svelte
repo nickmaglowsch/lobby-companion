@@ -17,7 +17,7 @@
         {#each lanes as [lane, p] (lane)}<option value={lane}>{t("champLine.laneOption", { lane: laneName(lane), p: Math.round(p) })}</option>{/each}
       </select>
     {:else}
-      <span class="chip">{laneName(b.lane)}</span>
+      <span class="chip">{app.place(b)}</span>
     {/if}
     <span class="muted">
       WR <b class="txt">{pct(b.wr)}</b>{#if b.rank} · #{b.rank}/{b.rankTotal}{/if}

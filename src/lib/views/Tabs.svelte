@@ -18,10 +18,20 @@
   import Trend from "$lib/Trend.svelte";
   import DamageBar from "$lib/DamageBar.svelte";
   import RuneAlternatives from "$lib/RuneAlternatives.svelte";
+  import BenchList from "./parts/BenchList.svelte";
+  import CardList from "./parts/CardList.svelte";
+  import ModeSelect from "./parts/ModeSelect.svelte";
   import { t } from "$lib/i18n/index.svelte";
 
-  type Tab = "draft" | "build" | "runas" | "confronto";
-  const TABS: [Tab, string][] = [["draft", "vTabs.draft"], ["build", "views.build"], ["runas", "common.runes"], ["confronto", "views.matchup"]];
+  type Tab = "draft" | "build" | "runas" | "confronto" | "cartas";
+  // ARAM: sem confronto; Desordem: aba das cartas.
+  const TABS = $derived<[Tab, string][]>([
+    ["draft", "vTabs.draft"],
+    ["build", "views.build"],
+    ["runas", "common.runes"],
+    ...(app.aram ? [] : [["confronto", "views.matchup"] as [Tab, string]]),
+    ...(app.mode === "mayhem" ? [["cartas", "cards.title"] as [Tab, string]] : []),
+  ]);
   let chosen = $state<Tab | null>(null);
   let lastStage = app.stage;
   $effect(() => {
@@ -31,7 +41,7 @@
       chosen = null;
     }
   });
-  const tab = $derived<Tab>(chosen ?? (app.stage === "bans" || app.stage === "picks" ? "draft" : "build"));
+  const tab = $derived<Tab>(chosen && TABS.some(([id]) => id === chosen) ? chosen : (app.stage === "bans" || app.stage === "picks" ? "draft" : "build"));
   const b = $derived(app.build);
   const core = $derived(app.cores[0]);
   const bans = $derived(app.snap?.bans ?? null);
@@ -49,7 +59,7 @@
             <select class="lane" value={b.lane} onchange={(e) => app.changeLane(e.currentTarget.value)}>
               {#each app.lanes as [lane, p] (lane)}<option value={lane}>{laneName(lane)} {Math.round(p)}%</option>{/each}
             </select>
-          {:else}<span class="muted">{laneName(b.lane)}</span>{/if}
+          {:else}<span class="muted">{app.place(b)}</span>{/if}
           <span class="muted small">{b.patch}</span>
         </div>
         <div class="muted small">WR <b class="txt">{pct(b.wr)}</b> · PR {pct(b.pr)} · BR {pct(b.br)}{#if b.rank} · #{b.rank}/{b.rankTotal}{/if} · {t("common.games", { count: b.n })}</div>
@@ -68,13 +78,33 @@
       <button class:on={tab === id} onclick={() => (chosen = id)}>{t(label)}</button>
     {/each}
     <span class="grow"></span>
-    <Search width={120} />
+    <ModeSelect />
+    <Search width={112} />
     <button class="icon" title={t("views.settings")} aria-label={t("views.settings")} onclick={() => (app.settingsOpen = true)}>⚙</button>
   </nav>
   <Notices />
 
   <main>
-    {#if tab === "draft"}
+    {#if tab === "cartas"}
+      <section class="alts">
+        <h2>{t("cards.title")}{#if app.champ}<span class="muted">{" · "}{app.champ.name}</span>{/if}</h2>
+        <CardList />
+      </section>
+    {:else if tab === "draft" && app.aram}
+      <div class="two">
+        <section>
+          <h2>{t("bench.title")}</h2>
+          <BenchList />
+          <p class="muted small">{t("bench.hint")}</p>
+        </section>
+        <section>
+          {#if app.mode === "mayhem"}
+            <h2>{t("cards.title")}</h2>
+            <CardList compact />
+          {/if}
+        </section>
+      </div>
+    {:else if tab === "draft"}
       <div class="two">
         <section>
           <h2>{t("views.bans")} {#if bans}<MetricToggle />{/if} {#if bans?.loading}<span class="muted">{t("common.calculating")}</span>{/if}</h2>
@@ -117,7 +147,7 @@
     {:else if tab === "build"}
       <div class="two">
         <section>
-          <h2>{t("common.items")} <MetricToggle /></h2>
+          <h2>{t("common.items")} <MetricToggle /> {#if app.mode === "mayhem"}<span class="muted">{t("cards.aramBuild")}</span>{/if}</h2>
           {#if b.startSets[0]}
             <div class="irow"><span class="lbl">{t("common.start")}</span>
               <div class="icons">{#each b.startSets[0].ids as id, i (i)}<img src={icon(item(id)?.icon)} alt="" title={item(id)?.name} />{/each}</div>
@@ -225,6 +255,7 @@
   .more { margin-top: 10px; padding: 0; }
   /* Única coluna que rola: as alternativas de runa passam da altura da janela. */
   .alts { overflow-y: auto; }
+  main > .alts { height: 100%; box-sizing: border-box; }
   .empty { padding: 40px 24px; text-align: center; }
   .small { font-size: 11px; }
 </style>

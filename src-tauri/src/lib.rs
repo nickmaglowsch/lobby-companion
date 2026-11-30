@@ -7,13 +7,17 @@ pub mod assets;
 pub mod bans;
 pub mod champselect;
 pub mod composition;
+pub mod fit;
 pub mod hud;
 pub mod i18n;
 pub mod import;
 pub mod lcu;
 pub mod live;
 pub mod lola;
+pub mod mayhem;
 pub mod metric;
+pub mod mode;
+pub mod offer;
 pub mod overlay;
 pub mod own_runes;
 pub mod picks;
@@ -185,6 +189,7 @@ async fn save_settings(
         // Posições do overlay são salvas pela janela do overlay (`save_overlay_pos`).
         settings.overlay.cs_pos = cur.overlay.cs_pos;
         settings.overlay.item_pos = cur.overlay.item_pos;
+        settings.overlay.cards_pos = cur.overlay.cards_pos;
         settings
             .save(&shared.settings_path)
             .map_err(|e| e.to_string())?;
@@ -265,6 +270,30 @@ async fn set_vs(
     tauri::async_runtime::spawn(async move {
         app::set_vs(&app, &shared, vs_champion_id, vs_lane).await
     });
+    Ok(())
+}
+
+/// Modo do build em tela (Summoner's Rift, ARAM, ARAM: Desordem), escolhido na janela.
+#[tauri::command]
+async fn set_mode(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    mode: mode::Mode,
+) -> Result<(), String> {
+    let shared = shared.inner().clone();
+    tauri::async_runtime::spawn(async move { app::set_mode(&app, &shared, mode).await });
+    Ok(())
+}
+
+/// Estilo de build para as cartas do ARAM: Desordem (vazio = o da build em tela).
+#[tauri::command]
+async fn set_card_style(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    style: Option<fit::Style>,
+) -> Result<(), String> {
+    let shared = shared.inner().clone();
+    tauri::async_runtime::spawn(async move { app::set_card_style(&app, &shared, style).await });
     Ok(())
 }
 
@@ -383,7 +412,7 @@ fn overlay_edit(app: AppHandle, on: bool) {
     overlay::set_edit(&app, on);
 }
 
-/// Posição de uma janelinha do overlay ("cs" ou "item"), em fração da tela do jogo.
+/// Posição de uma janelinha do overlay ("cs", "item" ou "cards"), em fração da tela do jogo.
 #[tauri::command]
 async fn save_overlay_pos(
     shared: State<'_, Arc<Shared>>,
@@ -396,6 +425,7 @@ async fn save_overlay_pos(
     match widget.as_str() {
         "cs" => s.overlay.cs_pos = pos,
         "item" => s.overlay.item_pos = pos,
+        "cards" => s.overlay.cards_pos = pos,
         _ => return Err(format!("janelinha desconhecida: {widget}")),
     }
     s.save(&shared.settings_path).map_err(|e| e.to_string())
@@ -463,6 +493,8 @@ pub fn run() {
             save_settings,
             lookup,
             set_vs,
+            set_mode,
+            set_card_style,
             reimport,
             get_composition,
             ban_champion,
@@ -504,6 +536,25 @@ pub fn cli(args: &[String]) -> bool {
             let lane = args.get(2).cloned();
             let vs = args.get(3).cloned();
             tauri::async_runtime::block_on(lola_cli(slug, lane, vs));
+            true
+        }
+        Some("--api") => {
+            let filters: Vec<String> = args.iter().skip(1).map(|s| s.to_lowercase()).collect();
+            tauri::async_runtime::block_on(api_cli(&filters));
+            true
+        }
+        Some("--ler-tela") => {
+            let alias = args.get(1).cloned().unwrap_or_else(|| "Ashe".into());
+            tauri::async_runtime::block_on(offer_cli(alias, args.get(2).cloned()));
+            true
+        }
+        Some("--cartas") => {
+            let alias = args.get(1).cloned().unwrap_or_else(|| "Ashe".into());
+            let items = args
+                .get(2)
+                .map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+                .unwrap_or_default();
+            tauri::async_runtime::block_on(cards_cli(alias, items));
             true
         }
         Some("--picks") => {
@@ -622,18 +673,41 @@ async fn diag() {
         Ok(v) => println!("runas: {v}"),
         Err(e) => println!("runas: erro {e}"),
     }
+    // Modo da sala: só os campos que o app usa (a sessão traz os jogadores).
+    match client.get("/lol-gameflow/v1/session").await {
+        Ok(gs) => println!(
+            "modo: {:?} (fila {:?}, gameMode {:?}, mapa {:?})",
+            mode::Mode::from_session(&gs),
+            gs.pointer("/gameData/queue/id"),
+            gs.pointer("/gameData/queue/gameMode"),
+            gs.pointer("/map/id")
+        ),
+        Err(_) => println!("modo: sem sala aberta"),
+    }
     match client.get("/lol-champ-select/v1/session").await {
-        Ok(s) => println!("seleção: {:?}", champselect::parse(&s)),
+        Ok(s) => println!(
+            "seleção: {:?}; banco: {:?}",
+            champselect::parse(&s),
+            champselect::parse_draft(&s).map(|d| d.bench)
+        ),
         Err(_) => println!("seleção: fora da seleção de campeões"),
+    }
+    // ARAM: campeões oferecidos antes de você escolher (só ids).
+    if let Ok(v) = client
+        .get("/lol-lobby-team-builder/champ-select/v1/subset-champion-list")
+        .await
+    {
+        println!("oferecidos: {:?}", champselect::champion_ids(&v));
     }
     match assets::Assets::load(&client).await {
         Ok(a) => println!(
-            "assets: {} campeões, {} itens, {} runas, {} árvores, {} feitiços",
+            "assets: {} campeões, {} itens, {} runas, {} árvores, {} feitiços, {} cartas do Desordem",
             a.champions.len(),
             a.items.len(),
             a.perks.len(),
             a.styles.len(),
-            a.spells.len()
+            a.spells.len(),
+            a.augments.len()
         ),
         Err(e) => println!("assets: erro {e}"),
     }
@@ -641,7 +715,8 @@ async fn diag() {
 
 async fn lola_cli(slug: String, lane: Option<String>, vs: Option<String>) {
     let s = Settings::default();
-    let q = lola::Query {
+    let aram = lane.as_deref() == Some("aram");
+    let mut q = lola::Query {
         slug,
         vs_lane: vs.as_ref().and(lane.clone()),
         lane,
@@ -650,6 +725,9 @@ async fn lola_cli(slug: String, lane: Option<String>, vs: Option<String>) {
         vs,
         ..Default::default()
     };
+    if aram {
+        q = q.into_aram();
+    }
     let client = lola::Lolalytics::new(std::env::temp_dir().join("lobby-companion-cli"));
     match client
         .get(&q)
@@ -713,6 +791,153 @@ async fn lola_cli(slug: String, lane: Option<String>, vs: Option<String>) {
             println!("página: {}", q.page_url());
         }
     }
+}
+
+/// `--api augment kiwi …`: funções e eventos do cliente (`GET /help`) com algum desses trechos no
+/// nome ou na descrição. Só a lista do que existe; nada é chamado.
+async fn api_cli(filters: &[String]) {
+    let Some(creds) = lcu::discover() else {
+        println!("cliente: fechado (lockfile não encontrado)");
+        return;
+    };
+    let Ok(client) = lcu::Lcu::new(&creds) else {
+        return;
+    };
+    let help = match client.get("/help?format=Full").await {
+        Ok(v) => v,
+        Err(e) => {
+            println!("erro: {e}");
+            return;
+        }
+    };
+    for kind in ["functions", "events", "types"] {
+        let list = help.get(kind).and_then(|v| v.as_array());
+        let list = list.map_or(&[][..], Vec::as_slice);
+        println!("{kind}: {} no total", list.len());
+        for item in list {
+            let text = item.to_string().to_lowercase();
+            if filters.iter().any(|f| text.contains(f.as_str())) {
+                let name = item.get("name").and_then(|n| n.as_str()).unwrap_or("?");
+                let about = item.get("description").and_then(|n| n.as_str());
+                println!("  {name}: {}", about.unwrap_or(""));
+            }
+        }
+    }
+}
+
+/// `--cartas Ashe [item,item,…]`: cartas do ARAM: Desordem para o campeão (alias do cliente), pela
+/// build se vierem itens. Nomes e ícones da
+/// cópia dos dados do cliente; sem ela, os da base e sem a afinidade de classe.
+async fn cards_cli(alias: String, items: Vec<i64>) {
+    let (champ, assets) = cli_champion(alias).await;
+    println!(
+        "{} {:?}; {} cartas no cliente",
+        champ.name,
+        champ.roles,
+        assets.augments.len()
+    );
+    let client = mayhem::Mayhem::new(std::env::temp_dir().join("lobby-companion-cli"));
+    match client.get().await {
+        Err(e) => println!("erro: {e}"),
+        Ok(data) => {
+            let build = fit::Profile::of_path(&items, &assets);
+            let lang = i18n::Lang { locale: "pt_BR" };
+            let c = data.rank(&champ, &assets, lang, build.as_ref());
+            println!("patch {} ({}), build {:?}", c.patch, c.date, c.style);
+            for (label, list) in [
+                ("prismática", &c.prismatic),
+                ("ouro", &c.gold),
+                ("prata", &c.silver),
+                ("evite", &c.avoid),
+            ] {
+                for x in list {
+                    let off = if x.off { ", fora da build" } else { "" };
+                    println!(
+                        "{label}: {} ({:.1}%, {:?}{off})",
+                        x.name, x.pick_rate, x.tag
+                    );
+                }
+            }
+            for l in &c.combos {
+                let names: Vec<&str> = l.cards.iter().map(|x| x.name.as_str()).collect();
+                println!(
+                    "combo{}: {}",
+                    if l.strong { " forte" } else { "" },
+                    names.join(" + ")
+                );
+            }
+        }
+    }
+}
+
+/// `--ler-tela Lillia [print.png]`: lê os nomes das cartas oferecidas (do jogo aberto, ou de um
+/// print da tela inteira) e mostra o que reconheceu. Nada é gravado.
+#[cfg(windows)]
+async fn offer_cli(alias: String, file: Option<String>) {
+    let (champ, assets) = cli_champion(alias).await;
+    let client = mayhem::Mayhem::new(std::env::temp_dir().join("lobby-companion-cli"));
+    let data = match client.get().await {
+        Ok(d) => d,
+        Err(e) => return println!("erro: {e}"),
+    };
+    let lang = i18n::Lang { locale: "pt_BR" };
+    let cards = data.rank(&champ, &assets, lang, None);
+    let Some(engine) = offer::win::engine(lang.locale) else {
+        return println!("sem leitor de texto no Windows");
+    };
+    let start = std::time::Instant::now();
+    let (w, h, words) = match file {
+        Some(path) => match offer::win::read_file(&engine, &path) {
+            Ok(r) => r,
+            Err(e) => return println!("print: {e}"),
+        },
+        None => match overlay::read_game_band(&engine) {
+            Some(r) => r,
+            None => return println!("jogo não achado (ou a tela não pôde ser copiada)"),
+        },
+    };
+    println!(
+        "{w}x{h}, faixa {:?}, {:?}",
+        offer::band(w, h),
+        start.elapsed()
+    );
+    for x in &words {
+        println!("  lido: {:?} em x {:.0}", x.text, x.x);
+    }
+    for o in offer::offered(words, &cards.ranked, w, h) {
+        println!("{:?}º {} ({:?}) em x {:.0}", o.place, o.name, o.tag, o.x);
+    }
+}
+
+#[cfg(not(windows))]
+async fn offer_cli(_alias: String, _file: Option<String>) {
+    println!("só no Windows");
+}
+
+/// Campeão pelo alias e os dados do cliente (aberto, ou a cópia da última conexão).
+async fn cli_champion(alias: String) -> (assets::Champion, assets::Assets) {
+    let dir = std::env::var_os("LOCALAPPDATA")
+        .map(|d| std::path::PathBuf::from(d).join("dev.nickmaglowsch.lobbycompanion"))
+        .unwrap_or_default();
+    let mut assets = assets::Assets::load_cached(&dir.join("assets.json")).unwrap_or_default();
+    if let Some(creds) = lcu::discover()
+        && let Ok(client) = lcu::Lcu::new(&creds)
+        && let Ok(a) = assets::Assets::load(&client).await
+    {
+        assets = a;
+    }
+    let champ = assets
+        .champions
+        .values()
+        .find(|c| c.alias.eq_ignore_ascii_case(&alias))
+        .cloned()
+        .unwrap_or_else(|| assets::Champion {
+            id: 0,
+            name: alias.clone(),
+            alias,
+            roles: Vec::new(),
+        });
+    (champ, assets)
 }
 
 /// Formato da maestria no cliente (só GET): quantos campeões, os campos e os 5 com mais pontos.

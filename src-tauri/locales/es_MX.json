@@ -28,7 +28,6 @@
   "picks.noSynergy": "sin datos de sinergia de {name}",
   "import.assetsNotLoaded": "los datos del cliente aún no se cargan",
   "import.noBuild": "ninguna build cargada",
-  "import.notRift": "modo fuera de la Grieta del Invocador: solo se muestra la build, no se importa nada",
   "import.noRunes": "lolalytics no tiene página de runas",
   "import.noSpells": "lolalytics no tiene hechizos",
   "import.spellsAlready": "los hechizos ya estaban bien",
@@ -84,5 +83,10 @@
   "item.unknown": "objeto {id}",
   "own.pageGone": "esa página ya no existe",
   "own.defaultName": "Página {n}",
-  "metric.pp": "pp"
+  "metric.pp": "pp",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "modo de juego sin datos: solo se muestra la build, no se importa nada",
+  "import.otherMode": "esta build es de otro modo de juego: no se importa nada",
+  "cards.unavailable": "aumentos no disponibles: {error}",
+  "cards.invalid": "aumentos: respuesta inesperada de arammayhem.com"
 }

@@ -14,8 +14,16 @@
   import ImportButton from "./parts/ImportButton.svelte";
   import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
+  import BenchList from "./parts/BenchList.svelte";
+  import CardList from "./parts/CardList.svelte";
 
-  const STEPS: [Stage, string][] = [["bans", "views.bans"], ["picks", "vPhase.pick"], ["build", "views.build"]];
+  // ARAM: sem bans. Desordem: as cartas são mais uma etapa, também fora da seleção.
+  const STEPS = $derived<[Stage, string][]>([
+    ...(app.aram ? [] : [["bans", "views.bans"] as [Stage, string]]),
+    ...(app.aram && !app.snap?.inChampSelect ? [] : [["picks", "vPhase.pick"] as [Stage, string]]),
+    ["build", "views.build"],
+    ...(app.mode === "mayhem" ? [["cards", "cards.title"] as [Stage, string]] : []),
+  ]);
   let chosen = $state<Stage | null>(null);
   let lastStage = app.stage;
   $effect(() => {
@@ -24,7 +32,8 @@
       chosen = null;
     }
   });
-  const step = $derived<Stage>(chosen ?? app.stage);
+  // Trocou de modo com uma etapa que não existe mais nele escolhida: volta à do cliente.
+  const step = $derived<Stage>(chosen && STEPS.some(([s]) => s === chosen) ? chosen : app.stage);
   const stageIndex = $derived(STEPS.findIndex(([s]) => s === app.stage));
   const b = $derived(app.build);
   const core = $derived(app.cores[0]);
@@ -35,11 +44,11 @@
 
 <div class="phase-layout">
   <TopBar status={!app.snap?.inChampSelect}>
-    {#if app.snap?.inChampSelect}
+    {#if app.snap?.inChampSelect || app.mode === "mayhem"}
       <ol>
         {#each STEPS as [id, label], i (id)}
           <li class:on={step === id} class:done={stageIndex > i}>
-            <button onclick={() => (chosen = id)}><span class="n">{stageIndex > i ? "✓" : i + 1}</span>{t(label)}</button>
+            <button onclick={() => (chosen = id)}><span class="n" class:hide={id === "cards"}>{stageIndex > i ? "✓" : i + 1}</span>{t(label)}</button>
           </li>
         {/each}
       </ol>
@@ -47,7 +56,17 @@
   </TopBar>
   <Notices />
 
-  {#if step === "bans"}
+  {#if step === "cards"}
+    <main class="cards">
+      <h2>{t("cards.title")}{#if app.champ} <span class="muted small">· {app.champ.name}</span>{/if}</h2>
+      <CardList />
+    </main>
+  {:else if app.aram && step === "picks"}
+    <main class="picks">
+      <h2>{t("bench.title")} <span class="muted small">· {t(`mode.${app.mode}`)}</span></h2>
+      <BenchList variant="cards" />
+    </main>
+  {:else if step === "bans"}
     <main class="bans">
       {#if bans}
         <section>
@@ -120,7 +139,7 @@
                 <select class="lane" value={b.lane} onchange={(e) => app.changeLane(e.currentTarget.value)}>
                   {#each app.lanes as [lane, x] (lane)}<option value={lane}>{laneName(lane)} {Math.round(x)}%</option>{/each}
                 </select>
-              {:else}{laneName(b.lane)}{/if}
+              {:else}{app.place(b)}{/if}
               · WR <b class="txt">{pct(b.wr)}</b>{#if b.rank} · #{b.rank}{/if} · {b.patch}
             </div>
           </div>
@@ -160,8 +179,13 @@
           {/each}
         </div>
         {#if app.composition?.need}<DamageMix mode="def" />{/if}
+        {#if app.mode === "mayhem"}
+          <h2>{t("cards.title")} <button class="link small" onclick={() => (chosen = "cards")}>{t("vPhase.view")}</button></h2>
+          <CardList compact />
+        {/if}
         <div class="foot">
-          <VsPicker size={26} />
+          {#if app.mode === "mayhem"}<span class="muted small">{t("cards.aramBuild")}</span>{/if}
+          {#if !b.aram}<VsPicker size={26} />{/if}
           {#if app.snap?.pageUrl}<button class="link" onclick={() => api.openUrl(app.snap!.pageUrl!)}>lolalytics ↗</button>{/if}
         </div>
       </section>
@@ -183,6 +207,8 @@
   .sub { display: flex; align-items: center; gap: 4px; margin: -4px 0 8px; min-height: 18px; }
   .mini { width: 18px; height: 18px; border-radius: 3px; vertical-align: middle; }
   .mini.me { box-shadow: 0 0 0 1px var(--gold); }
+  .n.hide { display: none; }
+  main.cards { overflow-y: auto; }
   .bans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .picks { display: grid; grid-template-rows: auto auto auto 1fr; gap: 8px; align-content: start; }
   .picks p { margin: 0; }

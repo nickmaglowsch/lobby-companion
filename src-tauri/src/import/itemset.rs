@@ -14,7 +14,9 @@ use std::collections::HashMap;
 pub const UID_PREFIX: &str = "lc-";
 pub const TITLE_PREFIX: &str = "LC:";
 const SR_MAP: i64 = 11;
+const ARAM_MAP: i64 = 12;
 const CONSUMABLES: &[i64] = &[2055, 2003]; // Sentinela de Controle, Poção de Vida
+const ARAM_CONSUMABLES: &[i64] = &[2003]; // sem sentinelas no ARAM
 /// Categorias do cliente que não são item de build (poções, sentinelas, berloques, itens de selva).
 const NOT_BUILD: &[&str] = &["Consumable", "Trinket", "Jungle"];
 /// Quantos itens entram na primeira volta e nos situacionais.
@@ -335,7 +337,12 @@ pub fn build_item_set(
         &items(&build.winning_items, false),
         metric,
     ));
-    let cons: Vec<Value> = CONSUMABLES
+    let (map, consumables) = if build.aram {
+        (ARAM_MAP, ARAM_CONSUMABLES)
+    } else {
+        (SR_MAP, CONSUMABLES)
+    };
+    let cons: Vec<Value> = consumables
         .iter()
         .filter(|id| assets.items.contains_key(id))
         .map(|id| item(*id, 1))
@@ -357,7 +364,7 @@ pub fn build_item_set(
         "sortrank": 0,
         "startedFrom": "blank",
         "associatedChampions": [champion_id],
-        "associatedMaps": [SR_MAP],
+        "associatedMaps": [map],
         "preferredItemSlots": [],
         "blocks": blocks,
     })
@@ -466,6 +473,27 @@ mod tests {
         // O prefixo técnico não muda com o idioma: é por ele que achamos o nosso conjunto.
         assert_eq!(set["title"], "LC: Cho'Gath Jungle · 16.23");
         assert_eq!(set["uid"], "lc-31");
+    }
+
+    #[test]
+    fn aram_set_goes_to_the_aram_map() {
+        let mut v = fixture();
+        v["header"]["queue"] = json!(450);
+        let b = parse_build_full(&v).unwrap();
+        let set = build_item_set(
+            &b,
+            31,
+            "Cho'Gath",
+            "ARAM",
+            &sample_assets(),
+            200,
+            PT,
+            Metric::Wr,
+        );
+        assert_eq!(set["associatedMaps"], json!([12]));
+        assert_eq!(set["title"], "LC: Cho'Gath ARAM · 16.23");
+        let text = set.to_string();
+        assert!(!text.contains("2055"), "sem sentinela de controle no ARAM");
     }
 
     #[test]

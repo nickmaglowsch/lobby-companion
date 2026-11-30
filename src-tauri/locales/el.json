@@ -28,7 +28,6 @@
   "picks.noSynergy": "χωρίς δεδομένα συνέργειας για {name}",
   "import.assetsNotLoaded": "τα δεδομένα του προγράμματος δεν έχουν φορτωθεί ακόμα",
   "import.noBuild": "δεν έχει φορτωθεί build",
-  "import.notRift": "η λειτουργία δεν είναι στο Summoner's Rift: εμφανίζεται μόνο το build, δεν εισήχθη τίποτα",
   "import.noRunes": "το lolalytics δεν έχει σελίδα ρούνων",
   "import.noSpells": "το lolalytics δεν έχει ξόρκια",
   "import.spellsAlready": "τα ξόρκια ήταν ήδη σωστά",
@@ -84,5 +83,10 @@
   "item.unknown": "αντικείμενο {id}",
   "own.pageGone": "αυτή η σελίδα δεν υπάρχει πια",
   "own.defaultName": "Σελίδα {n}",
-  "metric.pp": "π.μ."
+  "metric.pp": "π.μ.",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "λειτουργία χωρίς δεδομένα: εμφανίζεται μόνο το build, δεν εισήχθη τίποτα",
+  "import.otherMode": "αυτό το build είναι από άλλη λειτουργία: δεν εισήχθη τίποτα",
+  "cards.unavailable": "μη διαθέσιμες ενισχύσεις: {error}",
+  "cards.invalid": "ενισχύσεις: μη αναμενόμενη απάντηση από το arammayhem.com"
 }

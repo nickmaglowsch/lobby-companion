@@ -28,7 +28,6 @@
   "picks.noSynergy": "sinerji verisi yok: {name}",
   "import.assetsNotLoaded": "istemci verisi henüz yüklenmedi",
   "import.noBuild": "yüklenmiş dizilim yok",
-  "import.notRift": "Sihirdar Vadisi modu değil: yalnızca dizilim gösteriliyor, hiçbir şey aktarılmadı",
   "import.noRunes": "lolalytics'te rün sayfası yok",
   "import.noSpells": "lolalytics'te büyü yok",
   "import.spellsAlready": "büyüler zaten doğruydu",
@@ -84,5 +83,10 @@
   "item.unknown": "eşya {id}",
   "own.pageGone": "bu sayfa artık yok",
   "own.defaultName": "Sayfa {n}",
-  "metric.pp": "yp"
+  "metric.pp": "yp",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "bu oyun modu için veri yok: yalnızca dizilim gösteriliyor, hiçbir şey aktarılmadı",
+  "import.otherMode": "bu dizilim başka bir oyun modundan: hiçbir şey aktarılmadı",
+  "cards.unavailable": "eklentiler alınamadı: {error}",
+  "cards.invalid": "eklentiler: arammayhem.com beklenmeyen yanıt verdi"
 }

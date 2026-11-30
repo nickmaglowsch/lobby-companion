@@ -23,7 +23,10 @@ export type RuneChoice = "pick" | "win" | `own:${number}`;
 
 export interface Build {
   slug: string;
+  /** Vazia no ARAM. */
   lane: string;
+  /** Build do ARAM (sem lanes nem confronto). */
+  aram: boolean;
   patch: string;
   wr: number;
   pr: number;
@@ -112,6 +115,41 @@ export interface SynergyAdvice { championId: number; lane: string; baseWr: numbe
 export interface Outcome { ok: boolean; msg: string }
 export interface ImportReport { runes: Outcome | null; items: Outcome | null; spells: Outcome | null }
 
+/** Modo da sala (`mode.rs`); "mayhem" = ARAM: Desordem; "other" = modo sem dados. */
+export type GameMode = "rift" | "aram" | "mayhem" | "other";
+/** Carta do ARAM: Desordem (`mayhem.rs`). Sem win rate, que a Riot não permite para augments. */
+export interface Augment {
+  name: string;
+  /** Caminho no cliente (vazio = carta que o cliente não conhece). */
+  icon: string;
+  rarity: "silver" | "gold" | "prismatic";
+  pickRate: number;
+  /** Por que está na lista, do mais forte para o mais fraco. */
+  tag: "strong" | "combo" | "build" | "class" | "popular";
+  /** Não combina com a sua build. */
+  off: boolean;
+}
+/** Estilo da build (`fit.rs`). */
+export type BuildStyle = "ap" | "attack" | "ad" | "tank" | "enchanter";
+export const BUILD_STYLES: BuildStyle[] = ["ap", "attack", "ad", "tank", "enchanter"];
+export interface Cards {
+  championId: number; patch: string; date: string;
+  prismatic: Augment[]; gold: Augment[]; silver: Augment[];
+  combos: { cards: Augment[]; strong: boolean }[];
+  avoid: Augment[];
+  /** A ordem leva a build em conta; `style` null = build misturada. */
+  byBuild: boolean; style: BuildStyle | null;
+}
+export interface CardAdvice {
+  championId: number;
+  loading: boolean; cards: Cards | null; note: string | null;
+  /** Estilo escolhido na janela (null = o da build em tela). */
+  choice: BuildStyle | null;
+}
+/** ARAM: o seu campeão ou um do banco. `wr` só no ARAM comum; `combos`/`strong` só no Desordem. */
+export interface BenchOption { championId: number; mine: boolean; wr: number | null; games: number; combos: number; strong: boolean }
+export interface BenchAdvice { loading: boolean; options: BenchOption[]; note: string | null; pageUrl: string | null }
+
 export interface Snapshot {
   connected: boolean;
   phase: string;
@@ -137,6 +175,9 @@ export interface Snapshot {
   bans: BanAdvice | null;
   picks: PickAdvice | null;
   synergy: SynergyAdvice | null;
+  mode: GameMode;
+  cards: CardAdvice | null;
+  bench: BenchAdvice | null;
   /** Idioma da janela (locale do cliente, ex. "pt_BR"): configuração, senão o do cliente, senão o do sistema. */
   locale: string;
   /** Nesta seleção o app trocou a tela cheia do jogo por "Sem bordas" (overlay ligado). */
@@ -208,10 +249,15 @@ export interface OverlaySettings {
   goldDiff: boolean;
   csPerMin: boolean;
   goldGraph: boolean;
+  /** Cartas do ARAM: Desordem. */
+  cards: boolean;
+  /** Marca as cartas oferecidas lendo a tela (`offer.rs`); desligado por padrão. */
+  offered: boolean;
   /** Código virtual da tecla do placar (9 = Tab). */
   scoreboardKey: number;
   csPos: [number, number] | null;
   itemPos: [number, number] | null;
+  cardsPos: [number, number] | null;
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -234,7 +280,16 @@ export interface OverlayFrame {
   cs: { total: number; perMin: number } | null;
   lanes: { x: number; y: number; gold: number; allyAhead: boolean }[];
   graph: { rect: Rect; points: [number, number][] } | null;
+  cards: Cards | null;
   settings: OverlaySettings;
+}
+
+/** Uma carta oferecida reconhecida na tela, em pixels físicos da área do jogo (meio e topo da carta). */
+export interface Offered {
+  x: number; y: number; name: string;
+  /** 1 = a melhor das oferecidas; null = carta sem dados. */
+  place: number | null;
+  tag: Augment["tag"]; avoid: boolean; off: boolean;
 }
 
 /** Versão nova no GitHub Releases (`update.rs`). */
@@ -275,6 +330,9 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     mockBanTurnSet = true;
     m.mockSnapshot.canBan = true;
   }
+  // ?modo=aram|mayhem: a janela como numa sala desse modo.
+  const modo = q.get("modo");
+  if (modo === "aram" || modo === "mayhem") await m.mockAram(modo);
   if (cmd === "ban_champion") {
     m.mockSnapshot.canBan = false;
     return undefined as T;
@@ -314,6 +372,10 @@ export const api = {
   saveSettings: (settings: Settings) => call<void>("save_settings", { settings }),
   lookup: (championId: number, lane: string | null) => call<void>("lookup", { championId, lane }),
   setVs: (vsChampionId: number | null, vsLane: string | null) => call<void>("set_vs", { vsChampionId, vsLane }),
+  /** Modo do build em tela (Summoner's Rift, ARAM, ARAM: Desordem). */
+  setMode: (mode: GameMode) => call<void>("set_mode", { mode }),
+  /** Estilo de build para as cartas (null = o da build em tela). */
+  setCardStyle: (style: BuildStyle | null) => call<void>("set_card_style", { style }),
   reimport: () => call<ImportReport>("reimport"),
   composition: (allies: number[], enemies: number[]) => call<Composition>("get_composition", { allies, enemies }),
   /** Na sua vez de banir: marca e trava o ban desse campeão no cliente. */
@@ -343,8 +405,9 @@ export const api = {
   /** Liga/desliga o modo de ajuste do overlay. */
   overlayEdit: (on: boolean) => call<void>("overlay_edit", { on }),
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
-  saveOverlayPos: (widget: "cs" | "item", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
+  saveOverlayPos: (widget: "cs" | "item" | "cards", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
   onOverlay: (cb: (f: OverlayFrame) => void) => on("overlay", cb),
+  onOverlayOffered: (cb: (o: Offered[]) => void) => on("overlay-offered", cb),
   onOverlayTab: (cb: (down: boolean) => void) => on("overlay-tab", cb),
   /** Versão instalada ("dev" no navegador); o comando do `getVersion` de `@tauri-apps/api/app`. */
   version: () => (browserMock ? Promise.resolve("dev") : invoke<string>("plugin:app|version")),

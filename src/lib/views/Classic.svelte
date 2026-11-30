@@ -18,6 +18,9 @@
   import { signed } from "./parts/fmt";
   import { t, i18n } from "$lib/i18n/index.svelte";
   import MetricToggle from "./parts/MetricToggle.svelte";
+  import ModeSelect from "./parts/ModeSelect.svelte";
+  import BenchList from "./parts/BenchList.svelte";
+  import CardList from "./parts/CardList.svelte";
   import { banExplain, gainText, itemLegend, itemsSub } from "$lib/metric";
 
   const snap = $derived(app.snap);
@@ -63,6 +66,7 @@
     <span class="status">
       {#if !snap?.connected}{t("common.clientClosedLong")}{:else}{phaseName(snap.phase)}{/if}
     </span>
+    <ModeSelect />
     <form class="search" onsubmit={(e) => { e.preventDefault(); pickChampion(); }}>
       <input list="champs" placeholder={t("vClassic.searchPlaceholder")} aria-label={t("vClassic.searchPlaceholder")} bind:value={search} disabled={!assets} />
       <datalist id="champs">
@@ -73,6 +77,7 @@
 
   {#if snap?.error}<p class="msg bad">{snap.error}</p>{/if}
   {#if snap?.warning}<p class="msg warn">{snap.warning}</p>{/if}
+  {#if app.mode === "other"}<p class="msg warn">{t("mode.other")}</p>{/if}
   {#if snap?.borderlessSwitched}<p class="msg warn">{t("notices.borderless")}</p>{/if}
 
   {#if !build && !snap?.loading}
@@ -87,6 +92,21 @@
   {/if}
 
   {#if snap?.loading}<p class="msg">{t("vClassic.fetching")}</p>{/if}
+
+  {#if app.mode === "mayhem"}
+    <section class="card">
+      <h2>{t("cards.title")}{#if champ}<small class="muted">{" · "}{champ.name}</small>{/if}</h2>
+      <CardList />
+    </section>
+  {/if}
+
+  {#if app.aram && snap?.inChampSelect}
+    <section class="card">
+      <h2>{t("bench.title")}</h2>
+      <BenchList />
+      <p class="muted small">{t("bench.hint")}</p>
+    </section>
+  {/if}
 
   {#if snap?.bans}
     {@const bans = snap.bans}
@@ -162,7 +182,7 @@
     <section class="hero">
       <img class="champ" src={championIcon(snap.championId)} alt={champ?.name} />
       <div>
-        <h1>{champ?.name ?? build.slug} <small>{laneName(build.lane)} · {build.patch}</small></h1>
+        <h1>{champ?.name ?? build.slug} <small>{app.place(build)} · {build.patch}{app.mode === "mayhem" ? ` · ${t("cards.aramBuild")}` : ""}</small></h1>
         <div class="stats">
           <span>WR <b>{pct(build.wr)}</b></span>
           <span>PR {pct(build.pr)}</span>
@@ -199,6 +219,7 @@
       </div>
     {/if}
 
+    {#if !build.aram}
     <section class="card">
       <div class="card-head">
         <h2>{t("views.matchup")}</h2>
@@ -232,6 +253,7 @@
         <p class="muted small">{t("vClassic.pickVsHint")}</p>
       {/if}
     </section>
+    {/if}
 
     <Composition />
 

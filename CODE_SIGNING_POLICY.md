@@ -23,6 +23,8 @@ This program will not transfer any information to other networked systems unless
 
 - **League of Legends client, on the same computer** (`127.0.0.1`): the program reads the champion select session and writes the rune page, summoner spells and item set the user asked it to import. This traffic never leaves the computer.
 - **lolalytics.com** (`a1.lolalytics.com`): when the user locks or searches for a champion, the program requests that champion's build statistics. The request contains only the champion, lane, rank tier, region and patch filters. No account name, Riot ID, PUUID, email or any other personal or device identifier is sent. Responses are cached locally for 6 hours.
+- **arammayhem.com**: only in ARAM: Mayhem, the program downloads two public dataset files (augment pick rates and champion combos, CC BY 4.0), the same for every user. The request carries no champion, account or device information. Files are cached locally for 12 hours.
+- **Screen reading (off by default, opt-in)**: in ARAM: Mayhem, the program can read the augment names shown on the game window with the text recognition built into Windows. Only that strip of the screen is captured, it stays in memory and is discarded; nothing is saved or transferred.
 
 The program has no telemetry, analytics, ads or auto-update, and stores its settings and cache only on the local computer.
 
@@ -34,4 +36,4 @@ Assinatura de código gratuita fornecida por [SignPath.io](https://about.signpat
 
 Só o instalador `.msi` das *Releases* deste repositório (e o `lobby-companion.exe` dentro dele) é assinado, sempre gerado pelo GitHub Actions a partir deste código, e cada assinatura de release é aprovada manualmente no SignPath. Papéis: [nickmaglowsch](https://github.com/nickmaglowsch) é autor, revisor e aprovador.
 
-**Privacidade:** o programa só se comunica com o cliente do League no próprio computador (`127.0.0.1`) e com o lolalytics.com, mandando apenas campeão, lane, elo, região e patch. Nenhum nome, Riot ID, PUUID, e-mail ou identificador do computador é enviado. Sem telemetria, propaganda ou atualização automática.
+**Privacidade:** o programa só se comunica com o cliente do League no próprio computador (`127.0.0.1`), com o lolalytics.com, mandando apenas campeão, lane, elo, região e patch, e com o arammayhem.com (só no ARAM: Desordem), de onde baixa dois arquivos públicos iguais para todos, sem mandar nada. Nenhum nome, Riot ID, PUUID, e-mail ou identificador do computador é enviado. Sem telemetria, propaganda ou atualização automática.

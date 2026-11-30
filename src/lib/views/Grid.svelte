@@ -16,6 +16,8 @@
   import ImportButton from "./parts/ImportButton.svelte";
   import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
+  import BenchList from "./parts/BenchList.svelte";
+  import CardList from "./parts/CardList.svelte";
 
   const b = $derived(app.build);
   const core = $derived(app.cores[0]);
@@ -29,7 +31,16 @@
   <Notices />
 
   <div class="cols">
-    <section class:focus={draftFocus || !b}>
+    <section class:focus={draftFocus || !b || app.mode === "mayhem"}>
+      {#if app.mode === "mayhem"}
+        <h2>{t("cards.title")}</h2>
+        <CardList compact />
+        {#if b}<p class="muted small">{t("cards.aramBuild")}</p>{/if}
+      {/if}
+      {#if app.aram && app.snap?.inChampSelect}
+        <h2>{t("bench.title")}</h2>
+        <BenchList max={8} />
+      {/if}
       {#if bans}
         <h2>{t("views.bans")} <span class="muted">{bans.byTier
           ? (bans.lane ? t("vGrid.tierListLane", { lane: laneName(bans.lane) }) : t("vGrid.tierList"))
@@ -44,11 +55,11 @@
         <h2>{t("vGrid.pick")} <span class="muted">{laneName(app.snap.picks.lane)} · {app.snap.picks.pool === "tier" ? t("vGrid.tierList") : t("vGrid.ownPool")}</span>{#if !bans}<MetricToggle />{/if}</h2>
         <PickList variant="rows" max={3} />
       {/if}
-      {#if app.composition}
+      {#if app.composition && !app.aram}
         <h2>{t("views.damage")}</h2>
         <DamageMix mode="enemy" />
       {/if}
-      {#if !bans && !app.snap?.picks && !app.composition}
+      {#if !bans && !app.snap?.picks && !app.composition && !app.aram}
         <p class="muted small empty">{t("vGrid.emptyDraft")}</p>
       {/if}
     </section>
@@ -115,7 +126,7 @@
   <footer>
     <ImportButton />
     <span class="grow"></span>
-    {#if b}<VsPicker />{/if}
+    {#if b && !b.aram}<VsPicker />{/if}
     {#if app.snap?.pageUrl}<button class="link" onclick={() => api.openUrl(app.snap!.pageUrl!)}>lolalytics ↗</button>{/if}
   </footer>
 </div>

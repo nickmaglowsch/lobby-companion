@@ -28,7 +28,6 @@
   "picks.noSynergy": "žádná data o synergii: {name}",
   "import.assetsNotLoaded": "data klienta ještě nejsou načtena",
   "import.noBuild": "není načten žádný build",
-  "import.notRift": "režim mimo Vyvolávačův žleb: jen zobrazuji build, nic se neimportovalo",
   "import.noRunes": "lolalytics nemá stránku run",
   "import.noSpells": "lolalytics nemá kouzla",
   "import.spellsAlready": "kouzla už byla správně",
@@ -85,5 +84,10 @@
   "item.unknown": "předmět {id}",
   "own.pageGone": "tato stránka už neexistuje",
   "own.defaultName": "Stránka {n}",
-  "metric.pp": "p.b."
+  "metric.pp": "p.b.",
+  "mode.aram": "ARAM",
+  "import.unsupportedMode": "herní režim bez dat: jen zobrazuji build, nic se neimportovalo",
+  "import.otherMode": "tento build je z jiného herního režimu: nic se neimportovalo",
+  "cards.unavailable": "augmenty nejsou dostupné: {error}",
+  "cards.invalid": "augmenty: neočekávaná odpověď z arammayhem.com"
 }
