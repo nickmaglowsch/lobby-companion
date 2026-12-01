@@ -5,10 +5,12 @@
 pub mod app;
 pub mod assets;
 pub mod bans;
+pub mod career;
 pub mod champselect;
 pub mod composition;
 pub mod enemy_spells;
 pub mod fit;
+pub mod game;
 pub mod game_settings;
 pub mod hud;
 pub mod i18n;
@@ -23,10 +25,13 @@ pub mod offer;
 pub mod overlay;
 pub mod own_runes;
 pub mod picks;
+pub mod profile;
 pub mod replay;
+pub mod review;
 pub mod scout;
 pub mod settings;
 pub mod update;
+pub mod winprob;
 
 use app::{ImportReport, Shared, Snapshot};
 use settings::Settings;
@@ -448,6 +453,39 @@ async fn save_overlay_pos(
     s.save(&shared.settings_path).map_err(|e| e.to_string())
 }
 
+/// Tela inicial: elo, histórico e a evolução guardada. `None` = nenhuma conta vista ainda.
+#[tauri::command]
+async fn get_home(shared: State<'_, Arc<Shared>>) -> Result<Option<profile::Home>, String> {
+    Ok(career::home(&shared).await)
+}
+
+/// Lê de novo do cliente (só GET) o elo e o histórico; a janela é avisada pelo evento `career`.
+#[tauri::command]
+async fn refresh_home(app: AppHandle, shared: State<'_, Arc<Shared>>) -> Result<(), String> {
+    let shared = shared.inner().clone();
+    career::refresh(&app, &shared).await;
+    Ok(())
+}
+
+/// Você contra o próximo elo numa fila (médias do lolalytics).
+#[tauri::command]
+async fn get_compare(
+    shared: State<'_, Arc<Shared>>,
+    ladder: profile::Ladder,
+) -> Result<profile::Compare, String> {
+    career::compare(&shared, ladder).await
+}
+
+/// Análise de uma partida sua (tela de fim de partida).
+#[tauri::command]
+async fn get_review(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    id: i64,
+) -> Result<review::Review, String> {
+    career::review(&app, shared.inner(), id).await
+}
+
 #[tauri::command]
 async fn get_update(app: AppHandle) -> Result<Option<update::UpdateInfo>, String> {
     Ok(update::pending(&app).await)
@@ -524,6 +562,10 @@ pub fn run() {
             overlay_frame,
             overlay_edit,
             save_overlay_pos,
+            get_home,
+            refresh_home,
+            get_compare,
+            get_review,
             get_update,
             check_update,
             install_update
@@ -592,6 +634,15 @@ pub fn cli(args: &[String]) -> bool {
         }
         Some("--maestria") => {
             tauri::async_runtime::block_on(mastery_cli());
+            true
+        }
+        Some("--perfil") => {
+            tauri::async_runtime::block_on(career::cli(None, true));
+            true
+        }
+        Some("--partida") => {
+            let id = args.get(1).and_then(|s| s.parse().ok());
+            tauri::async_runtime::block_on(career::cli(id, false));
             true
         }
         Some("--scout") => {

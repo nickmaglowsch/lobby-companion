@@ -72,6 +72,7 @@ export const mockSnapshot: Snapshot = {
   locale: "pt_BR",
   borderlessSwitched: false,
   jungleTimers: true,
+  postGame: 0,
   vsChampionId: 0,
   vsLane: null,
   enemyPicks: [234, 122, 876, 62],
@@ -207,7 +208,7 @@ export const mockComposition: Composition = {
 
 export const mockSettings: Settings = {
   tier: "emerald_plus", region: "all", patch: "", autoImport: true, importRunes: true, importItems: true,
-  importSpells: true, runeChoice: "pick", minGames: 200, replaceCurrentPage: false, flashSlot: 1, closeInGame: true,
+  importSpells: true, runeChoice: "pick", minGames: 200, replaceCurrentPage: false, flashSlot: 1, closeInGame: true, postGame: true,
   suggestBans: true, suggestPicks: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
   language: "", clientLocale: "pt_BR",
   overlay: {

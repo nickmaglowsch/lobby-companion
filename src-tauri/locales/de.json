@@ -90,5 +90,6 @@
   "import.unsupportedMode": "Spielmodus ohne Daten: nur Build-Anzeige, nichts importiert",
   "import.otherMode": "dieser Build gehört zu einem anderen Spielmodus: nichts importiert",
   "cards.unavailable": "Augments nicht verfügbar: {error}",
-  "cards.invalid": "Augments: unerwartete Antwort von arammayhem.com"
+  "cards.invalid": "Augments: unerwartete Antwort von arammayhem.com",
+  "review.unavailable": "Die Daten dieses Spiels sind im Client nicht verfügbar."
 }

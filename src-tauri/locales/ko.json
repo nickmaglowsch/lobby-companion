@@ -89,5 +89,6 @@
   "import.unsupportedMode": "데이터가 없는 게임 모드: 빌드만 표시하고 아무것도 가져오지 않음",
   "import.otherMode": "다른 게임 모드의 빌드: 아무것도 가져오지 않음",
   "cards.unavailable": "증강을 불러올 수 없음: {error}",
-  "cards.invalid": "증강: arammayhem.com의 응답이 예상과 다름"
+  "cards.invalid": "증강: arammayhem.com의 응답이 예상과 다름",
+  "review.unavailable": "이 게임의 데이터는 클라이언트에 없습니다."
 }

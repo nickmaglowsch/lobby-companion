@@ -6,6 +6,7 @@
 //! Boa vizinhança: cache em disco (6 h), no máximo 1 requisição por segundo, User-Agent próprio,
 //! cópia vencida do cache quando o site recusa (403/429/Cloudflare) e link para a página original na UI.
 
+pub mod averages;
 pub mod extra;
 pub mod model;
 

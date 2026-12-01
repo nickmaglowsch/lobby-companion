@@ -94,5 +94,6 @@
   "import.unsupportedMode": "طور لعب بلا بيانات: يُعرض البناء فقط ولا يُستورد شيء",
   "import.otherMode": "هذا البناء من طور لعب آخر: لم يُستورد شيء",
   "cards.unavailable": "التعزيزات غير متاحة: {error}",
-  "cards.invalid": "التعزيزات: رد غير متوقع من arammayhem.com"
+  "cards.invalid": "التعزيزات: رد غير متوقع من arammayhem.com",
+  "review.unavailable": "بيانات هذه المباراة غير متاحة في العميل."
 }

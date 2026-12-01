@@ -89,5 +89,6 @@
   "import.unsupportedMode": "データのないゲームモードです: ビルドの表示のみで、インポートはしません",
   "import.otherMode": "別のゲームモードのビルドです: インポートはしません",
   "cards.unavailable": "オーグメントを取得できません: {error}",
-  "cards.invalid": "オーグメント: arammayhem.com から想定外の応答"
+  "cards.invalid": "オーグメント: arammayhem.com から想定外の応答",
+  "review.unavailable": "この試合のデータはクライアントにありません。"
 }

@@ -17,12 +17,12 @@
 use crate::lcu::Lcu;
 use crate::live::{Game, Team};
 use futures_util::future::{join, join_all};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
 
 /// Lanes na ordem do placar (os ids do app).
-const LANES: [&str; 5] = ["top", "jungle", "middle", "bottom", "support"];
+pub(crate) const LANES: [&str; 5] = ["top", "jungle", "middle", "bottom", "support"];
 const RIFT_MAP: i64 = 11;
 const SOLO_QUEUE: i64 = 420;
 const FLEX_QUEUE: i64 = 440;
@@ -32,6 +32,8 @@ const RIFT_QUEUES: [i64; 6] = [400, SOLO_QUEUE, 430, FLEX_QUEUE, 480, 490];
 const HISTORY: u32 = 20;
 /// Partida mais curta que isto (segundos) foi refeita.
 const REMAKE: i64 = 300;
+/// Botas completas (o que a missão do atirador põe em `roleBoundItem`; visto em 2026-12-01).
+const BOOTS: [i64; 9] = [3006, 3008, 3009, 3010, 3020, 3047, 3111, 3117, 3158];
 /// Golpear: caçador.
 const SMITE: i64 = 11;
 /// Fora da rota só com uma amostra mínima.
@@ -39,8 +41,8 @@ const MIN_ROLE_GAMES: u32 = 8;
 /// Com menos maestria que isto (e quase nenhuma partida recente), é novo no campeão.
 const NEW_MASTERY: u64 = 12_000;
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Rank {
     /// "GOLD"; nunca vazio (sem elo, a linha traz `None`).
     pub tier: String,
@@ -129,11 +131,11 @@ fn usable_puuid(p: &str) -> bool {
         && p.bytes().any(|b| b != b'0' && b != b'-')
 }
 
-fn text<'a>(v: &'a Value, k: &str) -> &'a str {
+pub(crate) fn text<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
-fn int(v: &Value, k: &str) -> i64 {
+pub(crate) fn int(v: &Value, k: &str) -> i64 {
     v.get(k).and_then(Value::as_i64).unwrap_or(0)
 }
 
@@ -220,7 +222,7 @@ fn enemies(
 }
 
 /// Elo de uma fila em `ranked-stats`. `None` = sem elo.
-fn rank(stats: &Value, queue: &str) -> Option<Rank> {
+pub(crate) fn rank(stats: &Value, queue: &str) -> Option<Rank> {
     let q = stats
         .get("queues")?
         .as_array()?
@@ -260,13 +262,16 @@ struct Past {
 
 /// Lane da partida: a missão de rota (`roleBoundItem`), o Golpear e, por fim, a lane do histórico
 /// (que erra bastante: fora da rota do mapa ela vem "NONE").
-fn past_lane(p: &Value) -> Option<usize> {
+pub(crate) fn past_lane(p: &Value) -> Option<usize> {
     match int(&p["stats"], "roleBoundItem") {
         1200 | 1220..=1222 => return Some(0),
         1204 | 1205 | 1209..=1211 => return Some(1),
         1201 | 1206 => return Some(2),
         1202 | 1207 => return Some(3),
-        1203 | 1208 => return Some(4),
+        // 2055 = sentinela de controle, no lugar que a missão do suporte abre.
+        1203 | 1208 | 2055 => return Some(4),
+        // Missão do atirador cumprida: o lugar passa a ser das botas.
+        id if BOOTS.contains(&id) => return Some(3),
         _ => {}
     }
     if int(p, "spell1Id") == SMITE || int(p, "spell2Id") == SMITE {
@@ -806,6 +811,9 @@ mod tests {
         assert_eq!(p(1221, 12, "NONE", "SUPPORT"), Some(0));
         assert_eq!(p(1208, 14, "NONE", "SUPPORT"), Some(4));
         assert_eq!(p(0, 11, "NONE", "SUPPORT"), Some(1));
+        // Missão cumprida: botas do atirador, sentinela de controle do suporte.
+        assert_eq!(p(3006, 21, "NONE", "SUPPORT"), Some(3));
+        assert_eq!(p(2055, 14, "NONE", "SUPPORT"), Some(4));
         assert_eq!(p(0, 14, "BOTTOM", "SUPPORT"), Some(4));
         assert_eq!(p(0, 7, "BOTTOM", "CARRY"), Some(3));
         assert_eq!(p(0, 14, "NONE", "SUPPORT"), None);

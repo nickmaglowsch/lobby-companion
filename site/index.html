@@ -145,6 +145,7 @@
       <a class="brand" href="#"><img src="img/icon.png" alt="" />Lobby Companion</a>
       <div class="links">
         <a href="#layouts">Layouts</a>
+        <a href="#evolucao">Evolução</a>
         <a href="#aram">ARAM</a>
         <a href="#overlay">Overlay</a>
         <a href="#recursos">Recursos</a>
@@ -222,6 +223,39 @@
         <div class="panel-text">
           <h3>Clássico</h3>
           <p>Uma coluna com tudo, com rolagem: bans com o motivo de cada um, picks, build completo, tendência de win rate, perfil de dano e configurações no fim.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="evolucao" class="alt">
+    <div class="wrap">
+      <h2>Sua evolução e o fim de partida <span class="muted" style="font-size: 15px; font-weight: 400">· novo</span></h2>
+      <p class="sub">Fora da seleção, a janela mostra como você está jogando; quando a partida termina, abre sozinha na análise dela (dá para desligar). As imagens usam dados de exemplo.</p>
+      <div class="showcase">
+        <div class="shot"><img src="img/inicio.png" width="1440" height="1200" alt="Tela inicial: elo da solo e da flex, gráfico da evolução, comparação com a média da Platina e o histórico de partidas" loading="lazy" /></div>
+        <div class="panel-text">
+          <h3>Tela inicial</h3>
+          <p><strong>Elo da solo e da flex</strong> com a evolução ao longo do tempo. O cliente só diz o elo de agora, então o app guarda cada mudança no seu PC, a partir do dia em que você instala.</p>
+          <p><strong>Você contra o próximo elo:</strong> no Ouro, as suas últimas ranqueadas contra a média da Platina, com os mesmos campeões e na mesma rota. Vem com a margem de erro: o que está dentro da variação normal fica cinza.</p>
+          <p><strong>Histórico</strong> com os PdL de cada partida. O cliente só guarda as 20 últimas; o app vai juntando as suas.</p>
+        </div>
+      </div>
+      <div class="showcase flip">
+        <div class="shot"><img src="img/fim.png" width="1440" height="1200" alt="Fim de partida: o que dava para melhorar, o que foi bem e os números contra a Platina, o oponente de rota e a sua média" loading="lazy" /></div>
+        <div class="panel-text">
+          <h3>O que dava para melhorar</h3>
+          <p><strong>Só estatística, sem IA:</strong> CS, ouro, dano, mortes e visão contra o campeão no próximo elo, o oponente de rota e a sua média, ajustados à duração da partida.</p>
+          <p><strong>Momentos:</strong> mortes cedo, mortes que entregaram um dragão ou barão, vezes em que você foi pego sozinho, vantagem perdida. Cada um com o minuto.</p>
+          <p>Não dá nota nem ranking, e dos outros jogadores mostra só o campeão.</p>
+        </div>
+      </div>
+      <div class="showcase">
+        <div class="shot"><img src="img/linha.png" width="1440" height="1200" alt="Linha do tempo: gráfico da chance de vitória, as viradas da partida e onde você morreu" loading="lazy" /></div>
+        <div class="panel-text">
+          <h3>Linha do tempo</h3>
+          <p><strong>Chance de vitória, ouro do time e ouro da rota</strong> minuto a minuto, as viradas com o que aconteceu em cada uma e as suas mortes: onde, para quem e quantos aliados estavam perto.</p>
+          <p>A chance vem de um modelo treinado em 15 mil ranqueadas, e as posições são estimadas a partir de um ponto por minuto. No ARAM aparecem os números e o placar.</p>
         </div>
       </div>
     </div>
@@ -314,7 +348,7 @@
         <div class="card">
           <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></span>Atualiza no clique</h3><p>Avisa quando sai versão nova e instala quando você clicar, conferindo a assinatura do pacote. Nunca sozinho, nunca na seleção.</p></div>
         <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></span>Leve</h3><p>A janela abre na seleção e é destruída quando a partida começa. Durante o jogo ficam só o overlay (se ligado) e um ícone na bandeja.</p></div>
+          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></span>Leve</h3><p>A janela abre na seleção, é destruída quando a partida começa e volta no fim, com a análise. Durante o jogo ficam só o overlay (se ligado) e um ícone na bandeja.</p></div>
         <div class="card">
           <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="11" height="15" rx="1.5"/><path d="M9 5V3.5h11V18h-5"/></svg></span>ARAM e cartas</h3><p>Build do ARAM, banco com win rate e, no Desordem, as melhores cartas para o seu campeão e a sua build. <a href="#aram">Veja como é</a>.</p></div>
       </div>
@@ -328,14 +362,14 @@
       <div class="two">
         <ul class="check no">
           <li><strong>Não escolhe nem age sozinho.</strong> Nada de pick, aceitar fila ou trocar posição. O único ban é o que você clica numa sugestão, na sua vez de banir.</li>
-          <li><strong>Não revela ninguém.</strong> Na seleção, dos outros jogadores lê só campeões e posições, o que a própria tela mostra. Na partida, o scout mostra elo e partidas recentes dos inimigos, lidos do seu cliente; quem o jogo esconde (modo streamer) e perfis privados ficam de fora. Nunca nomes ou Riot IDs; nada é salvo nem enviado.</li>
+          <li><strong>Não revela ninguém.</strong> Na seleção, dos outros jogadores lê só campeões e posições, o que a própria tela mostra. Na partida, o scout mostra elo e partidas recentes dos inimigos, lidos do seu cliente; quem o jogo esconde (modo streamer) e perfis privados ficam de fora. No fim da partida, o placar é só com campeões. Nunca nomes ou Riot IDs dos outros; nada deles é salvo nem enviado.</li>
           <li><strong>Não mostra o que está escondido.</strong> Na partida, o overlay só usa o que o jogo já mostra ou anuncia para todos, além do scout: nada de recarga de ultimate (nem marcada à mão), nada de descobrir sozinho a recarga de um feitiço e nada de anúncio na tela. O timer de feitiço inimigo só conta o que você marca.</li>
           <li><strong>Não mostra win rate de carta.</strong> A Riot não permite, e o app não usa.</li>
         </ul>
         <ul class="check">
           <li><strong>Escreve só o que você faria à mão:</strong> página de runas, conjunto de itens, feitiços, o ban que você clicou, a opção dos timers da selva (só quando você clica na caixa) e, com o overlay ligado, a tela cheia trocada por Sem bordas. Suas páginas e conjuntos ficam intactos.</li>
           <li><strong>Opcionais de verdade:</strong> o timer dos feitiços inimigos e a leitura das cartas oferecidas vêm desligados e avisam do risco antes de você ligar.</li>
-          <li><strong>Privacidade:</strong> conversa com o cliente no seu PC, com o lolalytics (campeão, lane e filtros), com o arammayhem.com (só no ARAM: Desordem) e com o GitHub, para saber se há versão nova. Nada pessoal é enviado.</li>
+          <li><strong>Privacidade:</strong> conversa com o cliente no seu PC, com o lolalytics (campeão, lane, elo e filtros), com o arammayhem.com (só no ARAM: Desordem) e com o GitHub, para saber se há versão nova. Nada pessoal é enviado. A sua evolução e o seu histórico ficam num arquivo no seu PC.</li>
           <li><strong>Código aberto:</strong> o instalador é gerado pelo GitHub Actions a partir do código de cada versão, com SHA-256 publicado.</li>
         </ul>
       </div>
