@@ -223,7 +223,7 @@
         <div class="shot classic-shot"><img src="img/classico.png" width="960" height="1560" alt="Layout Clássico: uma coluna com rolagem" loading="lazy" /></div>
         <div class="panel-text">
           <h3>Clássico</h3>
-          <p>Uma coluna com tudo, com rolagem: bans com o motivo de cada um, picks, build completo, tendência de win rate, perfil de dano e configurações no fim.</p>
+          <p>Uma coluna com tudo, com rolagem: bans com o motivo de cada um, picks, build completo, tendência de win rate e perfil de dano.</p>
         </div>
       </div>
     </div>
@@ -234,12 +234,12 @@
       <h2>Sua evolução, tier list e fim de partida <span class="muted" style="font-size: 15px; font-weight: 400">· novo</span></h2>
       <p class="sub">Fora da seleção, a janela mostra como você está jogando; quando a partida termina, abre sozinha na análise dela (dá para desligar). As imagens usam dados de exemplo.</p>
       <div class="showcase">
-        <div class="shot"><img src="img/inicio.png" width="1440" height="1272" alt="Tela inicial: elo da solo e da flex, gráfico da evolução, comparação com a média da Platina e o histórico de partidas" loading="lazy" /></div>
+        <div class="shot"><img src="img/inicio.png" width="1440" height="1272" alt="Tela inicial: elo da solo e da flex, gráfico da evolução, comparação com a média da Platina e o histórico de partidas separado por dia" loading="lazy" /></div>
         <div class="panel-text">
           <h3>Tela inicial</h3>
           <p><strong>Elo da solo e da flex</strong> com a evolução ao longo do tempo. O cliente só diz o elo de agora, então o app guarda cada mudança no seu PC, a partir do dia em que você instala.</p>
           <p><strong>Você contra o próximo elo:</strong> no Ouro, as suas últimas ranqueadas contra a média da Platina, com os mesmos campeões e na mesma rota. Vem com a margem de erro: o que está dentro da variação normal fica cinza.</p>
-          <p><strong>Histórico</strong> com os PdL de cada partida. O cliente só guarda as 20 últimas; o app vai juntando as suas.</p>
+          <p><strong>Histórico por dia,</strong> com o saldo, o KDA e os PdL de cada um. O cliente só guarda as 20 últimas partidas; o app vai juntando as suas.</p>
         </div>
       </div>
       <div class="showcase flip">
@@ -252,12 +252,28 @@
         </div>
       </div>
       <div class="showcase">
-        <div class="shot"><img src="img/fim.png" width="1440" height="1272" alt="Fim de partida: o que dava para melhorar, o que foi bem e os números contra a Platina, o oponente de rota e a sua média" loading="lazy" /></div>
+        <div class="shot"><img src="img/fim.png" width="1440" height="1272" alt="Fim de partida: três cartões (combate, economia e mapa) com anéis e barras contra a média da Platina, o que dava para melhorar e o que foi bem" loading="lazy" /></div>
         <div class="panel-text">
           <h3>O que dava para melhorar</h3>
-          <p><strong>Só estatística, sem IA:</strong> CS, ouro, dano, mortes e visão contra o campeão no próximo elo, o oponente de rota e a sua média, ajustados à duração da partida.</p>
+          <p><strong>Só estatística, sem IA:</strong> CS, ouro, dano, mortes e visão contra o campeão no próximo elo, o oponente de rota ou a sua média, ajustados à duração da partida. Você escolhe com quem comparar num clique.</p>
           <p><strong>Momentos:</strong> mortes cedo, mortes que entregaram um dragão ou barão, vezes em que você foi pego sozinho, vantagem perdida. Cada um com o minuto.</p>
           <p>Não dá nota nem ranking, e dos outros jogadores mostra só o campeão.</p>
+        </div>
+      </div>
+      <div class="showcase flip">
+        <div class="shot"><img src="img/placar.png" width="1440" height="1272" alt="Placar dos dois times: campeão, feitiços, runas, itens, abates, CS e dano de cada um, com os objetivos no topo" loading="lazy" /></div>
+        <div class="panel-text">
+          <h3>Placar e estatísticas <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3>
+          <p><strong>Os dois times</strong> com feitiços, runas, itens, participação nos abates, dano, objetivos e bans.</p>
+          <p><strong>Estatísticas:</strong> os dez campeões lado a lado em combate, dano, defesa, economia e mapa, com o maior de cada linha em destaque.</p>
+          <p>Só campeões: nada de nomes, nota ou "melhor da partida".</p>
+        </div>
+      </div>
+      <div class="showcase">
+        <div class="shot"><img src="img/graficos.png" width="1440" height="1272" alt="Gráficos: uma linha por campeão com o ouro ao longo da partida, a sua em destaque e a lista dos dois times ao lado" loading="lazy" /></div>
+        <div class="panel-text">
+          <h3>Gráficos <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3>
+          <p><strong>Ouro, CS e nível</strong> dos dez campeões, minuto a minuto. A sua linha vem em destaque; passe o mouse ou clique em outro campeão para ver a dele.</p>
         </div>
       </div>
       <div class="showcase flip">
@@ -265,7 +281,15 @@
         <div class="panel-text">
           <h3>Linha do tempo</h3>
           <p><strong>Chance de vitória, ouro do time e ouro da rota</strong> minuto a minuto, as viradas com o que aconteceu em cada uma e as suas mortes: onde, para quem e quantos aliados estavam perto.</p>
-          <p>A chance vem de um modelo treinado em 15 mil ranqueadas, e as posições são estimadas a partir de um ponto por minuto. No ARAM aparecem os números e o placar.</p>
+          <p>A chance vem de um modelo treinado em 15 mil ranqueadas, e as posições são estimadas a partir de um ponto por minuto. No ARAM aparecem os números, o placar, as estatísticas e os gráficos.</p>
+        </div>
+      </div>
+      <div class="showcase">
+        <div class="shot"><img src="img/config.png" width="1440" height="1272" alt="Configurações: menu de seções ao lado e os recursos do overlay em cartões com um desenho, a explicação e o botão de ligar" loading="lazy" /></div>
+        <div class="panel-text">
+          <h3>Configurações <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3>
+          <p><strong>Por seção:</strong> aplicativo, dados, importação, seleção, overlay e as suas runas, cada opção com a explicação do que faz.</p>
+          <p><strong>Overlay em cartões:</strong> cada recurso com um desenho de onde ele aparece, para ligar e desligar um por um.</p>
         </div>
       </div>
     </div>
@@ -347,7 +371,7 @@
         <div class="shot"><img src="img/estudio.png" width="1980" height="1230" alt="Estúdio de temas: a lista de temas, a prévia da tela inicial com o tema Voltagem e os campos de cor" loading="lazy" /></div>
         <div class="panel-text">
           <h3>Estúdio com prévia de tudo</h3>
-          <p><strong>20 telas ao vivo:</strong> início, tier list, fim de partida, seleção em cada layout, ARAM, configurações e o overlay na partida, com o Tab, no carregamento e no Desordem. Cada mudança aparece na hora.</p>
+          <p><strong>22 telas ao vivo:</strong> início, tier list, fim de partida, seleção em cada layout, ARAM, configurações e o overlay na partida, com o Tab, no carregamento e no Desordem. Cada mudança aparece na hora.</p>
           <p><strong>Não é só cor:</strong> menu em cima ou ao lado, tier list em tabela, cartões ou faixas, cartões de elo, abas, formatos do histórico e do fim de partida, e CSS livre para quem quiser.</p>
           <p><strong>Overlay do seu jeito:</strong> anel, barra ou número para o CS, posição e estilo de cada janelinha, e janelinhas próprias feitas com os dados que o overlay já tem.</p>
         </div>

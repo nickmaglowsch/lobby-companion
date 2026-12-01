@@ -815,6 +815,19 @@ async fn diag() {
     let Ok(client) = lcu::Lcu::new(&creds) else {
         return;
     };
+    // Arte do campeão no topo do fim de partida (Cho'Gath).
+    if let Ok(c) = client
+        .get("/lol-game-data/assets/v1/champions/31.json")
+        .await
+    {
+        match assets::splash_path(&c) {
+            Some(p) => match client.get_bytes(p).await {
+                Ok((b, kind)) => println!("arte: {} bytes ({kind})", b.len()),
+                Err(e) => println!("arte: erro {e}"),
+            },
+            None => println!("arte: sem caminho"),
+        }
+    }
     match client.get("/lol-gameflow/v1/gameflow-phase").await {
         Ok(p) => println!("fase: {p}"),
         Err(e) => println!("fase: erro {e}"),

@@ -113,6 +113,18 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     r
 }
 
+/// Arte da aparência base no arquivo do campeão (`v1/champions/{id}.json`).
+pub fn splash_path(champion: &Value) -> Option<&str> {
+    let skins = champion["skins"].as_array()?;
+    let base = skins
+        .iter()
+        .find(|s| s["isBase"].as_bool() == Some(true))
+        .or(skins.first())?;
+    base["splashPath"]
+        .as_str()
+        .filter(|p| p.starts_with("/lol-game-data/assets/") && !p.contains(".."))
+}
+
 fn s(v: &Value, k: &str) -> String {
     v.get(k).and_then(Value::as_str).unwrap_or("").to_string()
 }

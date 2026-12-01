@@ -330,9 +330,18 @@ export interface ReviewTip { id: string; value: number; target: number; against:
 export interface ReviewRow {
   champion: number; lane: string; ally: boolean; me: boolean; level: number;
   kills: number; deaths: number; assists: number; cs: number; gold: number; damage: number; vision: number; items: number[];
+  spells: number[]; keystone: number; subStyle: number;
+  /** Participação nos abates do time, 0–1. */
+  kp: number;
+  taken: number; mitigated: number; heal: number; physical: number; magic: number; trueDamage: number;
+  spree: number; multi: number; cc: number; wards: number; wardsKilled: number; controlWards: number;
+  goldSpent: number; objectives: number; turrets: number;
+  /** Um valor por ponto de `Review.points`. */
+  series: Record<SeriesId, number[]>;
 }
+export type SeriesId = "gold" | "cs" | "level";
 export type Objective = "dragon" | "elder" | "baron" | "herald" | "grubs" | "atakhan" | "tower" | "inhibitor";
-export interface ReviewSide { kills: number; gold: number; towers: number; dragons: number; barons: number; heralds: number; grubs: number }
+export interface ReviewSide { kills: number; gold: number; towers: number; dragons: number; barons: number; heralds: number; grubs: number; bans: number[] }
 export interface ReviewDeath { t: number; zone: string; killers: number[]; allies: number; caught: boolean; lost: Objective | null }
 export interface ReviewSwing {
   from: number; to: number; before: number; after: number; kills: number; deaths: number; died: boolean;
@@ -625,6 +634,11 @@ export function icon(path: string | undefined | null): string {
 
 export function championIcon(id: number): string {
   return icon(`/lol-game-data/assets/v1/champion-icons/${id}.png`);
+}
+
+/** Arte do campeão (o backend acha o arquivo no cliente); no navegador, do CommunityDragon. */
+export function championSplash(id: number): string {
+  return devBrowser ? `https://cdn.communitydragon.org/latest/champion/${id}/splash-art/centered` : icon(`/splash/${id}`);
 }
 
 export { pct, pts, num, laneName, phaseName } from "./i18n/index.svelte";

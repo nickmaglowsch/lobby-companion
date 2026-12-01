@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Objective, Review, ReviewTip } from "$lib/api";
+import type { Objective, Review, ReviewMetric, ReviewTip } from "$lib/api";
 
 const ROMAN = ["", "I", "II", "III", "IV"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
@@ -38,6 +38,12 @@ export function ago(ms: number): string {
   if (min > -60) return f.format(Math.min(min, 0), "minute");
   const h = Math.round(min / 60);
   return h > -24 ? f.format(h, "hour") : f.format(Math.round(h / 24), "day");
+}
+/** "hoje", "ontem", "há 3 dias" (dia do calendário); depois de uma semana, a data. */
+export function dayName(ms: number): string {
+  const midnight = (x: number) => new Date(x).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(Date.now()) - midnight(ms)) / 86_400_000);
+  return days < 7 ? new Intl.RelativeTimeFormat(i18n.tag, { numeric: "auto" }).format(-Math.max(0, days), "day") : date(ms);
 }
 export const date = (ms: number) => new Intl.DateTimeFormat(i18n.tag, { day: "numeric", month: "short" }).format(ms);
 export const day = (ms: number) => new Intl.DateTimeFormat(i18n.tag, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(ms);
@@ -87,4 +93,17 @@ export function tipText(r: Review, tip: ReviewTip, good: boolean): [string, stri
     case "laneCs": return [t("review.tip.laneCs", { diff: pts(tip.value, 0) }), good ? "" : t("review.hint.laneCs")];
     default: return [t(`review.tip.${tip.id}`, { n: tip.value, total: tip.target, times }), t(`review.hint.${tip.id}`)];
   }
+}
+
+/** 12.345 → "12,3k"; até 999, o número inteiro. */
+export const compact = (v: number) => (Math.abs(v) < 1000 ? num(Math.round(v)) : `${fixed(v / 1000, Math.abs(v) < 100000 ? 1 : 0)}k`);
+
+export type Base = "reference" | "opponent" | "usual";
+/** Diferença que já conta, a mesma de `review.rs` (12%; nas mortes, também mais de 1,5). */
+export function against(m: ReviewMetric, base: Base): "good" | "even" | "bad" {
+  const other = m[base];
+  if (other === null || other <= 0) return "even";
+  if (m.id === "deaths" && Math.abs(m.mine - other) < 1.5) return "even";
+  const gain = (m.mine / other - 1) * (m.lowerBetter ? -1 : 1);
+  return gain >= 0.12 ? "good" : gain <= -0.12 ? "bad" : "even";
 }

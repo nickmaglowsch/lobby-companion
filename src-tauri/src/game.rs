@@ -46,6 +46,17 @@ pub struct Player {
     pub control_wards: i64,
     pub objective_damage: i64,
     pub turret_damage: i64,
+    /// Maior sequência de abates e maior abate múltiplo.
+    pub spree: i64,
+    pub multi: i64,
+    /// Segundos de controle de grupo em campeões.
+    pub cc: i64,
+    pub physical: i64,
+    pub magic: i64,
+    pub true_damage: i64,
+    pub mitigated: i64,
+    pub heal: i64,
+    pub gold_spent: i64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -53,6 +64,7 @@ pub struct Spot {
     pub gold: i64,
     pub xp: i64,
     pub cs: i64,
+    pub level: i64,
     pub x: f64,
     pub y: f64,
 }
@@ -119,6 +131,21 @@ pub struct Game {
     pub frames: Vec<Frame>,
     pub kills: Vec<Kill>,
     pub objectives: Vec<Taken>,
+    /// Campeões banidos pelo time azul e pelo vermelho.
+    pub bans: [Vec<i64>; 2],
+}
+
+/// Bans de um time (`teams[].bans`); quem não baniu vem como -1 (ou 0).
+fn bans(details: &Value, team: i64) -> Vec<i64> {
+    details["teams"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|t| int(t, "teamId") == team)
+        .flat_map(|t| t["bans"].as_array().into_iter().flatten())
+        .map(|b| int(b, "championId"))
+        .filter(|c| *c > 0)
+        .collect()
 }
 
 /// "16.23.123.456" → "16.23".
@@ -164,6 +191,15 @@ pub fn player(p: &Value) -> Player {
         control_wards: n("visionWardsBoughtInGame"),
         objective_damage: n("damageDealtToObjectives"),
         turret_damage: n("damageDealtToTurrets"),
+        spree: n("largestKillingSpree"),
+        multi: n("largestMultiKill"),
+        cc: n("timeCCingOthers"),
+        physical: n("physicalDamageDealtToChampions"),
+        magic: n("magicDamageDealtToChampions"),
+        true_damage: n("trueDamageDealtToChampions"),
+        mitigated: n("damageSelfMitigated"),
+        heal: n("totalHeal"),
+        gold_spent: n("goldSpent"),
     }
 }
 
@@ -195,6 +231,7 @@ impl Game {
             patch: patch(text(details, "gameVersion")),
             remake: is_remake(details, &list[0]["stats"]),
             players,
+            bans: [bans(details, 100), bans(details, 200)],
             ..Default::default()
         };
         if let Some(t) = timeline {
@@ -220,6 +257,7 @@ impl Game {
                         gold: int(v, "totalGold"),
                         xp: int(v, "xp"),
                         cs: int(v, "minionsKilled") + int(v, "jungleMinionsKilled"),
+                        level: int(v, "level"),
                         x: at("x"),
                         y: at("y"),
                     }
@@ -497,6 +535,10 @@ pub(crate) mod tests {
         json!({
             "gameId": 77, "queueId": 420, "mapId": 11, "gameCreation": 1_790_000_000_000_i64,
             "gameDuration": 1800, "gameVersion": "16.23.1.2", "endOfGameResult": "GameComplete",
+            "teams": [
+                {"teamId": 100, "bans": [{"championId": 238, "pickTurn": 1}, {"championId": -1, "pickTurn": 2}]},
+                {"teamId": 200, "bans": [{"championId": 157, "pickTurn": 6}]}
+            ],
             "participants": players,
             "participantIdentities": [{"player": {"gameName": "Fulano", "puuid": "segredo"}}]
         })
@@ -512,7 +554,7 @@ pub(crate) mod tests {
                             pid.to_string(),
                             json!({
                                 "totalGold": 500 + m * (400 + bonus), "xp": m * 500, "minionsKilled": m * 2,
-                                "jungleMinionsKilled": m * 4, "position": {"x": 1000 * pid, "y": 7000}
+                                "jungleMinionsKilled": m * 4, "level": 1 + m / 2, "position": {"x": 1000 * pid, "y": 7000}
                             }),
                         )
                     })
@@ -558,6 +600,7 @@ pub(crate) mod tests {
         assert_eq!(g.find(9, 100, 102), Some(me));
         assert_eq!(g.players[g.opponent(me).unwrap()].champion, 107);
         assert_eq!(g.players[me].cs, 180);
+        assert_eq!(g.bans, [vec![238], vec![157]]);
         assert_eq!(g.kills[0].victim, me);
         assert_eq!(g.objectives[0].team, 200);
         assert_eq!(

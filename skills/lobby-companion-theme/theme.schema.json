@@ -682,22 +682,31 @@
      ],
      "default": "bar"
     },
+    "splash": {
+     "description": "Champion art in the header and in the summary cards.",
+     "type": "boolean",
+     "default": true
+    },
     "tabs": {
      "description": "Post-game tabs, in order.",
      "type": "array",
      "items": {
       "enum": [
        "summary",
-       "timeline",
-       "scoreboard"
+       "scoreboard",
+       "stats",
+       "graphs",
+       "timeline"
       ]
      },
      "uniqueItems": true,
      "minItems": 1,
      "default": [
       "summary",
-      "timeline",
-      "scoreboard"
+      "scoreboard",
+      "stats",
+      "graphs",
+      "timeline"
      ]
     },
     "tabStyle": {
@@ -719,7 +728,7 @@
      "default": "edge"
     },
     "mirror": {
-     "description": "Swap the two summary columns.",
+     "description": "Swap the two columns under the summary cards.",
      "type": "boolean",
      "default": false
     },

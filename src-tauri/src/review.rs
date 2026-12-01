@@ -8,7 +8,7 @@
 //! Ficaram de fora, de propósito, sinais que não anteciparam resultado pior na calibração do
 //! lol-review (2.918 decisões): ouro parado na mochila e vida baixa, por exemplo.
 
-use crate::game::{Game, Objective, Player, RIFT_MAP, Zone, lane_name, zone};
+use crate::game::{Game, Objective, Player, RIFT_MAP, Spot, Zone, lane_name, zone};
 use crate::lola::averages::{Reference, Stat};
 use crate::profile::{Line, LpChange, Usual};
 use crate::winprob;
@@ -82,6 +82,35 @@ pub struct Row {
     pub damage: i64,
     pub vision: i64,
     pub items: Vec<i64>,
+    pub spells: [i64; 2],
+    pub keystone: i64,
+    pub sub_style: i64,
+    /// Participação nos abates do time, 0–1.
+    pub kp: f64,
+    pub taken: i64,
+    pub mitigated: i64,
+    pub heal: i64,
+    pub physical: i64,
+    pub magic: i64,
+    pub true_damage: i64,
+    pub spree: i64,
+    pub multi: i64,
+    pub cc: i64,
+    pub wards: i64,
+    pub wards_killed: i64,
+    pub control_wards: i64,
+    pub gold_spent: i64,
+    pub objectives: i64,
+    pub turrets: i64,
+    pub series: Series,
+}
+
+/// Um jogador ao longo da partida: um valor por ponto do gráfico (`Review::points`).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct Series {
+    pub gold: Vec<i64>,
+    pub cs: Vec<i64>,
+    pub level: Vec<i64>,
 }
 
 /// Um ponto do gráfico (um por minuto).
@@ -147,6 +176,7 @@ pub struct Side {
     pub barons: usize,
     pub heralds: usize,
     pub grubs: usize,
+    pub bans: Vec<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -261,6 +291,21 @@ fn ally(g: &Game, me: usize, i: usize) -> bool {
     g.players[i].team == g.players[me].team
 }
 
+/// Soma do time do jogador (no mínimo 1, para dividir).
+fn team_total(g: &Game, of: &Player, f: fn(&Player) -> i64) -> f64 {
+    g.players
+        .iter()
+        .filter(|x| x.team == of.team)
+        .map(f)
+        .sum::<i64>()
+        .max(1) as f64
+}
+
+/// Participação nos abates do time, 0–1.
+fn kill_share(g: &Game, x: &Player) -> f64 {
+    (x.kills + x.assists) as f64 / team_total(g, x, |y| y.kills)
+}
+
 fn metrics(
     g: &Game,
     me: usize,
@@ -270,16 +315,8 @@ fn metrics(
     let minutes = g.minutes();
     let p = &g.players[me];
     let foe = g.opponent(me).map(|i| &g.players[i]);
-    let team = |of: &Player, f: fn(&Player) -> i64| {
-        g.players
-            .iter()
-            .filter(|x| x.team == of.team)
-            .map(f)
-            .sum::<i64>()
-            .max(1) as f64
-    };
-    let kp = |x: &Player| (x.kills + x.assists) as f64 / team(x, |y| y.kills);
-    let share = |x: &Player| x.damage as f64 / team(x, |y| y.damage);
+    let kp = |x: &Player| kill_share(g, x);
+    let share = |x: &Player| x.damage as f64 / team_total(g, x, |y| y.damage);
     // Total esperado numa partida desta duração.
     let expected = |s: Stat| reference.and_then(|r| r.averages.expected(s, minutes));
     let mine = |s: Stat| usual.map(|u| u.expected(s));
@@ -583,6 +620,7 @@ fn side(g: &Game, team: i64) -> Side {
         barons: n(&[Objective::Baron]),
         heralds: n(&[Objective::Herald]),
         grubs: n(&[Objective::Grubs]),
+        bans: g.bans[usize::from(team != 100)].clone(),
     }
 }
 
@@ -618,6 +656,7 @@ pub fn review(
             if worse { &mut tips } else { &mut highlights }.push(tip);
         }
     }
+    let series = |i: usize, f: fn(&Spot) -> i64| g.frames.iter().map(|x| f(&x.spots[i])).collect();
     let rows = g
         .players
         .iter()
@@ -636,6 +675,30 @@ pub fn review(
             damage: x.damage,
             vision: x.vision,
             items: x.items.to_vec(),
+            spells: x.spells,
+            keystone: x.keystone,
+            sub_style: x.sub_style,
+            kp: kill_share(g, x),
+            taken: x.taken,
+            mitigated: x.mitigated,
+            heal: x.heal,
+            physical: x.physical,
+            magic: x.magic,
+            true_damage: x.true_damage,
+            spree: x.spree,
+            multi: x.multi,
+            cc: x.cc,
+            wards: x.wards,
+            wards_killed: x.wards_killed,
+            control_wards: x.control_wards,
+            gold_spent: x.gold_spent,
+            objectives: x.objective_damage,
+            turrets: x.turret_damage,
+            series: Series {
+                gold: series(i, |s| s.gold),
+                cs: series(i, |s| s.cs),
+                level: series(i, |s| s.level),
+            },
         })
         .collect();
     Review {
@@ -741,6 +804,12 @@ mod tests {
         assert_eq!((r.champion, r.opponent, r.lane), (102, 107, "jungle"));
         assert_eq!(r.rows.iter().filter(|x| x.me).count(), 1);
         assert_eq!(r.mine.kills, 20);
+        assert_eq!((&r.mine.bans, &r.theirs.bans), (&vec![238], &vec![157]));
+        // Cada quadro vira um valor da série de cada um, na ordem dos pontos do gráfico.
+        let me = r.rows.iter().find(|x| x.me).unwrap();
+        assert_eq!((me.kp, me.series.gold.len()), (0.5, r.points.len()));
+        assert_eq!((me.series.gold[10], me.series.cs[10]), (4700, 60));
+        assert_eq!(me.series.level[10], 6);
     }
 
     #[test]

@@ -13,7 +13,6 @@
   import RuneAlternatives from "$lib/RuneAlternatives.svelte";
   import Composition from "$lib/Composition.svelte";
   import PickSuggest from "$lib/PickSuggest.svelte";
-  import SettingsForm from "./parts/SettingsForm.svelte";
   import OwnRunes from "./parts/OwnRunes.svelte";
   import { signed } from "./parts/fmt";
   import { t, i18n } from "$lib/i18n/index.svelte";
@@ -311,10 +310,7 @@
     </section>
   {/if}
 
-  <details class="card settings">
-    <summary>{t("views.settings")}</summary>
-    <SettingsForm />
-  </details>
+  <button onclick={() => (app.settingsOpen = true)}>{t("views.settings")}</button>
 
 </main>
 
@@ -358,7 +354,6 @@
   .cell.on { background: var(--gold); }
   .start { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; padding: 4px 0; }
   .start .label { color: var(--muted); font-size: calc(12px * var(--fs)); }
-  .settings summary { cursor: pointer; color: var(--gold); }
   .mini { width: 18px; height: 18px; border-radius: var(--r-icon); vertical-align: middle; border: var(--ibw) solid var(--gold-dim); }
   .mini.me { border-color: var(--gold); }
   .based { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
