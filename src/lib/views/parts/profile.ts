@@ -17,6 +17,14 @@ export function pointsName(p: number): string {
   return `${tierName(TIERS[tier])} ${ROMAN[4 - Math.floor((p % 400) / 100)]}`;
 }
 
+/** Largura do maior texto, na fonte do tema (espaço dos nomes no eixo do gráfico). */
+export function textWidth(list: string[], px: number): number {
+  const c = document.createElement("canvas").getContext("2d");
+  const css = getComputedStyle(document.documentElement);
+  if (c) c.font = `${px * (parseFloat(css.getPropertyValue("--fs")) || 1)}px ${css.getPropertyValue("--font") || "sans-serif"}`;
+  return Math.ceil(Math.max(0, ...list.map((s) => c?.measureText(s).width ?? 0)));
+}
+
 export function queueName(queue: number): string {
   if (queue === 420) return t("scout.solo");
   if (queue === 440) return t("scout.flex");

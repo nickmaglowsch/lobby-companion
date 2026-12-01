@@ -97,7 +97,7 @@
 
 <style>
   .players { display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 10px; min-height: 0; }
-  .plot { position: relative; min-width: 0; min-height: 260px; overflow: hidden; }
+  .plot { position: relative; min-width: 0; min-height: 250px; overflow: hidden; }
   svg { position: absolute; inset: 0; }
   .grid { stroke: var(--line); }
   .tick { fill: var(--muted); font-size: calc(10px * var(--fs)); font-variant-numeric: tabular-nums; }

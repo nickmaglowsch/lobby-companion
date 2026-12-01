@@ -49,12 +49,12 @@
 </div>
 
 <style>
-  .wrap { overflow-x: auto; }
+  .wrap { overflow-x: auto; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: calc(11px * var(--fs)); font-variant-numeric: tabular-nums; }
-  th { background: var(--panel); padding: 5px 4px; text-align: center; height: 24px; }
-  thead th:first-child { text-align: start; padding-inline-start: 10px; border-start-start-radius: var(--r-sm); border-end-start-radius: var(--r-sm); white-space: nowrap; }
-  thead th:last-child { border-start-end-radius: var(--r-sm); border-end-end-radius: var(--r-sm); }
-  thead:not(:first-child) th { border-top: 6px solid var(--bg); background-clip: padding-box; }
+  th { background: var(--panel-2); padding: 5px 4px; text-align: center; height: 24px; }
+  thead th:first-child { text-align: start; padding-inline-start: 10px; white-space: nowrap; }
+  tbody tr:last-child td { padding-bottom: 8px; }
+  thead + tbody tr:first-child td { padding-top: 6px; }
   th img { width: 22px; height: 22px; border-radius: 50%; border: 1px solid; vertical-align: middle; }
   th img.ally { border-color: var(--ally); }
   th img.enemy { border-color: var(--enemy); }

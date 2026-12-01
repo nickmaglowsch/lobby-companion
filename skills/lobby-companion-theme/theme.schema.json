@@ -687,6 +687,15 @@
      "type": "boolean",
      "default": true
     },
+    "cards": {
+     "description": "Main number of each summary card: inside a ring, big and alone, or over a thick bar.",
+     "enum": [
+      "ring",
+      "number",
+      "bar"
+     ],
+     "default": "ring"
+    },
     "tabs": {
      "description": "Post-game tabs, in order.",
      "type": "array",

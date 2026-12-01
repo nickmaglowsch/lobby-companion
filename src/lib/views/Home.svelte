@@ -8,7 +8,7 @@
   import LineChart from "./parts/LineChart.svelte";
   import GapBars from "./parts/GapBars.svelte";
   import MatchRow from "./parts/MatchRow.svelte";
-  import { date, day, dayName, kda, pointsName, rankName, tierName } from "./parts/profile";
+  import { date, day, dayName, kda, pointsName, rankName, textWidth, tierName } from "./parts/profile";
 
   const LADDERS: Ladder[] = ["solo", "flex"];
   const home = $derived(app.home);
@@ -108,7 +108,7 @@
         <div class="card" data-ui="home-evolution">
           <h2>{t("home.evolution")} <span class="muted small">{t(`scout.${app.ladder}`)}</span></h2>
           {#if history.length}
-            <LineChart area={look.chart === "area"} {points} {ticks} {dots} {xTicks} min={low} max={high} height={126} left={62} label={t("home.evolution")}
+            <LineChart area={look.chart === "area"} {points} {ticks} {dots} {xTicks} min={low} max={high} height={126} left={Math.max(62, textWidth(ticks.map((x) => x.label), 10) + 8)} label={t("home.evolution")}
               tip={(i) => `${rankName(history[i].rank)} · ${t("home.lp", { n: num(history[i].rank.lp) })} · ${day(history[i].t)}`} />
           {/if}
           {#if history.length < 2}<p class="muted small">{t("home.evolutionEmpty")}</p>{/if}

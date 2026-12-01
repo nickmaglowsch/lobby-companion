@@ -8,7 +8,7 @@
   import Gauge from "./Gauge.svelte";
   import { against, statName, statValue, tierName, type Base } from "./profile";
 
-  let { r, splash }: { r: Review; splash: boolean } = $props();
+  let { r, splash, format = "ring" }: { r: Review; splash: boolean; format?: string } = $props();
 
   const bases = $derived<Base[]>([
     ...(r.reference ? ["reference" as Base] : []),
@@ -83,10 +83,15 @@
   {#each cards as c (c.id)}
     {@const m = c.ring!}
     {@const d = gap(m)}
-    <section class="card" data-ui="match-card">
+    <section class="card {format}" data-ui="match-card">
       {#if splash}<i class="art" style="background-image: url({championSplash(r.champion)})"></i>{/if}
       <h2>{t(`review.group.${c.id}`)}</h2>
-      <Gauge value={m.mine / scale(m, true)} mark={other(m) ? other(m)! / scale(m, true) : null} text={statValue(m.id, m.mine)} label={statName(m.id)} tone={tone(m)} />
+      {#if format === "ring"}
+        <Gauge value={m.mine / scale(m, true)} mark={other(m) ? other(m)! / scale(m, true) : null} text={statValue(m.id, m.mine)} label={statName(m.id)} tone={tone(m)} />
+      {:else}
+        <div class="main"><b class={tone(m)}>{statValue(m.id, m.mine)}</b><span>{statName(m.id)}</span></div>
+        {#if format === "bar"}<span class="track thick"><i class={tone(m)} style="width: {(m.mine / scale(m, true)) * 100}%"></i>{#if other(m)}<u style="inset-inline-start: {(other(m)! / scale(m, true)) * 100}%"></u>{/if}</span>{/if}
+      {/if}
       <p class="cmp">{#if d !== null}<b class={tone(m)} dir="ltr">{sign(d)}</b> {baseName(used(m)!)} <span dir="ltr">({statValue(m.id, other(m)!)})</span>{:else}&nbsp;{/if}</p>
       {#each c.bars as b (b.m.id)}
         {@const o = other(b.m)}
@@ -112,8 +117,13 @@
   .card { position: relative; isolation: isolate; overflow: hidden; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); padding: 8px 14px 10px; min-width: 0; }
   /* A arte some antes das barras: o texto fica sempre sobre a cor do cartão. */
   .art { position: absolute; z-index: -1; inset: 0 0 auto; height: 160px; background: 50% 18% / cover no-repeat; opacity: 0.16; mask-image: linear-gradient(#000 20%, transparent); }
+  @container style(--scheme: light) { .art { opacity: 0.1; } }
   h2 { margin: 0; text-align: center; font-size: calc(11px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); }
-  .cmp { margin: -8px 0 6px; text-align: center; font-size: calc(11px * var(--fs)); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .main { display: grid; justify-items: center; padding: 4px 0 2px; }
+  .main b { font-size: calc(32px * var(--fs)); line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .main span { color: var(--muted); font-size: calc(11px * var(--fs)); }
+  .cmp { margin: 2px 0 6px; text-align: center; font-size: calc(11px * var(--fs)); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ring .cmp { margin-top: -8px; }
   .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: baseline; padding-top: 5px; font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .val { display: flex; gap: 6px; align-items: baseline; }
@@ -122,6 +132,8 @@
   b.good { color: var(--good); }
   b.bad { color: var(--bad); }
   .track { grid-column: 1 / -1; position: relative; height: 5px; background: var(--panel-2); border-radius: 2px; box-shadow: inset 0 0 0 1px var(--line); }
+  .track.thick { display: block; height: 10px; margin: 5px 0 3px; border-radius: var(--r-sm); }
+  .track.thick i { border-radius: var(--r-sm); }
   .track i { position: absolute; inset-block: 0; inset-inline-start: 0; background: color-mix(in srgb, var(--text) 70%, var(--muted)); border-radius: 2px; }
   .track i.good { background: var(--good); }
   .track i.bad { background: var(--bad); }

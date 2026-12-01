@@ -174,6 +174,7 @@ export const SPEC: Record<string, Section> = {
   match: {
     hero: pick(["bar", "banner", "card"], "Post-game header: slim bar, tall banner or card."),
     splash: bool(true, "Champion art in the header and in the summary cards."),
+    cards: pick(["ring", "number", "bar"], "Main number of each summary card: inside a ring, big and alone, or over a thick bar."),
     tabs: order(["summary", "scoreboard", "stats", "graphs", "timeline"], "Post-game tabs, in order.", ["summary", "timeline", "scoreboard"]),
     tabStyle: pick(["underline", "pill", "block"], "How the selected tab is marked."),
     tips: pick(["edge", "card", "plain"], "Format of the \"what you could improve\" lines."),

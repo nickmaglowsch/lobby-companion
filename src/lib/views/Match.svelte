@@ -83,7 +83,7 @@
 
     {#if shown === "summary"}
       <main class="summary">
-        <SummaryCards {r} splash={look.splash as boolean} />
+        <SummaryCards {r} splash={look.splash as boolean} format={look.cards as string} />
         <div class="cols" class:mirror={look.mirror}>
           <section>
             <h2>{t("review.improve")}</h2>
@@ -116,7 +116,7 @@
         <div class="filters" role="group">
           {#each seriesIds as s (s)}<button class:on={series === s} aria-pressed={series === s} onclick={() => (series = s)}>{t(`stat.${s}Total`)}</button>{/each}
         </div>
-        <PlayersChart {r} id={seriesIds.includes(series) ? series : "gold"} />
+        <div class="panel"><PlayersChart {r} id={seriesIds.includes(series) ? series : "gold"} /></div>
       </main>
     {:else if shown === "timeline"}
       <main class="timeline">
@@ -164,6 +164,8 @@
   .hero.win { --c: var(--good); }
   .art { position: absolute; z-index: -1; inset-block: 0; inset-inline-end: 0; width: min(62%, 620px); background: 50% 22% / cover no-repeat; opacity: 0.42; mask-image: linear-gradient(90deg, transparent, #000 55%, rgb(0 0 0 / 0.5)); }
   :global([dir="rtl"]) .art { mask-image: linear-gradient(270deg, transparent, #000 55%, rgb(0 0 0 / 0.5)); }
+  /* Fundo claro: a arte escura pesa mais e o texto fica em cima dela. */
+  @container style(--scheme: light) { .art { opacity: 0.26; } }
   .champ { position: relative; flex: none; }
   .champ img { display: block; width: 52px; height: 52px; box-sizing: border-box; border-radius: calc(var(--r-icon) + 4px); border: 2px solid var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
   .champ i { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 8px; background: var(--bg); font: 600 calc(10px * var(--fs))/1.4 var(--font); }
@@ -197,6 +199,7 @@
   .small { font-size: calc(11px * var(--fs)); }
   .summary, .timeline { display: grid; gap: calc(10px * var(--gap)); align-content: start; }
   .graphs { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+  .graphs .panel { display: grid; padding: 10px 12px 8px; backdrop-filter: var(--backdrop); }
   .board { display: grid; gap: 10px; align-content: start; }
   .panel { min-width: 0; padding: 6px 8px; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
