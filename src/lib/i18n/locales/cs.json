@@ -707,7 +707,7 @@
   "themes.copied": "Zkopírováno.",
   "themes.unsaved": "Jsou tu neuložené změny. Klikni znovu a zahodíš je.",
   "store.title": "Obchod",
-  "store.intro": "Motivy vytvořené hráči. Každý zkontroluje člověk, než se tu objeví.",
+  "store.intro": "Motivy vytvořené hráči. Každý kontroluje robot; žádný člověk je neprochází.",
   "store.search": "Hledat motivy",
   "store.refresh": "Obnovit seznam",
   "store.loading": "Načítání obchodu…",
@@ -722,10 +722,12 @@
   "store.installed": "Přidáno",
   "store.differs": "Liší se od tvého",
   "store.publish": "Zveřejnit",
-  "store.publishHint": "Aplikace zkopíruje motiv a otevře GitHub v prohlížeči. Vlož ho tam, klikni na „Propose changes“ a otevři pull request (je potřeba účet GitHub). Po kontrole se objeví v obchodě pro všechny.",
+  "store.publishHint": "Aplikace zkopíruje motiv a otevře GitHub v prohlížeči. Vlož ho tam, klikni na „Propose changes“ a otevři pull request (je potřeba účet GitHub). Pokud projde automatickou kontrolou, objeví se v obchodě pro všechny.",
   "store.publishTerms": "Motiv bude veřejný, s výše uvedeným jménem autora, pod licencí MIT.",
   "store.publishGo": "Zkopírovat a otevřít GitHub",
   "store.needInfo": "Nejdřív vyplň autora a popis (alespoň 10 písmen).",
   "store.cssNote": "má vlastní CSS",
-  "store.taken": "Jiný motiv v obchodě už toto id používá ({id}). Duplikuj svůj pod jiným názvem."
+  "store.taken": "Jiný motiv v obchodě už toto id používá ({id}). Duplikuj svůj pod jiným názvem.",
+  "store.report": "Nahlásit tento motiv",
+  "store.onlySvg": "Obchod přijímá jen kresby SVG: odstraň obrázky a písma, nebo sdílej kódem."
 }

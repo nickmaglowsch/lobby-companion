@@ -679,7 +679,7 @@
   "themes.copied": "Kimásolva.",
   "themes.unsaved": "Vannak mentetlen módosítások. Kattints újra az elvetésükhöz.",
   "store.title": "Bolt",
-  "store.intro": "Játékosok által készített témák. Mindegyiket ember nézi át, mielőtt megjelenik itt.",
+  "store.intro": "Játékosok által készített témák. Mindegyiket robot ellenőrzi; ember nem nézi át őket.",
   "store.search": "Témák keresése",
   "store.refresh": "Lista frissítése",
   "store.loading": "A bolt betöltése…",
@@ -694,10 +694,12 @@
   "store.installed": "Hozzáadva",
   "store.differs": "Eltér a tiédtől",
   "store.publish": "Közzététel",
-  "store.publishHint": "Az alkalmazás kimásolja a témát, és megnyitja a GitHubot a böngészőben. Illeszd be, kattints a „Propose changes” gombra, és nyisd meg a pull requestet (GitHub-fiók kell hozzá). Az átnézés után mindenkinek megjelenik a boltban.",
+  "store.publishHint": "Az alkalmazás kimásolja a témát, és megnyitja a GitHubot a böngészőben. Illeszd be, kattints a „Propose changes” gombra, és nyisd meg a pull requestet (GitHub-fiók kell hozzá). Ha az automatikus ellenőrzés sikeres, mindenkinek megjelenik a boltban.",
   "store.publishTerms": "A téma nyilvános lesz, a fenti szerzőnévvel, MIT-licenc alatt.",
   "store.publishGo": "Másolás és a GitHub megnyitása",
   "store.needInfo": "Előbb add meg a szerzőt és a leírást (legalább 10 betű).",
   "store.cssNote": "saját CSS-t tartalmaz",
-  "store.taken": "Egy másik téma a boltban már ezt az azonosítót használja ({id}). Készíts másolatot más néven."
+  "store.taken": "Egy másik téma a boltban már ezt az azonosítót használja ({id}). Készíts másolatot más néven.",
+  "store.report": "Téma jelentése",
+  "store.onlySvg": "A bolt csak SVG-rajzokat fogad el: távolítsd el a képeket és betűtípusokat, vagy oszd meg kóddal."
 }

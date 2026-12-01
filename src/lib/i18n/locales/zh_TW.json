@@ -651,7 +651,7 @@
   "themes.copied": "已複製。",
   "themes.unsaved": "有未儲存的變更。再點一次將捨棄它們並離開。",
   "store.title": "商店",
-  "store.intro": "由玩家製作的主題。每個主題上架前都經過人工審核。",
+  "store.intro": "由玩家製作的主題。每個主題由機器人檢查，沒有人工審核。",
   "store.search": "搜尋主題",
   "store.refresh": "重新整理清單",
   "store.loading": "正在載入商店…",
@@ -666,10 +666,12 @@
   "store.installed": "已新增",
   "store.differs": "與你的不同",
   "store.publish": "發布",
-  "store.publishHint": "應用程式會複製主題並在瀏覽器開啟 GitHub。貼上後點擊「Propose changes」並建立 Pull Request（需要 GitHub 帳號）。審核通過後，所有人都能在商店看到它。",
+  "store.publishHint": "應用程式會複製主題並在瀏覽器開啟 GitHub。貼上後點擊「Propose changes」並建立 Pull Request（需要 GitHub 帳號）。自動檢查通過後，所有人都能在商店看到它。",
   "store.publishTerms": "主題將以上方的作者名稱公開，採用 MIT 授權。",
   "store.publishGo": "複製並開啟 GitHub",
   "store.needInfo": "請先填寫作者和說明（至少 10 個字元）。",
   "store.cssNote": "含有自訂 CSS",
-  "store.taken": "商店中已有其他主題使用此 id（{id}）。請以其他名稱複製你的主題。"
+  "store.taken": "商店中已有其他主題使用此 id（{id}）。請以其他名稱複製你的主題。",
+  "store.report": "檢舉此主題",
+  "store.onlySvg": "商店只接受 SVG 圖形：請移除圖片和字型，或以代碼分享。"
 }

@@ -651,7 +651,7 @@
   "themes.copied": "Đã sao chép.",
   "themes.unsaved": "Có thay đổi chưa lưu. Bấm lần nữa để bỏ chúng.",
   "store.title": "Cửa hàng",
-  "store.intro": "Giao diện do người chơi tạo. Mỗi giao diện được một người duyệt trước khi xuất hiện ở đây.",
+  "store.intro": "Giao diện do người chơi tạo. Robot kiểm tra từng giao diện; không có người duyệt.",
   "store.search": "Tìm giao diện",
   "store.refresh": "Làm mới danh sách",
   "store.loading": "Đang tải cửa hàng…",
@@ -666,10 +666,12 @@
   "store.installed": "Đã thêm",
   "store.differs": "Khác với bản của bạn",
   "store.publish": "Xuất bản",
-  "store.publishHint": "Ứng dụng sao chép giao diện và mở GitHub trong trình duyệt. Dán vào đó, bấm “Propose changes” rồi mở pull request (cần tài khoản GitHub). Sau khi duyệt, giao diện sẽ có trong cửa hàng cho mọi người.",
+  "store.publishHint": "Ứng dụng sao chép giao diện và mở GitHub trong trình duyệt. Dán vào đó, bấm “Propose changes” rồi mở pull request (cần tài khoản GitHub). Nếu qua được kiểm tra tự động, giao diện sẽ có trong cửa hàng cho mọi người.",
   "store.publishTerms": "Giao diện sẽ công khai, với tên tác giả ở trên, theo giấy phép MIT.",
   "store.publishGo": "Sao chép và mở GitHub",
   "store.needInfo": "Hãy điền tác giả và mô tả trước (ít nhất 10 chữ cái).",
   "store.cssNote": "có CSS riêng",
-  "store.taken": "Một giao diện khác trong cửa hàng đã dùng id này ({id}). Hãy nhân bản của bạn với tên khác."
+  "store.taken": "Một giao diện khác trong cửa hàng đã dùng id này ({id}). Hãy nhân bản của bạn với tên khác.",
+  "store.report": "Báo cáo giao diện này",
+  "store.onlySvg": "Cửa hàng chỉ nhận hình vẽ SVG: hãy bỏ ảnh và phông chữ, hoặc chia sẻ bằng mã."
 }

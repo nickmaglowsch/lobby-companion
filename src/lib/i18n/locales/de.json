@@ -679,7 +679,7 @@
   "themes.copied": "Kopiert.",
   "themes.unsaved": "Es gibt ungespeicherte Änderungen. Klick noch einmal, um sie zu verwerfen.",
   "store.title": "Shop",
-  "store.intro": "Von Spielern erstellte Designs. Jedes wird von einem Menschen geprüft, bevor es hier erscheint.",
+  "store.intro": "Von Spielern erstellte Designs. Ein Bot prüft jedes davon; kein Mensch sieht sie vorher an.",
   "store.search": "Designs suchen",
   "store.refresh": "Liste aktualisieren",
   "store.loading": "Shop wird geladen…",
@@ -694,10 +694,12 @@
   "store.installed": "Hinzugefügt",
   "store.differs": "Anders als deins",
   "store.publish": "Veröffentlichen",
-  "store.publishHint": "Die App kopiert das Design und öffnet GitHub im Browser. Füge es dort ein, klicke auf „Propose changes“ und öffne den Pull Request (GitHub-Konto nötig). Nach der Prüfung erscheint es für alle im Shop.",
+  "store.publishHint": "Die App kopiert das Design und öffnet GitHub im Browser. Füge es dort ein, klicke auf „Propose changes“ und öffne den Pull Request (GitHub-Konto nötig). Wenn die automatische Prüfung besteht, erscheint es für alle im Shop.",
   "store.publishTerms": "Das Design wird mit dem Autorennamen oben unter der MIT-Lizenz öffentlich.",
   "store.publishGo": "Kopieren und GitHub öffnen",
   "store.needInfo": "Gib zuerst den Autor und eine Beschreibung an (mindestens 10 Buchstaben).",
   "store.cssNote": "hat eigenes CSS",
-  "store.taken": "Ein anderes Design im Shop verwendet diese ID bereits ({id}). Dupliziere deins unter einem anderen Namen."
+  "store.taken": "Ein anderes Design im Shop verwendet diese ID bereits ({id}). Dupliziere deins unter einem anderen Namen.",
+  "store.report": "Dieses Design melden",
+  "store.onlySvg": "Der Shop akzeptiert nur SVG-Zeichnungen: Entferne Bilder und Schriften oder teile per Code."
 }

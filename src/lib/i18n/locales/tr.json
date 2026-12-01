@@ -679,7 +679,7 @@
   "themes.copied": "Kopyalandı.",
   "themes.unsaved": "Kaydedilmemiş değişiklikler var. Onları bırakmak için tekrar tıkla.",
   "store.title": "Mağaza",
-  "store.intro": "Oyuncuların yaptığı temalar. Her biri burada görünmeden önce bir kişi tarafından incelenir.",
+  "store.intro": "Oyuncuların yaptığı temalar. Her birini bir robot denetler; hiçbir kişi incelemez.",
   "store.search": "Tema ara",
   "store.refresh": "Listeyi yenile",
   "store.loading": "Mağaza yükleniyor…",
@@ -694,10 +694,12 @@
   "store.installed": "Eklendi",
   "store.differs": "Seninkinden farklı",
   "store.publish": "Yayınla",
-  "store.publishHint": "Uygulama temayı kopyalar ve tarayıcında GitHub’ı açar. Oraya yapıştır, “Propose changes”e tıkla ve pull request’i aç (GitHub hesabı gerekir). İncelemeden sonra mağazada herkese görünür.",
+  "store.publishHint": "Uygulama temayı kopyalar ve tarayıcında GitHub’ı açar. Oraya yapıştır, “Propose changes”e tıkla ve pull request’i aç (GitHub hesabı gerekir). Otomatik denetimden geçerse mağazada herkese görünür.",
   "store.publishTerms": "Tema, yukarıdaki yazar adıyla ve MIT lisansıyla herkese açık olur.",
   "store.publishGo": "Kopyala ve GitHub’ı aç",
   "store.needInfo": "Önce yazarı ve bir açıklama gir (en az 10 harf).",
   "store.cssNote": "kendi CSS’i var",
-  "store.taken": "Mağazadaki başka bir tema bu kimliği zaten kullanıyor ({id}). Seninkini başka bir adla çoğalt."
+  "store.taken": "Mağazadaki başka bir tema bu kimliği zaten kullanıyor ({id}). Seninkini başka bir adla çoğalt.",
+  "store.report": "Bu temayı bildir",
+  "store.onlySvg": "Mağaza yalnızca SVG çizimleri kabul eder: resimleri ve yazı tiplerini kaldır ya da kodla paylaş."
 }

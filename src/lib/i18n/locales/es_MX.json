@@ -679,7 +679,7 @@
   "themes.copied": "Copiado.",
   "themes.unsaved": "Hay cambios sin guardar. Da clic otra vez para descartarlos.",
   "store.title": "Tienda",
-  "store.intro": "Temas hechos por jugadores. Una persona revisa cada uno antes de que aparezca aquí.",
+  "store.intro": "Temas hechos por jugadores. Un robot revisa cada uno de forma automática; ninguna persona los ve antes.",
   "store.search": "Buscar temas",
   "store.refresh": "Actualizar lista",
   "store.loading": "Cargando la tienda…",
@@ -694,10 +694,12 @@
   "store.installed": "Agregado",
   "store.differs": "Distinto del tuyo",
   "store.publish": "Publicar",
-  "store.publishHint": "La app copia el tema y abre GitHub en tu navegador. Pégalo ahí, haz clic en “Propose changes” y abre el pull request (necesitas una cuenta de GitHub). Después de la revisión, aparece en la tienda para todos.",
+  "store.publishHint": "La app copia el tema y abre GitHub en tu navegador. Pégalo ahí, haz clic en “Propose changes” y abre el pull request (necesitas una cuenta de GitHub). Si pasa la comprobación automática, aparece en la tienda para todos.",
   "store.publishTerms": "El tema será público, con el nombre de autor de arriba, bajo la licencia MIT.",
   "store.publishGo": "Copiar y abrir GitHub",
   "store.needInfo": "Primero completa el autor y una descripción (10 letras o más).",
   "store.cssNote": "tiene CSS propio",
-  "store.taken": "Otro tema de la tienda ya usa este id ({id}). Duplica el tuyo con otro nombre."
+  "store.taken": "Otro tema de la tienda ya usa este id ({id}). Duplica el tuyo con otro nombre.",
+  "store.report": "Denunciar este tema",
+  "store.onlySvg": "La tienda solo acepta dibujos SVG: quita las imágenes y fuentes, o compártelo por código."
 }

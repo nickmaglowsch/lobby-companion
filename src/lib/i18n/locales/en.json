@@ -679,7 +679,7 @@
   "themes.copied": "Copied.",
   "themes.unsaved": "There are unsaved changes. Click again to leave them behind.",
   "store.title": "Store",
-  "store.intro": "Themes made by players. A person reviews each one before it shows up here.",
+  "store.intro": "Themes made by players. A robot checks each one; no person reviews them.",
   "store.search": "Search themes",
   "store.refresh": "Refresh",
   "store.loading": "Loading the store…",
@@ -694,10 +694,12 @@
   "store.installed": "Added",
   "store.differs": "Different from yours",
   "store.publish": "Publish",
-  "store.publishHint": "The app copies the theme and opens GitHub in your browser. Paste it there, click “Propose changes” and open the pull request (you need a GitHub account). After the review it shows up in the store for everyone.",
+  "store.publishHint": "The app copies the theme and opens GitHub in your browser. Paste it there, click “Propose changes” and open the pull request (you need a GitHub account). If the automatic check passes, it shows up in the store for everyone.",
   "store.publishTerms": "The theme becomes public, with the author name above, under the MIT license.",
   "store.publishGo": "Copy and open GitHub",
   "store.needInfo": "Fill in the author and a description (10 letters or more) first.",
   "store.cssNote": "has its own CSS",
-  "store.taken": "Another theme in the store already uses this id ({id}). Duplicate yours with another name."
+  "store.taken": "Another theme in the store already uses this id ({id}). Duplicate yours with another name.",
+  "store.report": "Report this theme",
+  "store.onlySvg": "The store only accepts SVG drawings: remove the pictures and fonts, or share by code."
 }

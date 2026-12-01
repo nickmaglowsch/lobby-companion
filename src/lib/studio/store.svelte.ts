@@ -106,6 +106,11 @@ class Store {
     }
   }
 
+  /** Abre uma denúncia no repositório, no navegador: quem escreve e manda é a pessoa. */
+  report() {
+    if (this.item) api.openUrl(`${REPO}/issues/new?title=${encodeURIComponent(`Report: ${this.item.id}`)}`);
+  }
+
   // ----- publicar -----
   startPublish() {
     this.publishing = true;
@@ -114,7 +119,9 @@ class Store {
   private published = $derived(this.items.find((i) => i.id === studio.draft.id));
   /** Outro tema da loja, de outra pessoa, já usa este id: publicar seria mexer no dela. */
   taken = $derived(!!this.published && this.published.author.trim() !== studio.draft.author.trim());
-  ready = $derived(!!studio.draft.author.trim() && studio.draft.description.trim().length >= MIN_DESCRIPTION && !this.taken);
+  /** A loja só aceita desenhos SVG: ninguém olha o tema antes, e foto ou fonte um robô não julga. */
+  onlySvg = $derived(Object.values(studio.draft.assets).every((a) => a.startsWith("<svg")));
+  ready = $derived(!!studio.draft.author.trim() && studio.draft.description.trim().length >= MIN_DESCRIPTION && !this.taken && this.onlySvg);
   /** Só copia e abre a página: quem cola e manda é a pessoa, com a conta dela. */
   async publish() {
     const th = $state.snapshot(studio.draft) as Theme;
