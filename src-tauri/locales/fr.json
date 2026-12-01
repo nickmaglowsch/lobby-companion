@@ -96,5 +96,7 @@
   "tray.themes": "Thèmes",
   "tray.themeReset": "Revenir au thème par défaut",
   "themes.badId": "Nom de thème invalide.",
-  "themes.tooBig": "Le thème est trop volumineux."
+  "themes.tooBig": "Le thème est trop volumineux.",
+  "store.offline": "Impossible d’accéder à la boutique de thèmes ({error}).",
+  "store.bad": "La boutique de thèmes a envoyé une réponse inattendue."
 }

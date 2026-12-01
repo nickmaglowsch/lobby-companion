@@ -95,5 +95,7 @@
   "tray.themes": "Tema",
   "tray.themeReset": "Kembali ke tema default",
   "themes.badId": "Nama tema tidak valid.",
-  "themes.tooBig": "Tema terlalu besar."
+  "themes.tooBig": "Tema terlalu besar.",
+  "store.offline": "Toko tema tidak dapat dijangkau ({error}).",
+  "store.bad": "Toko tema mengirim sesuatu yang tidak terduga."
 }

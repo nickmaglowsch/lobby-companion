@@ -33,7 +33,7 @@
 </header>
 
 <style>
-  header { background: var(--topbar-bg) var(--topbar-image); border-bottom: 1px solid var(--line); min-width: 0; }
+  header { background: var(--topbar-bg); background-image: var(--topbar-image); border-bottom: 1px solid var(--line); min-width: 0; }
   .bar, .sub { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-width: 0; }
   .bar { height: 44px; }
   .sub { height: 34px; padding-bottom: 4px; box-sizing: border-box; }
@@ -47,7 +47,7 @@
     :global(html[data-nav="side"] body) { padding-inline-start: var(--rail); }
     :global([data-nav="side"]) header { background: none; }
     :global([data-nav="side"]) header:not(:has(.sub)) { border: none; }
-    :global([data-nav="side"]) .bar { position: fixed; z-index: 6; inset-block: 0; inset-inline-start: 0; width: var(--rail); height: auto; box-sizing: border-box; flex-direction: column; align-items: flex-start; padding: 16px 10px 12px; gap: 10px; background: var(--topbar-bg) var(--topbar-image); border-inline-end: 1px solid var(--line); }
+    :global([data-nav="side"]) .bar { position: fixed; z-index: 6; inset-block: 0; inset-inline-start: 0; width: var(--rail); height: auto; box-sizing: border-box; flex-direction: column; align-items: flex-start; padding: 16px 10px 12px; gap: 10px; background: var(--topbar-bg); background-image: var(--topbar-image); border-inline-end: 1px solid var(--line); }
     :global([data-nav="side"]) .bar .dot { margin-inline-start: 10px; }
     :global([data-nav="side"]) .sub { height: 40px; padding-top: 3px; }
   }

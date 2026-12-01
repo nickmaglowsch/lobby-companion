@@ -273,6 +273,8 @@ pub struct Shared {
     pub lola: Lolalytics,
     /// Cartas do ARAM: Desordem (arammayhem.com).
     mayhem: Mayhem,
+    /// Loja de temas (GitHub Pages do lobby-companion-themes).
+    pub store: crate::store::Store,
     icons: Mutex<HashMap<String, (Vec<u8>, String)>>,
     /// `assets.json` e `icons/` (cópia do cliente para usar sem ele aberto).
     data_dir: PathBuf,
@@ -328,6 +330,7 @@ impl Shared {
             settings_path,
             lola: Lolalytics::new(cache_dir),
             mayhem: Mayhem::new(data_dir.join("mayhem")),
+            store: crate::store::Store::new(data_dir.join("store")),
             icons: Mutex::new(HashMap::new()),
             data_dir,
             prefetch: std::sync::Mutex::default(),

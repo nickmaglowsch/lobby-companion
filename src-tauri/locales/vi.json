@@ -95,5 +95,7 @@
   "tray.themes": "Giao diện",
   "tray.themeReset": "Về giao diện mặc định",
   "themes.badId": "Tên giao diện không hợp lệ.",
-  "themes.tooBig": "Giao diện quá lớn."
+  "themes.tooBig": "Giao diện quá lớn.",
+  "store.offline": "Không truy cập được cửa hàng giao diện ({error}).",
+  "store.bad": "Cửa hàng giao diện trả về dữ liệu không mong đợi."
 }

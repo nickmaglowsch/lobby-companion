@@ -97,5 +97,7 @@
   "tray.themes": "Teme",
   "tray.themeReset": "Înapoi la tema implicită",
   "themes.badId": "Nume de temă invalid.",
-  "themes.tooBig": "Tema este prea mare."
+  "themes.tooBig": "Tema este prea mare.",
+  "store.offline": "Magazinul de teme nu poate fi accesat ({error}).",
+  "store.bad": "Magazinul de teme a trimis ceva neașteptat."
 }

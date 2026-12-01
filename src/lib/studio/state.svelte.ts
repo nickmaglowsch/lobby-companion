@@ -11,7 +11,7 @@ export interface Row { id: string; theme: Theme | null; errors: string[]; builti
 export interface Incoming { theme: Theme | null; errors: string[]; warnings: string[]; css: boolean }
 
 const copyOf = (th: Theme): Theme => JSON.parse(JSON.stringify(th));
-const text = (th: Theme) => JSON.stringify(compact(th), null, 2);
+export const text = (th: Theme) => JSON.stringify(compact(th), null, 2);
 const host = () => window as unknown as PreviewHost;
 
 class Studio {
@@ -25,6 +25,8 @@ class Studio {
   ready = $state(false);
   message = $state("");
   incoming = $state.raw<Incoming | null>(null);
+  /** Tema da loja em prévia (`store.svelte.ts`): aparece no lugar do rascunho, que fica como está. */
+  trial = $state.raw<Theme | null>(null);
   private timer = 0;
 
   async init() {
@@ -93,7 +95,7 @@ class Studio {
 
   /** Manda o rascunho para as prévias. */
   send() {
-    const theme = compact($state.snapshot(this.draft) as Theme);
+    const theme = compact(this.trial ?? ($state.snapshot(this.draft) as Theme));
     host().__lcTheme = theme;
     for (const f of document.querySelectorAll("iframe")) f.contentWindow?.postMessage({ kind: "lc-theme", theme }, location.origin);
   }
@@ -127,6 +129,18 @@ class Studio {
     }
   }
 
+  /** Guarda um tema da loja sem mexer no que você está editando. */
+  async keep(th: Theme): Promise<boolean> {
+    if (!(await this.attempt(() => api.saveTheme(th.id, compact(th)).then(() => true)))) return false;
+    await this.refresh();
+    return true;
+  }
+  async choose(th: Theme) {
+    if (!(await this.attempt(() => api.chooseTheme(th.id, th.app.window as [number, number] | null).then(() => true)))) return;
+    this.active = th.id;
+    this.say(t("themes.inUse", { name: th.name }));
+  }
+
   async save() {
     if (this.isBuiltin) return this.duplicate();
     const { theme } = normalize(compact($state.snapshot(this.draft) as Theme));
@@ -149,10 +163,7 @@ class Studio {
       if (this.dirty) return;
     }
     const th = $state.snapshot(this.draft) as Theme;
-    const done = await this.attempt(() => api.chooseTheme(th.id, th.app.window as [number, number] | null).then(() => true));
-    if (!done) return;
-    this.active = th.id;
-    this.say(t("themes.inUse", { name: th.name }));
+    await this.choose(th);
   }
 
   async remove(id: string) {

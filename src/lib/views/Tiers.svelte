@@ -177,7 +177,7 @@
   table.rows td:last-child { border-start-end-radius: var(--r-md); border-end-end-radius: var(--r-md); }
   table.rows tbody tr:hover td { background: var(--active); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(96px + var(--tier-icon)), 1fr)); gap: calc(6px * var(--gap)); }
-  .tile { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: center; text-align: start; padding: 6px 8px; font-size: calc(12px * var(--fs)); line-height: 1.25; border: var(--bw) solid var(--card-border); border-radius: var(--r-md); background: var(--panel) var(--panel-image); box-shadow: var(--shadow); }
+  .tile { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: center; text-align: start; padding: 6px 8px; font-size: calc(12px * var(--fs)); line-height: 1.25; border: var(--bw) solid var(--card-border); border-radius: var(--r-md); background: var(--panel); background-image: var(--panel-image); box-shadow: var(--shadow); }
   .tile img { width: var(--tier-icon); height: var(--tier-icon); grid-row: 1 / 3; border-radius: var(--r-icon); }
   .tile .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: end; }
   .tile .wr { grid-column: 2; align-self: start; font-variant-numeric: tabular-nums; }

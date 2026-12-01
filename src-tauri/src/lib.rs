@@ -31,6 +31,7 @@ pub mod replay;
 pub mod review;
 pub mod scout;
 pub mod settings;
+pub mod store;
 pub mod themes;
 pub mod tiers;
 pub mod update;
@@ -613,6 +614,9 @@ pub fn run() {
             overlay_frame,
             overlay_edit,
             save_overlay_pos,
+            store::store_items,
+            store::store_theme,
+            store::store_image,
             themes::active_theme,
             themes::list_themes,
             themes::save_theme,

@@ -417,6 +417,8 @@ export interface UpdateInfo { version: string; current: string; notes: string | 
 export interface UpdateProgress { downloaded: number; total: number | null }
 
 /** O que o estúdio de temas deixa para as prévias (mesma origem). */
+/** Um tema da loja (`store.rs`). */
+export interface StoreItem { id: string; name: string; author: string; description: string; colors: string[]; css: boolean; file: string; hash: string; image: string; added: string; updated: string }
 export interface PreviewHost { __lcTheme?: unknown; __lcAssets?: Promise<Assets | null>; __lcLocale?: string }
 const host = () => window.parent as unknown as PreviewHost;
 
@@ -493,6 +495,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     if (cmd === "get_compare") return p.mockCompare(args?.ladder as Ladder) as T;
     return p.mockReview(args?.id as number) as T;
   }
+  if (cmd.startsWith("store_")) return (await import("./mockStore")).mockStore(cmd, args ?? {}) as T;
   if (["active_theme", "list_themes", "save_theme", "delete_theme", "choose_theme", "save_download", "open_themes_folder", "reset_overlay_pos"].includes(cmd)) {
     return m.mockThemes(cmd, args ?? {}) as T;
   }
@@ -593,6 +596,10 @@ export const api = {
   /** Volta as janelinhas do overlay às posições do tema. */
   resetOverlayPos: () => call<void>("reset_overlay_pos"),
   onTheme: (cb: () => void) => on("theme", cb),
+  /** Loja de temas: o catálogo, um tema (ainda por conferir) e a foto dele (`data:`, vazia = sem foto). */
+  storeItems: (force: boolean) => call<StoreItem[]>("store_items", { force }),
+  storeTheme: (id: string) => call<unknown>("store_theme", { id }),
+  storeImage: (id: string) => call<string>("store_image", { id }),
   onOverlay: (cb: (f: OverlayFrame) => void) => on("overlay", cb),
   onOverlayOffered: (cb: (o: Offered[]) => void) => on("overlay-offered", cb),
   onOverlaySpells: (cb: (v: EnemySpell[]) => void) => on("overlay-spells", cb),

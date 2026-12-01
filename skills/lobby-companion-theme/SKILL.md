@@ -17,6 +17,8 @@ A theme is one JSON file. It changes the look of the whole app: the window (home
    - You can write files: save it as `<id>.json` where the user said, otherwise in the themes folder. On Windows it is `%APPDATA%\dev.nickmaglowsch.lobbycompanion\themes`. The studio picks it up in about a second and previews every screen live, so keep editing the same file as the user reacts. If that folder does not exist, ask where to save it.
    - You cannot: answer with the complete JSON in a single ```json block. The user pastes it in the theme studio (palette button → AI → paste the answer).
 
+To publish it for everyone, the user clicks **Publish** in the studio (author and a description of at least 10 letters are required) or opens a pull request at `nickmaglowsch/lobby-companion-themes`. Do not open it for them unless they ask.
+
 ## Shape of the file
 
 ```json

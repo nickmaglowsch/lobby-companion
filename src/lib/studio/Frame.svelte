@@ -25,7 +25,7 @@
 <style>
   .fit { min-width: 0; min-height: 0; width: 100%; display: grid; place-items: center; }
   .fit.contain { height: 100%; }
-  .box { overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px #2b303a; background: #010a13; }
+  .box { direction: ltr; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px #2b303a; background: #010a13; }
   iframe { border: 0; display: block; transform-origin: 0 0; color-scheme: dark; background: transparent; }
   .off { pointer-events: none; }
   /* Cenários inventados: médio, escuro e claro, para conferir o contraste do overlay. */

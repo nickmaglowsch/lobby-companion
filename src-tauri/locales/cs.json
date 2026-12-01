@@ -97,5 +97,7 @@
   "tray.themes": "Motivy",
   "tray.themeReset": "Zpět na výchozí motiv",
   "themes.badId": "Neplatný název motivu.",
-  "themes.tooBig": "Motiv je příliš velký."
+  "themes.tooBig": "Motiv je příliš velký.",
+  "store.offline": "K obchodu s motivy se nelze připojit ({error}).",
+  "store.bad": "Obchod s motivy poslal něco nečekaného."
 }

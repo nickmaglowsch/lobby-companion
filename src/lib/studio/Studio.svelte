@@ -10,6 +10,8 @@
   import Frame from "./Frame.svelte";
   import { SCREENS } from "./screens";
   import { studio } from "./state.svelte";
+  import { MIN_DESCRIPTION, store } from "./store.svelte";
+  import StoreGrid from "./StoreGrid.svelte";
 
   let current = $state(SCREENS[0]);
   let gallery = $state(false);
@@ -25,7 +27,7 @@
   let json = $state("");
   let jsonError = $state("");
 
-  const size = $derived<[number, number]>((studio.draft.app.window as [number, number] | null) ?? [720, 636]);
+  const size = $derived<[number, number]>(((studio.trial ?? studio.draft).app.window as [number, number] | null) ?? [720, 636]);
   const groups = ["window", "draft", "overlay"] as const;
 
   onMount(() => {
@@ -33,7 +35,7 @@
     // Uma IA pode estar salvando na pasta: olha de novo enquanto a janela está à vista.
     const poll = setInterval(() => document.visibilityState === "visible" && studio.ready && void studio.refresh(), 1500);
     const onMessage = (e: MessageEvent) => {
-      if (e.origin !== location.origin || e.data?.kind !== "lc-pos") return;
+      if (e.origin !== location.origin || e.data?.kind !== "lc-pos" || studio.trial) return;
       const { place, pos } = e.data as { place: string; pos: [number, number] };
       if (place.startsWith("custom:")) {
         const c = studio.draft.overlay.custom.find((x) => `custom:${x.id}` === place);
@@ -42,7 +44,7 @@
     };
     window.addEventListener("message", onMessage);
     const key = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.key.toLowerCase() === "s") (e.preventDefault(), void studio.save());
+      if (e.ctrlKey && e.key.toLowerCase() === "s") (e.preventDefault(), store.open || void studio.save());
     };
     window.addEventListener("keydown", key);
     const leave = (e: BeforeUnloadEvent) => studio.dirty && e.preventDefault();
@@ -58,9 +60,13 @@
   // Cada mudança vai para as prévias (no máximo uma vez por quadro).
   let raf = 0;
   $effect(() => {
+    void studio.trial;
     JSON.stringify(studio.draft);
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => studio.send());
+  });
+  $effect(() => {
+    if (store.open && studio.rows) void store.hashes();
   });
   // O JSON acompanha o rascunho enquanto você não está escrevendo nele.
   let jsonFocus = $state(false);
@@ -155,11 +161,14 @@
   let leaving = $state("");
   function open(id: string, th: Theme | null) {
     if (!th) return;
+    // Voltar da loja para o tema que já estava aberto não perde nada.
+    if (store.open && id === studio.draft.id) return store.close();
     if (studio.dirty && leaving !== id) {
       leaving = id;
       return studio.say(t("themes.unsaved"));
     }
     leaving = "";
+    store.close();
     studio.load(th);
   }
 </script>
@@ -174,13 +183,14 @@
   {/if}
 {/snippet}
 
-<div class="studio">
+<div class="studio" class:wide={store.open && !studio.trial}>
   <aside>
     <h1>{t("themes.title")}</h1>
+    <button class="shop" class:on={store.open} aria-pressed={store.open} onclick={() => (store.open && !studio.trial ? store.close() : store.show())}>{t("store.title")}</button>
     <div class="list">
       {#each studio.rows as r (r.id)}
         {@const c = r.theme?.colors}
-        <div class="row" class:on={studio.draft.id === r.id}>
+        <div class="row" class:on={!store.open && studio.draft.id === r.id}>
           <button class="pick" onclick={() => open(r.id, r.theme)} disabled={!r.theme} title={r.errors.join("\n") || r.theme?.description}>
             <span class="swatch">{#if c}{#each ["bg", "panel", "accent", "good", "bad"] as k (k)}<i style:background={c[k] as string}></i>{/each}{/if}</span>
             <span class="nm"><b>{r.theme?.name ?? r.id}</b>
@@ -193,8 +203,8 @@
       {/each}
     </div>
     <div class="acts">
-      <button onclick={() => studio.blank()}>{t("themes.new")}</button>
-      <button onclick={() => studio.duplicate()}>{t("themes.duplicate")}</button>
+      <button onclick={() => (store.close(), studio.blank())}>{t("themes.new")}</button>
+      <button disabled={store.open} onclick={() => studio.duplicate()}>{t("themes.duplicate")}</button>
       <button onclick={() => (importing = !importing)} aria-expanded={importing}>{t("themes.import")}</button>
       <button onclick={() => api.openThemesFolder()}>{t("themes.folder")}</button>
     </div>
@@ -209,7 +219,10 @@
     {/if}
   </aside>
 
-  <main>
+  <main class:grid={store.open && !studio.trial}>
+    {#if store.open && !studio.trial}
+      <StoreGrid />
+    {:else}
     <div class="bar">
       {#each groups as g (g)}
         <div class="tabs" role="group" aria-label={t(`themes.group.${g}`)}>
@@ -222,7 +235,7 @@
       <div class="tabs">
         <button class:on={gallery} aria-pressed={gallery} onclick={() => (gallery = !gallery)}>{t("themes.gallery")}</button>
         <button onclick={() => (scene = (scene + 1) % 3)}>{t("themes.scene")}</button>
-        {#if !gallery && current.movable}<label><input type="checkbox" bind:checked={move} /> {t("themes.move")}</label>{/if}
+        {#if !gallery && current.movable && !studio.trial}<label><input type="checkbox" bind:checked={move} /> {t("themes.move")}</label>{/if}
       </div>
     </div>
     {#if studio.ready}
@@ -233,20 +246,45 @@
           {/each}
         </div>
       {:else}
-        <div class="stage"><Frame s={current} {size} {scene} {move} /></div>
+        <div class="stage"><Frame s={current} {size} {scene} move={move && !studio.trial} /></div>
       {/if}
+    {/if}
     {/if}
     <footer>
       <span class="msg" role="status">{studio.message}</span>
+      {#if studio.trial && store.item}
+        {@const status = store.status(store.item)}
+        <button onclick={() => store.back()}>{t("store.back")}</button>
+        {#if status !== "same"}<button onclick={() => store.add(false, true)}>{t(store.replacing ? "store.replace" : status === "differs" ? "store.update" : "store.get")}</button>{/if}
+        {#if !store.replacing}<button class="go" disabled={status === "same" && studio.active === store.item.id} onclick={() => store.add(true, true)}>{t(status === "same" ? "themes.use" : "store.getUse")}</button>{/if}
+      {:else if !store.open}
       {#if studio.dirty}<span class="dot">● {t("themes.dirty")}</span>{/if}
       <button disabled={!studio.dirty} onclick={() => studio.revert()}>{t("themes.revert")}</button>
       <button onclick={() => studio.copyCode()}>{t("themes.share")}</button>
       <button onclick={() => studio.exportFile()}>{t("themes.export")}</button>
+      {#if !studio.isBuiltin}<button onclick={() => store.startPublish()}>{t("store.publish")}</button>{/if}
       <button disabled={!studio.dirty && !studio.isBuiltin} onclick={() => studio.save()}>{studio.isBuiltin ? t("themes.saveCopy") : t("themes.save")}</button>
       <button class="go" disabled={studio.active === studio.draft.id && !studio.dirty} onclick={() => studio.use()}>{t("themes.use")}</button>
+      {/if}
     </footer>
   </main>
 
+  {#if studio.trial && store.item}
+    {@const th = studio.trial}
+    <section class="edit">
+      <div class="body about">
+        <h2>{th.name}</h2>
+        <p class="hint">{t("store.by", { author: th.author })}{store.item.updated ? ` · ${store.item.updated}` : ""}</p>
+        <p>{th.description}</p>
+        {#if store.status(store.item) !== "new"}<p class="hint">{t(store.status(store.item) === "same" ? "store.installed" : "store.differs")}</p>{/if}
+        {#if th.css || th.overlayCss}
+          <p class="warn">{t("themes.cssWarn")}</p>
+          <details><summary>CSS</summary><pre>{[th.css, th.overlayCss].filter(Boolean).join("\n\n")}</pre></details>
+          <div class="acts"><button onclick={() => store.add(false, false)}>{t(store.replacing ? "store.replace" : "themes.addNoCss")}</button></div>
+        {/if}
+      </div>
+    </section>
+  {:else if !store.open}
   <section class="edit">
     <div class="modes" role="tablist">
       {#each ["look", "overlay", "code", "ai"] as const as p (p)}<button role="tab" aria-selected={panel === p} class:on={panel === p} onclick={() => (panel = p)}>{t(`themes.panel.${p}`)}</button>{/each}
@@ -310,7 +348,27 @@
       {/if}
     </div>
   </section>
+  {/if}
 </div>
+
+{#if store.publishing}
+  <div class="backdrop"></div>
+  <div class="dialog" role="dialog" aria-label={t("store.publish")}>
+    <h2>{t("store.publish")}: {studio.draft.name}</h2>
+    <div class="meta">
+      <label>{t("themes.author")}<input maxlength="40" bind:value={studio.draft.author} /></label>
+      <label>{t("themes.description")}<input maxlength="200" bind:value={studio.draft.description} /></label>
+    </div>
+    <p>{t("store.publishHint")}</p>
+    <p class="hint">{t("store.publishTerms")}</p>
+    {#if store.taken}<p class="warn">{t("store.taken", { id: studio.draft.id })}</p>
+    {:else if !studio.draft.author.trim() || studio.draft.description.trim().length < MIN_DESCRIPTION}<p class="warn">{t("store.needInfo")}</p>{/if}
+    <div class="acts end">
+      <button onclick={() => (store.publishing = false)}>{t("themes.cancel")}</button>
+      <button class="go" disabled={!store.ready} onclick={() => store.publish()}>{t("store.publishGo")}</button>
+    </div>
+  </div>
+{/if}
 
 {#if studio.incoming}
   {@const inc = studio.incoming}
@@ -341,6 +399,9 @@
 <style>
   .studio { height: 100vh; display: grid; grid-template-columns: 214px minmax(0, 1fr) 340px; overflow: hidden; background: #0f1218; color: #e8eaf0; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; }
   .studio, .dialog { --panel: #181c24; --panel-2: #12151b; --text: #e8eaf0; --muted: #8d94a1; --btn-bg: #20252f; --btn-border: #323946; --gold: #5aa2ff; --r-sm: 5px; }
+  .studio.wide { grid-template-columns: 214px minmax(0, 1fr); }
+  .shop { padding: 7px 9px; font-weight: 600; }
+  .shop.on { background: #2f6fd0; border-color: #2f6fd0; color: #fff; }
   aside, .edit { display: flex; flex-direction: column; min-height: 0; background: #14171e; }
   aside { border-inline-end: 1px solid #252a34; padding: 10px; gap: 10px; }
   h1 { font-size: 15px; margin: 2px 4px; }
@@ -366,6 +427,9 @@
   textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 11px/1.45 Consolas, monospace; }
   .import { display: grid; gap: 6px; }
   main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+  main.grid { grid-template-rows: minmax(0, 1fr) auto; }
+  .about p { margin: 4px 0; overflow-wrap: anywhere; }
+  .about h2 { font-size: 17px; margin: 0; }
   .bar { padding: 8px 12px; display: grid; gap: 3px; border-bottom: 1px solid #252a34; }
   .tabs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
   .tabs > span { width: 74px; color: #8d94a1; font-size: 11px; }

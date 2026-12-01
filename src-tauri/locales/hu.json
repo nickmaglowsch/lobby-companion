@@ -96,5 +96,7 @@
   "tray.themes": "Témák",
   "tray.themeReset": "Vissza az alapértelmezett témára",
   "themes.badId": "Érvénytelen témanév.",
-  "themes.tooBig": "A téma túl nagy."
+  "themes.tooBig": "A téma túl nagy.",
+  "store.offline": "A témabolt nem érhető el ({error}).",
+  "store.bad": "A témabolt váratlan választ küldött."
 }
