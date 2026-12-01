@@ -9,8 +9,11 @@
 //!   descartados.
 //! - No máximo uma consulta por jogador por partida, com 1 s entre elas. Sem redirecionamento.
 //! - A resposta é dado: só os números pedidos são lidos.
+//! - Na tela inicial, também a evolução do **seu** elo na solo (`lp_histories`), com o **seu**
+//!   Riot ID: o cliente não guarda histórico de PDL.
 
 use crate::lola::USER_AGENT;
+use crate::scout::Rank;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use std::time::{Duration, Instant};
@@ -24,6 +27,23 @@ const REGIONS: [&str; 34] = [
     "KR", "BR", "EUNE", "EUW", "LAN", "LAS", "NA", "OCE", "RU", "TR", "JP", "PH", "SG", "TH", "TW",
     "VN", "ME", "SEA", "KR1", "JP1", "NA1", "EUW1", "EUN1", "OC1", "BR1", "LA2", "LA1", "TR1",
     "PH2", "SG2", "TH2", "TW2", "VN2", "ME1",
+];
+const LP_FIELDS: [&str; 2] = [
+    "data.summoner.lp_histories[].tier_info.{tier,division,lp}",
+    "data.summoner.lp_histories[].created_at",
+];
+/// Elos que o app conhece (os outros nomes ficam de fora).
+const TIERS: [&str; 10] = [
+    "IRON",
+    "BRONZE",
+    "SILVER",
+    "GOLD",
+    "PLATINUM",
+    "EMERALD",
+    "DIAMOND",
+    "MASTER",
+    "GRANDMASTER",
+    "CHALLENGER",
 ];
 const FIELDS: [&str; 2] = [
     "data.summoner.league_stats[].{game_type,win,lose}",
@@ -80,6 +100,22 @@ impl OpGg {
         champion_id: i64,
         allowed: impl Fn() -> bool,
     ) -> Option<Season> {
+        season(&self.call(id, &FIELDS, allowed).await?, champion_id)
+    }
+
+    /// A evolução do **seu** elo na solo que o OP.GG guardou (`lp_histories`: um registro a cada
+    /// poucos dias, do mais novo para o mais velho), para a tela inicial. Só com a opção ligada.
+    pub async fn lp_history(&self, me: RiotId) -> Option<Vec<(i64, Rank)>> {
+        lp_history(&self.call(me, &LP_FIELDS, || true).await?)
+    }
+
+    /// Uma consulta ao `lol_get_summoner_profile`, com 1 s entre elas. O corpo da resposta, se veio.
+    async fn call(
+        &self,
+        id: RiotId,
+        fields: &[&str],
+        allowed: impl Fn() -> bool,
+    ) -> Option<String> {
         if id.name.is_empty() || id.tag.is_empty() {
             return None;
         }
@@ -97,7 +133,7 @@ impl OpGg {
             "jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": {"name": "lol_get_summoner_profile", "arguments": {
                 "game_name": id.name, "tag_line": id.tag, "region": self.region,
-                "desired_output_fields": FIELDS,
+                "desired_output_fields": fields,
                 "client_app": USER_AGENT,
             }}
         });
@@ -113,12 +149,12 @@ impl OpGg {
         {
             return None;
         }
-        season(&resp.text().await.ok()?, champion_id)
+        resp.text().await.ok()
     }
 }
 
-/// Os números da resposta JSON-RPC (pura ou como evento SSE).
-fn season(body: &str, champion_id: i64) -> Option<Season> {
+/// O `data` da resposta JSON-RPC (pura ou como evento SSE), já no formato compacto lido.
+fn data(body: &str) -> Option<Value> {
     if body.len() > MAX_BODY {
         return None;
     }
@@ -128,7 +164,84 @@ fn season(body: &str, champion_id: i64) -> Option<Season> {
         .unwrap_or(body);
     let v: Value = serde_json::from_str(json.trim()).ok()?;
     let data = parse(v["result"]["content"][0]["text"].as_str()?)?;
-    let summoner = &data["data"]["summoner"];
+    Some(data["data"].clone())
+}
+
+/// Os registros de elo (`lp_histories`), do mais velho para o mais novo. Registro sem data ou sem
+/// elo conhecido fica de fora.
+fn lp_history(body: &str) -> Option<Vec<(i64, Rank)>> {
+    let data = data(body)?;
+    let list = data["summoner"]["lp_histories"].as_array()?;
+    let mut out: Vec<(i64, Rank)> = list
+        .iter()
+        .filter_map(|h| {
+            let t = epoch_ms(h["created_at"].as_str()?)?;
+            let tier = h["tier_info"]["tier"].as_str()?.to_ascii_uppercase();
+            if !TIERS.contains(&tier.as_str()) {
+                return None;
+            }
+            let lp = h["tier_info"]["lp"].as_i64()?.clamp(0, 10_000);
+            // Do Mestre para cima o OP.GG manda divisão 1; o cliente, nenhuma.
+            let division = match tier.as_str() {
+                "MASTER" | "GRANDMASTER" | "CHALLENGER" => 0,
+                _ => u8::try_from(h["tier_info"]["division"].as_i64()?)
+                    .ok()
+                    .filter(|d| (1..=4).contains(d))?,
+            };
+            let rank = Rank {
+                tier,
+                division,
+                lp,
+                ..Default::default()
+            };
+            Some((t, rank))
+        })
+        .collect();
+    out.sort_by_key(|(t, _)| *t);
+    Some(out)
+}
+
+/// `2026-11-28T01:43:46+09:00` (ou com `Z` e fração de segundo) → milissegundos desde 1970.
+fn epoch_ms(s: &str) -> Option<i64> {
+    let n = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
+    if s.as_bytes().get(4) != Some(&b'-') || s.as_bytes().get(10) != Some(&b'T') {
+        return None;
+    }
+    let (y, mo, d, h, mi, sec) = (
+        n(0, 4)?,
+        n(5, 7)?,
+        n(8, 10)?,
+        n(11, 13)?,
+        n(14, 16)?,
+        n(17, 19)?,
+    );
+    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || sec > 60 {
+        return None;
+    }
+    let rest = s.get(19..)?;
+    let zone = rest.trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
+    let offset = match zone {
+        "Z" | "" => 0,
+        z if z.len() == 6 && (z.starts_with('+') || z.starts_with('-')) => {
+            let m = z.get(1..3)?.parse::<i64>().ok()? * 60 + z.get(4..6)?.parse::<i64>().ok()?;
+            if z.starts_with('-') { -m } else { m }
+        }
+        _ => return None,
+    };
+    // Dias desde 1970 (algoritmo "days from civil", de Howard Hinnant).
+    let y = if mo <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (mo + if mo > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(((days * 24 + h) * 60 + mi - offset) * 60_000 + sec * 1000)
+}
+
+/// Os números da temporada na resposta.
+fn season(body: &str, champion_id: i64) -> Option<Season> {
+    let data = data(body)?;
+    let summoner = &data["summoner"];
     let num = |v: &Value, k: &str| v[k].as_u64().and_then(|n| u32::try_from(n).ok());
     let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
     let solo = list(&summoner["league_stats"])
@@ -306,6 +419,47 @@ mod tests {
         // Como evento SSE.
         let sse = format!("event: message\ndata: {}\n\n", body(TEXT));
         assert_eq!(season(&sse, 64), season(&body(TEXT), 64));
+    }
+
+    #[test]
+    fn reads_the_lp_history() {
+        // Formato do servidor (conferido em 2026-12-01), números inventados, do mais novo ao mais velho.
+        let text = "class LolGetSummonerProfile: data\nclass Data: summoner\nclass Summoner: lp_histories\nclass LpHistorie: created_at,tier_info\nclass TierInfo: tier,division,lp\n\nLolGetSummonerProfile(Data(Summoner([LpHistorie(\"2026-11-28T01:43:46+09:00\",TierInfo(\"MASTER\",1,81)),LpHistorie(\"2026-11-24T20:35:40+09:00\",TierInfo(\"EMERALD\",2,40)),LpHistorie(\"2026-11-20T10:00:00Z\",TierInfo(\"UNKNOWN\",1,0)),LpHistorie(null,TierInfo(\"GOLD\",1,0))])))";
+        let h = lp_history(&body(text)).unwrap();
+        assert_eq!(h.len(), 2, "sem data ou com elo desconhecido fica de fora");
+        assert!(h[0].0 < h[1].0, "do mais velho para o mais novo");
+        assert_eq!(
+            (h[0].1.tier.as_str(), h[0].1.division, h[0].1.lp),
+            ("EMERALD", 2, 40)
+        );
+        assert_eq!((h[1].1.tier.as_str(), h[1].1.division), ("MASTER", 0));
+        assert_eq!(lp_history("{}"), None);
+    }
+
+    #[test]
+    fn reads_dates_with_zones() {
+        assert_eq!(epoch_ms("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(
+            epoch_ms("2026-11-28T01:43:46+09:00"),
+            Some(1_795_797_826_000)
+        );
+        assert_eq!(
+            epoch_ms("2026-11-27T16:43:46.123Z"),
+            Some(1_795_797_826_000)
+        );
+        assert_eq!(
+            epoch_ms("2024-02-29T12:00:00-03:00"),
+            Some(1_709_218_800_000)
+        );
+        for bad in [
+            "",
+            "2026-11-28",
+            "2026-13-01T00:00:00Z",
+            "2026-11-28T01:43:46+9",
+            "abc",
+        ] {
+            assert_eq!(epoch_ms(bad), None, "{bad}");
+        }
     }
 
     #[test]

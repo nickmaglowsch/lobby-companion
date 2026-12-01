@@ -288,6 +288,41 @@ impl Account {
         true
     }
 
+    /// Junta registros de fora (o `lp_histories` do OP.GG) à evolução guardada: entram os que
+    /// não estão lá, na ordem do tempo, e elos iguais seguidos viram um só (fica o que tem vitórias
+    /// e derrotas, que é o lido do cliente). O último continua sendo o do cliente, se é o mais novo.
+    pub fn import_ranks(&mut self, ladder: Ladder, found: &[(i64, Rank)]) -> bool {
+        let list = self.ranks.entry(ladder).or_default();
+        let before = list.clone();
+        for (t, r) in found {
+            if !list.iter().any(|p| p.t == *t) {
+                list.push(RankPoint {
+                    t: *t,
+                    points: points(r),
+                    rank: r.clone(),
+                });
+            }
+        }
+        list.sort_by_key(|p| p.t);
+        let same = |a: &Rank, b: &Rank| (&a.tier, a.division, a.lp) == (&b.tier, b.division, b.lp);
+        let known = |r: &Rank| r.wins + r.losses > 0;
+        let mut out: Vec<RankPoint> = Vec::with_capacity(list.len());
+        for p in list.drain(..) {
+            match out.last_mut() {
+                Some(last) if same(&last.rank, &p.rank) => {
+                    if known(&p.rank) && !known(&last.rank) {
+                        last.rank = p.rank;
+                    }
+                }
+                _ => out.push(p),
+            }
+        }
+        let extra = out.len().saturating_sub(MAX_POINTS);
+        out.drain(..extra);
+        *list = out;
+        *list != before
+    }
+
     pub fn rank(&self, ladder: Ladder) -> Option<&Rank> {
         Some(&self.ranks.get(&ladder)?.last()?.rank)
     }
@@ -689,6 +724,34 @@ mod tests {
         assert_eq!(a.target(Ladder::Solo), "platinum");
         assert_eq!(a.target(Ladder::Flex), "silver");
         assert_eq!(a.tier_for(FLEX_QUEUE), "GOLD", "sem flex vale a solo");
+    }
+
+    #[test]
+    fn imports_the_older_evolution() {
+        let mut a = Account::default();
+        a.record_rank(Ladder::Solo, &gold(3, 68), 1000);
+        let bare = |division, lp| Rank {
+            wins: 0,
+            losses: 0,
+            ..gold(division, lp)
+        };
+        // Dois registros mais velhos e um igual ao do cliente, um pouco antes dele.
+        let found = [(100, bare(4, 10)), (500, bare(3, 20)), (900, bare(3, 68))];
+        assert!(a.import_ranks(Ladder::Solo, &found));
+        let list = &a.ranks[&Ladder::Solo];
+        assert_eq!(
+            list.iter().map(|p| p.t).collect::<Vec<_>>(),
+            [100, 500, 900]
+        );
+        assert_eq!(
+            list[2].rank,
+            gold(3, 68),
+            "o igual fica com as vitórias do cliente"
+        );
+        assert_eq!(a.rank(Ladder::Solo), Some(&gold(3, 68)));
+        assert!(!a.import_ranks(Ladder::Solo, &found), "de novo, nada muda");
+        // O cliente lê o mesmo elo depois: não vira outro ponto.
+        assert!(!a.record_rank(Ladder::Solo, &gold(3, 68), 2000));
     }
 
     #[test]

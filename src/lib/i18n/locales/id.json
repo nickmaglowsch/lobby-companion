@@ -404,7 +404,7 @@
   "settings.overlayScout": "Scout kedua tim (saat loading dan menahan tombol papan skor)",
   "settings.overlayScoutHint": "Rank, streak, dan game dengan champion, dibaca dari client-mu sendiri. Pemain yang disembunyikan game (mode streamer) dan profil pribadi tidak tampil. Tanpa nama; tidak ada yang disimpan atau dikirim.",
   "settings.overlayOpgg": "Win rate musim dari OP.GG",
-  "settings.overlayOpggHint": "Nonaktif secara default. Mengirim ke OP.GG Riot ID setiap pemain yang ditampilkan game (satu permintaan per pemain, per game). Nama tidak ditampilkan atau disimpan, dan pemain yang disembunyikan game tidak pernah dikirim. Data OP.GG mungkin belum diperbarui.",
+  "settings.overlayOpggHint": "Nonaktif secara default. Mengirim ke OP.GG Riot ID setiap pemain yang ditampilkan game (satu permintaan per pemain, per game). Nama tidak ditampilkan atau disimpan, dan pemain yang disembunyikan game tidak pernah dikirim. Data OP.GG mungkin belum diperbarui. Juga mengirim Riot ID kamu untuk menampilkan perkembangan peringkat solo/duo kamu di layar utama.",
   "nav.home": "Beranda",
   "nav.build": "Build",
   "nav.match": "Match",

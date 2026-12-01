@@ -432,7 +432,7 @@
   "settings.overlayScout": "Scout of both teams (loading screen and holding the scoreboard key)",
   "settings.overlayScoutHint": "Rank, streak and games on the champion, read from your own client. Players the game hides (streamer mode) and private profiles do not show. No names; nothing is saved or sent.",
   "settings.overlayOpgg": "Season win rate from OP.GG in the scout",
-  "settings.overlayOpggHint": "Off by default. Sends OP.GG the Riot ID of each player the game shows (one request per player, per game). Names are not displayed or saved, and players the game hides are never sent. OP.GG may be out of date.",
+  "settings.overlayOpggHint": "Off by default. Sends OP.GG the Riot ID of each player the game shows (one request per player, per game). Names are not displayed or saved, and players the game hides are never sent. OP.GG may be out of date. It also sends your Riot ID to bring your solo queue rank history to the home screen.",
   "nav.home": "Home",
   "nav.build": "Build",
   "nav.match": "Match",

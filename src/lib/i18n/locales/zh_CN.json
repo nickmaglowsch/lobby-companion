@@ -404,7 +404,7 @@
   "settings.overlayScout": "双方侦查（载入界面和按住计分板键时）",
   "settings.overlayScoutHint": "段位、连胜连败和该英雄的场次，均从你自己的客户端读取。被游戏隐藏的玩家（主播模式）和未公开的资料不会显示。不读取名字；不保存也不发送任何内容。",
   "settings.overlayOpgg": "侦查中显示 OP.GG 赛季胜率",
-  "settings.overlayOpggHint": "默认关闭。会把游戏中显示的每位玩家的 Riot ID 发送给 OP.GG（每场每人一次请求）。不显示也不保存名字，被游戏隐藏的玩家绝不会发送。OP.GG 的数据可能不是最新。",
+  "settings.overlayOpggHint": "默认关闭。会把游戏中显示的每位玩家的 Riot ID 发送给 OP.GG（每场每人一次请求）。不显示也不保存名字，被游戏隐藏的玩家绝不会发送。OP.GG 的数据可能不是最新。还会发送你的 Riot ID，以便在主页显示你的单双排段位变化。",
   "nav.home": "主页",
   "nav.build": "出装",
   "nav.match": "对局",

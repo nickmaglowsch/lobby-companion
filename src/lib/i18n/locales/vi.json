@@ -404,7 +404,7 @@
   "settings.overlayScout": "Thông tin hai đội (màn hình tải và khi giữ phím bảng điểm)",
   "settings.overlayScoutHint": "Bậc hạng, chuỗi trận và số trận với tướng, đọc từ client của bạn. Người chơi bị trò chơi ẩn (chế độ streamer) và hồ sơ riêng tư không hiện. Không đọc tên; không lưu hay gửi gì.",
   "settings.overlayOpgg": "Tỉ lệ thắng mùa giải từ OP.GG",
-  "settings.overlayOpggHint": "Mặc định tắt. Gửi cho OP.GG Riot ID của từng người chơi mà trò chơi hiển thị (mỗi người một yêu cầu mỗi trận). Tên không được hiển thị hay lưu, và người chơi bị trò chơi ẩn không bao giờ bị gửi đi. Dữ liệu OP.GG có thể chưa cập nhật.",
+  "settings.overlayOpggHint": "Mặc định tắt. Gửi cho OP.GG Riot ID của từng người chơi mà trò chơi hiển thị (mỗi người một yêu cầu mỗi trận). Tên không được hiển thị hay lưu, và người chơi bị trò chơi ẩn không bao giờ bị gửi đi. Dữ liệu OP.GG có thể chưa cập nhật. Cũng gửi Riot ID của bạn để hiển thị diễn biến hạng đơn/đôi của bạn trên màn hình chính.",
   "nav.home": "Trang chủ",
   "nav.build": "Bản dựng",
   "nav.match": "Trận đấu",

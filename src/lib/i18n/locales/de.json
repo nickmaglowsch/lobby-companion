@@ -432,7 +432,7 @@
   "settings.overlayScout": "Scouting beider Teams (Ladebildschirm und bei gehaltener Punktetafel-Taste)",
   "settings.overlayScoutHint": "Rang, Serie und Spiele mit dem Champion, aus deinem eigenen Client gelesen. Vom Spiel verborgene Spieler (Streamer-Modus) und private Profile erscheinen nicht. Keine Namen; nichts wird gespeichert oder gesendet.",
   "settings.overlayOpgg": "Saison-Siegesrate von OP.GG im Scouting",
-  "settings.overlayOpggHint": "Standardmäßig aus. Sendet OP.GG die Riot ID jedes Spielers, den das Spiel zeigt (eine Anfrage pro Spieler und Spiel). Namen werden weder angezeigt noch gespeichert, und vom Spiel verborgene Spieler werden nie gesendet. OP.GG kann veraltet sein.",
+  "settings.overlayOpggHint": "Standardmäßig aus. Sendet OP.GG die Riot ID jedes Spielers, den das Spiel zeigt (eine Anfrage pro Spieler und Spiel). Namen werden weder angezeigt noch gespeichert, und vom Spiel verborgene Spieler werden nie gesendet. OP.GG kann veraltet sein. Sendet außerdem deine Riot-ID, um den Verlauf deines Solo/Duo-Rangs auf dem Startbildschirm zu zeigen.",
   "nav.home": "Start",
   "nav.build": "Build",
   "nav.match": "Spiel",

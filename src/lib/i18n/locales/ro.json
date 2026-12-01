@@ -460,7 +460,7 @@
   "settings.overlayScout": "Analiza ambelor echipe (la încărcare și ținând tasta tabelei de scor)",
   "settings.overlayScoutHint": "Rang, serie și meciuri cu campionul, citite din clientul tău. Jucătorii ascunși de joc (modul streamer) și profilurile private nu apar. Fără nume; nimic nu se salvează și nu se trimite.",
   "settings.overlayOpgg": "Rata de victorie a sezonului de pe OP.GG",
-  "settings.overlayOpggHint": "Dezactivat implicit. Trimite către OP.GG Riot ID-ul fiecărui jucător afișat de joc (o cerere pe jucător și meci). Numele nu sunt afișate și nu sunt salvate, iar jucătorii ascunși de joc nu sunt trimiși niciodată. OP.GG poate fi neactualizat.",
+  "settings.overlayOpggHint": "Dezactivat implicit. Trimite către OP.GG Riot ID-ul fiecărui jucător afișat de joc (o cerere pe jucător și meci). Numele nu sunt afișate și nu sunt salvate, iar jucătorii ascunși de joc nu sunt trimiși niciodată. OP.GG poate fi neactualizat. Trimite și Riot ID-ul tău pentru a afișa evoluția rangului tău în solo/duo pe ecranul principal.",
   "nav.home": "Acasă",
   "nav.build": "Build",
   "nav.match": "Meci",

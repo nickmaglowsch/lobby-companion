@@ -432,7 +432,7 @@
   "settings.overlayScout": "Scout dos dois times (no carregamento e segurando a tecla do placar)",
   "settings.overlayScoutHint": "Elo, sequência e partidas com o campeão, lidos do seu próprio cliente. Quem o jogo esconde (modo streamer) e perfis privados não aparecem. Sem nomes; nada é salvo nem enviado.",
   "settings.overlayOpgg": "WR da temporada pelo OP.GG no scout",
-  "settings.overlayOpggHint": "Desligado por padrão. Manda ao OP.GG o Riot ID de cada jogador que o jogo mostra (uma consulta por jogador, por partida). Nomes não são mostrados nem salvos, e quem o jogo esconde nunca é enviado. O OP.GG pode estar desatualizado.",
+  "settings.overlayOpggHint": "Desligado por padrão. Manda ao OP.GG o Riot ID de cada jogador que o jogo mostra (uma consulta por jogador, por partida). Nomes não são mostrados nem salvos, e quem o jogo esconde nunca é enviado. O OP.GG pode estar desatualizado. Também manda o seu Riot ID para trazer a evolução do seu elo na solo à tela inicial.",
   "nav.home": "Início",
   "nav.build": "Build",
   "nav.match": "Partida",

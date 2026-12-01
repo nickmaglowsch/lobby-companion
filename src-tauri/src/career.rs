@@ -9,6 +9,7 @@ use crate::game::{Game, RIFT_MAP};
 use crate::lcu::Lcu;
 use crate::lola::Lolalytics;
 use crate::lola::averages::{self, Reference};
+use crate::opgg::{OpGg, RiotId};
 use crate::profile::{self, Compare, Home, Ladder, Line, Store};
 use crate::review::{self, Review};
 use crate::scout::{int, text};
@@ -31,6 +32,8 @@ const MAX_COMBOS: usize = 6;
 const MAX_CACHED: usize = 12;
 /// Espera entre as partidas lidas em segundo plano.
 const GAP: Duration = Duration::from_millis(1500);
+/// A evolução no OP.GG muda a cada poucos dias: no máximo uma consulta a cada 30 min.
+const OPGG_EVERY: i64 = 30 * 60 * 1000;
 
 pub struct Career {
     path: PathBuf,
@@ -40,6 +43,8 @@ pub struct Career {
     filling: AtomicBool,
     /// Última partida terminada já tratada (a fase de fim chega em até três eventos).
     ended: AtomicI64,
+    /// Hora da última consulta da evolução no OP.GG.
+    opgg_at: AtomicI64,
 }
 
 impl Career {
@@ -50,6 +55,7 @@ impl Career {
             games: Mutex::default(),
             filling: AtomicBool::new(false),
             ended: AtomicI64::new(0),
+            opgg_at: AtomicI64::new(i64::MIN / 2),
         }
     }
 
@@ -108,7 +114,52 @@ pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>) {
     }
     changed(app);
     let (app, shared) = (app.clone(), shared.clone());
-    tauri::async_runtime::spawn(async move { fill(&app, &shared, &lcu).await });
+    tauri::async_runtime::spawn(async move {
+        opgg_evolution(&app, &shared, &lcu, &me).await;
+        fill(&app, &shared, &lcu).await;
+    });
+}
+
+/// Com a opção do OP.GG ligada, junta à evolução da solo os registros que o OP.GG guardou (de antes
+/// do app, inclusive: o cliente não tem histórico de PDL). Manda só o **seu** Riot ID.
+async fn opgg_evolution(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu, me: &Value) {
+    if !shared.settings.lock().await.overlay.opgg || busy(shared).await {
+        return;
+    }
+    let t = now();
+    let last = shared.career.opgg_at.load(Ordering::SeqCst);
+    if t - last < OPGG_EVERY
+        || shared
+            .career
+            .opgg_at
+            .compare_exchange(last, t, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+    {
+        return;
+    }
+    let region = lcu.get("/riotclient/region-locale").await.ok();
+    let Some(api) = region.as_ref().and_then(|v| OpGg::new(text(v, "region"))) else {
+        return;
+    };
+    let key = profile::account_key(text(me, "puuid"));
+    let id = RiotId {
+        name: text(me, "gameName").into(),
+        tag: text(me, "tagLine").into(),
+    };
+    let Some(found) = api.lp_history(id).await else {
+        return;
+    };
+    let mut store = shared.career.store.lock().await;
+    // A conta pode ter trocado durante a consulta.
+    if store.last != key {
+        return;
+    }
+    let Some(a) = store.current_mut() else { return };
+    if a.import_ranks(Ladder::Solo, &found) {
+        shared.career.save(&mut store);
+        drop(store);
+        changed(app);
+    }
 }
 
 /// Lê, uma por vez, as ranqueadas recentes que ainda não têm o detalhe (participação em abates, CS
