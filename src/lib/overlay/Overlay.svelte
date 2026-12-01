@@ -9,7 +9,7 @@
 
   type Widget = "cs" | "item" | "cards" | "spells" | "scout";
   // As cartas e o scout ficam à esquerda do placar (em 16:9 cabem sem encostar nele), o scout em cima.
-  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.2], spells: [0.885, 0.1], scout: [0.004, 0.06] };
+  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.28], spells: [0.885, 0.1], scout: [0.004, 0.06] };
   const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   /** Quantas cartas por raridade cabem na janelinha. */
   const CARDS = 5;
@@ -81,7 +81,9 @@
   const whole = (wins: number, n: number) => `${Math.round((wins / n) * 100)}%`;
   const short = (n: number) => (n >= 1e6 ? `${fixed(n / 1e6, 1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : num(n));
   /** Cor do WR com o campeão, só com amostra. */
-  const wrClass = (x: ScoutRow) => (x.games < 4 ? "" : x.wins * 100 >= x.games * 55 ? "good" : x.wins * 100 <= x.games * 45 ? "bad" : "");
+  const wrColor = (n: number, w: number, min: number) => (n < min ? "" : w * 100 >= n * 55 ? "good" : w * 100 <= n * 45 ? "bad" : "");
+  /** Vitórias e derrotas na solo: do OP.GG, senão do cliente, se ele der as derrotas. */
+  const soloRecord = (x: ScoutRow, q: Rank): [number, number] | null => x.season?.solo ?? (q.losses > 0 ? [q.wins, q.losses] : null);
 
   function down(e: PointerEvent, w: Widget) {
     if (!editing) return;
@@ -116,6 +118,31 @@
     return { line, area, top, mid: h / 2 };
   }
 </script>
+
+{#snippet scoutRow(e: ScoutRow, opgg: boolean)}
+  <img src={championIcon(e.championId)} alt="" />
+  {#if e.hidden}
+    <span class="muted wide">{t("scout.private")}</span>
+  {:else}
+    <!-- Sem o OP.GG, o WR só com derrotas: o cliente parece mandar 0 nas dos outros, e tudo viraria 100%. -->
+    {#each [e.solo, e.flex] as q, i (i)}
+      <span>
+        {#if q}<b class="rank {q.tier.toLowerCase()}">{rankName(q)}</b>{#if i === 0}{@const wl = soloRecord(e, q)}{#if wl}&nbsp;<span class="muted">{whole(wl[0], wl[0] + wl[1])}</span>{/if}{/if}
+        {:else}<span class="muted">{e.loading && e.mastery === null ? "…" : "—"}</span>{/if}
+      </span>
+    {/each}
+    <span>
+      {#if e.season?.champion}{@const [n, w] = e.season.champion}{n}× <span class={wrColor(n, w, 10)}>{whole(w, n)}</span>
+      {:else if e.games}{e.games}×{opgg ? "*" : ""} <span class={wrColor(e.games, e.wins, 4)}>{whole(e.wins, e.games)}</span>{:else if e.loading}<span class="muted">…</span>{/if}
+      {#if e.mastery !== null}<small class="muted">{short(e.mastery)}</small>{/if}
+    </span>
+    <span class="pills">
+      {#if Math.abs(e.streak) >= 2}<i class={e.streak > 0 ? "good" : "bad"}>{e.streak > 0 ? "▲" : "▼"}{Math.abs(e.streak)}</i>{/if}
+      {#if e.offRole}<i class="off">{t("scout.off")}</i>{/if}
+      {#if e.habit}<i class={e.habit}>{t(`scout.${e.habit}`)}</i>{/if}
+    </span>
+  {/if}
+{/snippet}
 
 <svelte:window onpointermove={move} onpointerup={up} />
 
@@ -177,34 +204,22 @@
       </div>
     {/if}
 
-    <!-- Scout do time inimigo: no carregamento e com a tecla do placar. -->
+    <!-- Scout dos dois times: no carregamento e com a tecla do placar. -->
     {#if s.scout && f.scout && (f.loading || showTab)}
       {@const [x, y] = pos("scout")}
+      {@const opgg = [...f.scout.enemies, ...f.scout.allies].some((e) => e.season)}
       <div class="widget scout" class:movable={editing} style:left="{x * 100}%" style:top="{y * 100}%" role="presentation" onpointerdown={(e) => down(e, "scout")}>
-        <span class="h"></span><span class="h">{t("scout.solo")}</span><span class="h">{t("scout.flex")}</span><span class="h">{t("scout.champion")}</span><span class="h"></span>
-        {#each f.scout.rows as e (e.championId)}
-          <img src={championIcon(e.championId)} alt="" />
-          {#if e.hidden}
-            <span class="muted wide">{t("scout.private")}</span>
-          {:else}
-            {#each [e.solo, e.flex] as q, i (i)}
-              <span>
-                {#if q}<b class="rank {q.tier.toLowerCase()}">{rankName(q)}</b>{#if i === 0 && q.wins + q.losses > 0}&nbsp;<span class="muted">{whole(q.wins, q.wins + q.losses)}</span>{/if}
-                {:else}<span class="muted">{e.loading && e.mastery === null ? "…" : "—"}</span>{/if}
-              </span>
-            {/each}
-            <span>
-              {#if e.games}{e.games}× <span class={wrClass(e)}>{whole(e.wins, e.games)}</span>{:else if e.loading}<span class="muted">…</span>{/if}
-              {#if e.mastery !== null}<small class="muted">{short(e.mastery)}</small>{/if}
-            </span>
-            <span class="pills">
-              {#if Math.abs(e.streak) >= 2}<i class={e.streak > 0 ? "good" : "bad"}>{e.streak > 0 ? "▲" : "▼"}{Math.abs(e.streak)}</i>{/if}
-              {#if e.offRole}<i class="off">{t("scout.off")}</i>{/if}
-              {#if e.habit}<i class={e.habit}>{t(`scout.${e.habit}`)}</i>{/if}
-            </span>
+        {#each [{ ally: false, rows: f.scout.enemies, hidden: f.scout.hiddenEnemies }, { ally: true, rows: f.scout.allies, hidden: f.scout.hiddenAllies }] as side (side.ally)}
+          {#if side.rows.length || side.hidden}
+            <span class="h team" class:ally={side.ally}>{t(side.ally ? "damageMix.allies" : "damageMix.enemy")}</span>
           {/if}
+          {#each side.rows as e, i (e.championId)}
+            {#if !i && !(side.ally && f.scout.enemies.length)}<span class="h"></span><span class="h">{t("scout.solo")}</span><span class="h">{t("scout.flex")}</span><span class="h">{t("scout.champion")}</span><span class="h"></span>{/if}
+            {@render scoutRow(e, opgg)}
+          {/each}
+          {#if side.hidden}<span class="muted foot">{t("scout.hidden", { n: side.hidden })}</span>{/if}
         {/each}
-        {#if f.scout.hidden}<span class="muted foot">{t("scout.hidden", { n: f.scout.hidden })}</span>{/if}
+        {#if opgg}<span class="muted foot">{t("scout.opgg")}</span>{/if}
       </div>
     {/if}
 
@@ -308,8 +323,10 @@
     display: grid; grid-template-columns: auto auto auto auto auto; gap: calc(3px * var(--k)) calc(7px * var(--k)); padding: calc(4px * var(--k)) calc(6px * var(--k));
     background: rgba(1, 10, 19, 0.86); font-size: calc(12px * var(--k));
   }
-  .scout img { width: calc(22px * var(--k)); height: calc(22px * var(--k)); border-radius: 50%; }
+  .scout img { width: calc(18px * var(--k)); height: calc(18px * var(--k)); border-radius: 50%; }
   .scout .h { color: #c8aa6e; font-size: calc(9px * var(--k)); text-transform: uppercase; }
+  .scout .team { grid-column: 1 / -1; color: #ff6b7d; font-weight: 700; line-height: 1.1; }
+  .scout .team.ally { color: #5cb8ff; padding-top: calc(2px * var(--k)); border-top: 1px solid rgba(200, 170, 110, 0.35); }
   .scout .wide { grid-column: 2 / -1; }
   .scout .foot { grid-column: 1 / -1; font-size: calc(10px * var(--k)); }
   .scout small { font-size: calc(10px * var(--k)); }

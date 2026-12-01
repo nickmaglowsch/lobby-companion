@@ -99,7 +99,7 @@
     .showcase + .showcase { margin-top: 28px; }
     .card img.piece { width: auto; max-height: 260px; margin: 0 auto 10px; }
     .card.wide img.piece { max-height: 110px; margin-left: 0; }
-    .card.wide img.piece[src*="scout"] { max-height: 180px; }
+    .card.wide img.piece[src*="scout"] { max-height: 215px; }
     .opt { font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--warn); border: 1px solid var(--warn); border-radius: 10px; padding: 0 8px; }
 
     /* recursos: cartões como os do app */
@@ -278,10 +278,10 @@
         <div class="card">
           <h3>Com o Tab segurado</h3><p>No meio de cada linha do placar, a diferença de ouro em itens da sua rota: seta azul para o seu lado quando você está na frente, vermelha para o inimigo. Embaixo do placar, o gráfico do ouro em itens dos times na partida toda.</p></div>
         <div class="card wide">
-          <img class="piece" src="img/overlay-scout.png" width="522" height="263" alt="Scout do time inimigo (dados de exemplo): em cada linha, o campeão, o elo solo com win rate, o elo flex, partidas, win rate e maestria com o campeão, a sequência e as marcas main, off role e novo; um perfil privado sem dados" loading="lazy" />
-          <h3>Scout do time inimigo <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3><p>Na tela de carregamento e com o Tab segurado: elo solo e flex, sequência de vitórias ou derrotas, quanto cada um joga com o campeão e quem está fora da rota. Só no Summoner's Rift. Vem do cliente do League no seu PC, sem nomes e sem salvar nem enviar nada. Quem o jogo esconde (modo streamer) e perfis privados não aparecem. Ainda não testado numa partida de verdade: conte no GitHub se algo aparecer errado. Dá para desligar ou arrastar nas configurações do overlay.</p></div>
+          <img class="piece" src="img/overlay-scout.png" width="468" height="429" alt="Scout dos dois times (dados de exemplo), inimigos em cima e aliados embaixo: em cada linha, o campeão, o elo solo, o elo flex, partidas, win rate e maestria com o campeão, a sequência e as marcas main, off role e novo; um perfil privado sem dados" loading="lazy" />
+          <h3>Scout dos dois times <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3><p>Na tela de carregamento e com o Tab segurado, dos inimigos e dos seus aliados: elo solo e flex, sequência de vitórias ou derrotas, quanto cada um joga com o campeão e quem está fora da rota. Só no Summoner's Rift. Vem do cliente do League no seu PC, sem nomes e sem salvar nem enviar nada. Se você ligar, mostra também o win rate da temporada pelo OP.GG: aí o Riot ID de cada jogador que o jogo mostra vai para ele (desligado por padrão). Quem o jogo esconde (modo streamer) e perfis privados não aparecem. Ainda não testado numa partida de verdade: conte no GitHub se algo aparecer errado. Dá para desligar ou arrastar nas configurações do overlay.</p></div>
         <div class="card wide">
-          <h3>Como ler o scout</h3><p><strong>E2 53%</strong>: Esmeralda 2 e o win rate da temporada. <strong>9× 33%</strong>: partidas e win rate com o campeão entre as 20 últimas, e depois a maestria. <strong>▲3 ▼4</strong>: vitórias ou derrotas seguidas. <strong>main</strong>, <strong>novo</strong> e <strong>off role</strong>: joga muito com ele, quase nada, ou está longe da rota de sempre.</p></div>
+          <h3>Como ler o scout</h3><p><strong>E2</strong>: Esmeralda 2 (o win rate da temporada aparece com o OP.GG ligado; o cliente parece não informar as derrotas dos outros). <strong>9× 33%</strong>: partidas no Rift e win rate com o campeão entre as 20 últimas de todos os modos (com o OP.GG, as ranqueadas da temporada), e depois a maestria. <strong>▲3 ▼4</strong>: vitórias ou derrotas seguidas. <strong>main</strong>, <strong>novo</strong> e <strong>off role</strong>: joga muito com ele, quase nada, ou está longe da rota de sempre.</p></div>
         <div class="card wide">
           <img class="piece" src="img/overlay-feiticos.png" width="419" height="174" alt="Dois feitiços inimigos marcados: campeão, feitiço, quanto falta e a hora aproximada da volta" loading="lazy" />
           <h3>Feitiços inimigos <span class="muted" style="text-transform: none; font-weight: 400">· novo</span> <span class="opt">desligado por padrão</span></h3><p>Viu o Flash sair? Com o Tab segurado, Alt+clique no feitiço do inimigo e a contagem começa, no placar e numa janelinha. O clique copia "Ahri Flash ~14:32" para você colar no chat; outro clique cancela. Usa a recarga base, por isso o ~. Só feitiços, nunca ultimates, e só no Summoner's Rift. A Riot não aprovou este recurso: use por sua conta e risco.</p></div>
@@ -328,14 +328,14 @@
       <div class="two">
         <ul class="check no">
           <li><strong>Não escolhe nem age sozinho.</strong> Nada de pick, aceitar fila ou trocar posição. O único ban é o que você clica numa sugestão, na sua vez de banir.</li>
-          <li><strong>Não revela ninguém.</strong> Na seleção, dos outros jogadores lê só campeões e posições, o que a própria tela mostra. Na partida, o scout mostra elo e partidas recentes dos inimigos, lidos do seu cliente; quem o jogo esconde (modo streamer) e perfis privados ficam de fora. Nunca nomes ou Riot IDs; nada é salvo nem enviado.</li>
+          <li><strong>Não revela ninguém.</strong> Na seleção, dos outros jogadores lê só campeões e posições, o que a própria tela mostra. Na partida, o scout mostra elo e partidas recentes dos dois times, lidos do seu cliente; quem o jogo esconde (modo streamer) e perfis privados ficam de fora. Nomes e Riot IDs nunca aparecem nem são salvos, e só saem do PC se você ligar o OP.GG, sem quem o jogo esconde.</li>
           <li><strong>Não mostra o que está escondido.</strong> Na partida, o overlay só usa o que o jogo já mostra ou anuncia para todos, além do scout: nada de recarga de ultimate (nem marcada à mão), nada de descobrir sozinho a recarga de um feitiço e nada de anúncio na tela. O timer de feitiço inimigo só conta o que você marca.</li>
           <li><strong>Não mostra win rate de carta.</strong> A Riot não permite, e o app não usa.</li>
         </ul>
         <ul class="check">
           <li><strong>Escreve só o que você faria à mão:</strong> página de runas, conjunto de itens, feitiços, o ban que você clicou, a opção dos timers da selva (só quando você clica na caixa) e, com o overlay ligado, a tela cheia trocada por Sem bordas. Suas páginas e conjuntos ficam intactos.</li>
           <li><strong>Opcionais de verdade:</strong> o timer dos feitiços inimigos e a leitura das cartas oferecidas vêm desligados e avisam do risco antes de você ligar.</li>
-          <li><strong>Privacidade:</strong> conversa com o cliente no seu PC, com o lolalytics (campeão, lane e filtros), com o arammayhem.com (só no ARAM: Desordem) e com o GitHub, para saber se há versão nova. Nada pessoal é enviado.</li>
+          <li><strong>Privacidade:</strong> conversa com o cliente no seu PC, com o lolalytics (campeão, lane e filtros), com o arammayhem.com (só no ARAM: Desordem) e com o GitHub, para saber se há versão nova. Nada pessoal é enviado, a menos que você ligue o OP.GG no scout: ele recebe o Riot ID e a região dos outros jogadores da partida que o jogo mostra.</li>
           <li><strong>Código aberto:</strong> o instalador é gerado pelo GitHub Actions a partir do código de cada versão, com SHA-256 publicado.</li>
         </ul>
       </div>
@@ -362,7 +362,7 @@
       <h2>Perguntas</h2>
       <details><summary>É permitido pela Riot?</summary>
         <p>O app usa a API local do cliente para importar runas, itens e feitiços, como os apps conhecidos de build. Ele não age sozinho (o único ban é o que você clica, na sua vez) e não revela nomes ocultos: o scout deixa de fora quem o jogo esconde, como a Riot exige. O overlay lê a API de dados da partida que o próprio jogo oferece, numa janela separada, sem injetar nada no jogo e sem ler memória. Não é afiliado nem endossado pela Riot Games.</p>
-        <p>A política da Riot não cita apps que mostram elo e histórico dos inimigos visíveis, e a API do cliente, de onde o scout lê, não tem suporte oficial. Ele vem ligado; se preferir, desligue em "Scout do time inimigo".</p>
+        <p>O OP.GG do scout vem desligado: ligar manda a ele o Riot ID dos jogadores visíveis. A política da Riot não cita apps que mostram elo e histórico dos jogadores visíveis, e a API do cliente, de onde o scout lê, não tem suporte oficial. Ele vem ligado; se preferir, desligue em "Scout dos dois times".</p>
         <p>Dois recursos são zona cinza e por isso vêm <strong>desligados</strong>: o timer dos feitiços inimigos (a Riot proíbe rastrear ultimates, o que o app não faz, e não cita feitiços; a plataforma Overwolf proíbe os dois nos apps dela) e a leitura das cartas oferecidas no Desordem (não há regra publicada sobre ler a tela). Ligue só se aceitar esse risco.</p></details>
       <details><summary>Como marco o feitiço do inimigo?</summary>
         <p>Ligue "Timer dos feitiços inimigos" nas configurações do overlay. Na partida, segure o Tab, segure o Alt e clique no feitiço quando vir o inimigo usar. O texto com a hora da volta fica na área de transferência (dá para desligar) e você cola onde quiser. O clique também chega ao jogo (Alt+clique pode ser o seu atalho de ping). Golpear fica de fora, porque tem cargas.</p></details>
@@ -381,8 +381,8 @@
 
   <footer>
     <div class="wrap">
-      <div>Lobby Companion · <a href="https://github.com/nickmaglowsch/lobby-companion">GitHub</a> · <a href="https://github.com/nickmaglowsch/lobby-companion/issues">Relatar um problema</a> · Licença MIT · Dados de <a href="https://lolalytics.com">lolalytics.com</a> e <a href="https://arammayhem.com/data/">arammayhem.com</a> (CC BY 4.0)</div>
-      <div class="legal">Lobby Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Não afiliado ao lolalytics nem ao arammayhem.com.</div>
+      <div>Lobby Companion · <a href="https://github.com/nickmaglowsch/lobby-companion">GitHub</a> · <a href="https://github.com/nickmaglowsch/lobby-companion/issues">Relatar um problema</a> · Licença MIT · Dados de <a href="https://lolalytics.com">lolalytics.com</a> e <a href="https://arammayhem.com/data/">arammayhem.com</a> (CC BY 4.0); temporada no scout, se ligada, de <a href="https://op.gg">OP.GG</a></div>
+      <div class="legal">Lobby Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Não afiliado ao lolalytics, ao arammayhem.com nem ao OP.GG.</div>
     </div>
   </footer>
 

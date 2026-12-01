@@ -86,7 +86,11 @@
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.offered} /> {t("settings.overlayOffered")}</label>
       {#if settings.overlay.offered}<span class="sub muted small">{t("settings.overlayOfferedHint")}</span>{/if}
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.scout} /> {t("settings.overlayScout")}</label>
-      {#if settings.overlay.scout}<span class="sub muted small">{t("settings.overlayScoutHint")}</span>{/if}
+      {#if settings.overlay.scout}
+        <span class="sub muted small">{t("settings.overlayScoutHint")}</span>
+        <label class="sub"><input type="checkbox" bind:checked={settings.overlay.opgg} /> {t("settings.overlayOpgg")}</label>
+        {#if settings.overlay.opgg}<span class="sub muted small">{t("settings.overlayOpggHint")}</span>{/if}
+      {/if}
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.spells} /> {t("settings.overlaySpells")}</label>
       {#if settings.overlay.spells}
         <span class="sub muted small">{t("settings.overlaySpellsHint")}</span>

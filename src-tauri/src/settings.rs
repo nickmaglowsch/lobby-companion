@@ -68,8 +68,11 @@ pub struct OverlaySettings {
     pub cards: bool,
     /// Marca as cartas oferecidas no ARAM: Desordem lendo a tela (`offer.rs`). Desligado por padrão.
     pub offered: bool,
-    /// Scout do time inimigo, no carregamento e com a tecla do placar (`scout.rs`).
+    /// Scout dos dois times, no carregamento e com a tecla do placar (`scout.rs`).
     pub scout: bool,
+    /// WR da temporada no OP.GG para o scout: manda o Riot ID de quem o jogo mostra (`opgg.rs`).
+    /// Desligado por padrão.
+    pub opgg: bool,
     /// Timer dos feitiços inimigos, marcado com Alt+clique no placar (`enemy_spells.rs`). Desligado
     /// por padrão.
     pub spells: bool,
@@ -101,6 +104,7 @@ impl Default for OverlaySettings {
             cards: true,
             offered: false,
             scout: true,
+            opgg: false,
             spells: false,
             spells_copy: true,
             scoreboard_key: 9,
@@ -206,6 +210,8 @@ mod tests {
         assert_eq!(s.overlay.scoreboard_key, 9);
         // Zona cinza da política da Riot: só liga quem marcar a caixa.
         assert!(!s.overlay.spells && s.overlay.spells_copy && s.overlay.scout);
+        // Manda dado para fora do PC: só liga quem marcar a caixa.
+        assert!(!s.overlay.opgg);
         // Bloco do overlay incompleto: o resto no padrão.
         let s: Settings =
             serde_json::from_str(r#"{"overlay": {"goldDiff": false, "csPos": [0.5, 0.25]}}"#)
