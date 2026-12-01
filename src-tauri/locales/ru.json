@@ -92,5 +92,6 @@
   "import.unsupportedMode": "для этого режима нет данных: сборка только показана, ничего не импортировано",
   "import.otherMode": "эта сборка из другого режима: ничего не импортировано",
   "cards.unavailable": "усиления недоступны: {error}",
-  "cards.invalid": "усиления: неожиданный ответ arammayhem.com"
+  "cards.invalid": "усиления: неожиданный ответ arammayhem.com",
+  "review.unavailable": "Данные этой игры недоступны в клиенте."
 }

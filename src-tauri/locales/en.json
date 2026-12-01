@@ -90,5 +90,6 @@
   "import.unsupportedMode": "game mode without data: only showing the build, nothing imported",
   "import.otherMode": "this build is from another game mode: nothing imported",
   "cards.unavailable": "augments unavailable: {error}",
-  "cards.invalid": "augments: unexpected response from arammayhem.com"
+  "cards.invalid": "augments: unexpected response from arammayhem.com",
+  "review.unavailable": "This game's data is not available in the client."
 }

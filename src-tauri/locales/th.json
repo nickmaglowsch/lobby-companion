@@ -89,5 +89,6 @@
   "import.unsupportedMode": "โหมดเกมนี้ไม่มีข้อมูล: แสดงแค่บิลด์ ไม่ได้นำเข้าอะไร",
   "import.otherMode": "บิลด์นี้มาจากโหมดเกมอื่น: ไม่ได้นำเข้าอะไร",
   "cards.unavailable": "โหลดออกเมนต์ไม่ได้: {error}",
-  "cards.invalid": "ออกเมนต์: arammayhem.com ตอบกลับผิดรูปแบบ"
+  "cards.invalid": "ออกเมนต์: arammayhem.com ตอบกลับผิดรูปแบบ",
+  "review.unavailable": "ไม่มีข้อมูลเกมนี้ในไคลเอนต์"
 }

@@ -65,6 +65,7 @@
     <label><input type="checkbox" bind:checked={settings.importSpells} /> {t("common.spells")}</label>
     <label><input type="checkbox" bind:checked={settings.replaceCurrentPage} /> {t("settings.replaceCurrentPage")}</label>
     <label><input type="checkbox" bind:checked={settings.closeInGame} /> {t("settings.closeInGame")}</label>
+    <label><input type="checkbox" bind:checked={settings.postGame} /> {t("settings.postGame")}</label>
     <label><input type="checkbox" bind:checked={settings.suggestBans} /> {t("settings.suggestBans")}</label>
     <label><input type="checkbox" bind:checked={settings.suggestPicks} /> {t("settings.suggestPicks")}</label>
     {#if settings.suggestPicks}

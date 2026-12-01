@@ -90,5 +90,6 @@
   "import.unsupportedMode": "modalità senza dati: mostro solo la build, non importo niente",
   "import.otherMode": "questa build è di un'altra modalità: non importo niente",
   "cards.unavailable": "potenziamenti non disponibili: {error}",
-  "cards.invalid": "potenziamenti: risposta inattesa da arammayhem.com"
+  "cards.invalid": "potenziamenti: risposta inattesa da arammayhem.com",
+  "review.unavailable": "I dati di questa partita non sono disponibili nel client."
 }

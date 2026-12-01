@@ -89,5 +89,6 @@
   "import.unsupportedMode": "chế độ chơi không có dữ liệu: chỉ hiện build, không nhập gì",
   "import.otherMode": "build này thuộc chế độ chơi khác: không nhập gì",
   "cards.unavailable": "không tải được lõi nâng cấp: {error}",
-  "cards.invalid": "lõi nâng cấp: arammayhem.com trả về dữ liệu lạ"
+  "cards.invalid": "lõi nâng cấp: arammayhem.com trả về dữ liệu lạ",
+  "review.unavailable": "Client không có dữ liệu của trận này."
 }

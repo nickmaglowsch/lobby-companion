@@ -1,0 +1,172 @@
+<script lang="ts">
+  // Tela inicial: elo da solo e da flex ao longo do tempo, você contra o próximo elo e o histórico.
+  import { api, championIcon, icon, type Ladder } from "$lib/api";
+  import { app } from "$lib/app.svelte";
+  import { num, pct, t } from "$lib/i18n/index.svelte";
+  import TopBar from "./parts/TopBar.svelte";
+  import Nav from "./parts/Nav.svelte";
+  import LineChart from "./parts/LineChart.svelte";
+  import GapBars from "./parts/GapBars.svelte";
+  import MatchRow from "./parts/MatchRow.svelte";
+  import { date, day, kda, pointsName, rankName, tierName } from "./parts/profile";
+
+  const LADDERS: Ladder[] = ["solo", "flex"];
+  const home = $derived(app.home);
+  const history = $derived(home?.ranks[app.ladder] ?? []);
+  const now = (l: Ladder) => home?.ranks[l]?.at(-1)?.rank;
+  const values = $derived(history.map((p) => p.points));
+  // Eixo em divisões inteiras, com folga dos dois lados.
+  const low = $derived(Math.floor((Math.min(...values) - 15) / 100) * 100);
+  const high = $derived(Math.ceil((Math.max(...values) + 15) / 100) * 100);
+  const ticks = $derived.by(() => {
+    const step = Math.max(100, Math.ceil((high - low) / 400) * 100);
+    const out = [];
+    for (let y = low; y <= high; y += step) out.push({ y, label: pointsName(y) });
+    return out;
+  });
+  const points = $derived(history.map((p) => ({ x: p.t, y: p.points })));
+
+  let filter = $state<"all" | Ladder>("all");
+  const QUEUES: Record<Ladder, number> = { solo: 420, flex: 440 };
+  const games = $derived((home?.games ?? []).filter((g) => filter === "all" || g.queue === QUEUES[filter]));
+  const recent = $derived(games.filter((g) => !g.remake).slice(0, 20));
+  const sum = (f: (g: (typeof recent)[number]) => number) => recent.reduce((a, g) => a + f(g), 0);
+  const wins = $derived(recent.filter((g) => g.win).length);
+  const champs = $derived.by(() => {
+    const by = new Map<number, { n: number; wins: number }>();
+    for (const g of recent) {
+      const c = by.get(g.champion) ?? { n: 0, wins: 0 };
+      by.set(g.champion, { n: c.n + 1, wins: c.wins + (g.win ? 1 : 0) });
+    }
+    return [...by].sort((a, b) => b[1].n - a[1].n).slice(0, 4);
+  });
+  let shown = $state(30);
+  let busy = $state(false);
+  async function refresh() {
+    busy = true;
+    await api.refreshHome().catch(() => {});
+    busy = false;
+  }
+</script>
+
+<div class="home">
+  <TopBar status={false}><Nav /></TopBar>
+  {#if !home}
+    <p class="muted empty">{t("home.empty")}</p>
+  {:else}
+    <main>
+      <section class="side">
+        <div class="me">
+          <img src={icon(`/lol-game-data/assets/v1/profile-icons/${home.icon}.jpg`)} alt="" />
+          <div class="who"><b>{home.name}</b> <span class="muted">#{home.tag}</span><div class="muted small">{t("home.level", { n: num(home.level) })}</div></div>
+          <button class="refresh" title={t("home.refresh")} aria-label={t("home.refresh")} disabled={busy || !app.snap?.connected} onclick={refresh}>⟳</button>
+        </div>
+        <div class="ladders">
+          {#each LADDERS as l (l)}
+            {@const r = now(l)}
+            <button class:on={app.ladder === l} aria-pressed={app.ladder === l} onclick={() => app.setLadder(l)}>
+              <span class="muted small">{t(`scout.${l}`)}</span>
+              {#if r}
+                <b class="rank {r.tier.toLowerCase()}">{rankName(r)}</b>
+                <span class="small">{t("home.lp", { n: num(r.lp) })}</span>
+                <span class="muted small">{t("home.record", { wins: r.wins, losses: r.losses })} · {pct((r.wins / Math.max(1, r.wins + r.losses)) * 100)}</span>
+              {:else}
+                <b class="rank">{t("home.unranked")}</b>
+              {/if}
+            </button>
+          {/each}
+        </div>
+        <div class="card">
+          <h2>{t("home.evolution")} <span class="muted small">{t(`scout.${app.ladder}`)}</span></h2>
+          {#if history.length}
+            <LineChart {points} {ticks} min={low} max={high} step height={126} left={62} label={t("home.evolution")}
+              xTicks={history.length > 1 ? [history[0], history[history.length - 1]].map((p) => ({ x: p.t, label: date(p.t) })) : []} tip={(i) => `${rankName(history[i].rank)} · ${t("home.lp", { n: num(history[i].rank.lp) })} · ${day(history[i].t)}`} />
+          {/if}
+          {#if history.length < 2}<p class="muted small">{t("home.evolutionEmpty")}</p>{/if}
+        </div>
+        <div class="card">
+          <h2>{t("home.vsTier", { tier: app.compare?.tier ? tierName(app.compare.tier) : "…" })}
+            {#if app.compareBusy}<span class="muted small">{t("common.calculating")}</span>{/if}</h2>
+          {#if app.compareError}<p class="small down">{app.compareError}</p>
+          {:else if app.compare?.gaps.length}
+            <GapBars gaps={app.compare.gaps} />
+            <p class="muted small" title={t("home.vsTierTip")}>{t("home.vsTierInfo", { n: app.compare.used })}</p>
+          {:else if app.compare}<p class="muted small">{t("home.vsTierFew")}</p>{/if}
+        </div>
+      </section>
+      <section class="list">
+        <div class="head">
+          <h2>{t("home.history")}</h2>
+          <div class="filters" role="group">
+            {#each ["all", ...LADDERS] as f (f)}
+              <button class:on={filter === f} aria-pressed={filter === f} onclick={() => (filter = f as typeof filter)}>{f === "all" ? t("home.all") : t(`scout.${f}`)}</button>
+            {/each}
+          </div>
+        </div>
+        {#if recent.length}
+          <div class="summary">
+            <div><b>{t("home.record", { wins, losses: recent.length - wins })}</b><span class="muted small">{pct((wins / recent.length) * 100)}</span></div>
+            <div><b>{kda(sum((g) => g.kills), sum((g) => g.deaths), sum((g) => g.assists))}</b><span class="muted small">KDA</span></div>
+            <div class="champs">
+              {#each champs as [id, c] (id)}
+                <span title="{app.champName(id)}: {t('home.record', { wins: c.wins, losses: c.n - c.wins })}"><img src={championIcon(id)} alt={app.champName(id)} /><span class="small">{Math.round((c.wins / c.n) * 100)}%</span></span>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        <div class="scroll">
+          {#each games.slice(0, shown) as g (g.id)}<MatchRow {g} />{:else}<p class="muted small">{t("home.noGames")}</p>{/each}
+          {#if games.length > shown}<button onclick={() => (shown += 30)}>{t("home.more")}</button>{/if}
+        </div>
+      </section>
+    </main>
+  {/if}
+</div>
+
+<style>
+  .home { height: 100vh; display: grid; grid-template-rows: 48px minmax(0, 1fr); overflow: hidden; }
+  main { display: grid; grid-template-columns: 276px minmax(0, 1fr); gap: 14px; padding: 12px; min-height: 0; }
+  section { min-height: 0; min-width: 0; }
+  .side { display: grid; align-content: start; gap: 10px; overflow-y: auto; }
+  .me { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .me img { width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--gold-dim); }
+  .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .refresh { width: 28px; height: 28px; padding: 0; }
+  .ladders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ladders button { display: grid; text-align: start; padding: 6px 8px; border-color: var(--line); align-content: start; }
+  .ladders .on { border-color: var(--gold); background: #1e282d; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+  .card p { margin: 6px 0 0; }
+  h2 { margin: 0 0 6px; font-size: 12px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 6px; align-items: baseline; }
+  h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
+  .small { font-size: 11px; }
+  .list { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; }
+  .head { display: flex; justify-content: space-between; align-items: center; }
+  .head h2 { margin: 0; }
+  .filters { display: flex; gap: 2px; }
+  .filters button { border: none; background: none; color: var(--muted); font-size: 12px; padding: 2px 10px; border-radius: 12px; }
+  .filters .on { color: var(--gold); background: #1e282d; }
+  .summary { display: flex; gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  .summary > div { display: grid; }
+  .summary .champs { display: flex; gap: 10px; margin-inline-start: auto; }
+  .champs span { display: grid; justify-items: center; }
+  .champs img { width: 24px; height: 24px; border-radius: 50%; }
+  .scroll { overflow-y: auto; display: grid; gap: 4px; align-content: start; padding-inline-end: 4px; scrollbar-gutter: stable; }
+  .empty { padding: 60px 24px; text-align: center; }
+  .rank { color: #a09b8c; }
+  .rank.bronze { color: #c08457; }
+  .rank.silver { color: #b8c4cc; }
+  .rank.gold { color: #e5c76b; }
+  .rank.platinum { color: #4fc3b0; }
+  .rank.emerald { color: #2fbf71; }
+  .rank.diamond { color: #7fa8ff; }
+  .rank.master { color: #c77dff; }
+  .rank.grandmaster { color: #ff6b6b; }
+  .rank.challenger { color: #7fe0ff; }
+  /* Layout clássico (janela estreita): uma coluna com rolagem. */
+  @media (max-width: 640px) {
+    .home { overflow-y: auto; height: auto; min-height: 100vh; }
+    main { grid-template-columns: minmax(0, 1fr); }
+    .side, .scroll { overflow: visible; }
+  }
+</style>

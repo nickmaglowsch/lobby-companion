@@ -1,0 +1,123 @@
+// Perfil, comparação e análise sintéticos para ver as telas no navegador (`npm run dev`,
+// `?tela=inicio|partida`). Números inventados.
+import type { Compare, Home, Ladder, MatchLine, RankPoint, Review, ReviewRow } from "./api";
+
+const DAY = 86_400_000;
+const now = Date.now();
+const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM"];
+const ranks = (start: number, deltas: number[]): RankPoint[] => {
+  let p = start;
+  return deltas.map((d, i) => {
+    p += d;
+    const rank = { tier: TIERS[Math.floor(p / 400)], division: 4 - Math.floor((p % 400) / 100), lp: p % 100, wins: 30 + Math.ceil(i * 0.55), losses: 28 + Math.floor(i * 0.45) };
+    return { t: now - (deltas.length - i) * 0.8 * DAY, rank, points: p };
+  });
+};
+
+const CHAMPS = [31, 254, 31, 64, 31, 876, 31, 254, 31, 64, 31, 31, 254, 31];
+const ITEMS = [3084, 3047, 3742, 4401, 3065, 2502, 3340];
+const games: MatchLine[] = CHAMPS.map((champion, i) => {
+  const win = [1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1][i] === 1;
+  const queue = i === 5 ? 450 : i % 4 === 2 ? 440 : 420;
+  const rift = queue !== 450;
+  return {
+    id: i + 1, created: now - (i * 0.45 + 0.1) * DAY, queue, map: rift ? 11 : 12, duration: 1480 + ((i * 271) % 800), patch: "16.23",
+    remake: false, win, champion, lane: rift ? "jungle" : "", kills: 3 + ((i * 5) % 9), deaths: 2 + ((i * 3) % 7), assists: 5 + ((i * 7) % 11),
+    cs: rift ? 150 + ((i * 37) % 80) : 42, gold: 9800 + ((i * 911) % 5200), damage: 14000 + ((i * 2711) % 15000), taken: 30000, vision: 18 + (i % 14),
+    level: 13 + (i % 5), items: ITEMS.map((x, k) => (k > 3 + (i % 3) && k < 6 ? 0 : x)), spells: [4, 11], keystone: 9923, subStyle: 8200,
+    lp: queue === 420 ? { delta: win ? 22 : -19, tier: "GOLD", division: 2, lp: 41 } : null,
+    detail: { kp: 0.44 + ((i * 7) % 30) / 100, damageShare: 0.2, opponent: 64, cs10: 62, goldDiff15: 300, csDiff10: 4 },
+  };
+});
+
+export const mockHome: Home = {
+  name: "Invocador", tag: "BR1", icon: 29, level: 214,
+  ranks: {
+    solo: ranks(1130, [0, 22, -19, 21, 23, -18, -20, 22, 24, 21, -17, 22, 20, -19, 23, 22, -18, 21, 24, -19, 22]),
+    flex: ranks(1010, [0, 25, -20, 24, 26, -21, 25, -22, 24]),
+  },
+  games,
+};
+
+export const mockCompare = (ladder: Ladder): Compare =>
+  ladder === "flex"
+    ? { tier: "gold", games: 4, used: 4, gaps: [] }
+    : {
+        tier: "platinum", games: 12, used: 12,
+        gaps: [
+          { id: "cs", mine: 6.1, reference: 6.9, diff: -0.116, error: 0.031, lowerBetter: false, sure: true },
+          { id: "gold", mine: 421, reference: 432, diff: -0.025, error: 0.027, lowerBetter: false, sure: false },
+          { id: "damage", mine: 712, reference: 688, diff: 0.035, error: 0.061, lowerBetter: false, sure: false },
+          { id: "takedowns", mine: 0.56, reference: 0.49, diff: 0.143, error: 0.055, lowerBetter: false, sure: true },
+          { id: "deaths", mine: 0.219, reference: 0.181, diff: 0.21, error: 0.072, lowerBetter: true, sure: true },
+        ],
+      };
+
+const LANES = ["top", "jungle", "middle", "bottom", "support"];
+const row = (champion: number, i: number, ally: boolean): ReviewRow => ({
+  champion, lane: LANES[i], ally, me: ally && i === 1, level: 14 + ((i * 3 + (ally ? 1 : 0)) % 4),
+  kills: [4, 6, 7, 8, 1][i] + (ally ? 0 : -1), deaths: [5, 7, 4, 5, 6][i], assists: [5, 9, 6, 7, 15][i],
+  cs: [188, 171, 203, 214, 31][i] - (ally ? 8 : 0), gold: [10900, 11400, 12100, 13300, 7900][i] + (ally ? 0 : 500),
+  damage: [17200, 15800, 24100, 26800, 8300][i] + (ally ? 0 : 900), vision: [17, 24, 19, 16, 52][i], items: ITEMS.map((x, k) => (i === 4 && k > 3 && k < 6 ? 0 : x)),
+});
+
+const gold = [0, 0, -100, 200, 350, 700, 900, 600, 1100, 1900, 1500, 800, 400, 900, 1600, 2400, 3100, 2700, 1900, 900, -300, -1500, -900, -2100, -3600, -5200, -7400];
+const FOE = [64, 14, 99, 222, 412];
+const MATE = [266, 31, 245, 901, 887];
+
+export const mockReview = (id: number): Review => {
+  const g = games.find((x) => x.id === id) ?? games[0];
+  const rift = g.map === 11;
+  const m = (id: string, mine: number, reference: number | null, opponent: number | null, usual: number | null, verdict: "good" | "even" | "bad" | null) =>
+    ({ id, mine, reference, opponent, usual, lowerBetter: id === "deaths", verdict });
+  return {
+    id: g.id, queue: g.queue, rift, created: g.created, duration: 1584, patch: "16.23", win: id === 1 ? false : g.win, champion: 31, lane: rift ? "jungle" : "", opponent: rift ? 14 : 0,
+    lp: g.lp ? { ...g.lp, delta: -19 } : null,
+    reference: rift ? { tier: "platinum", averages: { n: 41200, minutes: 29.6 }, pageUrl: "https://lolalytics.com/lol/chogath/build/?tier=platinum&lane=jungle&patch=30" } : null,
+    usualGames: 12,
+    metrics: [
+      m("cs", 6.2, 7.2, 6.8, 6.6, "bad"), m("gold", 431, 426, 451, 418, "even"), m("damage", 598, 701, 632, 640, "bad"), m("deaths", 7, 4.9, 4, 5.4, "bad"),
+      m("takedowns", 15, 13.8, 13, 14.2, "even"), m("kp", 0.58, null, 0.46, 0.51, "good"), m("damageShare", 0.171, null, 0.19, 0.2, "bad"),
+      m("vision", 0.91, null, 1.05, 0.88, "even"), m("objectives", 21400, null, 34100, null, "bad"), m("turrets", 1850, null, 3400, null, "bad"),
+    ].filter((x) => rift || !["cs", "vision", "objectives", "turrets"].includes(x.id)),
+    tips: rift
+      ? [
+          { id: "thrown", value: 0.78, target: 0, against: "", times: [960000] },
+          { id: "objectiveDeaths", value: 2, target: 0, against: "", times: [1238000, 1421000] },
+          { id: "deaths", value: 7, target: 4.9, against: "reference", times: [] },
+          { id: "caught", value: 3, target: 7, against: "", times: [702000, 1238000, 1421000] },
+          { id: "cs", value: 6.2, target: 7.2, against: "reference", times: [] },
+        ]
+      : [],
+    highlights: rift
+      ? [{ id: "kp", value: 0.58, target: 0.51, against: "usual", times: [] }, { id: "laneGold", value: 1520, target: 0, against: "", times: [] }]
+      : [],
+    points: gold.map((x, i) => ({ t: i * 60000, win: rift ? 1 / (1 + Math.exp(-x / 2400)) : null, teamGold: x, laneGold: rift ? Math.round(x * 0.35 + ((i * 97) % 300)) : null })),
+    marks: rift
+      ? [
+          { t: 420000, kind: "grubs", ally: true }, { t: 520000, kind: "dragon", ally: true }, { t: 860000, kind: "herald", ally: true },
+          { t: 905000, kind: "dragon", ally: true }, { t: 1262000, kind: "dragon", ally: false }, { t: 1452000, kind: "baron", ally: false }, { t: 1530000, kind: "inhibitor", ally: false },
+        ]
+      : [],
+    kills: [310000, 455000, 880000],
+    deaths: rift
+      ? [
+          { t: 342000, zone: "river", killers: [64, 14], allies: 1, caught: false, lost: null },
+          { t: 702000, zone: "enemyJungle", killers: [14, 99], allies: 0, caught: true, lost: null },
+          { t: 1238000, zone: "middle", killers: [99, 222, 412], allies: 0, caught: true, lost: "dragon" },
+          { t: 1421000, zone: "allyJungle", killers: [222, 412], allies: 0, caught: true, lost: "baron" },
+          { t: 1556000, zone: "allyBase", killers: [], allies: 2, caught: false, lost: null },
+        ]
+      : [],
+    swings: rift
+      ? [
+          { from: 840000, to: 930000, before: 0.55, after: 0.71, kills: 3, deaths: 1, died: false, taken: ["herald", "dragon"], lost: [] },
+          { from: 1190000, to: 1280000, before: 0.58, after: 0.35, kills: 1, deaths: 4, died: true, taken: [], lost: ["dragon", "tower", "tower"] },
+          { from: 1400000, to: 1490000, before: 0.32, after: 0.14, kills: 0, deaths: 3, died: true, taken: [], lost: ["baron"] },
+        ]
+      : [],
+    rows: [...MATE.map((c, i) => row(c, i, true)), ...FOE.map((c, i) => row(c, i, false))].map((x) => (rift ? x : { ...x, lane: "", cs: 40 })),
+    mine: { kills: 26, gold: 55600, towers: 4, dragons: 2, barons: 0, heralds: 1, grubs: 3 },
+    theirs: { kills: 27, gold: 63000, towers: 9, dragons: 2, barons: 1, heralds: 0, grubs: 0 },
+  };
+};

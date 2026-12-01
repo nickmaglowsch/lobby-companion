@@ -146,6 +146,8 @@ pub struct Snapshot {
     /// Opção "mostrar todos os timers no minimapa" do jogo, como está em uso (`game_settings`).
     /// `None` = não deu para ler.
     pub jungle_timers: Option<bool>,
+    /// Partida que acabou de terminar (a janela abre na análise dela). 0 = nenhuma.
+    pub post_game: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -288,10 +290,13 @@ pub struct Shared {
     system_locale: Option<String>,
     /// Estado do overlay na partida (o mesmo `Arc` fica no `manage` do Tauri).
     pub overlay: Arc<crate::overlay::OverlayState>,
+    /// Elo, histórico e análises (`profile.json`, ao lado de `settings.json`).
+    pub career: crate::career::Career,
 }
 
 impl Shared {
     pub fn new(settings_path: PathBuf, cache_dir: PathBuf) -> Self {
+        let career = crate::career::Career::new(settings_path.with_file_name("profile.json"));
         let own_runes_path = settings_path.with_file_name("rune-pages.json");
         let data_dir = cache_dir
             .parent()
@@ -329,6 +334,7 @@ impl Shared {
             own_runes_path,
             system_locale,
             overlay: Arc::default(),
+            career,
         }
     }
 }
@@ -488,6 +494,11 @@ pub async fn worker(app: AppHandle) {
             _ => "None".into(),
         };
         handle_phase(&app, &shared, &phase).await;
+        {
+            // Elo e histórico em segundo plano (o histórico do cliente leva alguns segundos).
+            let (app, shared) = (app.clone(), shared.clone());
+            tauri::async_runtime::spawn(async move { crate::career::refresh(&app, &shared).await });
+        }
         if phase == "ChampSelect"
             && let Ok(sess) = client.get("/lol-champ-select/v1/session").await
         {
@@ -598,6 +609,7 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
                 s.phase = phase.into();
                 s.in_champ_select = true;
                 s.borderless_switched = switched;
+                s.post_game = 0;
                 s.loading = false;
                 s.locked = false;
                 s.import = None;
@@ -635,6 +647,10 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
             update(app, shared, |s| s.phase = phase.into()).await;
             // Depois da partida: a opção pode ter sido trocada dentro do jogo.
             refresh_jungle_timers(app, shared).await;
+            if matches!(phase, "WaitingForStats" | "PreEndOfGame" | "EndOfGame") {
+                let (app, shared) = (app.clone(), shared.clone());
+                tauri::async_runtime::spawn(crate::career::game_ended(app, shared));
+            }
         }
     }
 }

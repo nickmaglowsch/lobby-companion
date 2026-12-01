@@ -1,0 +1,90 @@
+// Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
+import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
+import type { Objective, Review, ReviewTip } from "$lib/api";
+
+const ROMAN = ["", "I", "II", "III", "IV"];
+const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
+
+/** "GOLD" ou "gold" → "Ouro"; "master_plus" → "Mestre+". */
+export const tierName = (tier: string) => (tier.includes("_") ? t(`tier.${tier}`) : t(`rank.${tier.toUpperCase()}`));
+/** "Ouro III". */
+export const rankName = (r: { tier: string; division: number }) =>
+  r.division ? `${tierName(r.tier)} ${ROMAN[r.division]}` : tierName(r.tier);
+/** Elo em que os pontos caem (para o eixo do gráfico): a cada 100, uma divisão. */
+export function pointsName(p: number): string {
+  if (p >= 2800) return tierName("MASTER");
+  const tier = Math.max(0, Math.floor(p / 400));
+  return `${tierName(TIERS[tier])} ${ROMAN[4 - Math.floor((p % 400) / 100)]}`;
+}
+
+export function queueName(queue: number): string {
+  if (queue === 420) return t("scout.solo");
+  if (queue === 440) return t("scout.flex");
+  if ([400, 430, 480, 490].includes(queue)) return t("queue.normal");
+  if (queue === 450) return t("mode.aram");
+  if ([2400, 2401, 2403, 2405, 2410].includes(queue)) return t("mode.mayhem");
+  return t("queue.other");
+}
+
+/** Segundos → "27:26". */
+export const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+/** Milissegundos → "27:26". */
+export const at = (ms: number) => clock(Math.floor(ms / 1000));
+
+/** "há 2 horas" no idioma da janela. */
+export function ago(ms: number): string {
+  const f = new Intl.RelativeTimeFormat(i18n.tag, { numeric: "auto", style: "short" });
+  const min = Math.round((ms - Date.now()) / 60000);
+  if (min > -60) return f.format(Math.min(min, 0), "minute");
+  const h = Math.round(min / 60);
+  return h > -24 ? f.format(h, "hour") : f.format(Math.round(h / 24), "day");
+}
+export const date = (ms: number) => new Intl.DateTimeFormat(i18n.tag, { day: "numeric", month: "short" }).format(ms);
+export const day = (ms: number) => new Intl.DateTimeFormat(i18n.tag, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(ms);
+
+const SHARES = ["kp", "damageShare"];
+const RATES = ["cs", "vision"];
+/** Número de uma métrica, do jeito dela. */
+export function statValue(id: string, v: number): string {
+  if (SHARES.includes(id)) return pct(v * 100);
+  if (RATES.includes(id)) return fixed(v, 1);
+  if (id === "deaths" || id === "takedowns") return Number.isInteger(v) ? num(v) : fixed(v, 1);
+  return num(Math.round(v));
+}
+export const statName = (id: string) => t(`stat.${id}`);
+export const kda = (k: number, d: number, a: number) => fixed((k + a) / Math.max(1, d), 2);
+export const objectiveName = (o: Objective) => t(`objective.${o}`);
+export const zoneName = (z: string) => (["top", "middle"].includes(z) ? laneName(z) : t(`zone.${z}`));
+
+/** Objetivos repetidos juntos: "Dragão, Torre ×2". */
+export function objectiveList(list: Objective[]): string {
+  const n = new Map<Objective, number>();
+  for (const o of list) n.set(o, (n.get(o) ?? 0) + 1);
+  return [...n].map(([o, c]) => objectiveName(o) + (c > 1 ? ` ×${c}` : "")).join(", ");
+}
+
+/** Com o que um ponto se compara: "média de Platina", "sua média", "oponente de rota". */
+export const againstName = (r: Review, against: ReviewTip["against"]) =>
+  against === "reference" && r.reference ? t("review.vsReference", { tier: tierName(r.reference.tier) }) : t(`review.vs.${against}`);
+
+/** Métricas comparadas (o resto são momentos da partida, cada um com o seu texto). */
+const COMPARED = ["cs", "damage", "deaths", "kp", "vision"];
+/** [título, explicação] de um ponto. */
+export function tipText(r: Review, tip: ReviewTip, good: boolean): [string, string] {
+  if (COMPARED.includes(tip.id)) {
+    const title = t("review.compare", {
+      stat: statName(tip.id), value: statValue(tip.id, tip.value), target: statValue(tip.id, tip.target), against: againstName(r, tip.against),
+    });
+    const missing = Math.round((tip.target - tip.value) * (r.duration / 60));
+    return [title, good ? "" : t(`review.hint.${tip.id}`, { n: missing })];
+  }
+  const times = tip.times.map(at).join(", ");
+  switch (tip.id) {
+    case "thrown": return [t("review.tip.thrown", { win: pct(tip.value * 100), time: times }), t("review.hint.thrown")];
+    case "farmDrop": return [t("review.tip.farmDrop", { before: fixed(tip.target, 1), after: fixed(tip.value, 1) }), t("review.hint.farmDrop")];
+    case "controlWards": return [t("review.tip.controlWards", { n: tip.target }), t("review.hint.controlWards")];
+    case "laneGold": return [t("review.tip.laneGold", { diff: pts(tip.value, 0) }), good ? "" : t("review.hint.laneGold")];
+    case "laneCs": return [t("review.tip.laneCs", { diff: pts(tip.value, 0) }), good ? "" : t("review.hint.laneCs")];
+    default: return [t(`review.tip.${tip.id}`, { n: tip.value, total: tip.target, times }), t(`review.hint.${tip.id}`)];
+  }
+}

@@ -1,0 +1,478 @@
+//! Cola entre o cliente, o `profile.json`, o lolalytics e as telas inicial e de fim de partida.
+//! No cliente, só GET: o seu elo, o seu histórico e as partidas que você jogou. Da partida, só os
+//! campos de `game.rs` (nenhum nome). Da tela de fim (`eog-stats-block`), só `gameId` e o campeão e o
+//! time do `localPlayer`: ela traz nomes, PUUIDs e as credenciais do chat pós-jogo.
+
+use crate::app::{Shared, update};
+use crate::assets::lolalytics_slug;
+use crate::game::{Game, RIFT_MAP};
+use crate::lcu::Lcu;
+use crate::lola::Lolalytics;
+use crate::lola::averages::{self, Reference};
+use crate::profile::{self, Compare, Home, Ladder, Line, Store};
+use crate::review::{self, Review};
+use crate::scout::{int, text};
+use serde_json::Value;
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter};
+use tokio::sync::Mutex;
+
+const HISTORY: &str =
+    "/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=19";
+const RANKED: &str = "/lol-ranked/v1/current-ranked-stats";
+const LP: &str = "/lol-ranked/v1/current-lp-change-notification";
+/// Campeões × lane buscados no lolalytics para a comparação da tela inicial (1 requisição cada).
+const MAX_COMBOS: usize = 6;
+/// Partidas lidas que ficam na memória (voltar a uma não busca de novo).
+const MAX_CACHED: usize = 12;
+/// Espera entre as partidas lidas em segundo plano.
+const GAP: Duration = Duration::from_millis(1500);
+
+pub struct Career {
+    path: PathBuf,
+    store: Mutex<Store>,
+    games: Mutex<HashMap<i64, Arc<Game>>>,
+    /// Leitura das partidas em segundo plano em andamento.
+    filling: AtomicBool,
+    /// Última partida terminada já tratada (a fase de fim chega em até três eventos).
+    ended: AtomicI64,
+}
+
+impl Career {
+    pub fn new(path: PathBuf) -> Self {
+        Self {
+            store: Mutex::new(Store::load(&path)),
+            path,
+            games: Mutex::default(),
+            filling: AtomicBool::new(false),
+            ended: AtomicI64::new(0),
+        }
+    }
+
+    fn save(&self, store: &mut Store) {
+        if let Err(e) = store.save(&self.path) {
+            eprintln!("[perfil] não gravou: {e}");
+        }
+    }
+}
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|d| i64::try_from(d.as_millis()).ok())
+        .unwrap_or(0)
+}
+
+/// Avisa a janela que o perfil mudou (ela pede os dados de novo).
+fn changed(app: &AppHandle) {
+    let _ = app.emit_to(crate::MAIN, "career", ());
+}
+
+/// Na seleção e na partida o app não fica lendo partidas velhas.
+async fn busy(shared: &Shared) -> bool {
+    matches!(
+        shared.snapshot.lock().await.phase.as_str(),
+        "ChampSelect" | "GameStart" | "InProgress" | "Reconnect"
+    )
+}
+
+/// Lê do cliente a conta, o elo e as 20 últimas partidas.
+pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>) {
+    let Some(lcu) = shared.lcu.read().await.clone() else {
+        return;
+    };
+    let Ok(me) = lcu.get("/lol-summoner/v1/current-summoner").await else {
+        return;
+    };
+    let ranked = lcu.get(RANKED).await.ok();
+    let history = lcu.get(HISTORY).await.ok();
+    {
+        let mut store = shared.career.store.lock().await;
+        let Some(a) = store.log_in(&me) else { return };
+        if let Some(r) = &ranked {
+            profile::record_ranks(a, r, now());
+        }
+        for line in history
+            .as_ref()
+            .map(profile::parse_history)
+            .unwrap_or_default()
+        {
+            a.merge(line);
+        }
+        shared.career.save(&mut store);
+    }
+    changed(app);
+    let (app, shared) = (app.clone(), shared.clone());
+    tauri::async_runtime::spawn(async move { fill(&app, &shared, &lcu).await });
+}
+
+/// Lê, uma por vez, as ranqueadas recentes que ainda não têm o detalhe (participação em abates, CS
+/// aos 10, ouro aos 15). Cada partida é lida uma vez só.
+async fn fill(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu) {
+    let career = &shared.career;
+    if career.filling.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let (key, todo) = {
+        let store = career.store.lock().await;
+        let todo: Vec<Line> = store
+            .current()
+            .into_iter()
+            .flat_map(|a| Ladder::ALL.into_iter().flat_map(|l| a.recent(l)))
+            .filter(|g| g.detail.is_none())
+            .cloned()
+            .collect();
+        (store.last.clone(), todo)
+    };
+    let mut any = false;
+    for line in todo {
+        tokio::time::sleep(GAP).await;
+        if busy(shared).await {
+            break;
+        }
+        // Partida velha que o cliente não acha mais: fica sem o detalhe.
+        let Some(game) = load(career, lcu, line.id).await else {
+            continue;
+        };
+        any |= store_detail(shared, &key, &game, &line).await;
+    }
+    if any {
+        let mut store = career.store.lock().await;
+        career.save(&mut store);
+        drop(store);
+        changed(app);
+    }
+    career.filling.store(false, Ordering::SeqCst);
+}
+
+/// Completa a linha com o detalhe da partida, na conta de onde ela veio.
+async fn store_detail(shared: &Shared, key: &str, game: &Game, line: &Line) -> bool {
+    let Some(me) = game.find(line.pid, line.team, line.champion) else {
+        return false;
+    };
+    let mut store = shared.career.store.lock().await;
+    store
+        .accounts
+        .get_mut(key)
+        .is_some_and(|a| a.merge(Line::from_game(game, me)))
+}
+
+/// Detalhe e timeline de uma partida. Sem a timeline (o cliente às vezes responde 500), segue sem.
+async fn fetch(lcu: &Lcu, id: i64) -> Option<Game> {
+    let details = lcu
+        .get(&format!("/lol-match-history/v1/games/{id}"))
+        .await
+        .ok()?;
+    let path = format!("/lol-match-history/v1/game-timelines/{id}");
+    let mut timeline = lcu.get(&path).await.ok();
+    if timeline.is_none() {
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        timeline = lcu.get(&path).await.ok();
+    }
+    Game::parse(&details, timeline.as_ref())
+}
+
+/// A partida, da memória ou do cliente.
+async fn load(career: &Career, lcu: &Lcu, id: i64) -> Option<Arc<Game>> {
+    if let Some(g) = career.games.lock().await.get(&id) {
+        return Some(g.clone());
+    }
+    let game = Arc::new(fetch(lcu, id).await?);
+    // Sem a timeline não fica guardada: da próxima vez ela pode vir.
+    if !game.frames.is_empty() {
+        let mut cache = career.games.lock().await;
+        if cache.len() >= MAX_CACHED {
+            cache.clear();
+        }
+        cache.insert(id, game.clone());
+    }
+    Some(game)
+}
+
+/// O que a tela inicial mostra. `None` = o app ainda não viu nenhuma conta.
+pub async fn home(shared: &Shared) -> Option<Home> {
+    shared.career.store.lock().await.current().map(Home::of)
+}
+
+async fn slug(shared: &Shared, champion: i64) -> Option<String> {
+    let assets = shared.assets.read().await;
+    Some(lolalytics_slug(&assets.as_ref()?.champion(champion)?.alias))
+}
+
+/// Você contra o próximo elo na fila. Busca no lolalytics a média de cada campeão × lane mais
+/// jogado nas ranqueadas recentes (cache de 6 h, 1 requisição por segundo).
+pub async fn compare(shared: &Shared, ladder: Ladder) -> Result<Compare, String> {
+    let (target, combos) = {
+        let store = shared.career.store.lock().await;
+        let a = store
+            .current()
+            .ok_or_else(|| crate::t!("err.clientClosed"))?;
+        (a.target(ladder), a.combos(ladder))
+    };
+    let mut refs: BTreeMap<(i64, String), Reference> = BTreeMap::new();
+    let mut error = None;
+    for (champion, lane) in combos.into_iter().take(MAX_COMBOS) {
+        let Some(slug) = slug(shared, champion).await else {
+            continue;
+        };
+        match averages::fetch(&shared.lola, &slug, &lane, target).await {
+            Ok(Some(r)) => {
+                refs.insert((champion, lane), r);
+            }
+            Ok(None) => {}
+            Err(e) => error = Some(e),
+        }
+    }
+    if let (true, Some(e)) = (refs.is_empty(), error) {
+        return Err(e);
+    }
+    let store = shared.career.store.lock().await;
+    Ok(store
+        .current()
+        .map(|a| a.compare(ladder, &refs))
+        .unwrap_or_default())
+}
+
+/// A análise de uma partida sua.
+pub async fn review(app: &AppHandle, shared: &Arc<Shared>, id: i64) -> Result<Review, String> {
+    let missing = || crate::t!("review.unavailable");
+    let (key, line) = {
+        let store = shared.career.store.lock().await;
+        let line = store.current().and_then(|a| a.line(id)).cloned();
+        (store.last.clone(), line.ok_or_else(missing)?)
+    };
+    let cached = shared.career.games.lock().await.get(&id).cloned();
+    let game = match cached {
+        Some(g) => g,
+        None => {
+            let lcu = shared.lcu.read().await.clone();
+            let lcu = lcu.ok_or_else(|| crate::t!("err.clientClosed"))?;
+            load(&shared.career, &lcu, id).await.ok_or_else(missing)?
+        }
+    };
+    let me = game
+        .find(line.pid, line.team, line.champion)
+        .ok_or_else(missing)?;
+    if store_detail(shared, &key, &game, &line).await {
+        let mut store = shared.career.store.lock().await;
+        shared.career.save(&mut store);
+        drop(store);
+        changed(app);
+    }
+    let (line, usual, target) = {
+        let store = shared.career.store.lock().await;
+        let a = store.accounts.get(&key).ok_or_else(missing)?;
+        let line = a.line(id).cloned().unwrap_or(line);
+        let target = averages::next_tier(a.tier_for(line.queue));
+        (line.clone(), a.usual(&line), target)
+    };
+    let reference = match slug(shared, line.champion).await {
+        Some(slug) if line.rift() => averages::fetch(&shared.lola, &slug, &line.lane, target)
+            .await
+            .ok()
+            .flatten(),
+        _ => None,
+    };
+    Ok(review::review(&game, me, &line, reference, usual.as_ref()))
+}
+
+/// Partida que interessa: contra jogadores (fila), no Rift ou no ARAM.
+fn worth(session: &Value) -> bool {
+    let data = &session["gameData"];
+    let custom = data.get("isCustomGame").and_then(Value::as_bool) == Some(true);
+    let mode = text(&data["queue"], "gameMode");
+    !custom && matches!(mode, "CLASSIC" | "ARAM" | "KIWI")
+}
+
+/// Fim de partida: espera o cliente ter os dados, guarda a partida e o PDL e abre a janela na análise
+/// (se a configuração deixa).
+pub async fn game_ended(app: AppHandle, shared: Arc<Shared>) {
+    let Some(lcu) = shared.lcu.read().await.clone() else {
+        return;
+    };
+    let Ok(session) = lcu.get("/lol-gameflow/v1/session").await else {
+        return;
+    };
+    let id = int(&session["gameData"], "gameId");
+    if id <= 0 || !worth(&session) || shared.career.ended.swap(id, Ordering::SeqCst) == id {
+        return;
+    }
+    let Some(line) = wait_for_game(&lcu, &shared, id).await else {
+        eprintln!("[perfil] a partida não apareceu no cliente");
+        refresh(&app, &shared).await;
+        return;
+    };
+    let (remake, ladder) = (line.remake, line.ladder());
+    {
+        let mut store = shared.career.store.lock().await;
+        if let Some(a) = store.current_mut() {
+            a.merge(line);
+        }
+        shared.career.save(&mut store);
+    }
+    changed(&app);
+    let wanted = shared.settings.lock().await.post_game;
+    // Já está em outra seleção ou partida: a análise fica no histórico.
+    if !remake && !busy(&shared).await {
+        update(&app, &shared, |s| s.post_game = id).await;
+        if wanted {
+            crate::show_main(&app);
+        }
+    }
+    // O aviso de PDL chega alguns segundos depois.
+    for _ in 0..20 {
+        if ladder.is_none() || remake {
+            break;
+        }
+        if let Ok(v) = lcu.get(LP).await
+            && let Some(lp) = profile::parse_lp(&v, id)
+        {
+            let mut store = shared.career.store.lock().await;
+            if let Some(g) = store
+                .current_mut()
+                .and_then(|a| a.games.iter_mut().find(|g| g.id == id))
+            {
+                g.lp = Some(lp);
+            }
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(3)).await;
+    }
+    refresh(&app, &shared).await;
+}
+
+/// Espera a partida aparecer no cliente (até 2 min).
+async fn wait_for_game(lcu: &Lcu, shared: &Shared, id: i64) -> Option<Line> {
+    for attempt in 0..40 {
+        // Quem é você nela: o campeão e o time da tela de fim.
+        let eog = lcu
+            .get("/lol-end-of-game/v1/eog-stats-block")
+            .await
+            .unwrap_or_default();
+        let me = &eog["localPlayer"];
+        let mut who =
+            (int(&eog, "gameId") == id).then(|| (0, int(me, "teamId"), int(me, "championId")));
+        // Tela de fim já fechada ("Jogar novamente"): o seu histórico também diz (leva uns 5 s).
+        if who.is_none() && attempt >= 3 {
+            let history = lcu.get(HISTORY).await.unwrap_or_default();
+            who = profile::parse_history(&history)
+                .into_iter()
+                .find(|l| l.id == id)
+                .map(|l| (l.pid, l.team, l.champion));
+        }
+        if let Some((pid, team, champion)) = who
+            && let Some(game) = load(&shared.career, lcu, id).await
+            && let Some(i) = game.find(pid, team, champion)
+        {
+            return Some(Line::from_game(&game, i));
+        }
+        tokio::time::sleep(Duration::from_secs(3)).await;
+    }
+    None
+}
+
+/// `--perfil`: o seu elo, o histórico e a comparação com o próximo elo. `--partida [id]`: a análise
+/// (da última, sem o id). Só GET; nada é gravado.
+pub async fn cli(id: Option<i64>, home: bool) {
+    let Some(lcu) = crate::lcu::discover().and_then(|c| Lcu::new(&c).ok()) else {
+        println!("cliente: fechado (lockfile não encontrado)");
+        return;
+    };
+    let mut store = Store::default();
+    let me = lcu
+        .get("/lol-summoner/v1/current-summoner")
+        .await
+        .unwrap_or_default();
+    let Some(a) = store.log_in(&me) else {
+        return println!("conta: não lida");
+    };
+    if let Ok(r) = lcu.get(RANKED).await {
+        profile::record_ranks(a, &r, now());
+    }
+    for line in profile::parse_history(&lcu.get(HISTORY).await.unwrap_or_default()) {
+        a.merge(line);
+    }
+    let assets = crate::assets::Assets::load(&lcu).await.unwrap_or_default();
+    let name = |id: i64| {
+        assets
+            .champion(id)
+            .map_or_else(|| id.to_string(), |c| c.name.clone())
+    };
+    let slug = |id: i64| assets.champion(id).map(|c| lolalytics_slug(&c.alias));
+    let lola = Lolalytics::new(std::env::temp_dir().join("lobby-companion-cli"));
+    if home {
+        for l in Ladder::ALL {
+            println!("{l:?}: {:?} → {}", a.rank(l), a.target(l));
+            let mut refs = BTreeMap::new();
+            for (champion, lane) in a.combos(l).into_iter().take(MAX_COMBOS) {
+                let Some(slug) = slug(champion) else { continue };
+                let r = averages::fetch(&lola, &slug, &lane, a.target(l)).await;
+                println!(
+                    "  {} {lane}: {:?}",
+                    name(champion),
+                    r.as_ref().map(|r| r.as_ref().map(|r| &r.averages))
+                );
+                if let Ok(Some(r)) = r {
+                    refs.insert((champion, lane), r);
+                }
+            }
+            println!("{:#?}", a.compare(l, &refs));
+        }
+        for g in &a.games {
+            println!(
+                "{} fila {} {} {} {} {}/{}/{} CS {} ouro {} {}",
+                g.id,
+                g.queue,
+                if g.remake {
+                    "refeita"
+                } else if g.win {
+                    "vitória"
+                } else {
+                    "derrota"
+                },
+                name(g.champion),
+                g.lane,
+                g.kills,
+                g.deaths,
+                g.assists,
+                g.cs,
+                g.gold,
+                g.patch
+            );
+        }
+        if let Ok(v) = lcu.get(LP).await {
+            println!("PDL: {:?}", profile::parse_lp(&v, int(&v, "gameId")));
+        }
+        return;
+    }
+    let Some(line) = a
+        .games
+        .iter()
+        .find(|g| id.map_or(!g.remake && g.map == RIFT_MAP, |id| g.id == id))
+        .cloned()
+    else {
+        return println!("partida: não está no seu histórico");
+    };
+    let Some(game) = fetch(&lcu, line.id).await else {
+        return println!("partida: o cliente não respondeu");
+    };
+    let Some(i) = game.find(line.pid, line.team, line.champion) else {
+        return println!("partida: você não foi achado nela");
+    };
+    let line = Line::from_game(&game, i);
+    let target = averages::next_tier(a.tier_for(line.queue));
+    let reference = match slug(line.champion) {
+        Some(s) if line.rift() => averages::fetch(&lola, &s, &line.lane, target)
+            .await
+            .ok()
+            .flatten(),
+        _ => None,
+    };
+    let r = review::review(&game, i, &line, reference, a.usual(&line).as_ref());
+    println!("{r:#?}");
+}

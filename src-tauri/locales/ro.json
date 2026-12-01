@@ -91,5 +91,6 @@
   "import.unsupportedMode": "mod de joc fără date: doar se arată build-ul, nu se importă nimic",
   "import.otherMode": "acest build este din alt mod de joc: nu se importă nimic",
   "cards.unavailable": "augmentări indisponibile: {error}",
-  "cards.invalid": "augmentări: răspuns neașteptat de la arammayhem.com"
+  "cards.invalid": "augmentări: răspuns neașteptat de la arammayhem.com",
+  "review.unavailable": "Datele acestui meci nu sunt disponibile în client."
 }

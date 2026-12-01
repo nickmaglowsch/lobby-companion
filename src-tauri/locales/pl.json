@@ -92,5 +92,6 @@
   "import.unsupportedMode": "tryb gry bez danych: tylko pokazuję build, nic nie zaimportowano",
   "import.otherMode": "ten build jest z innego trybu gry: nic nie zaimportowano",
   "cards.unavailable": "ulepszenia niedostępne: {error}",
-  "cards.invalid": "ulepszenia: nieoczekiwana odpowiedź z arammayhem.com"
+  "cards.invalid": "ulepszenia: nieoczekiwana odpowiedź z arammayhem.com",
+  "review.unavailable": "Dane tej gry nie są dostępne w kliencie."
 }

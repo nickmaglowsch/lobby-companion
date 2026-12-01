@@ -90,5 +90,6 @@
   "import.unsupportedMode": "modo de jogo sem dados: só mostrando o build, nada importado",
   "import.otherMode": "esse build é de outro modo de jogo: nada importado",
   "cards.unavailable": "cartas indisponíveis: {error}",
-  "cards.invalid": "cartas: resposta inesperada do arammayhem.com"
+  "cards.invalid": "cartas: resposta inesperada do arammayhem.com",
+  "review.unavailable": "O cliente não tem os dados desta partida."
 }

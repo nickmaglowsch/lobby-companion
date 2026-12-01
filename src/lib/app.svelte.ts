@@ -2,7 +2,7 @@
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import {
   api, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems,
-  type Assets, type Build, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot,
+  type Assets, type Build, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot,
 } from "./api";
 import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
@@ -15,6 +15,9 @@ export const layouts = (): [Layout, string][] =>
 /** Etapa da seleção para os layouts de uma tela: bans → escolha → build (ou fora da seleção).
  *  "cards" (cartas do ARAM: Desordem) só se escolhe à mão. */
 export type Stage = "bans" | "picks" | "build" | "cards" | "idle";
+
+/** Tela da janela: inicial, análise de uma partida ou a da seleção (build, bans, picks). */
+export type Screen = "home" | "match" | "live";
 
 class AppState {
   snap = $state<Snapshot | null>(null);
@@ -40,6 +43,19 @@ class AppState {
   /** Troca da opção dos timers da selva em andamento e o erro da última. */
   timersBusy = $state(false);
   timersError = $state<string | null>(null);
+  screen = $state<Screen>("home");
+  home = $state<Home | null>(null);
+  ladder = $state<Ladder>("solo");
+  /** Comparação com o próximo elo da fila escolhida. */
+  compare = $state<Compare | null>(null);
+  compareBusy = $state(false);
+  compareError = $state<string | null>(null);
+  /** Partida em análise. */
+  matchId = $state(0);
+  review = $state<Review | null>(null);
+  reviewError = $state<string | null>(null);
+  private compareSeq = 0;
+  private reviewSeq = 0;
   private compSeq = 0;
   private savedLanguage = "";
   private compKey = "";
@@ -131,15 +147,22 @@ class AppState {
     // Ouve antes de ler: um snapshot que chega durante a carga não se perde e vale mais que a
     // resposta do `get_snapshot` (que pode ter sido montada antes dele).
     let live = false;
-    const unlisten = await api.onSnapshot((s) => {
-      live = true;
-      this.applySnapshot(s);
-    });
+    const stop = await Promise.all([
+      api.onSnapshot((s) => {
+        live = true;
+        this.applySnapshot(s);
+      }),
+      api.onCareer(() => void this.careerChanged()),
+    ]);
+    const unlisten = () => stop.forEach((f) => f());
     try {
       const [snap, settings, version, ownPages] = await Promise.all([
         api.snapshot(), api.settings(), api.version(), api.ownPages(),
       ]);
-      if (!live) this.snap = snap;
+      if (!live) {
+        this.snap = snap;
+        this.followPhase(null, snap);
+      }
       // Idioma antes de qualquer texto: a tela só aparece com as configurações carregadas.
       await setLocale(this.snap!.locale);
       this.version = version;
@@ -152,6 +175,7 @@ class AppState {
     }
     this.refreshAssets();
     this.refreshComposition();
+    this.loadHome();
     return unlisten;
   }
 
@@ -160,6 +184,7 @@ class AppState {
     if (s.phase === "ChampSelect" && this.snap?.phase !== "ChampSelect") this.vsLaneChoice = null;
     // Idioma trocado (configuração ou cliente aberto em outro idioma): carrega e só então mostra.
     setLocale(s.locale);
+    this.followPhase(this.snap, s);
     this.snap = s;
     if (s.connected) this.refreshAssets();
     this.refreshComposition();
@@ -193,14 +218,88 @@ class AppState {
     );
   }
 
+  // ----- tela inicial e análise da partida -----
+
+  /** Elo, histórico e a comparação da fila (o que estava na tela fica até chegar o novo). */
+  async loadHome() {
+    this.home = await api.home().catch(() => this.home);
+    if (this.screen === "home") this.loadCompare();
+  }
+
+  async loadCompare() {
+    const mine = ++this.compareSeq;
+    if (!this.home) return;
+    this.compareBusy = true;
+    try {
+      const c = await api.compare(this.ladder);
+      if (mine !== this.compareSeq) return;
+      this.compare = c;
+      this.compareError = null;
+    } catch (e) {
+      if (mine !== this.compareSeq) return;
+      this.compare = null;
+      this.compareError = String(e);
+    } finally {
+      if (mine === this.compareSeq) this.compareBusy = false;
+    }
+  }
+
+  setLadder(l: Ladder) {
+    if (l === this.ladder) return;
+    this.ladder = l;
+    this.compare = null;
+    this.loadCompare();
+  }
+
+  goHome() {
+    this.screen = "home";
+    this.loadHome();
+  }
+
+  openMatch(id: number) {
+    if (id !== this.matchId) this.review = null;
+    this.matchId = id;
+    this.screen = "match";
+    this.loadReview();
+  }
+
+  private async loadReview() {
+    const mine = ++this.reviewSeq;
+    this.reviewError = null;
+    try {
+      const r = await api.review(this.matchId);
+      if (mine === this.reviewSeq) this.review = r;
+    } catch (e) {
+      // Uma nova tentativa que falha não apaga a análise que já está na tela.
+      if (mine === this.reviewSeq && !this.review) this.reviewError = String(e);
+    }
+  }
+
+  /** O backend gravou algo no perfil (elo, partida nova, PDL ou o detalhe de uma partida). */
+  private async careerChanged() {
+    await this.loadHome();
+    const lp = this.home?.games.find((g) => g.id === this.matchId)?.lp ?? null;
+    if (this.screen === "match" && (this.review ? !!lp && !this.review.lp : !!this.reviewError)) this.loadReview();
+  }
+
+  /** Fase nova: a seleção vai para o build; a partida que terminou, para a análise. */
+  private followPhase(before: Snapshot | null, now: Snapshot) {
+    if (now.inChampSelect && !before?.inChampSelect) this.screen = "live";
+    else if (now.postGame && now.postGame !== before?.postGame) {
+      // Janela reaberta muito depois (já fora da tela de fim): fica na inicial.
+      if (before || ["WaitingForStats", "PreEndOfGame", "EndOfGame"].includes(now.phase)) this.openMatch(now.postGame);
+    }
+  }
+
   lookup(championId: number, lane: string | null) {
+    this.screen = "live";
     return api.lookup(championId, lane);
   }
 
   /** Busca pelo nome digitado; devolve true se achou. */
   search(text: string): boolean {
     const c = this.findChampion(text);
-    if (c) api.lookup(c.id, null);
+    if (c) this.lookup(c.id, null);
     return !!c;
   }
 
