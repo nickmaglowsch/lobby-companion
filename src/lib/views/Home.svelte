@@ -24,7 +24,16 @@
     for (let y = low; y <= high; y += step) out.push({ y, label: pointsName(y) });
     return out;
   });
-  const points = $derived(history.map((p) => ({ x: p.t, y: p.points })));
+  // Um ponto por registro, igualmente espaçados (dias sem jogar não viram uma reta comprida).
+  const points = $derived(history.map((p, i) => ({ x: i, y: p.points })));
+  // Cada bolinha na cor do elo daquele registro.
+  const dots = $derived(history.map((p) => `var(--rank-${p.rank.tier.toLowerCase()}, var(--rank-iron))`));
+  const xTicks = $derived.by(() => {
+    const n = history.length;
+    if (n < 2) return [];
+    const at = n > 6 ? [0, Math.round((n - 1) / 2), n - 1] : [0, n - 1];
+    return at.map((i) => ({ x: i, label: date(history[i].t) }));
+  });
 
   let filter = $state<"all" | Ladder>("all");
   const QUEUES: Record<Ladder, number> = { solo: 420, flex: 440 };
@@ -84,8 +93,8 @@
         <div class="card" data-ui="home-evolution">
           <h2>{t("home.evolution")} <span class="muted small">{t(`scout.${app.ladder}`)}</span></h2>
           {#if history.length}
-            <LineChart area={look.chart === "area"} {points} {ticks} min={low} max={high} step height={126} left={62} label={t("home.evolution")}
-              xTicks={history.length > 1 ? [history[0], history[history.length - 1]].map((p) => ({ x: p.t, label: date(p.t) })) : []} tip={(i) => `${rankName(history[i].rank)} · ${t("home.lp", { n: num(history[i].rank.lp) })} · ${day(history[i].t)}`} />
+            <LineChart area={look.chart === "area"} {points} {ticks} {dots} {xTicks} min={low} max={high} height={126} left={62} label={t("home.evolution")}
+              tip={(i) => `${rankName(history[i].rank)} · ${t("home.lp", { n: num(history[i].rank.lp) })} · ${day(history[i].t)}`} />
           {/if}
           {#if history.length < 2}<p class="muted small">{t("home.evolutionEmpty")}</p>{/if}
         </div>

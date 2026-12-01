@@ -5,7 +5,7 @@
   interface Tick { y: number; label: string }
   interface Mark { x: number; label: string; good: boolean | null }
   let {
-    points, ticks, label, tip, min, max, base = null, marks = [], xTicks = [], height = 120, step = false, left = 44, area: filled = true,
+    points, ticks, label, tip, min, max, base = null, marks = [], xTicks = [], height = 120, step = false, left = 44, area: filled = true, dots = null,
   }: {
     points: Pt[]; ticks: Tick[];
     /** Nome do gráfico para leitores de tela. */
@@ -23,7 +23,11 @@
     left?: number;
     /** Preenche a área embaixo da linha. */
     area?: boolean;
+    /** Uma bolinha em cada ponto, com a cor dela (ex.: `var(--rank-emerald)`). */
+    dots?: string[] | null;
   } = $props();
+  // Com muitos pontos, bolinhas menores para não virarem uma faixa.
+  const r = $derived(points.length > 120 ? 2 : points.length > 50 ? 2.75 : 3.5);
 
   const RIGHT = 8, TOP = 8;
   const LEFT = $derived(left);
@@ -88,10 +92,12 @@
         <line x1={sx(m.x)} x2={sx(m.x)} y1={m.good === false ? height - bottom : TOP} y2={m.good === false ? height - bottom - 7 : TOP + 7} />
       </g>
     {/each}
-    {#if points.length === 1}<circle class="dot" cx={sx(points[0].x)} cy={sy(points[0].y)} r="4" />{/if}
+    {#if dots}
+      {#each points as p, i (i)}<circle class="dot tier" cx={sx(p.x)} cy={sy(p.y)} {r} style:fill={dots[i]} />{/each}
+    {:else if points.length === 1}<circle class="dot" cx={sx(points[0].x)} cy={sy(points[0].y)} r="4" />{/if}
     {#if at}
       <line class="cross" x1={sx(at.x)} x2={sx(at.x)} y1={TOP} y2={height - bottom} />
-      <circle class="dot" cx={sx(at.x)} cy={sy(at.y)} r="4" />
+      <circle class="dot" cx={sx(at.x)} cy={sy(at.y)} r={dots ? r + 2 : 4} style:fill={dots && hover !== null ? dots[hover] : null} />
     {/if}
   </svg>
   {#if at && hover !== null}
@@ -115,6 +121,7 @@
   .mark.bad line { stroke: var(--bad); }
   .cross { stroke: var(--muted); opacity: 0.6; }
   .dot { fill: var(--gold); stroke: var(--panel); stroke-width: 2; }
+  .dot.tier { stroke-width: 1; }
   .tip { position: absolute; z-index: 2; transform: translateX(8px); background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: calc(11px * var(--fs)); white-space: nowrap; pointer-events: none; }
   .tip.flip { transform: translateX(calc(-100% - 8px)); }
 </style>

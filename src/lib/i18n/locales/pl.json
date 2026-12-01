@@ -488,7 +488,7 @@
   "settings.overlayScout": "Zwiad obu drużyn (ekran ładowania i przytrzymany klawisz tablicy wyników)",
   "settings.overlayScoutHint": "Ranga, seria i gry bohaterem, odczytane z twojego klienta. Gracze ukryci przez grę (tryb streamera) i profile prywatne się nie pokazują. Bez nazw; nic nie jest zapisywane ani wysyłane.",
   "settings.overlayOpgg": "Współczynnik zwycięstw w sezonie z OP.GG",
-  "settings.overlayOpggHint": "Domyślnie wyłączone. Wysyła do OP.GG Riot ID każdego gracza pokazywanego przez grę (jedno zapytanie na gracza i grę). Nazwy nie są pokazywane ani zapisywane, a gracze ukryci przez grę nigdy nie są wysyłani. Dane OP.GG mogą być nieaktualne.",
+  "settings.overlayOpggHint": "Domyślnie wyłączone. Wysyła do OP.GG Riot ID każdego gracza pokazywanego przez grę (jedno zapytanie na gracza i grę). Nazwy nie są pokazywane ani zapisywane, a gracze ukryci przez grę nigdy nie są wysyłani. Dane OP.GG mogą być nieaktualne. Wysyła też Twój Riot ID, aby pokazać na ekranie głównym historię Twojej rangi w solo/duo.",
   "nav.home": "Start",
   "nav.build": "Build",
   "nav.match": "Mecz",
