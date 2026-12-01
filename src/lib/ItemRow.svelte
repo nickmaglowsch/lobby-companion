@@ -30,7 +30,7 @@
       {#each known as it (it.id)}
         {@const item = assets?.items[it.id]}
         {@const sc = scores?.get(it.id)}
-        <div class="item" class:low={it.n < minGames} class:def={highlight.includes(it.id)}
+        <div class="item" data-ui="item" class:low={it.n < minGames} class:def={highlight.includes(it.id)}
           title="{item?.name} · {t('common.games', { count: it.n })}{highlight.includes(it.id) ? ` · ${t('itemRow.defense')}` : ''}">
           <img src={icon(item?.icon)} alt={item?.name} />
           {#if sc !== undefined}
@@ -47,12 +47,12 @@
 
 <style>
   .slot { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
-  .label { color: var(--muted); font-size: 12px; }
+  .label { color: var(--muted); font-size: calc(12px * var(--fs)); }
   .items { display: flex; gap: 6px; flex-wrap: wrap; }
   .item { display: grid; justify-items: center; width: 52px; }
   .item.low { opacity: 0.45; }
   .item.def img { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
-  img { width: 36px; height: 36px; border: 1px solid var(--gold-dim); border-radius: 4px; background: var(--panel-2); }
-  .wr { font-size: 12px; font-variant-numeric: tabular-nums; }
-  .pr { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  img { width: 36px; height: 36px; border: var(--ibw) solid var(--gold-dim); border-radius: var(--r-icon); background: var(--panel-2); }
+  .wr { font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .pr { font-size: calc(10px * var(--fs)); color: var(--muted); font-variant-numeric: tabular-nums; }
 </style>

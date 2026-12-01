@@ -1,5 +1,6 @@
 // Tipos espelhando o serde do backend (src-tauri/src/app.rs, lola/model.rs, assets.rs, settings.rs).
 import { invoke } from "@tauri-apps/api/core";
+import { devBrowser, mocked, preview, query } from "./env";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { cdragonUrl } from "./mockIcons";
 import { itemWpa, type Metric } from "./metric";
@@ -415,22 +416,27 @@ export interface Offered {
 export interface UpdateInfo { version: string; current: string; notes: string | null; url: string }
 export interface UpdateProgress { downloaded: number; total: number | null }
 
-/** Fora do Tauri (navegador com `npm run dev`) a página usa dados sintéticos de `mock.ts`.
- *  Só no `vite dev`: no build o mock (e as traduções do Rust que ele lê) nem entra no pacote. */
-const browserMock = import.meta.env.DEV && typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window);
+/** O que o estúdio de temas deixa para as prévias (mesma origem). */
+export interface PreviewHost { __lcTheme?: unknown; __lcAssets?: Promise<Assets | null>; __lcLocale?: string }
+const host = () => window.parent as unknown as PreviewHost;
+
+async function previewAssets(mock: Assets): Promise<Assets> {
+  const real = await host().__lcAssets?.catch(() => null);
+  return real ? { ...real, champions: { ...mock.champions, ...real.champions } } : mock;
+}
 
 let mockAssetsWithIcons: Promise<Assets> | undefined;
 let mockBanTurnSet = false;
 let mockLang: Promise<void> | undefined;
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  if (!browserMock) return invoke<T>(cmd, args);
+  if (!mocked) return invoke<T>(cmd, args);
   const m = await import("./mock");
   // Para ver cada layout e etapa no navegador: ?layout=phase|grid|tabs|classic&fase=bans|picks|build
-  const q = new URLSearchParams(location.search);
+  const q = query;
   // ?lang=xx_YY: idioma (como se o cliente estivesse nele); sem, pt_BR.
   if (!mockLang) {
-    m.mockSettings.clientLocale = q.get("lang") ?? "pt_BR";
+    m.mockSettings.clientLocale = q.get("lang") ?? (preview ? host().__lcLocale : undefined) ?? "pt_BR";
     mockLang = m.mockLanguage(m.mockSettings.clientLocale);
   }
   await mockLang;
@@ -470,7 +476,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     return m.mockOwnCommand(cmd, args ?? {}) as T;
   }
   if (cmd === "get_assets") {
-    return (await (mockAssetsWithIcons ??= import("./mockIcons").then((x) => x.withIcons(m.mockAssets)))) as T;
+    // Na prévia do estúdio, nomes e ícones são os que o app já tem do cliente.
+    return (await (mockAssetsWithIcons ??= devBrowser ? import("./mockIcons").then((x) => x.withIcons(m.mockAssets)) : previewAssets(m.mockAssets))) as T;
   }
   // ?tela=inicio|tiers|partida: a tela inicial, a tier list ou a de fim de partida (sem ela, a da seleção).
   const tela = q.get("tela");
@@ -485,6 +492,9 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     if (cmd === "get_home") return p.mockHome as T;
     if (cmd === "get_compare") return p.mockCompare(args?.ladder as Ladder) as T;
     return p.mockReview(args?.id as number) as T;
+  }
+  if (["active_theme", "list_themes", "save_theme", "delete_theme", "choose_theme", "save_download", "open_themes_folder", "reset_overlay_pos"].includes(cmd)) {
+    return m.mockThemes(cmd, args ?? {}) as T;
   }
   const fake: Record<string, unknown> = {
     get_snapshot: m.mockSnapshot,
@@ -566,25 +576,42 @@ export const api = {
   overlayEdit: (on: boolean) => call<void>("overlay_edit", { on }),
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
   saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells" | "scout", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
+  // ----- temas (`themes.rs`) -----
+  /** Tema escolhido: `theme` é o arquivo do usuário (null = um dos que vêm com o app). */
+  activeTheme: () => call<{ id: string; theme: unknown }>("active_theme"),
+  /** Temas do usuário, como estão nos arquivos (`theme` null = não é JSON). */
+  themes: () => call<{ file: string; theme: unknown }[]>("list_themes"),
+  saveTheme: (id: string, theme: unknown) => call<void>("save_theme", { id, theme }),
+  deleteTheme: (id: string) => call<void>("delete_theme", { id }),
+  /** Escolhe o tema; `size` é o tamanho da janela que ele pede. */
+  chooseTheme: (id: string, size: [number, number] | null) => call<void>("choose_theme", { id, size }),
+  openStudio: async () => (mocked ? void (preview || open("/?estudio=1", "_blank")) : call<void>("open_studio")),
+  /** Abre a pasta dos temas no Explorer. */
+  openThemesFolder: () => call<void>("open_themes_folder"),
+  /** Grava um arquivo em Downloads e mostra no Explorer; devolve o caminho. */
+  saveDownload: (name: string, base64: string) => call<string>("save_download", { name, base64 }),
+  /** Volta as janelinhas do overlay às posições do tema. */
+  resetOverlayPos: () => call<void>("reset_overlay_pos"),
+  onTheme: (cb: () => void) => on("theme", cb),
   onOverlay: (cb: (f: OverlayFrame) => void) => on("overlay", cb),
   onOverlayOffered: (cb: (o: Offered[]) => void) => on("overlay-offered", cb),
   onOverlaySpells: (cb: (v: EnemySpell[]) => void) => on("overlay-spells", cb),
   onOverlayTab: (cb: (down: boolean) => void) => on("overlay-tab", cb),
   /** Versão instalada ("dev" no navegador); o comando do `getVersion` de `@tauri-apps/api/app`. */
-  version: () => (browserMock ? Promise.resolve("dev") : invoke<string>("plugin:app|version")),
+  version: () => (mocked ? Promise.resolve("dev") : invoke<string>("plugin:app|version")),
   /** Abre o link no navegador do sistema; o comando do `openUrl` de `@tauri-apps/plugin-opener`. */
-  openUrl: (url: string) => (browserMock ? void open(url, "_blank") : void invoke("plugin:opener|open_url", { url })),
+  openUrl: (url: string) => (mocked ? void open(url, "_blank") : void invoke("plugin:opener|open_url", { url })),
 };
 
 /** Evento do backend (no navegador, com o mock, nunca chega). */
 function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
-  return browserMock ? Promise.resolve(() => {}) : listen<T>(event, (e) => cb(e.payload));
+  return mocked ? Promise.resolve(() => {}) : listen<T>(event, (e) => cb(e.payload));
 }
 
 /** Ícones servidos pelo backend a partir do cliente (protocolo `lcu`). */
 export function icon(path: string | undefined | null): string {
   if (!path) return "";
-  if (browserMock) return cdragonUrl(path);
+  if (devBrowser) return cdragonUrl(path);
   const windows = navigator.userAgent.includes("Windows");
   return (windows ? "http://lcu.localhost" : "lcu://localhost") + path;
 }

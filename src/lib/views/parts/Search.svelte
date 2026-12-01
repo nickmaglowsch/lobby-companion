@@ -15,5 +15,6 @@
 
 <style>
   form { display: contents; }
-  input { flex: 0 20 auto; min-width: 48px; background: var(--panel-2); color: var(--text); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 3px 6px; font: inherit; font-size: 13px; }
+  :global([data-nav="side"]) input { max-width: 100%; box-sizing: border-box; flex: none; }
+  input { flex: 0 20 auto; min-width: 48px; background: var(--panel-2); color: var(--text); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 3px 6px; font: inherit; font-size: calc(13px * var(--fs)); }
 </style>

@@ -24,7 +24,7 @@
 {:else if !list.length}
   <p class="muted small">{bench?.note ?? t("bench.none")}</p>
 {:else}
-  <div class={variant}>
+  <div class={variant} data-ui="bench">
     {#each list as o, i (o.championId)}
       <button class="o" class:top={i === 0 && o.wr !== null} class:mine={o.mine} class:shown={o.championId === app.snap?.championId}
         title={tip(o)} onclick={() => app.lookup(o.championId, null)}>
@@ -43,20 +43,20 @@
 
 <style>
   p { margin: 0; }
-  .small { font-size: 11px; }
+  .small { font-size: calc(11px * var(--fs)); }
   .hint { margin-top: 8px; }
-  .link { font-size: 11px; padding: 0 2px; }
+  .link { font-size: calc(11px * var(--fs)); padding: 0 2px; }
   .o { font: inherit; color: inherit; cursor: pointer; min-width: 0; }
-  .v { font-variant-numeric: tabular-nums; font-size: 12px; }
-  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .v { font-variant-numeric: tabular-nums; font-size: calc(12px * var(--fs)); }
+  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13px * var(--fs)); }
   .rows { display: grid; gap: 1px; }
   .rows .o { display: grid; grid-template-columns: 26px 1fr auto; gap: 6px; align-items: center; text-align: start; padding: 2px 4px; border: 1px solid transparent; background: none; }
-  .rows img { width: 26px; height: 26px; border-radius: 4px; border: 1px solid var(--gold-dim); }
+  .rows img { width: 26px; height: 26px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   .rows .mine img, .cards .mine img { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
   .o.shown, .rows .o:hover { border-color: var(--gold-dim); }
   .cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-  .cards .o { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  .cards .o { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .cards .nm { max-width: 100%; }
-  .cards img { width: 52px; height: 52px; border-radius: 6px; border: 1px solid transparent; }
+  .cards img { width: 52px; height: 52px; border-radius: var(--r-icon); border: 1px solid transparent; }
   .cards .top { border-color: var(--gold); }
 </style>

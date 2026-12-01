@@ -1,5 +1,6 @@
 // Dados sintéticos para ver a interface no navegador (`npm run dev`), fora do Tauri.
 // Números inventados: não redistribuímos dados do lolalytics.
+import { query } from "./env";
 import type { Assets, Augment, Cards, Composition, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
 
 const item = (name: string, categories: string[] = []) => ({ name, icon: "", categories });
@@ -354,7 +355,9 @@ export async function mockAram(mode: "aram" | "mayhem") {
 }
 
 // Mensagens que no app vêm traduzidas pelo Rust: no navegador, dos mesmos arquivos do backend.
-const rustLocales = import.meta.glob<Record<string, string>>("../../src-tauri/locales/*.json", { import: "default" });
+// No app (prévias do estúdio de temas) elas ficam fora do pacote.
+const rustLocales: Record<string, () => Promise<Record<string, string>>> =
+  import.meta.env.DEV ? import.meta.glob<Record<string, string>>("../../src-tauri/locales/*.json", { import: "default" }) : {};
 
 /** `?lang=xx_YY`: janela e mensagens "do backend" nesse idioma (padrão: pt_BR). */
 export async function mockLanguage(locale: string) {
@@ -365,6 +368,11 @@ export async function mockLanguage(locale: string) {
     Object.entries(args).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), d[key] ?? key);
   const pct = (x: number) => tr("fmt.percent", { n: x.toFixed(1).replace(".", d["fmt.decimal"] ?? ".") });
   mockSnapshot.locale = locale;
+  if (!load) {
+    mockComposition.note = null;
+    for (const it of mockComposition.items) it.slot = "";
+    return;
+  }
   mockSnapshot.import = {
     runes: { ok: true, msg: tr("runes.created") },
     items: { ok: true, msg: tr("items.saved_other", { count: 9 }) },
@@ -383,7 +391,7 @@ export const mockUpdate: UpdateInfo = {
 const mockClientPage = { name: "Cho AP", primaryStyle: 8100, subStyle: 8200, perks: [9923, 8139, 8140, 8135, 8226, 8234, 5005, 5008, 5001] };
 
 // Com `?own=0` a janela começa sem páginas próprias (para ver os botões de criar).
-const startEmpty = typeof location !== "undefined" && new URLSearchParams(location.search).get("own") === "0";
+const startEmpty = query.get("own") === "0";
 let mockOwnPages: OwnPage[] = startEmpty ? [] : [
   { championId: 31, id: 1, name: "Tanque", primaryStyle: 8100, subStyle: 8200, perks: [9923, 8139, 8140, 8135, 8226, 8234, 5005, 5008, 5001],
     active: true, savedAt: 1795608000 },
@@ -422,4 +430,24 @@ export function mockOwnCommand(cmd: string, args: Record<string, unknown>): OwnP
     if (choice === "pick" || choice === "win") mockSettings.runeChoice = choice;
   }
   return structuredClone(mockOwnPages).sort((a, b) => a.championId - b.championId || a.id - b.id);
+}
+
+/** Temas no navegador: os do usuário ficam no `localStorage`; `?tema=<id>` escolhe um. */
+export function mockThemes(cmd: string, args: Record<string, unknown>): unknown {
+  const KEY = "lc-mock-themes";
+  const read = (): Record<string, unknown> => {
+    try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; }
+  };
+  const all = read();
+  const id = args.id as string;
+  if (cmd === "active_theme") {
+    const chosen = query.get("tema") ?? (all["@active"] as string | undefined) ?? "hextec";
+    return { id: chosen, theme: all[chosen] ?? null };
+  }
+  if (cmd === "list_themes") return Object.entries(all).filter(([k]) => k !== "@active").map(([file, theme]) => ({ file, theme }));
+  if (cmd === "save_theme") all[id] = args.theme;
+  else if (cmd === "delete_theme") delete all[id];
+  else if (cmd === "choose_theme") all["@active"] = id;
+  else return cmd === "save_download" ? `Downloads/${args.name}` : undefined;
+  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* sem armazenamento */ }
 }

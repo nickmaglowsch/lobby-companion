@@ -57,7 +57,7 @@
   {/if}
   {#if showList}
     {#each advice?.suggestions ?? [] as s (s.championId)}
-      <button class="pick" onclick={() => onPick(s.championId, advice?.lane ?? null)} title={t(canPick ? "pickList.select" : "pickSuggest.viewBuild", { name: name(s.championId) })} class:mine={mine === s.championId} aria-pressed={mine === s.championId}>
+      <button class="pick" data-ui="pick-card" onclick={() => onPick(s.championId, advice?.lane ?? null)} title={t(canPick ? "pickList.select" : "pickSuggest.viewBuild", { name: name(s.championId) })} class:mine={mine === s.championId} aria-pressed={mine === s.championId}>
         <img class="pick-icon" src={championIcon(s.championId)} alt={name(s.championId)} />
         <div class="body">
           <div>
@@ -87,19 +87,19 @@
 </section>
 
 <style>
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+  .card { background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 10px; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  h2 { margin: 0 0 6px; font-size: 14px; color: var(--gold); }
-  .small { font-size: 12px; }
+  h2 { margin: 0 0 6px; font-size: calc(14px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
+  .small { font-size: calc(12px * var(--fs)); }
   p { margin: 6px 0 0; }
-  .mini { width: 18px; height: 18px; border-radius: 3px; vertical-align: middle; border: 1px solid var(--gold-dim); }
+  .mini { width: 18px; height: 18px; border-radius: var(--r-icon); vertical-align: middle; border: var(--ibw) solid var(--gold-dim); }
   .pick { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; width: 100%; text-align: start; padding: 5px 0; margin: 0;
     border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .pick:hover .pick-icon { border-color: var(--gold); }
-  .pick-icon { width: 36px; height: 36px; border-radius: 4px; border: 1px solid var(--gold-dim); }
+  .pick-icon { width: 36px; height: 36px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   .pick.mine .pick-icon { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
   .body { display: grid; gap: 1px; }
-  .total { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .total { font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
   .part { font-variant-numeric: tabular-nums; }
   button.link { border: none; background: none; color: var(--gold); cursor: pointer; padding: 0 4px; font: inherit; }
 </style>

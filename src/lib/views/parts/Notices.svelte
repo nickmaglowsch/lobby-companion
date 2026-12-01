@@ -19,13 +19,13 @@
 </script>
 
 <!-- Sempre presente (mesmo vazio): os layouts reservam uma linha da grade para ele. -->
-<div class="notices">
+<div class="notices" data-ui="notice">
   {#each items as n, i (i)}<p class={n.kind} title={n.text}>{n.text}</p>{/each}
 </div>
 
 <style>
   .notices { display: grid; gap: 2px; }
-  p { margin: 0; padding: 3px 12px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--panel-2); }
+  p { margin: 0; padding: 3px 12px; font-size: calc(12px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--panel-2); }
   .bad { color: var(--bad); }
   .warn { color: var(--warn); }
   .info { color: var(--muted); }

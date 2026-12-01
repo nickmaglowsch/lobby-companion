@@ -94,5 +94,9 @@
   "cards.unavailable": "ulepszenia niedostępne: {error}",
   "cards.invalid": "ulepszenia: nieoczekiwana odpowiedź z arammayhem.com",
   "review.unavailable": "Dane tej gry nie są dostępne w kliencie.",
-  "pick.notNow": "teraz nie można wybrać bohatera"
+  "pick.notNow": "teraz nie można wybrać bohatera",
+  "tray.themes": "Motywy",
+  "tray.themeReset": "Wróć do motywu domyślnego",
+  "themes.badId": "Nieprawidłowa nazwa motywu.",
+  "themes.tooBig": "Motyw jest za duży."
 }

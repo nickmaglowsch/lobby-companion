@@ -3,6 +3,8 @@
   // próximo elo, o oponente e a sua média, a linha do tempo e o placar (só campeões).
   import { api, championIcon, icon, laneName, type Review, type ReviewMetric } from "$lib/api";
   import { app } from "$lib/app.svelte";
+  import { query } from "$lib/env";
+  import { theme } from "$lib/theme/theme.svelte";
   import { fixed, num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
@@ -10,10 +12,11 @@
 
   type Tab = "summary" | "timeline" | "scoreboard";
   // No navegador, `?aba=timeline` ou `?aba=scoreboard` abre direto nela (prints do site).
-  let tab = $state<Tab>((import.meta.env.DEV && (new URLSearchParams(location.search).get("aba") as Tab | null)) || "summary");
+  let tab = $state<Tab | null>(query.get("aba") as Tab | null);
   const r = $derived(app.review);
-  const tabs = $derived<Tab[]>(r?.rift ? ["summary", "timeline", "scoreboard"] : ["summary", "scoreboard"]);
-  const shown = $derived(tabs.includes(tab) ? tab : "summary");
+  const tabs = $derived((theme.t.match.tabs as Tab[]).filter((x) => r?.rift || x !== "timeline"));
+  const shown = $derived<Tab>(tab && tabs.includes(tab) ? tab : tabs[0]);
+  const look = $derived(theme.t.match);
   const me = $derived(r?.rows.find((x) => x.me));
 
   // ----- gráfico -----
@@ -45,12 +48,12 @@
   const maxDamage = $derived(Math.max(1, ...(r?.rows ?? []).map((x) => x.damage)));
 </script>
 
-<div class="match">
+<div class="match" data-ui="match">
   <TopBar />
   {#if !r}
     <p class="muted empty">{app.reviewError ?? t("review.loading")}</p>
   {:else}
-    <header class="hero" class:win={r.win}>
+    <header class="hero {look.hero}" class:win={r.win} data-ui="match-hero">
       <img src={championIcon(r.champion)} alt={app.champName(r.champion)} />
       <div class="res">
         <b class={r.win ? "up" : "down"}>{t(r.win ? "result.win" : "result.loss")}</b>
@@ -60,21 +63,21 @@
       {#if me}<div class="kda"><b dir="ltr">{me.kills} / <span class="down">{me.deaths}</span> / {me.assists}</b><span class="muted small">{kda(me.kills, me.deaths, me.assists)} KDA</span></div>{/if}
       {#if r.opponent}<div class="foe"><span class="muted small">{t("review.vs")}</span><img src={championIcon(r.opponent)} alt={app.champName(r.opponent)} title={app.champName(r.opponent)} /></div>{/if}
     </header>
-    <div class="tabs" role="tablist">
+    <div class="tabs {look.tabStyle}" role="tablist" data-ui="match-tabs">
       {#each tabs as x (x)}<button role="tab" aria-selected={shown === x} class:on={shown === x} onclick={() => (tab = x)}>{t(`review.${x}`)}</button>{/each}
     </div>
 
     {#if shown === "summary"}
-      <main class="summary">
+      <main class="summary" class:mirror={look.mirror}>
         <section>
           <h2>{t("review.improve")}</h2>
           {#each r.tips as x (x.id)}
             {@const [title, hint] = tipText(r, x, false)}
-            <div class="tip bad"><b>{title}</b>{#if hint}<span class="muted">{hint}</span>{/if}</div>
+            <div class="tip bad {look.tips}" data-ui="match-tip"><b>{title}</b>{#if hint}<span class="muted">{hint}</span>{/if}</div>
           {:else}<p class="muted small">{t(r.metrics.some((m) => m.verdict) ? "review.nothing" : "review.noBase")}</p>{/each}
         </section>
         <section>
-          <table>
+          <table data-ui="match-table">
             <thead><tr><th></th><th>{t("review.you")}</th>
               {#if r.reference}<th class="ref">{tierName(r.reference.tier)}</th>{/if}
               {#if r.opponent}<th><img src={championIcon(r.opponent)} alt={t("review.opponent")} title={t("review.opponent")} /></th>{/if}
@@ -101,7 +104,7 @@
             <h2 class="gap">{t("review.good")}</h2>
             {#each r.highlights as x (x.id)}
               {@const [title] = tipText(r, x, true)}
-              <div class="tip good"><b>{title}</b></div>
+              <div class="tip good {look.tips}" data-ui="match-tip"><b>{title}</b></div>
             {/each}
           {/if}
         </section>
@@ -112,7 +115,7 @@
           {#each charts as c (c)}<button class:on={pick === c} aria-pressed={pick === c} onclick={() => (chart = c)}>{t(`review.chart.${c}`)}</button>{/each}
         </div>
         {#if points.length}
-          <LineChart {points} {ticks} {xTicks} {marks} {tip} min={pick === "win" ? 0 : -limit} max={limit} base={pick === "win" ? 50 : 0} height={150} label={t(`review.chart.${pick}`)} />
+          <LineChart area={look.chart === "area"} {points} {ticks} {xTicks} {marks} {tip} min={pick === "win" ? 0 : -limit} max={limit} base={pick === "win" ? 50 : 0} height={150} label={t(`review.chart.${pick}`)} />
         {/if}
         <div class="cols">
           <section>
@@ -143,7 +146,7 @@
     {:else}
       <main class="board">
         {#each sides as [side, ally] (ally)}
-          <div class="team">
+          <div class="team" data-ui="match-team">
             <h2><span class={ally ? "up" : "down"}>{t(ally ? "review.ally" : "review.enemy")}</span>
               <span class="muted small">{t("review.kills", { n: side.kills })} · {fixed(side.gold / 1000, 1)}k
                 {#if r.rift}{#each [["tower", side.towers], ["dragon", side.dragons], ["baron", side.barons], ["herald", side.heralds], ["grubs", side.grubs]] as [k, n] (k)}{#if n}{" · "}{t(`objective.${k}`)} {n}{/if}{/each}{/if}</span></h2>
@@ -168,63 +171,78 @@
 
 <style>
   .match { height: 100vh; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); overflow: hidden; }
-  .hero { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: linear-gradient(90deg, rgb(232 64 87 / 0.14), transparent 60%); }
-  .hero.win { background: linear-gradient(90deg, rgb(47 191 113 / 0.14), transparent 60%); }
-  .hero > img { width: 46px; height: 46px; border-radius: 6px; border: 2px solid var(--bad); }
+  .hero { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 14%, transparent), transparent 60%); }
+  .hero.win { background: linear-gradient(90deg, color-mix(in srgb, var(--good) 14%, transparent), transparent 60%); }
+  .hero > img { width: 46px; height: 46px; border-radius: var(--r-icon); border: 2px solid var(--bad); }
   .hero.win > img { border-color: var(--good); }
   .res { flex: 1; min-width: 0; }
-  .res b { font-size: 17px; }
-  .lp { margin-inline-start: 8px; font-size: 13px; }
+  .res b { font-size: calc(17px * var(--fs)); }
+  .lp { margin-inline-start: 8px; font-size: calc(13px * var(--fs)); }
   .kda { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
-  .kda b { font-size: 16px; }
+  .kda b { font-size: calc(16px * var(--fs)); }
   .foe { display: flex; align-items: center; gap: 6px; }
-  .foe img { width: 32px; height: 32px; border-radius: 4px; }
+  .foe img { width: 32px; height: 32px; border-radius: var(--r-icon); }
   .tabs, .filters { display: flex; gap: 2px; }
   .tabs { padding: 0 14px; border-bottom: 1px solid var(--line); }
   .tabs button, .filters button { border: none; background: none; color: var(--muted); padding: 5px 12px; border-radius: 0; }
   .tabs .on { color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
-  .filters button { font-size: 12px; padding: 2px 10px; border-radius: 12px; }
-  .filters .on { color: var(--gold); background: #1e282d; }
+  .filters button { font-size: calc(12px * var(--fs)); padding: 2px 10px; border-radius: var(--r-pill); }
+  .filters .on { color: var(--gold); background: var(--active); }
   main { min-height: 0; overflow-y: auto; padding: 12px 16px; }
-  h2 { margin: 0 0 6px; font-size: 12px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; align-items: baseline; }
+  h2 { margin: 0 0 6px; font-size: calc(12px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 8px; align-items: baseline; }
   h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
   h2.gap { margin-top: 12px; }
-  .small { font-size: 11px; }
+  .small { font-size: calc(11px * var(--fs)); }
   .summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 18px; align-content: start; }
-  .tip { display: grid; padding: 5px 9px; margin-bottom: 5px; background: var(--panel); border-radius: 4px; border-inline-start: 3px solid var(--muted); font-size: 12px; line-height: 1.35; }
+  .tip { display: grid; padding: 5px 9px; margin-bottom: 5px; background: var(--panel); border-radius: var(--r-sm); border-inline-start: 3px solid var(--muted); font-size: calc(12px * var(--fs)); line-height: 1.35; }
   .tip b { font-weight: 600; }
   .tip.bad { border-inline-start-color: var(--bad); }
   .tip.good { border-inline-start-color: var(--good); }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-  th { font-weight: normal; font-size: 11px; color: var(--muted); text-align: end; padding: 0 0 4px 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
+  th { font-weight: normal; font-size: calc(11px * var(--fs)); color: var(--muted); text-align: end; padding: 0 0 4px 6px; }
   th.ref { color: var(--gold); }
-  th img { width: 18px; height: 18px; border-radius: 3px; vertical-align: middle; }
+  th img { width: 18px; height: 18px; border-radius: var(--r-icon); vertical-align: middle; }
   td { text-align: end; padding: 3px 0 3px 6px; border-top: 1px solid var(--line); white-space: nowrap; }
   td.nm { text-align: start; padding-inline-start: 0; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
   .mine { font-weight: 600; }
-  .arrow { font-size: 8px; display: inline-block; width: 8px; }
+  .arrow { font-size: calc(8px * var(--fs)); display: inline-block; width: 8px; }
   .note { margin: 8px 0 0; }
   .timeline { display: grid; gap: 8px; align-content: start; }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-  .death { display: grid; grid-template-columns: 38px 1fr; gap: 4px; padding: 3px 0; font-size: 12px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-  .death img { width: 16px; height: 16px; border-radius: 3px; vertical-align: -3px; margin-inline-start: 2px; }
+  .death { display: grid; grid-template-columns: 38px 1fr; gap: 4px; padding: 3px 0; font-size: calc(12px * var(--fs)); border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .death img { width: 16px; height: 16px; border-radius: var(--r-icon); vertical-align: -3px; margin-inline-start: 2px; }
   .death em { font-style: normal; margin-inline-start: 4px; }
   .board { display: grid; gap: 12px; align-content: start; }
-  .prow { display: grid; grid-template-columns: 26px minmax(80px, 1fr) 66px 58px 44px minmax(60px, 110px) 26px auto; gap: 8px; align-items: center; padding: 2px 6px; font-size: 12px; border-top: 1px solid var(--line); }
-  .prow.me { background: #1e282d; }
-  .prow > img { width: 26px; height: 26px; border-radius: 4px; }
+  .prow { display: grid; grid-template-columns: 26px minmax(80px, 1fr) 66px 58px 44px minmax(60px, 110px) 26px auto; gap: 8px; align-items: center; padding: 2px 6px; font-size: calc(12px * var(--fs)); border-top: 1px solid var(--line); }
+  .prow.me { background: var(--active); }
+  .prow > img { width: 26px; height: 26px; border-radius: var(--r-icon); }
   .prow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lvl { margin-inline-start: 5px; }
   .n { text-align: end; font-variant-numeric: tabular-nums; }
   .dmg { position: relative; height: 16px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
   .dmg i { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--gold-dim); }
-  .dmg span { position: relative; font-size: 11px; padding-inline-start: 5px; }
+  .dmg span { position: relative; font-size: calc(11px * var(--fs)); padding-inline-start: 5px; }
   .items { display: flex; gap: 2px; }
-  .items img, .items i { width: 18px; height: 18px; border-radius: 3px; background: var(--panel-2); }
+  .items img, .items i { width: 18px; height: 18px; border-radius: var(--r-icon); background: var(--panel-2); }
   .empty { padding: 60px 24px; text-align: center; }
+  .hero.banner { padding: 22px 20px; }
+  .hero.banner > img { width: 72px; height: 72px; }
+  .hero.banner .res b { font-size: calc(26px * var(--fs)); }
+  .hero.card { margin: 10px 12px 4px; border: var(--bw) solid var(--card-border); border-radius: var(--r-md); background-color: var(--panel); box-shadow: var(--shadow); }
+  .tabs.pill, .tabs.block { border: none; padding: 8px 14px 2px; gap: 4px; }
+  .tabs.pill button { border-radius: var(--r-pill); }
+  .tabs.pill .on { background: var(--active); box-shadow: none; }
+  .tabs.block button { background: var(--panel); border-radius: var(--r-sm); }
+  .tabs.block .on { background: var(--gold); color: var(--on-accent); box-shadow: none; }
+  .summary.mirror { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .mirror section:first-child { order: 1; }
+  .tip.card { border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 8px 12px; }
+  .tip.card.bad b { color: var(--bad); }
+  .tip.card.good b { color: var(--good); }
+  .tip.plain { background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; padding-inline: 0; margin: 0; }
   /* Layout clássico (janela estreita): uma coluna. */
   @media (max-width: 640px) {
-    .summary, .cols { grid-template-columns: minmax(0, 1fr); }
+    .summary, .summary.mirror, .cols { grid-template-columns: minmax(0, 1fr); }
     .prow { grid-template-columns: 24px minmax(50px, 1fr) 60px 54px 40px 60px; }
     .prow .items, .prow .n:nth-of-type(6) { display: none; }
     .foe { display: none; }

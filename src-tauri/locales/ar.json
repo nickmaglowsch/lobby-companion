@@ -96,5 +96,9 @@
   "cards.unavailable": "التعزيزات غير متاحة: {error}",
   "cards.invalid": "التعزيزات: رد غير متوقع من arammayhem.com",
   "review.unavailable": "بيانات هذه المباراة غير متاحة في العميل.",
-  "pick.notNow": "لا يمكن اختيار بطل الآن"
+  "pick.notNow": "لا يمكن اختيار بطل الآن",
+  "tray.themes": "السمات",
+  "tray.themeReset": "العودة إلى السمة الافتراضية",
+  "themes.badId": "اسم سمة غير صالح.",
+  "themes.tooBig": "السمة كبيرة جدًا."
 }

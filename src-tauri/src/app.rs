@@ -268,6 +268,8 @@ pub struct Shared {
     /// Layout "classic" (o tamanho da janela depende dele): cópia das configurações para abrir a
     /// janela sem esperar a trava delas.
     pub classic_layout: AtomicBool,
+    /// Idem para o tamanho que o tema pede.
+    pub theme_size: std::sync::Mutex<Option<(f64, f64)>>,
     pub lola: Lolalytics,
     /// Cartas do ARAM: Desordem (arammayhem.com).
     mayhem: Mayhem,
@@ -321,6 +323,7 @@ impl Shared {
                 ..Default::default()
             }),
             classic_layout: AtomicBool::new(settings.is_classic()),
+            theme_size: std::sync::Mutex::new(settings.theme_size),
             settings: Mutex::new(settings),
             settings_path,
             lola: Lolalytics::new(cache_dir),

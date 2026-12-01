@@ -91,5 +91,9 @@
   "cards.unavailable": "โหลดออกเมนต์ไม่ได้: {error}",
   "cards.invalid": "ออกเมนต์: arammayhem.com ตอบกลับผิดรูปแบบ",
   "review.unavailable": "ไม่มีข้อมูลเกมนี้ในไคลเอนต์",
-  "pick.notNow": "ตอนนี้เลือกแชมเปี้ยนไม่ได้"
+  "pick.notNow": "ตอนนี้เลือกแชมเปี้ยนไม่ได้",
+  "tray.themes": "ธีม",
+  "tray.themeReset": "กลับไปใช้ธีมเริ่มต้น",
+  "themes.badId": "ชื่อธีมไม่ถูกต้อง",
+  "themes.tooBig": "ธีมมีขนาดใหญ่เกินไป"
 }

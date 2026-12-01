@@ -92,5 +92,9 @@
   "cards.unavailable": "Augments nicht verfügbar: {error}",
   "cards.invalid": "Augments: unerwartete Antwort von arammayhem.com",
   "review.unavailable": "Die Daten dieses Spiels sind im Client nicht verfügbar.",
-  "pick.notNow": "Champion-Auswahl gerade nicht möglich"
+  "pick.notNow": "Champion-Auswahl gerade nicht möglich",
+  "tray.themes": "Designs",
+  "tray.themeReset": "Zurück zum Standard-Design",
+  "themes.badId": "Ungültiger Designname.",
+  "themes.tooBig": "Das Design ist zu groß."
 }

@@ -7,7 +7,8 @@ import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
-  preprocess: vitePreprocess(),
+  // O CSS do app fica numa camada: o de um tema (fora dela) vence sem precisar de especificidade.
+  preprocess: [vitePreprocess(), { style: ({ content }) => ({ code: `@layer app {${content}}` }) }],
   kit: {
     adapter: adapter({
       fallback: "index.html",

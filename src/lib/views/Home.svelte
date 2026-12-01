@@ -3,6 +3,7 @@
   import { api, championIcon, icon, type Ladder } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { num, pct, t } from "$lib/i18n/index.svelte";
+  import { theme } from "$lib/theme/theme.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
   import GapBars from "./parts/GapBars.svelte";
@@ -39,6 +40,7 @@
     }
     return [...by].sort((a, b) => b[1].n - a[1].n).slice(0, 4);
   });
+  const look = $derived(theme.t.home);
   let shown = $state(30);
   let busy = $state(false);
   async function refresh() {
@@ -48,19 +50,22 @@
   }
 </script>
 
-<div class="home">
+<div class="home" data-ui="home">
   <TopBar />
   {#if !home}
     <p class="muted empty">{t("home.empty")}</p>
   {:else}
-    <main>
+    <main class:right={look.side === "right"}>
       <section class="side">
-        <div class="me">
+        {#each look.sections as string[] as part (part)}
+        {#if part === "profile"}
+        <div class="me" data-ui="home-profile">
           <img src={icon(`/lol-game-data/assets/v1/profile-icons/${home.icon}.jpg`)} alt="" />
           <div class="who"><b>{home.name}</b> <span class="muted">#{home.tag}</span><div class="muted small">{t("home.level", { n: num(home.level) })}</div></div>
           <button class="refresh" title={t("home.refresh")} aria-label={t("home.refresh")} disabled={busy || !app.snap?.connected} onclick={refresh}>⟳</button>
         </div>
-        <div class="ladders">
+        {:else if part === "ranks"}
+        <div class="ladders {look.ranks}" data-ui="home-ranks">
           {#each LADDERS as l (l)}
             {@const r = now(l)}
             <button class:on={app.ladder === l} aria-pressed={app.ladder === l} onclick={() => app.setLadder(l)}>
@@ -75,15 +80,17 @@
             </button>
           {/each}
         </div>
-        <div class="card">
+        {:else if part === "evolution"}
+        <div class="card" data-ui="home-evolution">
           <h2>{t("home.evolution")} <span class="muted small">{t(`scout.${app.ladder}`)}</span></h2>
           {#if history.length}
-            <LineChart {points} {ticks} min={low} max={high} step height={126} left={62} label={t("home.evolution")}
+            <LineChart area={look.chart === "area"} {points} {ticks} min={low} max={high} step height={126} left={62} label={t("home.evolution")}
               xTicks={history.length > 1 ? [history[0], history[history.length - 1]].map((p) => ({ x: p.t, label: date(p.t) })) : []} tip={(i) => `${rankName(history[i].rank)} · ${t("home.lp", { n: num(history[i].rank.lp) })} · ${day(history[i].t)}`} />
           {/if}
           {#if history.length < 2}<p class="muted small">{t("home.evolutionEmpty")}</p>{/if}
         </div>
-        <div class="card">
+        {:else}
+        <div class="card" data-ui="home-versus">
           <h2>{t("home.vsTier", { tier: app.compare?.tier ? tierName(app.compare.tier) : "…" })}
             {#if app.compareBusy}<span class="muted small">{t("common.calculating")}</span>{/if}</h2>
           {#if app.compareError}<p class="small down">{app.compareError}</p>
@@ -92,8 +99,10 @@
             <p class="muted small" title={t("home.vsTierTip")}>{t("home.vsTierInfo", { n: app.compare.used })}</p>
           {:else if app.compare}<p class="muted small">{t("home.vsTierFew")}</p>{/if}
         </div>
+        {/if}
+        {/each}
       </section>
-      <section class="list">
+      <section class="list" data-ui="home-history">
         <div class="head">
           <h2>{t("home.history")}</h2>
           <div class="filters" role="group">
@@ -102,8 +111,8 @@
             {/each}
           </div>
         </div>
-        {#if recent.length}
-          <div class="summary">
+        {#if recent.length && look.summary}
+          <div class="summary" data-ui="home-summary">
             <div><b>{t("home.record", { wins, losses: recent.length - wins })}</b><span class="muted small">{pct((wins / recent.length) * 100)}</span></div>
             <div><b>{kda(sum((g) => g.kills), sum((g) => g.deaths), sum((g) => g.assists))}</b><span class="muted small">KDA</span></div>
             <div class="champs">
@@ -114,7 +123,7 @@
           </div>
         {/if}
         <div class="scroll">
-          {#each games.slice(0, shown) as g (g.id)}<MatchRow {g} />{:else}<p class="muted small">{t("home.noGames")}</p>{/each}
+          {#each games.slice(0, shown) as g (g.id)}<MatchRow {g} look={look.rows as string} />{:else}<p class="muted small">{t("home.noGames")}</p>{/each}
           {#if games.length > shown}<button onclick={() => (shown += 30)}>{t("home.more")}</button>{/if}
         </div>
       </section>
@@ -124,48 +133,54 @@
 
 <style>
   .home { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
-  main { display: grid; grid-template-columns: 276px minmax(0, 1fr); gap: 14px; padding: 12px; min-height: 0; }
+  main { display: grid; grid-template-columns: var(--home-side) minmax(0, 1fr); gap: calc(14px * var(--gap)); padding: 12px; min-height: 0; }
+  main.right { grid-template-columns: minmax(0, 1fr) var(--home-side); }
+  main.right .side { order: 1; }
   section { min-height: 0; min-width: 0; }
-  .side { display: grid; align-content: start; gap: 10px; overflow-y: auto; }
+  .ladders.stack, .ladders.hero { grid-template-columns: minmax(0, 1fr); }
+  .ladders.hero button { padding: 12px 14px; gap: 2px; }
+  .ladders.hero .rank { font-size: calc(24px * var(--fs)); line-height: 1.15; }
+  .side { display: grid; align-content: start; gap: calc(10px * var(--gap)); overflow-y: auto; }
   .me { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .me img { width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--gold-dim); }
+  .me img { width: 40px; height: 40px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .refresh { width: 28px; height: 28px; padding: 0; }
   .ladders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .ladders button { display: grid; text-align: start; padding: 6px 8px; border-color: var(--line); align-content: start; }
-  .ladders .on { border-color: var(--gold); background: #1e282d; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+  .ladders .on { border-color: var(--gold); background: var(--active); }
+  .card { background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 8px 10px; min-width: 0; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card p { margin: 6px 0 0; }
-  h2 { margin: 0 0 6px; font-size: 12px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 6px; align-items: baseline; }
+  h2 { margin: 0 0 6px; font-size: calc(12px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 6px; align-items: baseline; }
   h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
-  .small { font-size: 11px; }
-  .list { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; }
+  .small { font-size: calc(11px * var(--fs)); }
+  .list { display: flex; flex-direction: column; gap: calc(8px * var(--gap)); }
   .head { display: flex; justify-content: space-between; align-items: center; }
   .head h2 { margin: 0; }
   .filters { display: flex; gap: 2px; }
-  .filters button { border: none; background: none; color: var(--muted); font-size: 12px; padding: 2px 10px; border-radius: 12px; }
-  .filters .on { color: var(--gold); background: #1e282d; }
-  .summary { display: flex; gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  .filters button { border: none; background: none; color: var(--muted); font-size: calc(12px * var(--fs)); padding: 2px 10px; border-radius: var(--r-pill); }
+  .filters .on { color: var(--gold); background: var(--active); }
+  .summary { display: flex; gap: 18px; align-items: center; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 6px 10px; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .summary > div { display: grid; }
   .summary .champs { display: flex; gap: 10px; margin-inline-start: auto; }
   .champs span { display: grid; justify-items: center; }
   .champs img { width: 24px; height: 24px; border-radius: 50%; }
-  .scroll { overflow-y: auto; display: grid; gap: 4px; align-content: start; padding-inline-end: 4px; scrollbar-gutter: stable; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: calc(4px * var(--gap)); align-content: start; padding-inline-end: 4px; scrollbar-gutter: stable; }
   .empty { padding: 60px 24px; text-align: center; }
-  .rank { color: #a09b8c; }
-  .rank.bronze { color: #c08457; }
-  .rank.silver { color: #b8c4cc; }
-  .rank.gold { color: #e5c76b; }
-  .rank.platinum { color: #4fc3b0; }
-  .rank.emerald { color: #2fbf71; }
-  .rank.diamond { color: #7fa8ff; }
-  .rank.master { color: #c77dff; }
-  .rank.grandmaster { color: #ff6b6b; }
-  .rank.challenger { color: #7fe0ff; }
+  .rank { color: var(--rank-iron); }
+  .rank.bronze { color: var(--rank-bronze); }
+  .rank.silver { color: var(--rank-silver); }
+  .rank.gold { color: var(--rank-gold); }
+  .rank.platinum { color: var(--rank-platinum); }
+  .rank.emerald { color: var(--rank-emerald); }
+  .rank.diamond { color: var(--rank-diamond); }
+  .rank.master { color: var(--rank-master); }
+  .rank.grandmaster { color: var(--rank-grandmaster); }
+  .rank.challenger { color: var(--rank-challenger); }
   /* Layout clássico (janela estreita): uma coluna com rolagem. */
   @media (max-width: 640px) {
     .home { overflow-y: auto; height: auto; min-height: 100vh; }
-    main { grid-template-columns: minmax(0, 1fr); }
+    main, main.right { grid-template-columns: minmax(0, 1fr); }
+    main.right .side { order: 0; }
     .side, .scroll { overflow: visible; }
   }
 </style>

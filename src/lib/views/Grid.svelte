@@ -26,7 +26,7 @@
   const item = (id: number | string) => app.assets?.items[String(id)];
 </script>
 
-<div class="grid-layout">
+<div class="grid-layout" data-ui="draft">
   <TopBar sub children={b ? champ : undefined} />
   {#snippet champ()}<ChampLine />{/snippet}
   <Notices />
@@ -138,18 +138,18 @@
   section { padding: 8px 12px; border-inline-end: 1px solid var(--line); overflow: hidden auto; scrollbar-width: thin; opacity: 0.75; transition: opacity 0.2s; }
   section:last-child { border-inline-end: none; }
   section.focus, section:hover { opacity: 1; }
-  h2 { margin: 10px 0 6px; font-size: 12px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 6px; align-items: baseline; }
-  h2 .muted { text-transform: none; letter-spacing: 0; font-weight: normal; font-size: 11px; }
+  h2 { margin: 10px 0 6px; font-size: calc(12px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 6px; align-items: baseline; }
+  h2 .muted { text-transform: none; letter-spacing: 0; font-weight: normal; font-size: calc(11px * var(--fs)); }
   section > h2:first-child { margin-top: 0; }
   .spells { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
-  .spells img { width: 28px; height: 28px; border-radius: 4px; }
+  .spells img { width: 28px; height: 28px; border-radius: var(--r-icon); }
   .spells.alt img { width: 20px; height: 20px; }
   .irow { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid var(--line); }
-  .lbl { font-size: 11px; color: var(--muted); }
+  .lbl { font-size: calc(11px * var(--fs)); color: var(--muted); }
   .icons { display: flex; gap: 4px; }
-  .icons img { width: 28px; height: 28px; border-radius: 4px; border: 1px solid var(--gold-dim); }
+  .icons img { width: 28px; height: 28px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   footer { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--panel); border-top: 1px solid var(--line); }
   .grow { flex: 1; }
-  .small { font-size: 11px; }
+  .small { font-size: calc(11px * var(--fs)); }
   .empty { margin-top: 24px; text-align: center; }
 </style>

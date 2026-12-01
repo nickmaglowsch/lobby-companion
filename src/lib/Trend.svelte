@@ -48,8 +48,8 @@
 {/if}
 
 <style>
-  .trend { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; flex-wrap: wrap; }
-  svg { flex: none; background: var(--panel); border-radius: 3px; }
+  .trend { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: calc(12px * var(--fs)); flex-wrap: wrap; }
+  svg { flex: none; background: var(--panel); border-radius: var(--r-sm); }
   polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
   .raw { stroke: var(--muted); stroke-width: 1; opacity: 0.5; }
   .smooth { stroke: var(--gold); stroke-width: 1.6; }

@@ -27,11 +27,11 @@
 {/if}
 
 <style>
-  .cl { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; }
-  img { width: 26px; height: 26px; border: 1px solid var(--gold); border-radius: 4px; }
+  .cl { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: calc(13px * var(--fs)); }
+  img { width: 26px; height: 26px; border: var(--ibw) solid var(--gold); border-radius: var(--r-icon); }
   .nm { font-weight: 600; white-space: nowrap; }
-  .chip { font-size: 11px; padding: 1px 6px; border: 1px solid var(--gold-dim); border-radius: 10px; color: var(--gold); }
-  .lane { font-size: 11px; padding: 1px 4px; color: var(--gold); }
-  .muted { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { font-size: calc(11px * var(--fs)); padding: 1px 6px; border: 1px solid var(--gold-dim); border-radius: var(--r-pill); color: var(--gold); }
+  .lane { font-size: calc(11px * var(--fs)); padding: 1px 4px; color: var(--gold); }
+  .muted { color: var(--muted); font-size: calc(12px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt { color: var(--text); }
 </style>

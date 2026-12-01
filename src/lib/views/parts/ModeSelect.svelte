@@ -16,5 +16,5 @@
 {/if}
 
 <style>
-  select { font-size: 12px; padding: 2px 4px; max-width: 132px; min-width: 0; text-overflow: ellipsis; color: var(--gold); }
+  select { font-size: calc(12px * var(--fs)); padding: 2px 4px; max-width: 132px; min-width: 0; text-overflow: ellipsis; color: var(--gold); }
 </style>

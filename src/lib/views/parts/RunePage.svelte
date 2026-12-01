@@ -31,7 +31,7 @@
 {/snippet}
 
 {#if set}
-  <div class="rp" style="--r: {size}px">
+  <div class="rp" data-ui="runes" style="--r: {size}px">
     <div class="seg">
       {#each app.championPages as p (p.id)}
         <button class="own-tab" class:on={app.runeTab === `own:${p.id}`} onclick={() => app.chooseRunes(`own:${p.id}`)}
@@ -78,7 +78,7 @@
 <style>
   .rp { display: grid; gap: 6px; }
   .seg { display: flex; flex-wrap: wrap; gap: 3px; }
-  .seg button { font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+  .seg button { font-size: calc(11px * var(--fs)); padding: 2px 8px; border-radius: var(--r-sm); }
   .seg .own-tab { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seg button.on { border-color: var(--gold); color: var(--gold); }
   .tree { display: flex; align-items: center; gap: 5px; }
@@ -90,5 +90,5 @@
   .keyed { display: flex; gap: 10px; align-items: center; }
   .col { display: grid; gap: 6px; }
   .sep { width: 4px; }
-  .meta { color: var(--muted); font-size: 11px; margin: 0; }
+  .meta { color: var(--muted); font-size: calc(11px * var(--fs)); margin: 0; }
 </style>

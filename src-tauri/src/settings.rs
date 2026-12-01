@@ -47,6 +47,10 @@ pub struct Settings {
     /// Último locale lido do cliente (`GET /riotclient/region-locale`): o app abre sem o cliente
     /// e precisa lembrar o idioma.
     pub client_locale: String,
+    /// Tema (`themes.rs`): o id de um que vem com o app ou de um arquivo do usuário.
+    pub theme: String,
+    /// Tamanho da janela que o tema pede (fora do layout clássico).
+    pub theme_size: Option<(f64, f64)>,
     /// Overlay na partida (`overlay.rs`).
     pub overlay: OverlaySettings,
 }
@@ -149,6 +153,8 @@ impl Default for Settings {
             layout: "phase".into(),
             language: String::new(),
             client_locale: String::new(),
+            theme: crate::themes::DEFAULT.into(),
+            theme_size: None,
             overlay: OverlaySettings::default(),
         }
     }
@@ -169,7 +175,7 @@ impl Settings {
     /// Tamanho da janela para o layout: (largura, altura, largura mínima, altura mínima).
     /// Os layouts novos cabem numa tela só; o clássico é uma coluna com rolagem.
     pub fn window_size(&self) -> (f64, f64, f64, f64) {
-        Self::window_size_for(self.is_classic())
+        Self::window_size_for(self.is_classic(), self.theme_size)
     }
 
     /// Layout "classic" (coluna com rolagem): o único com outro tamanho de janela.
@@ -177,12 +183,24 @@ impl Settings {
         self.layout == "classic"
     }
 
-    pub const fn window_size_for(classic: bool) -> (f64, f64, f64, f64) {
+    pub fn window_size_for(classic: bool, theme: Option<(f64, f64)>) -> (f64, f64, f64, f64) {
         if classic {
-            (480.0, 780.0, 380.0, 480.0)
-        } else {
-            (720.0, 636.0, 700.0, 616.0)
+            return (480.0, 780.0, 380.0, 480.0);
         }
+        let (w, h) = theme.map_or((720.0, 636.0), Self::clamp_size);
+        (w, h, 700.0, 616.0)
+    }
+
+    /// Limites do tamanho pedido por um tema (os mesmos da janela, `SPEC.app.window`).
+    pub fn clamp_size((w, h): (f64, f64)) -> (f64, f64) {
+        let fit = |v: f64, min: f64, max: f64| {
+            if v.is_finite() {
+                v.clamp(min, max)
+            } else {
+                min
+            }
+        };
+        (fit(w, 720.0, 1600.0), fit(h, 636.0, 1000.0))
     }
 
     /// Idioma em uso: a configuração, senão o do cliente, senão o do sistema, senão inglês.
@@ -211,6 +229,7 @@ mod tests {
         assert_eq!(s.pick_pool, "mastery");
         assert!(s.check_updates && s.post_game);
         assert_eq!(s.layout, "phase");
+        assert_eq!((s.theme.as_str(), s.theme_size), ("hextec", None));
         assert_eq!(s.metric, "wpa");
         assert_eq!(s.language, "");
         assert_eq!(s.client_locale, "");
@@ -228,6 +247,19 @@ mod tests {
                 .unwrap();
         assert!(!s.overlay.gold_diff && s.overlay.next_item);
         assert_eq!(s.overlay.cs_pos, Some((0.5, 0.25)));
+    }
+
+    #[test]
+    fn theme_size_is_limited_and_never_changes_the_classic_layout() {
+        let mut s = Settings {
+            theme_size: Some((960.0, 9000.0)),
+            ..Default::default()
+        };
+        assert_eq!(s.window_size(), (960.0, 1000.0, 700.0, 616.0));
+        s.theme_size = Some((1.0, f64::NAN));
+        assert_eq!(s.window_size(), (720.0, 636.0, 700.0, 616.0));
+        s.layout = "classic".into();
+        assert_eq!(s.window_size(), (480.0, 780.0, 380.0, 480.0));
     }
 
     #[test]

@@ -91,5 +91,9 @@
   "cards.unavailable": "augment tidak tersedia: {error}",
   "cards.invalid": "augment: respons tak terduga dari arammayhem.com",
   "review.unavailable": "Data game ini tidak tersedia di klien.",
-  "pick.notNow": "saat ini tidak bisa memilih champion"
+  "pick.notNow": "saat ini tidak bisa memilih champion",
+  "tray.themes": "Tema",
+  "tray.themeReset": "Kembali ke tema default",
+  "themes.badId": "Nama tema tidak valid.",
+  "themes.tooBig": "Tema terlalu besar."
 }

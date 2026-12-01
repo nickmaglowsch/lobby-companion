@@ -32,7 +32,7 @@
 {#if variant === "strip"}
   <div class="strip">
     {#each shown as p (p.championId)}
-      <svelte:element this={tag} class="s" class:act={can} class:busy={app.banBusy === p.championId} role={can ? undefined : "listitem"}
+      <svelte:element this={tag} class="s" data-ui="ban-card" class:act={can} class:busy={app.banBusy === p.championId} role={can ? undefined : "listitem"}
         onclick={() => can && app.ban(p.championId)} title="{act(p)}{app.snap?.bans?.metric === 'wr' ? t('banList.gain', { name: app.champName(p.championId), gain: signed(p.gain) }) : `${app.champName(p.championId)} ${gainText('wpa', signed(p.gain))}`}&#10;{why(p)}">
         <img src={championIcon(p.championId)} alt={app.champName(p.championId)} />
         <span class="up">{signed(p.gain)}</span>
@@ -41,7 +41,7 @@
   </div>
 {:else if variant === "rows"}
   {#each shown as p (p.championId)}
-    <svelte:element this={tag} class="row" class:act={can} class:busy={app.banBusy === p.championId} role={can ? undefined : "listitem"}
+    <svelte:element this={tag} class="row" data-ui="ban-card" class:act={can} class:busy={app.banBusy === p.championId} role={can ? undefined : "listitem"}
       onclick={() => can && app.ban(p.championId)} title="{act(p)}{why(p)}">
       <img src={championIcon(p.championId)} alt="" />
       <span class="nm">{app.champName(p.championId)}</span>
@@ -50,7 +50,7 @@
   {/each}
 {:else}
   {#each shown as p, i (p.championId)}
-    <svelte:element this={tag} class="card" class:top={i === 0} class:act={can} class:busy={app.banBusy === p.championId} role={can ? undefined : "listitem"}
+    <svelte:element this={tag} class="card" data-ui="ban-card" class:top={i === 0} class:act={can} class:busy={app.banBusy === p.championId} role={can ? undefined : "listitem"}
       onclick={() => can && app.ban(p.championId)} title="{act(p)}{why(p)}">
       <img src={championIcon(p.championId)} alt="" />
       <div>
@@ -68,19 +68,19 @@
   .act { cursor: pointer; }
   .act:hover img { box-shadow: 0 0 0 2px var(--bad); }
   .busy { opacity: 0.6; }
-  .ban-tag { margin-inline-start: auto; font-size: 11px; color: var(--bad); border: 1px solid var(--bad); border-radius: 4px; padding: 1px 6px; }
+  .ban-tag { margin-inline-start: auto; font-size: calc(11px * var(--fs)); color: var(--bad); border: 1px solid var(--bad); border-radius: var(--r-sm); padding: 1px 6px; }
   .strip { display: flex; gap: 4px; }
-  .s { display: grid; justify-items: center; width: 40px; font-size: 11px; font-variant-numeric: tabular-nums; }
-  .s img { width: 38px; height: 38px; border-radius: 4px; border: 1px solid var(--bad); }
-  .row { display: grid; grid-template-columns: 26px 1fr auto; gap: 6px; align-items: center; padding: 2px 0; font-size: 13px; }
-  .row img { width: 26px; height: 26px; border-radius: 4px; border: 1px solid var(--bad); }
+  .s { display: grid; justify-items: center; width: 40px; font-size: calc(11px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .s img { width: 38px; height: 38px; border-radius: var(--r-icon); border: var(--ibw) solid var(--bad); }
+  .row { display: grid; grid-template-columns: 26px 1fr auto; gap: 6px; align-items: center; padding: 2px 0; font-size: calc(13px * var(--fs)); }
+  .row img { width: 26px; height: 26px; border-radius: var(--r-icon); border: var(--ibw) solid var(--bad); }
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.s { width: 40px; }
   button.card { width: 100%; }
-  .card { display: flex; gap: 10px; align-items: center; padding: 6px 8px; margin-bottom: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  .card { display: flex; gap: 10px; align-items: center; padding: 6px 8px; margin-bottom: 6px; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card.top { border-color: var(--gold-dim); }
-  .card img { width: 42px; height: 42px; border-radius: 4px; }
-  .bn { font-weight: 600; font-size: 15px; }
+  .card img { width: 42px; height: 42px; border-radius: var(--r-icon); }
+  .bn { font-weight: 600; font-size: calc(15px * var(--fs)); }
   .up { color: var(--good); font-variant-numeric: tabular-nums; }
-  .small { font-size: 11px; }
+  .small { font-size: calc(11px * var(--fs)); }
 </style>

@@ -94,5 +94,9 @@
   "cards.unavailable": "усиления недоступны: {error}",
   "cards.invalid": "усиления: неожиданный ответ arammayhem.com",
   "review.unavailable": "Данные этой игры недоступны в клиенте.",
-  "pick.notNow": "сейчас нельзя выбрать чемпиона"
+  "pick.notNow": "сейчас нельзя выбрать чемпиона",
+  "tray.themes": "Темы",
+  "tray.themeReset": "Вернуть тему по умолчанию",
+  "themes.badId": "Недопустимое название темы.",
+  "themes.tooBig": "Тема слишком большая."
 }

@@ -3,6 +3,7 @@
   import { api, tiers, regions, patches, championIcon, RANK_IDS } from "$lib/api";
   import { app, layouts } from "$lib/app.svelte";
   import { compare, LOCALES, t } from "$lib/i18n/index.svelte";
+  import { theme } from "$lib/theme/theme.svelte";
   import { tierName } from "./profile";
 
   /** Toda mudança no formulário grava (o `change` de cada campo sobe até aqui); ligar a procura
@@ -26,13 +27,16 @@
 
 {#if app.settings}
   {@const settings = app.settings}
-  <div class="form" onchange={changed}>
+  <div class="form" data-ui="settings" onchange={changed}>
   <div class="grid">
     <label class="wide">{t("settings.layout")}
       <select bind:value={settings.layout}>
         {#each layouts() as [v, l] (v)}<option value={v}>{l}</option>{/each}
       </select>
     </label>
+    <div class="wide theme"><span class="muted">{t("themes.theme")}</span> <b>{theme.t.name}</b>
+      <button onclick={() => api.openStudio()}>{t("themes.open")}</button>
+      {#if theme.t.draft.layout && settings.layout !== "classic"}<span class="muted small">{t("themes.layoutNote")}</span>{/if}</div>
     <label class="wide">{t("settings.language")}
       <span class="lang">
         <select bind:value={settings.language}>
@@ -156,21 +160,22 @@
 <style>
   .form { display: contents; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
-  .grid label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+  .grid label { display: grid; gap: 2px; font-size: calc(12px * var(--fs)); color: var(--muted); }
   .grid .wide { grid-column: 1 / -1; }
+  .theme { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .lang { display: flex; gap: 8px; align-items: center; min-width: 0; }
   .lang span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .checks { display: grid; gap: 4px; font-size: 13px; }
+  .checks { display: grid; gap: 4px; font-size: calc(13px * var(--fs)); }
   .checks .sub { padding-inline-start: 22px; color: var(--muted); }
   .checks.overlay { margin-top: 10px; }
-  .own { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; }
+  .own { display: grid; gap: 4px; margin-top: 10px; font-size: calc(13px * var(--fs)); }
   .own-row { display: flex; align-items: center; gap: 6px; }
-  .own-row img { width: 20px; height: 20px; border-radius: 3px; }
+  .own-row img { width: 20px; height: 20px; border-radius: var(--r-icon); }
   .own-row button { margin-inline-start: auto; }
   .own-row button + button { margin-inline-start: 0; }
-  button.link { border: none; background: none; color: var(--gold); padding: 0 2px; cursor: pointer; font: inherit; font-size: 12px; }
+  button.link { border: none; background: none; color: var(--gold); padding: 0 2px; cursor: pointer; font: inherit; font-size: calc(12px * var(--fs)); }
   .bad { color: var(--bad) !important; }
   .version { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-  .small { font-size: 12px; }
+  .small { font-size: calc(12px * var(--fs)); }
   .foot { margin: 10px 0 0; }
 </style>

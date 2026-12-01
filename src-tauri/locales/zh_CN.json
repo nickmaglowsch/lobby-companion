@@ -91,5 +91,9 @@
   "cards.unavailable": "无法获取强化符文: {error}",
   "cards.invalid": "强化符文: arammayhem.com 返回了意外的内容",
   "review.unavailable": "客户端中没有这局的数据。",
-  "pick.notNow": "现在无法选择英雄"
+  "pick.notNow": "现在无法选择英雄",
+  "tray.themes": "主题",
+  "tray.themeReset": "恢复默认主题",
+  "themes.badId": "主题名称无效。",
+  "themes.tooBig": "主题太大。"
 }

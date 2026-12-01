@@ -91,5 +91,9 @@
   "cards.unavailable": "không tải được lõi nâng cấp: {error}",
   "cards.invalid": "lõi nâng cấp: arammayhem.com trả về dữ liệu lạ",
   "review.unavailable": "Client không có dữ liệu của trận này.",
-  "pick.notNow": "hiện không thể chọn tướng"
+  "pick.notNow": "hiện không thể chọn tướng",
+  "tray.themes": "Giao diện",
+  "tray.themeReset": "Về giao diện mặc định",
+  "themes.badId": "Tên giao diện không hợp lệ.",
+  "themes.tooBig": "Giao diện quá lớn."
 }

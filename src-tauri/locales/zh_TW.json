@@ -91,5 +91,9 @@
   "cards.unavailable": "無法取得增幅裝置: {error}",
   "cards.invalid": "增幅裝置: arammayhem.com 的回應不符預期",
   "review.unavailable": "用戶端中沒有這場對戰的資料。",
-  "pick.notNow": "現在無法選擇英雄"
+  "pick.notNow": "現在無法選擇英雄",
+  "tray.themes": "主題",
+  "tray.themeReset": "還原預設主題",
+  "themes.badId": "主題名稱無效。",
+  "themes.tooBig": "主題太大。"
 }

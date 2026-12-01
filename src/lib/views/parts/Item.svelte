@@ -17,7 +17,7 @@
   const down = $derived(score !== undefined ? score <= -0.5 : it.wr - base <= -1);
 </script>
 
-<div class="it" class:low={it.n < app.minGames} class:def style="--s: {size}px"
+<div class="it" data-ui="item" class:low={it.n < app.minGames} class:def style="--s: {size}px"
   title={t(def ? "item.tipDefense" : "item.tip", { name: item?.name ?? "", wr: pct(it.wr), pr: pct(it.pr), count: it.n })
     + (score !== undefined ? ` · ${t(slot ? "metric.vsSlot" : "metric.vsChampion", { value: t("metric.pointsPp", { value: pp(score) }) })}` : "")}>
   <img src={icon(item?.icon)} alt={item?.name} />
@@ -25,8 +25,8 @@
 </div>
 
 <style>
-  .it { display: grid; justify-items: center; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .it { display: grid; justify-items: center; font-size: calc(10px * var(--fs)); font-variant-numeric: tabular-nums; }
   .it.low { opacity: 0.45; }
-  img { width: var(--s); height: var(--s); border-radius: 4px; border: 1px solid var(--gold-dim); background: var(--panel-2); }
+  img { width: var(--s); height: var(--s); border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); background: var(--panel-2); }
   .def img { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
 </style>

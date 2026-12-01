@@ -92,5 +92,9 @@
   "cards.unavailable": "eklentiler alınamadı: {error}",
   "cards.invalid": "eklentiler: arammayhem.com beklenmeyen yanıt verdi",
   "review.unavailable": "Bu oyunun verisi istemcide yok.",
-  "pick.notNow": "şu anda şampiyon seçemezsin"
+  "pick.notNow": "şu anda şampiyon seçemezsin",
+  "tray.themes": "Temalar",
+  "tray.themeReset": "Varsayılan temaya dön",
+  "themes.badId": "Geçersiz tema adı.",
+  "themes.tooBig": "Tema çok büyük."
 }
