@@ -95,5 +95,7 @@
   "tray.themes": "テーマ",
   "tray.themeReset": "既定のテーマに戻す",
   "themes.badId": "テーマ名が無効です。",
-  "themes.tooBig": "テーマが大きすぎます。"
+  "themes.tooBig": "テーマが大きすぎます。",
+  "store.offline": "テーマストアに接続できませんでした（{error}）。",
+  "store.bad": "テーマストアから予期しない応答がありました。"
 }

@@ -95,5 +95,7 @@
   "tray.themes": "主題",
   "tray.themeReset": "還原預設主題",
   "themes.badId": "主題名稱無效。",
-  "themes.tooBig": "主題太大。"
+  "themes.tooBig": "主題太大。",
+  "store.offline": "無法連線到主題商店（{error}）。",
+  "store.bad": "主題商店傳回了非預期的內容。"
 }

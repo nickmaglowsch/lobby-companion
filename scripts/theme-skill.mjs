@@ -227,6 +227,9 @@ if (!process.argv.includes("--check")) {
   const known = { ...S.HOOKS, ...S.OVERLAY_HOOKS };
   for (const h of Object.keys(known)) expect(used.has(h), `gancho sem componente: ${h}`);
   for (const h of used) expect(Object.hasOwn(known, h), `data-ui fora da lista de ganchos: ${h}`);
+  // `effects.*` aceita várias camadas: no atalho `background`, a cor antes da vírgula invalida a regra e o fundo some.
+  const css = walk(join(ROOT, "src"));
+  for (const m of css.flatMap((s) => [...s.matchAll(/(?<![\w-])background:[^;}]*var\(--[\w-]*-image\)/g)])) expect(false, `imagem do tema no atalho (use background-image): ${m[0]}`);
   // Variáveis da SPEC: nenhuma repetida.
   const vars = [...Object.values(S.SPEC), S.OVERLAY_STYLE].flatMap((s) => Object.values(s).map((f) => f.v).filter(Boolean));
   expect(new Set(vars).size === vars.length, `variável repetida: ${vars.filter((v, i) => vars.indexOf(v) !== i)}`);

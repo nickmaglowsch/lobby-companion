@@ -96,5 +96,7 @@
   "tray.themes": "Designs",
   "tray.themeReset": "Zurück zum Standard-Design",
   "themes.badId": "Ungültiger Designname.",
-  "themes.tooBig": "Das Design ist zu groß."
+  "themes.tooBig": "Das Design ist zu groß.",
+  "store.offline": "Der Design-Shop ist nicht erreichbar ({error}).",
+  "store.bad": "Der Design-Shop hat etwas Unerwartetes gesendet."
 }

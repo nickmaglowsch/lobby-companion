@@ -22,12 +22,12 @@
   :global(:root) { color-scheme: var(--scheme, dark); }
   /* O overlay é transparente: num iframe de outro esquema ele ganharia fundo branco. */
   :global(html.overlay) { color-scheme: dark; }
-  :global(body) { margin: 0; background: var(--bg, #010a13) var(--bg-image) center / cover fixed; color: var(--text); font: calc(14px * var(--fs))/1.4 var(--font); }
+  :global(body) { margin: 0; background: var(--bg, #010a13) center / cover fixed; background-image: var(--bg-image); color: var(--text); font: calc(14px * var(--fs))/1.4 var(--font); }
   :global(input), :global(select), :global(textarea) { background: var(--panel); color: var(--text); border: 1px solid var(--btn-border); border-radius: var(--r-sm); padding: 4px 6px; font: inherit; }
   :global(button) { background: var(--btn-bg); color: var(--text); border: 1px solid var(--btn-border); border-radius: var(--r-sm); padding: 4px 10px; font: inherit; cursor: pointer; transition: border-color var(--speed), background-color var(--speed); }
   :global(button:hover:not(:disabled)) { border-color: var(--gold); }
   :global(button:disabled) { opacity: 0.5; cursor: default; }
-  :global(button.primary) { background: var(--primary-bg) var(--primary-image); border-color: var(--primary-text); color: var(--primary-text); font-weight: 600; }
+  :global(button.primary) { background: var(--primary-bg); background-image: var(--primary-image); border-color: var(--primary-text); color: var(--primary-text); font-weight: 600; }
   :global(button.link) { border: none; background: none; color: var(--gold); }
   /* Cores de texto usadas em quase todo componente (antes repetidas em cada um). */
   :global(.muted) { color: var(--muted); }

@@ -95,5 +95,7 @@
   "tray.themes": "테마",
   "tray.themeReset": "기본 테마로 되돌리기",
   "themes.badId": "올바르지 않은 테마 이름입니다.",
-  "themes.tooBig": "테마가 너무 큽니다."
+  "themes.tooBig": "테마가 너무 큽니다.",
+  "store.offline": "테마 스토어에 연결할 수 없습니다({error}).",
+  "store.bad": "테마 스토어가 예상치 못한 응답을 보냈습니다."
 }

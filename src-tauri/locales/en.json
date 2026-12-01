@@ -96,5 +96,7 @@
   "cards.unavailable": "augments unavailable: {error}",
   "cards.invalid": "augments: unexpected response from arammayhem.com",
   "review.unavailable": "This game's data is not available in the client.",
-  "pick.notNow": "you can't select a champion right now"
+  "pick.notNow": "you can't select a champion right now",
+  "store.offline": "Could not reach the theme store ({error}).",
+  "store.bad": "The theme store sent something unexpected."
 }

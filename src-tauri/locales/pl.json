@@ -98,5 +98,7 @@
   "tray.themes": "Motywy",
   "tray.themeReset": "Wróć do motywu domyślnego",
   "themes.badId": "Nieprawidłowa nazwa motywu.",
-  "themes.tooBig": "Motyw jest za duży."
+  "themes.tooBig": "Motyw jest za duży.",
+  "store.offline": "Nie udało się połączyć ze sklepem motywów ({error}).",
+  "store.bad": "Sklep motywów przysłał coś nieoczekiwanego."
 }

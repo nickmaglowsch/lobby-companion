@@ -96,5 +96,7 @@
   "tray.themes": "Temi",
   "tray.themeReset": "Torna al tema predefinito",
   "themes.badId": "Nome del tema non valido.",
-  "themes.tooBig": "Il tema è troppo grande."
+  "themes.tooBig": "Il tema è troppo grande.",
+  "store.offline": "Impossibile raggiungere il negozio dei temi ({error}).",
+  "store.bad": "Il negozio dei temi ha inviato qualcosa di inatteso."
 }

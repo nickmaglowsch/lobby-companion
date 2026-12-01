@@ -96,5 +96,7 @@
   "tray.themes": "Temalar",
   "tray.themeReset": "Varsayılan temaya dön",
   "themes.badId": "Geçersiz tema adı.",
-  "themes.tooBig": "Tema çok büyük."
+  "themes.tooBig": "Tema çok büyük.",
+  "store.offline": "Tema mağazasına ulaşılamadı ({error}).",
+  "store.bad": "Tema mağazası beklenmeyen bir şey gönderdi."
 }
