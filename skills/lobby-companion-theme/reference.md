@@ -126,10 +126,12 @@ Generated from the app's own validator. Every field is optional: leave out what 
 | Field | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `hero` | "bar" "banner" "card" | `"bar"` | Post-game header: slim bar, tall banner or card. |
-| `tabs` | list of "summary" "timeline" "scoreboard" | `["summary","timeline","scoreboard"]` | Post-game tabs, in order. |
+| `splash` | true / false | `true` | Champion art in the header and in the summary cards. |
+| `cards` | "ring" "number" "bar" | `"ring"` | Main number of each summary card: inside a ring, big and alone, or over a thick bar. |
+| `tabs` | list of "summary" "scoreboard" "stats" "graphs" "timeline" | `["summary","scoreboard","stats","graphs","timeline"]` | Post-game tabs, in order. |
 | `tabStyle` | "underline" "pill" "block" | `"underline"` | How the selected tab is marked. |
 | `tips` | "edge" "card" "plain" | `"edge"` | Format of the "what you could improve" lines. |
-| `mirror` | true / false | `false` | Swap the two summary columns. |
+| `mirror` | true / false | `false` | Swap the two columns under the summary cards. |
 | `chart` | "area" "line" | `"area"` | Timeline chart. |
 
 ## `draft`
@@ -292,8 +294,13 @@ In `css`, select with `[data-ui="name"]`:
 - `match-hero`: post-game header
 - `match-tabs`: post-game tabs
 - `match-tip`: one "improve" or "went well" line
-- `match-table`: your numbers table
+- `match-card`: one summary card (ring and bars)
+- `match-table`: stats table of the ten champions
 - `match-team`: one team of the scoreboard
+- `match-graph`: graph card
+- `settings-nav`: settings sections menu
+- `settings-row`: one setting
+- `settings-card`: one overlay feature in the settings
 - `draft`: champ select screen (any layout)
 - `draft-steps`: bans → pick → build steps
 - `draft-build`: build area

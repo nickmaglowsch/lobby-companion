@@ -1976,6 +1976,9 @@ async fn prefetch_rune_icons(shared: &Shared, assets: &Assets) {
 /// Ícones do cliente para a janela (`http://lcu.localhost/lol-game-data/assets/...`).
 /// Cada ícone baixado fica também no disco, para a janela sem o cliente aberto.
 pub async fn fetch_icon(shared: &Shared, path: &str) -> Result<(Vec<u8>, String), String> {
+    if let Some(id) = path.strip_prefix("/splash/") {
+        return fetch_splash(shared, id.parse().map_err(|_| "campeão inválido")?).await;
+    }
     if !path.starts_with("/lol-game-data/assets/") || path.contains("..") {
         return Err("caminho não permitido".into());
     }
@@ -2001,6 +2004,30 @@ pub async fn fetch_icon(shared: &Shared, path: &str) -> Result<(Vec<u8>, String)
     }
     cache.insert(path.to_string(), got.clone());
     Ok(got)
+}
+
+/// Arte do campeão (`http://lcu.localhost/splash/31`): o caminho dela só está no arquivo do campeão,
+/// que o cliente tem no disco. A imagem fica na nossa cópia, para a janela sem o cliente aberto.
+async fn fetch_splash(shared: &Shared, id: i64) -> Result<(Vec<u8>, String), String> {
+    if !(1..=9999).contains(&id) {
+        return Err("campeão inválido".into());
+    }
+    let file = shared
+        .data_dir
+        .join("icons")
+        .join(format!("splash_{id}.jpg"));
+    if let Ok(bytes) = std::fs::read(&file) {
+        return Ok((bytes, "image/jpeg".into()));
+    }
+    let lcu = shared.lcu.read().await.clone().ok_or("cliente fechado")?;
+    let champ = lcu
+        .get(&format!("/lol-game-data/assets/v1/champions/{id}.json"))
+        .await
+        .map_err(|e| e.to_string())?;
+    let path = crate::assets::splash_path(&champ).ok_or("sem arte")?;
+    let (bytes, _) = lcu.get_bytes(path).await.map_err(|e| e.to_string())?;
+    let _ = crate::assets::write_atomic(&file, &bytes);
+    Ok((bytes, "image/jpeg".into()))
 }
 
 /// Troca de campeão, lane ou filtro na janela: carrega e, quando pode, já leva para o cliente.

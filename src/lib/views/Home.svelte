@@ -2,13 +2,13 @@
   // Tela inicial: elo da solo e da flex ao longo do tempo, você contra o próximo elo e o histórico.
   import { api, championIcon, icon, type Ladder } from "$lib/api";
   import { app } from "$lib/app.svelte";
-  import { num, pct, t } from "$lib/i18n/index.svelte";
+  import { num, pct, pts, t } from "$lib/i18n/index.svelte";
   import { theme } from "$lib/theme/theme.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
   import GapBars from "./parts/GapBars.svelte";
   import MatchRow from "./parts/MatchRow.svelte";
-  import { date, day, kda, pointsName, rankName, tierName } from "./parts/profile";
+  import { date, day, dayName, kda, pointsName, rankName, textWidth, tierName } from "./parts/profile";
 
   const LADDERS: Ladder[] = ["solo", "flex"];
   const home = $derived(app.home);
@@ -51,6 +51,21 @@
   });
   const look = $derived(theme.t.home);
   let shown = $state(30);
+  // Partidas por dia, com o saldo de cada um (as refeitas aparecem mas não contam).
+  const groups = $derived.by(() => {
+    const out: { name: string; games: typeof games }[] = [];
+    for (const g of games.slice(0, shown)) {
+      const name = dayName(g.created);
+      if (out.at(-1)?.name === name) out.at(-1)!.games.push(g);
+      else out.push({ name, games: [g] });
+    }
+    return out.map((x) => {
+      const played = x.games.filter((g) => !g.remake);
+      const n = (f: (g: (typeof games)[number]) => number) => played.reduce((a, g) => a + f(g), 0);
+      const lp = played.filter((g) => g.lp);
+      return { ...x, n: played.length, wins: played.filter((g) => g.win).length, kda: kda(n((g) => g.kills), n((g) => g.deaths), n((g) => g.assists)), lp: lp.length ? lp.reduce((a, g) => a + g.lp!.delta, 0) : null };
+    });
+  });
   let busy = $state(false);
   async function refresh() {
     busy = true;
@@ -93,7 +108,7 @@
         <div class="card" data-ui="home-evolution">
           <h2>{t("home.evolution")} <span class="muted small">{t(`scout.${app.ladder}`)}</span></h2>
           {#if history.length}
-            <LineChart area={look.chart === "area"} {points} {ticks} {dots} {xTicks} min={low} max={high} height={126} left={62} label={t("home.evolution")}
+            <LineChart area={look.chart === "area"} {points} {ticks} {dots} {xTicks} min={low} max={high} height={126} left={Math.max(62, textWidth(ticks.map((x) => x.label), 10) + 8)} label={t("home.evolution")}
               tip={(i) => `${rankName(history[i].rank)} · ${t("home.lp", { n: num(history[i].rank.lp) })} · ${day(history[i].t)}`} />
           {/if}
           {#if history.length < 2}<p class="muted small">{t("home.evolutionEmpty")}</p>{/if}
@@ -132,7 +147,11 @@
           </div>
         {/if}
         <div class="scroll">
-          {#each games.slice(0, shown) as g (g.id)}<MatchRow {g} look={look.rows as string} />{:else}<p class="muted small">{t("home.noGames")}</p>{/each}
+          {#each groups as d (d.games[0].id)}
+            <div class="day"><b>{d.name}</b>{#if d.n}<span>{t("home.record", { wins: d.wins, losses: d.n - d.wins })} <em class:up={d.wins * 2 > d.n} class:down={d.wins * 2 < d.n}>({Math.round((d.wins / d.n) * 100)}%)</em> · {d.kda} KDA</span>{/if}
+              {#if d.lp !== null}<span class="lp" class:up={d.lp > 0} class:down={d.lp < 0}>{pts(d.lp, 0)} {t("home.lpShort")}</span>{/if}</div>
+            {#each d.games as g (g.id)}<MatchRow {g} look={look.rows as string} />{/each}
+          {:else}<p class="muted small">{t("home.noGames")}</p>{/each}
           {#if games.length > shown}<button onclick={() => (shown += 30)}>{t("home.more")}</button>{/if}
         </div>
       </section>
@@ -174,6 +193,12 @@
   .champs span { display: grid; justify-items: center; }
   .champs img { width: 24px; height: 24px; border-radius: 50%; }
   .scroll { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: calc(4px * var(--gap)); align-content: start; padding-inline-end: 4px; scrollbar-gutter: stable; }
+  .day { display: flex; gap: 8px; align-items: baseline; padding: 6px 2px 0; font-size: calc(11px * var(--fs)); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .day:first-child { padding-top: 0; }
+  .day b { color: var(--text); font-size: calc(12px * var(--fs)); }
+  .day b::first-letter { text-transform: uppercase; }
+  .day em { font-style: normal; }
+  .day .lp { margin-inline-start: auto; font-weight: 600; }
   .empty { padding: 60px 24px; text-align: center; }
   .rank { color: var(--rank-iron); }
   .rank.bronze { color: var(--rank-bronze); }

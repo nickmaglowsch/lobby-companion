@@ -54,12 +54,32 @@ export const mockCompare = (ladder: Ladder): Compare =>
         ],
       };
 
+/** O resto da linha do placar: estatísticas e a evolução minuto a minuto. */
+const more = (i: number, ally: boolean): Omit<ReviewRow, "champion" | "lane" | "ally" | "me" | "level" | "kills" | "deaths" | "assists" | "cs" | "gold" | "damage" | "vision" | "items"> => {
+  const bump = ally ? 1 : 1.06;
+  const damage = [17200, 15800, 24100, 26800, 8300][i] + (ally ? 0 : 900);
+  const magic = Math.round(damage * [0.12, 0.71, 0.86, 0.05, 0.64][i]);
+  const trueDamage = Math.round(damage * [0.06, 0.18, 0.02, 0.01, 0.03][i]);
+  const path = (end: number, curve: number) => Array.from({ length: 27 }, (_, m) => Math.round(end * (m / 26) ** curve * (1 + Math.sin(m * 1.7 + i * 2) * 0.05 * (m < 26 ? 1 : 0)))).reduce<number[]>((a, v) => [...a, Math.max(v, a.at(-1) ?? 0)], []);
+  return {
+    spells: [4, [14, 11, 14, 6, 14][i]], keystone: 9923, subStyle: [8400, 8200, 8200, 8300, 8200][i],
+    kp: [0.35, 0.58, 0.5, 0.58, 0.62][i] * (ally ? 1 : 0.94),
+    taken: Math.round([31200, 34800, 18100, 17400, 22600][i] * bump), mitigated: Math.round([28400, 39100, 8700, 7900, 21500][i] * bump),
+    heal: [5200, 12400, 2100, 4300, 3800][i], physical: damage - magic - trueDamage, magic, trueDamage,
+    spree: [2, 3, 4, 5, 0][i], multi: [1, 2, 2, 3, 1][i], cc: [18, 34, 12, 9, 41][i],
+    wards: [9, 8, 7, 8, 27][i], wardsKilled: [2, 4, 3, 2, 8][i], controlWards: [2, 3, 1, 1, 7][i],
+    goldSpent: [10400, 10900, 11700, 12800, 7600][i] + (ally ? 0 : 400), objectives: [6200, 21400, 4100, 11800, 1900][i] + (ally ? 0 : 3400), turrets: [3100, 1850, 2400, 5200, 600][i] + (ally ? 0 : 900),
+    series: { gold: path([10900, 11400, 12100, 13300, 7900][i] * bump, 1.12 + i * 0.03), cs: path([188, 171, 203, 214, 31][i] * bump, 0.98 + i * 0.02), level: path(14 + i % 3, 0.72).map((x) => Math.max(1, x)) },
+  };
+};
+
 const LANES = ["top", "jungle", "middle", "bottom", "support"];
 const row = (champion: number, i: number, ally: boolean): ReviewRow => ({
   champion, lane: LANES[i], ally, me: ally && i === 1, level: 14 + ((i * 3 + (ally ? 1 : 0)) % 4),
   kills: [4, 6, 7, 8, 1][i] + (ally ? 0 : -1), deaths: [5, 7, 4, 5, 6][i], assists: [5, 9, 6, 7, 15][i],
   cs: [188, 171, 203, 214, 31][i] - (ally ? 8 : 0), gold: [10900, 11400, 12100, 13300, 7900][i] + (ally ? 0 : 500),
   damage: [17200, 15800, 24100, 26800, 8300][i] + (ally ? 0 : 900), vision: [17, 24, 19, 16, 52][i], items: ITEMS.map((x, k) => (i === 4 && k > 3 && k < 6 ? 0 : x)),
+  ...more(i, ally),
 });
 
 const gold = [0, 0, -100, 200, 350, 700, 900, 600, 1100, 1900, 1500, 800, 400, 900, 1600, 2400, 3100, 2700, 1900, 900, -300, -1500, -900, -2100, -3600, -5200, -7400];
@@ -118,7 +138,7 @@ export const mockReview = (id: number): Review => {
         ]
       : [],
     rows: [...MATE.map((c, i) => row(c, i, true)), ...FOE.map((c, i) => row(c, i, false))].map((x) => (rift ? x : { ...x, lane: "", cs: 40 })),
-    mine: { kills: 26, gold: 55600, towers: 4, dragons: 2, barons: 0, heralds: 1, grubs: 3 },
-    theirs: { kills: 27, gold: 63000, towers: 9, dragons: 2, barons: 1, heralds: 0, grubs: 0 },
+    mine: { kills: 26, gold: 55600, towers: 4, dragons: 2, barons: 0, heralds: 1, grubs: 3, bans: [238, 157, 55, 350, 141] },
+    theirs: { kills: 27, gold: 63000, towers: 9, dragons: 2, barons: 1, heralds: 0, grubs: 0, bans: [122, 11, 53, 69, 84] },
   };
 };
