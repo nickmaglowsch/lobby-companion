@@ -92,7 +92,7 @@
 {/if}
 
 <style>
-  .alts { margin-top: 8px; font-size: 12px; }
+  .alts { margin-top: 8px; font-size: calc(12px * var(--fs)); }
   summary { cursor: pointer; color: var(--muted); }
   .flag { color: var(--good); }
   .grid { display: grid; gap: 4px; margin-top: 6px; }
@@ -101,12 +101,12 @@
   .chosen, .alt { display: grid; justify-items: center; width: 48px; }
   .alt { opacity: 0.85; }
   .alt.low { opacity: 0.4; }
-  .alt.better { opacity: 1; outline: 1px solid var(--good); border-radius: 4px; }
+  .alt.better { opacity: 1; outline: 1px solid var(--good); border-radius: var(--r-sm); }
   .alt.better .wr { color: var(--good); }
   img { width: 24px; height: 24px; border-radius: 50%; background: var(--panel-2); }
-  .chosen img { width: 28px; height: 28px; border: 1px solid var(--gold); }
+  .chosen img { width: 28px; height: 28px; border: var(--ibw) solid var(--gold); }
   .wr { font-variant-numeric: tabular-nums; }
-  .pr { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pr { font-size: calc(10px * var(--fs)); color: var(--muted); font-variant-numeric: tabular-nums; }
   .better-line { color: var(--good); margin: 4px 0 0; }
-  .small { font-size: 12px; }
+  .small { font-size: calc(12px * var(--fs)); }
 </style>

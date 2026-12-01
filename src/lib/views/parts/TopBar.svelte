@@ -2,11 +2,12 @@
   // Barra do topo, igual em todas as telas e layouts: conexão, menu, busca e configurações. As telas
   // da seleção têm uma segunda linha, com o que é do layout (`children`) e o modo de jogo.
   import type { Snippet } from "svelte";
-  import { phaseName } from "$lib/api";
+  import { api, phaseName } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import ModeSelect from "./ModeSelect.svelte";
   import Nav from "./Nav.svelte";
+  import NavIcon from "./NavIcon.svelte";
   import Search from "./Search.svelte";
 
   let { children, sub = false, search = true }: { children?: Snippet; sub?: boolean; search?: boolean } = $props();
@@ -14,15 +15,16 @@
 </script>
 
 <header>
-  <div class="bar">
+  <div class="bar" data-ui="topbar">
     <span class="dot" class:on={app.snap?.connected} title={app.snap?.connected ? `${t("topBar.connected")} · ${status}` : t("common.clientClosedLong")}></span>
     <Nav />
     <span class="grow"></span>
     {#if search}<Search width={118} />{/if}
+    <button class="icon" title={t("themes.open")} aria-label={t("themes.open")} onclick={() => api.openStudio()}><NavIcon name="themes" size={15} /></button>
     <button class="icon" title={t("parts.settings")} aria-label={t("parts.settings")} onclick={() => (app.settingsOpen = true)}>⚙</button>
   </div>
   {#if sub}
-    <div class="sub">
+    <div class="sub" data-ui="subbar">
       {#if children}{@render children()}{:else}<span class="phase">{status}</span>{/if}
       <span class="grow"></span>
       <ModeSelect />
@@ -31,13 +33,22 @@
 </header>
 
 <style>
-  header { background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
+  header { background: var(--topbar-bg) var(--topbar-image); border-bottom: 1px solid var(--line); min-width: 0; }
   .bar, .sub { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-width: 0; }
   .bar { height: 44px; }
   .sub { height: 34px; padding-bottom: 4px; box-sizing: border-box; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); flex: none; }
   .dot.on { background: var(--good); }
-  .phase { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .phase { color: var(--muted); font-size: calc(12px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .grow { flex: 1; }
-  .icon { width: 28px; height: 28px; padding: 0; font-size: 15px; flex: none; }
+  .icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; font-size: calc(15px * var(--fs)); flex: none; }
+  /* Menu ao lado: a barra vira uma coluna fixa e a página recua (na janela estreita continua em cima). */
+  @media (min-width: 641px) {
+    :global(html[data-nav="side"] body) { padding-inline-start: var(--rail); }
+    :global([data-nav="side"]) header { background: none; }
+    :global([data-nav="side"]) header:not(:has(.sub)) { border: none; }
+    :global([data-nav="side"]) .bar { position: fixed; z-index: 6; inset-block: 0; inset-inline-start: 0; width: var(--rail); height: auto; box-sizing: border-box; flex-direction: column; align-items: flex-start; padding: 16px 10px 12px; gap: 10px; background: var(--topbar-bg) var(--topbar-image); border-inline-end: 1px solid var(--line); }
+    :global([data-nav="side"]) .bar .dot { margin-inline-start: 10px; }
+    :global([data-nav="side"]) .sub { height: 40px; padding-top: 3px; }
+  }
 </style>

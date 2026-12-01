@@ -115,7 +115,7 @@
 
 {#if app.editor}
   <div class="backdrop" role="presentation" onclick={() => (app.editor = null)}></div>
-  <div class="dialog" role="dialog" aria-label={t("runeEditor.aria")}>
+  <div class="dialog" data-ui="dialog" role="dialog" aria-label={t("runeEditor.aria")}>
     <div class="head">
       <h2>{t(editing ? "runeEditor.titleEdit" : "runeEditor.titleNew", { name: app.champ?.name ?? t("common.champion") })}</h2>
       <input class="name" bind:value={name} maxlength="20" placeholder={editing?.name ?? t("runeEditor.defaultName", { n: app.championPages.length + 1 })}
@@ -177,11 +177,11 @@
 <style>
   .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.55); z-index: 20; }
   .dialog { position: fixed; z-index: 21; top: 16px; left: 50%; transform: translateX(-50%); width: min(660px, calc(100vw - 16px));
-    max-height: calc(100vh - 32px); display: grid; grid-template-rows: auto 1fr auto; background: var(--panel); border: 1px solid var(--gold-dim); border-radius: 8px; }
+    max-height: calc(100vh - 32px); display: grid; grid-template-rows: auto 1fr auto; background: var(--panel); border: 1px solid var(--gold-dim); border-radius: var(--r-md); box-shadow: var(--dialog-shadow); }
   .head { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
-  .head .name { flex: 1; min-width: 0; max-width: 220px; margin-left: auto; font-size: 13px; }
-  h2 { margin: 0; font-size: 14px; color: var(--gold); }
-  .close { border: none; background: none; color: var(--muted); font-size: 16px; padding: 0 4px; }
+  .head .name { flex: 1; min-width: 0; max-width: 220px; margin-left: auto; font-size: calc(13px * var(--fs)); }
+  h2 { margin: 0; font-size: calc(14px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
+  .close { border: none; background: none; color: var(--muted); font-size: calc(16px * var(--fs)); padding: 0 4px; }
   .body { padding: 10px 14px; overflow: auto; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 460px) { .cols { grid-template-columns: 1fr; } }
@@ -197,11 +197,11 @@
   .rune.shard img { width: 20px; height: 20px; }
   .rune.on img { opacity: 1; filter: none; box-shadow: 0 0 0 2px var(--gold); }
   .rune:hover img { opacity: 0.9; }
-  .wr { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 13px; }
+  .wr { font-size: calc(10px * var(--fs)); color: var(--muted); font-variant-numeric: tabular-nums; min-height: 13px; }
   .rune.on .wr { color: var(--text); }
   .shards { margin-top: 4px; }
   .foot { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
   .foot > span { flex: 1; }
-  .small { font-size: 11px; }
+  .small { font-size: calc(11px * var(--fs)); }
   .bad { color: var(--bad); }
 </style>

@@ -92,5 +92,9 @@
   "cards.unavailable": "aumentos no disponibles: {error}",
   "cards.invalid": "aumentos: respuesta inesperada de arammayhem.com",
   "review.unavailable": "Los datos de esta partida no están disponibles en el cliente.",
-  "pick.notNow": "no se puede seleccionar un campeón ahora"
+  "pick.notNow": "no se puede seleccionar un campeón ahora",
+  "tray.themes": "Temas",
+  "tray.themeReset": "Volver al tema por defecto",
+  "themes.badId": "Nombre de tema no válido.",
+  "themes.tooBig": "El tema es demasiado grande."
 }

@@ -13,7 +13,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: lcu: http://lcu.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' data: lcu: http://lcu.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self'; connect-src ipc: http://ipc.localhost"
     }
   },
   "bundle": {

@@ -5,7 +5,7 @@
   interface Tick { y: number; label: string }
   interface Mark { x: number; label: string; good: boolean | null }
   let {
-    points, ticks, label, tip, min, max, base = null, marks = [], xTicks = [], height = 120, step = false, left = 44,
+    points, ticks, label, tip, min, max, base = null, marks = [], xTicks = [], height = 120, step = false, left = 44, area: filled = true,
   }: {
     points: Pt[]; ticks: Tick[];
     /** Nome do gráfico para leitores de tela. */
@@ -21,6 +21,8 @@
     step?: boolean;
     /** Espaço dos nomes do eixo. */
     left?: number;
+    /** Preenche a área embaixo da linha. */
+    area?: boolean;
   } = $props();
 
   const RIGHT = 8, TOP = 8;
@@ -36,7 +38,7 @@
     points.map((p, i) => (i && step ? `H${sx(p.x).toFixed(1)}V${sy(p.y).toFixed(1)}` : `${i ? "L" : "M"}${sx(p.x).toFixed(1)} ${sy(p.y).toFixed(1)}`)).join(""),
   );
   const zero = $derived(base === null ? height - bottom : sy(base));
-  const area = $derived(points.length ? `${path}L${sx(x1).toFixed(1)} ${zero}L${sx(x0).toFixed(1)} ${zero}Z` : "");
+  const area = $derived(points.length && filled ? `${path}L${sx(x1).toFixed(1)} ${zero}L${sx(x0).toFixed(1)} ${zero}Z` : "");
   const uid = `lc${Math.random().toString(36).slice(2, 8)}`;
 
   function nearest(e: PointerEvent) {
@@ -99,10 +101,10 @@
 
 <style>
   .chart { position: relative; min-width: 0; outline: none; }
-  .chart:focus-visible { box-shadow: 0 0 0 1px var(--gold-dim); border-radius: 4px; }
+  .chart:focus-visible { box-shadow: 0 0 0 1px var(--gold-dim); border-radius: var(--r-sm); }
   svg { display: block; }
   .grid { stroke: var(--line); }
-  .tick { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .tick { fill: var(--muted); font-size: calc(10px * var(--fs)); font-variant-numeric: tabular-nums; }
   .line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; }
   .fill { fill: var(--gold); opacity: 0.1; }
   .fill.up { fill: var(--good); opacity: 0.22; }
@@ -113,6 +115,6 @@
   .mark.bad line { stroke: var(--bad); }
   .cross { stroke: var(--muted); opacity: 0.6; }
   .dot { fill: var(--gold); stroke: var(--panel); stroke-width: 2; }
-  .tip { position: absolute; z-index: 2; transform: translateX(8px); background: var(--bg); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 2px 6px; font-size: 11px; white-space: nowrap; pointer-events: none; }
+  .tip { position: absolute; z-index: 2; transform: translateX(8px); background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: calc(11px * var(--fs)); white-space: nowrap; pointer-events: none; }
   .tip.flip { transform: translateX(calc(-100% - 8px)); }
 </style>

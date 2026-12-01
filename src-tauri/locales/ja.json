@@ -91,5 +91,9 @@
   "cards.unavailable": "オーグメントを取得できません: {error}",
   "cards.invalid": "オーグメント: arammayhem.com から想定外の応答",
   "review.unavailable": "この試合のデータはクライアントにありません。",
-  "pick.notNow": "今はチャンピオンを選択できません"
+  "pick.notNow": "今はチャンピオンを選択できません",
+  "tray.themes": "テーマ",
+  "tray.themeReset": "既定のテーマに戻す",
+  "themes.badId": "テーマ名が無効です。",
+  "themes.tooBig": "テーマが大きすぎます。"
 }

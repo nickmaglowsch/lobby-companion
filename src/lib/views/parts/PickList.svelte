@@ -35,7 +35,7 @@
 {:else if variant === "cards"}
   <div class="cards">
     {#each list as s, i (s.championId)}
-      <button class="card" class:top={i === 0} class:mine={mine(s.championId)} aria-pressed={mine(s.championId)} onclick={() => pick(s.championId)} title={why(s)}>
+      <button class="card" data-ui="pick-card" class:top={i === 0} class:mine={mine(s.championId)} aria-pressed={mine(s.championId)} onclick={() => pick(s.championId)} title={why(s)}>
         <img src={championIcon(s.championId)} alt="" />
         <b>{mine(s.championId) ? "✓ " : ""}{app.champName(s.championId)}</b>
         <span class="score" class:up={s.total >= 0} class:down={s.total < 0}>{signed(s.total)}</span>
@@ -51,7 +51,7 @@
 {:else}
   {#each list as s (s.championId)}
     {@const b = best(s)}
-    <button class="row" class:mine={mine(s.championId)} aria-pressed={mine(s.championId)} onclick={() => pick(s.championId)} title={why(s)}>
+    <button class="row" data-ui="pick-card" class:mine={mine(s.championId)} aria-pressed={mine(s.championId)} onclick={() => pick(s.championId)} title={why(s)}>
       <img src={championIcon(s.championId)} alt="" />
       <span class="txt">
         <span><b>{mine(s.championId) ? "✓ " : ""}{app.champName(s.championId)}</b> <span class:up={s.total >= 0} class:down={s.total < 0}>{signed(s.total)}</span>
@@ -73,21 +73,21 @@
 <style>
   button { font: inherit; color: inherit; cursor: pointer; }
   .row { display: flex; gap: 8px; align-items: center; width: 100%; padding: 3px 0; border: none; background: none; text-align: start; border-radius: 0; }
-  .row > img { width: 32px; height: 32px; border-radius: 4px; border: 1px solid var(--gold-dim); }
+  .row > img { width: 32px; height: 32px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   .row:hover > img { border-color: var(--gold); }
-  .txt { display: grid; line-height: 1.25; font-size: 13px; }
+  .txt { display: grid; line-height: 1.25; font-size: calc(13px * var(--fs)); }
   .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  .card { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 10px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; text-align: center; }
+  .card { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 10px 6px; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); text-align: center; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card:hover { border-color: var(--gold-dim); }
   .card.top { border-color: var(--gold); }
   .card.mine { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
   .row.mine > img { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
-  .card > img { width: 58px; height: 58px; border-radius: 6px; }
-  .score { font-size: 18px; font-weight: 600; }
-  .parts { display: grid; gap: 2px; font-size: 11px; margin-top: 4px; }
+  .card > img { width: 58px; height: 58px; border-radius: var(--r-icon); }
+  .score { font-size: calc(18px * var(--fs)); font-weight: 600; }
+  .parts { display: grid; gap: 2px; font-size: calc(11px * var(--fs)); margin-top: 4px; }
   .parts.inline { display: flex; gap: 8px; margin: 0; }
   .parts span { display: flex; align-items: center; gap: 3px; justify-content: center; }
   .parts img { width: 14px; height: 14px; border-radius: 2px; }
-  .small { font-size: 11px; }
+  .small { font-size: calc(11px * var(--fs)); }
   p { margin: 0; }
 </style>

@@ -92,5 +92,9 @@
   "cards.unavailable": "a fejlesztések nem érhetők el: {error}",
   "cards.invalid": "fejlesztések: váratlan válasz az arammayhem.com oldaltól",
   "review.unavailable": "A meccs adatai nem érhetők el a kliensben.",
-  "pick.notNow": "most nem választhatsz hőst"
+  "pick.notNow": "most nem választhatsz hőst",
+  "tray.themes": "Témák",
+  "tray.themeReset": "Vissza az alapértelmezett témára",
+  "themes.badId": "Érvénytelen témanév.",
+  "themes.tooBig": "A téma túl nagy."
 }

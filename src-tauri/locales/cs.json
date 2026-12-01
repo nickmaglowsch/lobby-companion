@@ -93,5 +93,9 @@
   "cards.unavailable": "augmenty nejsou dostupné: {error}",
   "cards.invalid": "augmenty: neočekávaná odpověď z arammayhem.com",
   "review.unavailable": "Data tohoto zápasu nejsou v klientovi k dispozici.",
-  "pick.notNow": "teď nelze vybrat šampiona"
+  "pick.notNow": "teď nelze vybrat šampiona",
+  "tray.themes": "Motivy",
+  "tray.themeReset": "Zpět na výchozí motiv",
+  "themes.badId": "Neplatný název motivu.",
+  "themes.tooBig": "Motiv je příliš velký."
 }

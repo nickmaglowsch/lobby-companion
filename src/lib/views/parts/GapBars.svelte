@@ -31,7 +31,7 @@
 </div>
 
 <style>
-  .gaps { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 5px 8px; align-items: center; font-size: 12px; }
+  .gaps { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 5px 8px; align-items: center; font-size: calc(12px * var(--fs)); }
   .nm { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
   .bar { position: relative; height: 12px; }
   .bar i { position: absolute; }

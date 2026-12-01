@@ -93,5 +93,9 @@
   "cards.unavailable": "augmentări indisponibile: {error}",
   "cards.invalid": "augmentări: răspuns neașteptat de la arammayhem.com",
   "review.unavailable": "Datele acestui meci nu sunt disponibile în client.",
-  "pick.notNow": "acum nu poți selecta un campion"
+  "pick.notNow": "acum nu poți selecta un campion",
+  "tray.themes": "Teme",
+  "tray.themeReset": "Înapoi la tema implicită",
+  "themes.badId": "Nume de temă invalid.",
+  "themes.tooBig": "Tema este prea mare."
 }

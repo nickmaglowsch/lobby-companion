@@ -4,6 +4,8 @@ import {
   api, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems,
   type Assets, type Build, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
+import { query } from "./env";
+import { theme } from "./theme/theme.svelte";
 import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
 
@@ -96,7 +98,12 @@ class AppState {
   champions = $derived<Champion[]>(
     this.assets ? Object.values(this.assets.champions).sort((a, b) => compare(a.name, b.name)) : [],
   );
-  layout = $derived<Layout>((this.settings?.layout as Layout) ?? "phase");
+  /** O da configuração ou, fora do clássico (que tem outro tamanho de janela), o que o tema pede. */
+  layout = $derived<Layout>(
+    (this.settings?.layout !== "classic" && !query.get("layout") && (theme.t.draft.layout as Layout)) || (this.settings?.layout as Layout) || "phase",
+  );
+  /** Ação no cliente esperando a confirmação (tema de outra pessoa com CSS próprio). */
+  ask = $state.raw<{ text: string; run: () => void } | null>(null);
   /** Suas páginas do campeão em tela (cada uma vira uma opção ao lado de Mais jogada e Maior WR). */
   championPages = $derived(this.ownPages.filter((p) => p.championId === this.snap?.championId));
   /** A escolhida do campeão em tela (vai para o cliente), se houver. */
@@ -201,6 +208,9 @@ class AppState {
     this.refreshAssets();
     this.refreshComposition();
     this.loadHome();
+    // Prévias do estúdio e navegador: ?dialogo=config|runas abre a janela por cima.
+    if (query.get("dialogo") === "config") this.settingsOpen = true;
+    if (query.get("dialogo") === "runas") this.openEditor(this.championPages[0]?.id ?? null);
     return unlisten;
   }
 
@@ -372,7 +382,7 @@ class AppState {
 
   /** Fase nova: a seleção vai para o build; a partida que terminou, para a análise. */
   private followPhase(before: Snapshot | null, now: Snapshot) {
-    if (!before && import.meta.env.DEV && new URLSearchParams(location.search).get("tela") === "tiers") this.openTiers();
+    if (!before && query.get("tela") === "tiers") this.openTiers();
     if (now.inChampSelect && !before?.inChampSelect) this.screen = "live";
     // Olhando outra tela na seleção: a sua vez de banir e o campeão travado trazem de volta.
     else if (now.inChampSelect && ((now.canBan && !before?.canBan) || (now.locked && !before?.locked))) this.screen = "live";
@@ -455,8 +465,12 @@ class AppState {
   }
 
   /** Clique numa sugestão de ban na sua vez: bane no cliente (marca e trava). */
-  async ban(championId: number) {
+  async ban(championId: number, sure = false) {
     if (!this.snap?.canBan || this.banBusy !== null) return;
+    if (theme.confirmActions && !sure) {
+      this.ask = { text: t("themes.confirmBan", { name: this.champName(championId) }), run: () => this.ban(championId, true) };
+      return;
+    }
     this.banBusy = championId;
     this.banError = null;
     try {
@@ -472,7 +486,11 @@ class AppState {
 
   /** Clique numa sugestão de pick: mostra o build e, se você ainda não travou, marca o campeão no
    *  cliente. Nunca trava. */
-  async pick(championId: number, lane: string | null) {
+  async pick(championId: number, lane: string | null, sure = false) {
+    if (theme.confirmActions && this.snap?.canPick && !sure) {
+      this.ask = { text: t("themes.confirmPick", { name: this.champName(championId) }), run: () => this.pick(championId, lane, true) };
+      return;
+    }
     const mine = ++this.pickSeq;
     this.pickError = null;
     await this.lookup(championId, lane);

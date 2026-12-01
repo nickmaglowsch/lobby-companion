@@ -4,6 +4,7 @@
   import { championIcon, icon, pct, laneName, api } from "$lib/api";
   import { app, type Stage } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
+  import { theme } from "$lib/theme/theme.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import Notices from "./parts/Notices.svelte";
   import BanList from "./parts/BanList.svelte";
@@ -42,10 +43,10 @@
   const me = $derived(bans?.laneFor ?? null);
 </script>
 
-<div class="phase-layout">
+<div class="phase-layout" data-ui="draft">
   <TopBar sub children={app.snap?.inChampSelect || app.mode === "mayhem" ? steps : undefined} />
   {#snippet steps()}
-      <ol>
+      <ol class={theme.t.draft.steps as string} data-ui="draft-steps">
         {#each STEPS as [id, label], i (id)}
           <li class:on={step === id} class:done={stageIndex > i}>
             <button onclick={() => (chosen = id)}><span class="n" class:hide={id === "cards"}>{stageIndex > i ? "✓" : i + 1}</span>{t(label)}</button>
@@ -66,7 +67,7 @@
       <BenchList variant="cards" />
     </main>
   {:else if step === "bans"}
-    <main class="bans">
+    <main class="bans" data-ui="draft-bans">
       {#if bans}
         <section>
           <h2>{bans.byTier ? t("vPhase.strongestInLane") : t("vPhase.byYourTeam")} <MetricToggle /> {#if bans.loading}<span class="muted small">{t("common.calculating")}</span>{/if}</h2>
@@ -95,7 +96,7 @@
       {/if}
     </main>
   {:else if step === "picks"}
-    <main class="picks">
+    <main class="picks" data-ui="draft-picks">
       {#if app.snap?.picks}
         {@const p = app.snap.picks}
         {@const laneLabel = laneName(p.lane)}
@@ -127,7 +128,7 @@
   {:else if !b}
     <main><p class="muted empty">{app.pending || t(app.snap?.inChampSelect ? "common.emptyLocked" : "common.emptyIdle")}</p></main>
   {:else}
-    <main class="build">
+    <main class="build" class:mirror={theme.t.draft.mirror} data-ui="draft-build">
       <section class="left">
         <div class="hero">
           <img src={championIcon(app.snap!.championId)} alt="" />
@@ -195,16 +196,22 @@
 <style>
   .phase-layout { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
   ol { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
-  ol button { display: flex; align-items: center; gap: 6px; border: none; background: none; color: var(--muted); padding: 2px 10px; white-space: nowrap; border-radius: 14px; }
-  .n { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); display: grid; place-items: center; font-size: 11px; }
+  ol button { display: flex; align-items: center; gap: 6px; border: none; background: none; color: var(--muted); padding: 2px 10px; white-space: nowrap; border-radius: var(--r-pill); }
+  .n { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); display: grid; place-items: center; font-size: calc(11px * var(--fs)); }
   li.done .n { border-color: var(--good); color: var(--good); }
-  li.on button { color: var(--gold); background: #1e282d; }
+  li.on button { color: var(--gold); background: var(--active); }
   li.on .n { border-color: var(--gold); }
+  ol.bar button { border-radius: 0; box-shadow: inset 0 -2px 0 var(--line); padding: 6px 14px; }
+  ol.bar li.on button { background: none; box-shadow: inset 0 -2px 0 var(--gold); }
+  ol.dots .n { width: 9px; height: 9px; font-size: 0; }
+  ol.dots li.on .n { background: var(--gold); }
+  ol.dots li.done .n { background: var(--good); }
+  ol.dots li.on button { background: none; }
   main { min-height: 0; overflow: hidden; padding: 14px 16px; }
-  h2 { margin: 0 0 8px; font-size: 13px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  h2 { margin: 0 0 8px; font-size: calc(13px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
   .sub { display: flex; align-items: center; gap: 4px; margin: -4px 0 8px; min-height: 18px; }
-  .mini { width: 18px; height: 18px; border-radius: 3px; vertical-align: middle; }
+  .mini { width: 18px; height: 18px; border-radius: var(--r-icon); vertical-align: middle; }
   .mini.me { box-shadow: 0 0 0 1px var(--gold); }
   .n.hide { display: none; }
   main.cards { overflow-y: auto; }
@@ -215,25 +222,27 @@
   .syn { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .build { display: grid; grid-template-columns: 250px 1fr; gap: 18px; }
   .left { display: grid; align-content: start; gap: 14px; padding-inline-end: 16px; border-inline-end: 1px solid var(--line); }
+  .build.mirror { grid-template-columns: 1fr 250px; }
+  .mirror .left { order: 1; padding-inline: 16px 0; border-inline: 1px solid var(--line) none; }
   .right { display: grid; align-content: start; min-width: 0; }
   .hero { display: flex; gap: 10px; align-items: center; }
-  .hero img { width: 52px; height: 52px; border-radius: 6px; border: 2px solid var(--gold); }
-  .bname { font-weight: 600; font-size: 16px; }
-  .lane { font-size: 11px; padding: 0 2px; color: var(--gold); }
+  .hero img { width: 52px; height: 52px; border-radius: var(--r-icon); border: 2px solid var(--gold); }
+  .bname { font-weight: 600; font-size: calc(16px * var(--fs)); }
+  .lane { font-size: calc(11px * var(--fs)); padding: 0 2px; color: var(--gold); }
   .txt { color: var(--text); }
   .spells { display: flex; gap: 6px; align-items: center; }
-  .spells img { width: 34px; height: 34px; border-radius: 4px; }
-  .prio { margin-inline-start: 8px; font-size: 16px; font-weight: 600; color: var(--gold); letter-spacing: 0.06em; }
+  .spells img { width: 34px; height: 34px; border-radius: var(--r-icon); }
+  .prio { margin-inline-start: 8px; font-size: calc(16px * var(--fs)); font-weight: 600; color: var(--gold); letter-spacing: 0.06em; }
   .path { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
   .pstep { display: grid; gap: 4px; }
-  .arrow { color: var(--gold-dim); font-size: 26px; }
+  .arrow { color: var(--gold-dim); font-size: calc(26px * var(--fs)); }
   .arrow:dir(rtl) { display: inline-block; transform: scaleX(-1); }
-  .lbl { font-size: 11px; color: var(--muted); }
+  .lbl { font-size: calc(11px * var(--fs)); color: var(--muted); }
   .icons { display: flex; gap: 5px; }
-  .icons img { width: 38px; height: 38px; border-radius: 4px; border: 1px solid var(--gold-dim); }
+  .icons img { width: 38px; height: 38px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   .table { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px 8px; margin-bottom: 12px; }
   .table .icons { gap: 10px; }
   .foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
   .empty { padding: 40px 24px; text-align: center; }
-  .small { font-size: 11px; }
+  .small { font-size: calc(11px * var(--fs)); }
 </style>

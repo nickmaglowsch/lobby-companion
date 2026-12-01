@@ -15,9 +15,9 @@
 {/if}
 
 <style>
-  .toggle { display: inline-flex; vertical-align: middle; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin-left: 6px; }
-  button { font: inherit; font-size: 10px; font-weight: 600; letter-spacing: 0.03em; line-height: 1; padding: 3px 6px; border: none; border-radius: 0; background: none; color: var(--muted); cursor: pointer; }
+  .toggle { display: inline-flex; vertical-align: middle; border: var(--bw) solid var(--card-border); border-radius: var(--r-sm); overflow: hidden; margin-left: 6px; }
+  button { font: inherit; font-size: calc(10px * var(--fs)); font-weight: 600; letter-spacing: 0.03em; line-height: 1; padding: 3px 6px; border: none; border-radius: 0; background: none; color: var(--muted); cursor: pointer; }
   button + button { border-left: 1px solid var(--line); }
   button:hover { color: var(--gold); }
-  button.on { background: var(--gold); color: var(--bg); }
+  button.on { background: var(--gold); color: var(--on-accent); }
 </style>

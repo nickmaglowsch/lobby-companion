@@ -41,8 +41,8 @@
 <style>
   .synergy { display: grid; gap: 3px; padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); }
   .title, .line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  .mini { width: 18px; height: 18px; border-radius: 3px; vertical-align: middle; border: 1px solid var(--gold-dim); }
+  .mini { width: 18px; height: 18px; border-radius: var(--r-icon); vertical-align: middle; border: var(--ibw) solid var(--gold-dim); }
   .mini.me { border-color: var(--gold); }
-  .small { font-size: 12px; }
+  .small { font-size: calc(12px * var(--fs)); }
   p { margin: 0; }
 </style>

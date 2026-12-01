@@ -34,11 +34,11 @@
 
 <style>
   .dmg { margin-top: 6px; display: grid; gap: 3px; max-width: 280px; }
-  .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); }
-  .legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); }
+  .bar { display: flex; height: 6px; border-radius: var(--r-sm); overflow: hidden; background: var(--line); }
+  .legend { display: flex; gap: 10px; font-size: calc(11px * var(--fs)); color: var(--muted); }
   .legend span { display: flex; align-items: center; gap: 4px; }
   i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
-  .phys { background: #e07a3f; }
-  .magic { background: #4a9fe8; }
-  .true { background: #e8e8e8; }
+  .phys { background: var(--physical); }
+  .magic { background: var(--magic); }
+  .true { background: var(--true); }
 </style>

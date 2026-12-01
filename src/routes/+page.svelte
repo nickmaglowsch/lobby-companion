@@ -1,26 +1,33 @@
 <script lang="ts">
-  // Janela principal (`$lib/views/Main.svelte`) ou do overlay na partida, que abre em `/#overlay`
-  // (no navegador: `?overlay=1`). Cada janela carrega só o código dela.
-  const overlay =
-    typeof location !== "undefined" && (location.hash === "#overlay" || new URLSearchParams(location.search).has("overlay"));
-  const view = overlay ? import("$lib/overlay/Overlay.svelte") : import("$lib/views/Main.svelte");
+  // Janela principal (`$lib/views/Main.svelte`), do overlay na partida, que abre em `/#overlay` (no
+  // navegador: `?overlay=1`), ou do estúdio de temas, em `/#themes` (`?estudio=1`). Cada janela
+  // carrega só o código dela. O tema entra antes da primeira tela (`theme/apply.ts` põe as variáveis).
+  import type { Component } from "svelte";
+  import { screen } from "$lib/env";
+  import { startTheme } from "$lib/theme/theme.svelte";
+
+  // Um `import()` por função: num ternário o Vite só liga o CSS de um deles no build
+  // (`scripts/check-build.mjs` confere).
+  const views: Record<typeof screen, () => Promise<{ default: Component }>> = {
+    main: () => import("$lib/views/Main.svelte"),
+    overlay: () => import("$lib/overlay/Overlay.svelte"),
+    studio: () => import("$lib/studio/Studio.svelte"),
+  };
+  const view = startTheme().then(() => views[screen]());
 </script>
 
 {#await view then m}<m.default />{/await}
 
 <style>
-  :global(:root) {
-    --bg: #010a13; --panel: #0a1428; --panel-2: #091428; --line: #1e2328;
-    --text: #f0e6d2; --muted: #a09b8c; --gold: #c8aa6e; --gold-dim: #785a28;
-    --good: #2fbf71; --bad: #e84057; --warn: #e5a93b;
-    color-scheme: dark;
-  }
-  :global(body) { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
-  :global(input), :global(select) { background: var(--panel); color: var(--text); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 4px 6px; font: inherit; }
-  :global(button) { background: var(--panel); color: var(--text); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 4px 10px; font: inherit; cursor: pointer; }
+  :global(:root) { color-scheme: var(--scheme, dark); }
+  /* O overlay é transparente: num iframe de outro esquema ele ganharia fundo branco. */
+  :global(html.overlay) { color-scheme: dark; }
+  :global(body) { margin: 0; background: var(--bg, #010a13) var(--bg-image) center / cover fixed; color: var(--text); font: calc(14px * var(--fs))/1.4 var(--font); }
+  :global(input), :global(select), :global(textarea) { background: var(--panel); color: var(--text); border: 1px solid var(--btn-border); border-radius: var(--r-sm); padding: 4px 6px; font: inherit; }
+  :global(button) { background: var(--btn-bg); color: var(--text); border: 1px solid var(--btn-border); border-radius: var(--r-sm); padding: 4px 10px; font: inherit; cursor: pointer; transition: border-color var(--speed), background-color var(--speed); }
   :global(button:hover:not(:disabled)) { border-color: var(--gold); }
   :global(button:disabled) { opacity: 0.5; cursor: default; }
-  :global(button.primary) { background: #1e282d; border-color: var(--gold); color: var(--gold); font-weight: 600; }
+  :global(button.primary) { background: var(--primary-bg) var(--primary-image); border-color: var(--primary-text); color: var(--primary-text); font-weight: 600; }
   :global(button.link) { border: none; background: none; color: var(--gold); }
   /* Cores de texto usadas em quase todo componente (antes repetidas em cada um). */
   :global(.muted) { color: var(--muted); }

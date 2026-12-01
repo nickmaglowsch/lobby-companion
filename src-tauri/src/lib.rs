@@ -31,6 +31,7 @@ pub mod replay;
 pub mod review;
 pub mod scout;
 pub mod settings;
+pub mod themes;
 pub mod tiers;
 pub mod update;
 pub mod versus;
@@ -45,14 +46,16 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 const MAIN: &str = "main";
+const STUDIO: &str = "themes";
 
 /// Tamanho da janela pelo layout escolhido. Lê a cópia atômica do layout: com `try_lock` nas
 /// configurações, a janela abria no tamanho padrão quando outra tarefa as estava lendo.
 fn window_size(app: &AppHandle) -> (f64, f64, f64, f64) {
-    let classic = app
-        .try_state::<Arc<Shared>>()
-        .is_some_and(|s| s.classic_layout.load(Ordering::Relaxed));
-    Settings::window_size_for(classic)
+    let Some(shared) = app.try_state::<Arc<Shared>>() else {
+        return Settings::window_size_for(false, None);
+    };
+    let theme = *shared.theme_size.lock().unwrap_or_else(|e| e.into_inner());
+    Settings::window_size_for(shared.classic_layout.load(Ordering::Relaxed), theme)
 }
 
 /// Troca o tamanho da janela aberta quando o layout muda.
@@ -106,14 +109,22 @@ fn tray_menu(app: &AppHandle, update: Option<&str>) -> tauri::Result<Menu<tauri:
         true,
         None::<&str>,
     )?;
+    let themes = MenuItem::with_id(app, "themes", t!("tray.themes"), true, None::<&str>)?;
+    let reset = MenuItem::with_id(
+        app,
+        "theme_reset",
+        t!("tray.themeReset"),
+        true,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", t!("tray.quit"), true, None::<&str>)?;
     match update {
         Some(v) => {
             let label = t!("tray.update", version = v.trim_start_matches('v'));
             let up = MenuItem::with_id(app, "update", label, true, None::<&str>)?;
-            Menu::with_items(app, &[&up, &open, &edit, &quit])
+            Menu::with_items(app, &[&up, &open, &edit, &themes, &reset, &quit])
         }
-        None => Menu::with_items(app, &[&open, &edit, &quit]),
+        None => Menu::with_items(app, &[&open, &edit, &themes, &reset, &quit]),
     }
 }
 
@@ -152,6 +163,8 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
                     .is_some_and(|s| !s.editing());
                 overlay::set_edit(app, on);
             }
+            "themes" => themes::show_studio(app),
+            "theme_reset" => themes::reset(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -197,6 +210,9 @@ async fn save_settings(
         let mut cur = shared.settings.lock().await;
         // O locale do cliente é do backend (`detect_locale`): a cópia da janela pode estar velha.
         settings.client_locale.clone_from(&cur.client_locale);
+        // O tema é escolhido no estúdio (`choose_theme`).
+        settings.theme.clone_from(&cur.theme);
+        settings.theme_size = cur.theme_size;
         // Posições do overlay são salvas pela janela do overlay (`save_overlay_pos`).
         settings.overlay.cs_pos = cur.overlay.cs_pos;
         settings.overlay.item_pos = cur.overlay.item_pos;
@@ -220,9 +236,7 @@ async fn save_settings(
         if cur.window_size() != settings.window_size() {
             apply_window_size(&app, settings.window_size());
         }
-        shared
-            .classic_layout
-            .store(settings.is_classic(), Ordering::Relaxed);
+        shared.store_window(&settings);
         *cur = settings;
         changed
     };
@@ -599,6 +613,15 @@ pub fn run() {
             overlay_frame,
             overlay_edit,
             save_overlay_pos,
+            themes::active_theme,
+            themes::list_themes,
+            themes::save_theme,
+            themes::delete_theme,
+            themes::choose_theme,
+            themes::open_studio,
+            themes::open_themes_folder,
+            themes::save_download,
+            themes::reset_overlay_pos,
             get_home,
             refresh_home,
             get_compare,

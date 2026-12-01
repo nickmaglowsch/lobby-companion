@@ -1,0 +1,1851 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Lobby Companion theme",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "format",
+  "id",
+  "name"
+ ],
+ "properties": {
+  "$schema": {
+   "type": "string"
+  },
+  "format": {
+   "const": "lobby-companion-theme/1"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+   "description": "Same as the file name, without .json."
+  },
+  "name": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 40
+  },
+  "author": {
+   "type": "string",
+   "maxLength": 40
+  },
+  "description": {
+   "type": "string",
+   "maxLength": 200
+  },
+  "colors": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "bg": {
+     "description": "Window background.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#010a13"
+    },
+    "panel": {
+     "description": "Cards, bars, buttons.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#0a1428"
+    },
+    "panel2": {
+     "description": "Recessed areas: table headers, inputs, icon placeholders.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#091428"
+    },
+    "line": {
+     "description": "Dividers and card borders.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#1e2328"
+    },
+    "active": {
+     "description": "Background of the selected tab, hovered row, primary button.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#1e282d"
+    },
+    "text": {
+     "description": "Main text.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#f0e6d2"
+    },
+    "muted": {
+     "description": "Secondary text.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#a09b8c"
+    },
+    "accent": {
+     "description": "Accent: headings, selection, chart line.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#c8aa6e"
+    },
+    "accentDim": {
+     "description": "Muted accent: input, button and icon borders.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#785a28"
+    },
+    "onAccent": {
+     "description": "Text on top of the accent color.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#010a13"
+    },
+    "good": {
+     "description": "Positive: win, up, above average.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#2fbf71"
+    },
+    "bad": {
+     "description": "Negative: loss, down, below average.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#e84057"
+    },
+    "warn": {
+     "description": "Warnings.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#e5a93b"
+    },
+    "physical": {
+     "description": "Physical damage.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#e07a3f"
+    },
+    "magic": {
+     "description": "Magic damage.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#4a9fe8"
+    },
+    "mixed": {
+     "description": "Mixed damage champions.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#b07ae0"
+    },
+    "trueDamage": {
+     "description": "True damage.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#e8e8e8"
+    },
+    "ally": {
+     "description": "Your team.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#5cb8ff"
+    },
+    "enemy": {
+     "description": "Enemy team.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#ff6b7d"
+    },
+    "tierS": {
+     "description": "Tier list grade S.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#e5c76b"
+    },
+    "tierA": {
+     "description": "Tier list grade A.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#2fbf71"
+    },
+    "tierB": {
+     "description": "Tier list grade B.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#5cb8ff"
+    },
+    "tierC": {
+     "description": "Tier list grade C.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#a09b8c"
+    },
+    "tierD": {
+     "description": "Tier list grade D.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#ff6b7d"
+    },
+    "prismatic": {
+     "description": "Prismatic augments.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#b98cff"
+    },
+    "goldCard": {
+     "description": "Gold augments and gold amounts.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#e5c76b"
+    },
+    "silver": {
+     "description": "Silver augments.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#b8c4cc"
+    },
+    "build": {
+     "description": "\"Fits your build\" and off-role marks.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#ff9d5c"
+    },
+    "iron": {
+     "description": "Rank: Iron and unranked.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#a09b8c"
+    },
+    "bronze": {
+     "description": "Rank: Bronze.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#c08457"
+    },
+    "silverRank": {
+     "description": "Rank: Silver.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#b8c4cc"
+    },
+    "goldRank": {
+     "description": "Rank: Gold.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#e5c76b"
+    },
+    "platinum": {
+     "description": "Rank: Platinum.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#4fc3b0"
+    },
+    "emerald": {
+     "description": "Rank: Emerald.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#2fbf71"
+    },
+    "diamond": {
+     "description": "Rank: Diamond.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#7fa8ff"
+    },
+    "master": {
+     "description": "Rank: Master.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#c77dff"
+    },
+    "grandmaster": {
+     "description": "Rank: Grandmaster.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#ff6b6b"
+    },
+    "challenger": {
+     "description": "Rank: Challenger.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": "#7fe0ff"
+    }
+   }
+  },
+  "shape": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "radius": {
+     "description": "Corner radius of cards and dialogs.",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 28,
+     "default": 6
+    },
+    "control": {
+     "description": "Corner radius of buttons, inputs and rows.",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 28,
+     "default": 4
+    },
+    "icon": {
+     "description": "Corner radius of champion, item and spell icons.",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 50,
+     "default": 4
+    },
+    "pill": {
+     "description": "Corner radius of navigation and filter pills.",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 28,
+     "default": 14
+    },
+    "border": {
+     "description": "Card border width.",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 4,
+     "default": 1
+    },
+    "iconBorder": {
+     "description": "Icon border width.",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 4,
+     "default": 1
+    },
+    "gap": {
+     "description": "Spacing multiplier between cards and rows.",
+     "type": "number",
+     "minimum": 0.6,
+     "maximum": 1.6,
+     "default": 1
+    }
+   }
+  },
+  "type": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "family": {
+     "description": "Text font stack. Installed fonts, generic families or a font asset's name.",
+     "type": "string",
+     "maxLength": 200,
+     "default": "\"Segoe UI\", system-ui, sans-serif"
+    },
+    "headFamily": {
+     "description": "Heading font stack (\"inherit\" = same as text).",
+     "type": "string",
+     "maxLength": 200,
+     "default": "inherit"
+    },
+    "scale": {
+     "description": "Text size multiplier.",
+     "type": "number",
+     "minimum": 0.85,
+     "maximum": 1.25,
+     "default": 1
+    },
+    "headScale": {
+     "description": "Extra multiplier for headings.",
+     "type": "number",
+     "minimum": 0.8,
+     "maximum": 1.6,
+     "default": 1
+    },
+    "headTransform": {
+     "description": "Heading letter case.",
+     "enum": [
+      "uppercase",
+      "none",
+      "lowercase",
+      "capitalize"
+     ],
+     "default": "uppercase"
+    },
+    "headSpacing": {
+     "description": "Heading letter spacing.",
+     "type": "number",
+     "minimum": -0.05,
+     "maximum": 0.3,
+     "default": 0.04
+    },
+    "headWeight": {
+     "description": "Heading weight.",
+     "type": "number",
+     "minimum": 300,
+     "maximum": 900,
+     "default": 700
+    },
+    "headColor": {
+     "description": "Heading color. Empty = accent.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    }
+   }
+  },
+  "effects": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "background": {
+     "description": "`background-image` of the window: gradients or var(--asset-name).",
+     "type": "string",
+     "maxLength": 4000,
+     "default": "none"
+    },
+    "panel": {
+     "description": "`background-image` of cards.",
+     "type": "string",
+     "maxLength": 4000,
+     "default": "none"
+    },
+    "topbar": {
+     "description": "`background-image` of the top bar or side rail.",
+     "type": "string",
+     "maxLength": 4000,
+     "default": "none"
+    },
+    "shadow": {
+     "description": "`box-shadow` of cards.",
+     "type": "string",
+     "maxLength": 4000,
+     "default": "none"
+    },
+    "dialogShadow": {
+     "description": "`box-shadow` of dialogs and floating notices.",
+     "type": "string",
+     "maxLength": 4000,
+     "default": "0 6px 24px rgb(0 0 0 / 0.6)"
+    },
+    "primary": {
+     "description": "`background-image` of the primary button.",
+     "type": "string",
+     "maxLength": 4000,
+     "default": "none"
+    },
+    "primaryBg": {
+     "description": "Primary button background. Empty = active.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "primaryText": {
+     "description": "Primary button text. Empty = accent.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "buttonBg": {
+     "description": "Button background. Empty = panel.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "buttonBorder": {
+     "description": "Button and input border. Empty = accentDim.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "cardBorder": {
+     "description": "Card border. Empty = line.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "topbarBg": {
+     "description": "Top bar or side rail background. Empty = panel.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "blur": {
+     "description": "Backdrop blur of cards (visible when `panel` is translucent).",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 30,
+     "default": 0
+    },
+    "speed": {
+     "description": "Hover transition time.",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "default": 0.15
+    }
+   }
+  },
+  "app": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "scheme": {
+     "description": "Scrollbars, menus and other system controls. Use \"light\" when `bg` is light.",
+     "enum": [
+      "dark",
+      "light"
+     ],
+     "default": "dark"
+    },
+    "nav": {
+     "description": "Menu in the top bar or in a side rail. With \"side\", set `window` to at least [860, 640].",
+     "enum": [
+      "top",
+      "side"
+     ],
+     "default": "top"
+    },
+    "navStyle": {
+     "description": "How the selected menu entry is marked (\"pill\" uses `shape.pill`, \"block\" uses `shape.control`).",
+     "enum": [
+      "pill",
+      "underline",
+      "block",
+      "text"
+     ],
+     "default": "pill"
+    },
+    "navIcons": {
+     "description": "Icons in the menu: none, with the text, or icons only.",
+     "enum": [
+      "none",
+      "both",
+      "only"
+     ],
+     "default": "none"
+    },
+    "railWidth": {
+     "description": "Side rail width (with nav \"side\").",
+     "type": "number",
+     "minimum": 56,
+     "maximum": 240,
+     "default": 148
+    },
+    "window": {
+     "description": "[width, height] of the main window. null = 720 × 636. Ignored in the classic layout.",
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    }
+   }
+  },
+  "home": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "side": {
+     "description": "Side of the profile column.",
+     "enum": [
+      "left",
+      "right"
+     ],
+     "default": "left"
+    },
+    "sideWidth": {
+     "description": "Width of the profile column.",
+     "type": "number",
+     "minimum": 230,
+     "maximum": 460,
+     "default": 276
+    },
+    "sections": {
+     "description": "Profile column blocks, in order. Leave one out to hide it.",
+     "type": "array",
+     "items": {
+      "enum": [
+       "profile",
+       "ranks",
+       "evolution",
+       "versus"
+      ]
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "default": [
+      "profile",
+      "ranks",
+      "evolution",
+      "versus"
+     ]
+    },
+    "ranks": {
+     "description": "Solo and Flex rank cards: side by side, stacked, or big.",
+     "enum": [
+      "columns",
+      "stack",
+      "hero"
+     ],
+     "default": "columns"
+    },
+    "chart": {
+     "description": "Rank evolution chart.",
+     "enum": [
+      "area",
+      "line"
+     ],
+     "default": "area"
+    },
+    "rows": {
+     "description": "Match history row format.",
+     "enum": [
+      "row",
+      "compact",
+      "tile"
+     ],
+     "default": "row"
+    },
+    "summary": {
+     "description": "Summary bar above the history.",
+     "type": "boolean",
+     "default": true
+    }
+   }
+  },
+  "tiers": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "view": {
+     "description": "Tier list format: table, separated rows, a grid of cards, or one band per grade (S, A, B…).",
+     "enum": [
+      "table",
+      "rows",
+      "cards",
+      "groups"
+     ],
+     "default": "table"
+    },
+    "columns": {
+     "description": "Columns, in order (table and rows).",
+     "type": "array",
+     "items": {
+      "enum": [
+       "rank",
+       "name",
+       "wr",
+       "delta",
+       "pr",
+       "br",
+       "pctLane",
+       "games"
+      ]
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "default": [
+      "rank",
+      "name",
+      "wr",
+      "delta",
+      "pr",
+      "br",
+      "pctLane",
+      "games"
+     ]
+    },
+    "grade": {
+     "description": "Grade (S+, A…) style.",
+     "enum": [
+      "text",
+      "badge",
+      "shield",
+      "hex"
+     ],
+     "default": "text"
+    },
+    "icon": {
+     "description": "Champion icon size.",
+     "type": "number",
+     "minimum": 16,
+     "maximum": 56,
+     "default": 24
+    }
+   }
+  },
+  "match": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "hero": {
+     "description": "Post-game header: slim bar, tall banner or card.",
+     "enum": [
+      "bar",
+      "banner",
+      "card"
+     ],
+     "default": "bar"
+    },
+    "tabs": {
+     "description": "Post-game tabs, in order.",
+     "type": "array",
+     "items": {
+      "enum": [
+       "summary",
+       "timeline",
+       "scoreboard"
+      ]
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "default": [
+      "summary",
+      "timeline",
+      "scoreboard"
+     ]
+    },
+    "tabStyle": {
+     "description": "How the selected tab is marked.",
+     "enum": [
+      "underline",
+      "pill",
+      "block"
+     ],
+     "default": "underline"
+    },
+    "tips": {
+     "description": "Format of the \"what you could improve\" lines.",
+     "enum": [
+      "edge",
+      "card",
+      "plain"
+     ],
+     "default": "edge"
+    },
+    "mirror": {
+     "description": "Swap the two summary columns.",
+     "type": "boolean",
+     "default": false
+    },
+    "chart": {
+     "description": "Timeline chart.",
+     "enum": [
+      "area",
+      "line"
+     ],
+     "default": "area"
+    }
+   }
+  },
+  "draft": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "layout": {
+     "description": "Champ select layout. Empty = the player's setting (the classic layout always wins).",
+     "enum": [
+      "",
+      "phase",
+      "grid",
+      "tabs"
+     ],
+     "default": ""
+    },
+    "mirror": {
+     "description": "Swap the build columns.",
+     "type": "boolean",
+     "default": false
+    },
+    "steps": {
+     "description": "Bans → pick → build steps format.",
+     "enum": [
+      "pill",
+      "bar",
+      "dots"
+     ],
+     "default": "pill"
+    }
+   }
+  },
+  "overlay": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "style": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "skin": {
+       "description": "Default box style: panel (border), flat, glass (light sheen; the game behind cannot be blurred), outline (no fill), edge (accent on one side), bare (text only).",
+       "enum": [
+        "panel",
+        "flat",
+        "glass",
+        "outline",
+        "edge",
+        "bare"
+       ],
+       "default": "panel"
+      },
+      "bg": {
+       "description": "Box background. Empty = colors.bg.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "border": {
+       "description": "Box border. Empty = accent at 55%.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "text": {
+       "description": "Text. Empty = colors.text.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "muted": {
+       "description": "Secondary text. Empty = colors.muted.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "accent": {
+       "description": "Highlight. Empty = colors.accent.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "good": {
+       "description": "Positive. Empty = colors.good.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "bad": {
+       "description": "Negative. Empty = colors.enemy (brighter than colors.bad, for text over the game).",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "ally": {
+       "description": "Your team. Empty = colors.ally.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "enemy": {
+       "description": "Enemy team. Empty = colors.enemy.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "gold": {
+       "description": "Gold amounts. Empty = colors.goldCard.",
+       "type": "string",
+       "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+       "default": ""
+      },
+      "radius": {
+       "description": "Corner radius of the boxes.",
+       "type": "number",
+       "minimum": 0,
+       "maximum": 28,
+       "default": 4
+      },
+      "borderWidth": {
+       "description": "Border width.",
+       "type": "number",
+       "minimum": 0,
+       "maximum": 4,
+       "default": 1
+      },
+      "opacity": {
+       "description": "Background opacity multiplier.",
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1.3,
+       "default": 1
+      },
+      "shadow": {
+       "description": "`box-shadow` of the boxes.",
+       "type": "string",
+       "maxLength": 4000,
+       "default": "none"
+      },
+      "family": {
+       "description": "Font stack.",
+       "type": "string",
+       "maxLength": 200,
+       "default": "\"Segoe UI\", system-ui, sans-serif"
+      },
+      "weight": {
+       "description": "Text weight.",
+       "type": "number",
+       "minimum": 300,
+       "maximum": 900,
+       "default": 600
+      },
+      "scale": {
+       "description": "Size multiplier of every widget.",
+       "type": "number",
+       "minimum": 0.6,
+       "maximum": 2,
+       "default": 1
+      }
+     }
+    },
+    "widgets": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "cs": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "CS per minute: one line, a big number over its label, a ring (full at 10/min) or a bar.",
+         "enum": [
+          "line",
+          "stack",
+          "ring",
+          "bar"
+         ],
+         "default": "line"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "versus": {
+         "description": "Format of the live comparison shown under the CS.",
+         "enum": [
+          "table",
+          "bars",
+          "chips"
+         ],
+         "default": "table"
+        }
+       }
+      },
+      "item": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Next item reminder.",
+         "enum": [
+          "row",
+          "stack",
+          "icon",
+          "text"
+         ],
+         "default": "row"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "spells": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Enemy summoner spell timers (opt-in feature).",
+         "enum": [
+          "rows",
+          "icons"
+         ],
+         "default": "rows"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "scout": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Both teams' ranks, in the loading screen and while holding the scoreboard key.",
+         "enum": [
+          "table",
+          "compact",
+          "cards"
+         ],
+         "default": "table"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "cards": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "ARAM: Mayhem augment list, while holding the scoreboard key.",
+         "enum": [
+          "list",
+          "compact",
+          "icons"
+         ],
+         "default": "list"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "graph": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Team item-gold graph, under the scoreboard (or at `pos`).",
+         "enum": [
+          "area",
+          "line",
+          "bars"
+         ],
+         "default": "area"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "thickness": {
+         "description": "Line width in px.",
+         "type": "number",
+         "minimum": 1,
+         "maximum": 6,
+         "default": 2
+        }
+       }
+      },
+      "inhib": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Inhibitor timers, over the minimap.",
+         "enum": [
+          "box",
+          "pill",
+          "ring",
+          "text"
+         ],
+         "default": "box"
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "lane": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Gold difference per lane, in the middle of the scoreboard.",
+         "enum": [
+          "box",
+          "pill",
+          "text",
+          "bar"
+         ],
+         "default": "box"
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "offer": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Offered augment marks, above each card (opt-in feature).",
+         "enum": [
+          "chip",
+          "banner",
+          "badge"
+         ],
+         "default": "chip"
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      }
+     }
+    },
+    "custom": {
+     "type": "array",
+     "maxItems": 12,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "node"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+       },
+       "when": {
+        "enum": [
+         "always",
+         "tab"
+        ]
+       },
+       "pos": {
+        "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "style": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "show": {
+          "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+          "type": "boolean",
+          "default": true
+         },
+         "skin": {
+          "description": "Box style. Empty = `overlay.style.skin`.",
+          "enum": [
+           "",
+           "panel",
+           "flat",
+           "glass",
+           "outline",
+           "edge",
+           "bare"
+          ],
+          "default": ""
+         },
+         "scale": {
+          "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2.5,
+          "default": 1
+         },
+         "opacity": {
+          "description": "Background opacity multiplier (text stays opaque).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1
+         },
+         "bg": {
+          "description": "Box background. Empty = inherit.",
+          "type": "string",
+          "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+          "default": ""
+         },
+         "border": {
+          "description": "Border color. Empty = inherit.",
+          "type": "string",
+          "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+          "default": ""
+         },
+         "text": {
+          "description": "Text color. Empty = inherit.",
+          "type": "string",
+          "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+          "default": ""
+         },
+         "accent": {
+          "description": "Highlight color. Empty = inherit.",
+          "type": "string",
+          "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+          "default": ""
+         }
+        }
+       },
+       "node": {
+        "$ref": "#/definitions/node"
+       }
+      }
+     }
+    }
+   }
+  },
+  "assets": {
+   "type": "object",
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9-]{0,23}$"
+   },
+   "additionalProperties": {
+    "type": "string"
+   },
+   "description": "Inline <svg>, data:image/…;base64 or data:font/woff2;base64."
+  },
+  "css": {
+   "type": "string",
+   "description": "Free CSS for the window."
+  },
+  "overlayCss": {
+   "type": "string",
+   "description": "Free CSS for the overlay."
+  }
+ },
+ "definitions": {
+  "node": {
+   "type": "object",
+   "required": [
+    "type"
+   ],
+   "properties": {
+    "type": {
+     "enum": [
+      "row",
+      "col",
+      "text",
+      "bar",
+      "ring",
+      "icon",
+      "image",
+      "line"
+     ]
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/node"
+     }
+    },
+    "gap": {
+     "type": "number"
+    },
+    "align": {
+     "enum": [
+      "start",
+      "center",
+      "end"
+     ]
+    },
+    "text": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "size": {
+     "type": "number"
+    },
+    "color": {
+     "type": "string"
+    },
+    "weight": {
+     "type": "number"
+    },
+    "upper": {
+     "type": "boolean"
+    },
+    "value": {
+     "enum": [
+      "time",
+      "cs.total",
+      "cs.perMin",
+      "item.name",
+      "item.cost",
+      "versus.tier",
+      "versus.cs.mine",
+      "versus.cs.reference",
+      "versus.takedowns.mine",
+      "versus.takedowns.reference",
+      "versus.deaths.mine",
+      "versus.deaths.reference",
+      "inhib.next",
+      "gold.diff"
+     ]
+    },
+    "max": {
+     "type": "number"
+    },
+    "width": {
+     "type": "number"
+    },
+    "height": {
+     "type": "number"
+    },
+    "asset": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

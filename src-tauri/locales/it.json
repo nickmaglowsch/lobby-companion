@@ -92,5 +92,9 @@
   "cards.unavailable": "potenziamenti non disponibili: {error}",
   "cards.invalid": "potenziamenti: risposta inattesa da arammayhem.com",
   "review.unavailable": "I dati di questa partita non sono disponibili nel client.",
-  "pick.notNow": "ora non puoi selezionare un campione"
+  "pick.notNow": "ora non puoi selezionare un campione",
+  "tray.themes": "Temi",
+  "tray.themeReset": "Torna al tema predefinito",
+  "themes.badId": "Nome del tema non valido.",
+  "themes.tooBig": "Il tema è troppo grande."
 }

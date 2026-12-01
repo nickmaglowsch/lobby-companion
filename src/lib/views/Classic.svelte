@@ -57,7 +57,7 @@
 </script>
 
 <div class="top"><TopBar sub /></div>
-<main>
+<main data-ui="draft">
   <datalist id="champs">
     {#each champions as c (c.id)}<option value={c.name}></option>{/each}
   </datalist>
@@ -108,7 +108,7 @@
       {#if app.banError}<p class="msg bad">{app.banError}</p>{/if}
       {#snippet banList(list: BanPick[])}
         {#each list as p (p.championId)}
-          <svelte:element this={snap?.canBan ? "button" : "div"} class="ban" class:act={snap?.canBan} role={snap?.canBan ? undefined : "listitem"}
+          <svelte:element this={snap?.canBan ? "button" : "div"} class="ban" data-ui="ban-card" class:act={snap?.canBan} role={snap?.canBan ? undefined : "listitem"}
             onclick={() => snap?.canBan && app.ban(p.championId)} title={snap?.canBan ? t("vClassic.clickToBan", { champ: champName(p.championId) }) : undefined}>
             <img class="ban-icon" src={championIcon(p.championId)} alt={champName(p.championId)} />
             <div>
@@ -322,47 +322,47 @@
   main { padding: 10px 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .top { position: sticky; top: 0; z-index: 5; }
   button.active { border-color: var(--gold); color: var(--gold); }
-  .msg { margin: 0; padding: 6px 8px; border-radius: 4px; background: var(--panel); }
+  .msg { margin: 0; padding: 6px 8px; border-radius: var(--r-sm); background: var(--panel); }
   .msg.bad { color: var(--bad); }
   .msg.warn { color: var(--warn); }
   .empty { padding: 24px 8px; text-align: center; }
-  .small { font-size: 12px; }
+  .small { font-size: calc(12px * var(--fs)); }
   .hero { display: flex; gap: 12px; align-items: center; }
-  .champ { width: 64px; height: 64px; border: 2px solid var(--gold); border-radius: 6px; }
-  h1 { margin: 0; font-size: 20px; }
-  h1 small { font-size: 13px; color: var(--muted); font-weight: normal; }
-  h2 { margin: 0 0 6px; font-size: 14px; color: var(--gold); }
-  .stats { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+  .champ { width: 64px; height: 64px; border: 2px solid var(--gold); border-radius: var(--r-md); }
+  h1 { margin: 0; font-size: calc(20px * var(--fs)); }
+  h1 small { font-size: calc(13px * var(--fs)); color: var(--muted); font-weight: normal; }
+  h2 { margin: 0 0 6px; font-size: calc(14px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; font-size: calc(13px * var(--fs)); }
   .lanes { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
-  .lanes button { padding: 1px 6px; font-size: 12px; }
+  .lanes button { padding: 1px 6px; font-size: calc(12px * var(--fs)); }
   .actions { display: flex; gap: 8px; align-items: center; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chip { font-size: 12px; padding: 2px 6px; border-radius: 10px; background: var(--panel); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip { font-size: calc(12px * var(--fs)); padding: 2px 6px; border-radius: var(--r-pill); background: var(--panel); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip.ok { color: var(--good); }
   .chip.bad { color: var(--bad); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+  .card { background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 10px; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card-head { display: flex; justify-content: space-between; align-items: center; }
   .tabs { display: flex; gap: 4px; }
-  .tabs button { padding: 1px 8px; font-size: 12px; }
+  .tabs button { padding: 1px 8px; font-size: calc(12px * var(--fs)); }
   .own-meta { margin: 4px 0; }
   .tabs { flex-wrap: wrap; justify-content: flex-end; }
   .own-tab { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row2 { display: flex; flex-wrap: wrap; gap: 8px 16px; }
   .combo { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
-  .combo img { width: 28px; height: 28px; border-radius: 4px; border: 1px solid var(--gold-dim); }
+  .combo img { width: 28px; height: 28px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   .prio { margin: 0 0 6px; font-weight: 600; }
   .skills { display: grid; gap: 2px; }
   .skill-row { display: flex; gap: 2px; }
-  .k { width: 14px; color: var(--gold); font-weight: 600; font-size: 12px; }
-  .cell { width: 15px; height: 15px; font-size: 9px; display: grid; place-items: center; background: var(--line); border-radius: 2px; color: var(--bg); }
+  .k { width: 14px; color: var(--gold); font-weight: 600; font-size: calc(12px * var(--fs)); }
+  .cell { width: 15px; height: 15px; font-size: calc(9px * var(--fs)); display: grid; place-items: center; background: var(--line); border-radius: 2px; color: var(--on-accent); }
   .cell.on { background: var(--gold); }
   .start { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; padding: 4px 0; }
-  .start .label { color: var(--muted); font-size: 12px; }
+  .start .label { color: var(--muted); font-size: calc(12px * var(--fs)); }
   .settings summary { cursor: pointer; color: var(--gold); }
-  .mini { width: 18px; height: 18px; border-radius: 3px; vertical-align: middle; border: 1px solid var(--gold-dim); }
+  .mini { width: 18px; height: 18px; border-radius: var(--r-icon); vertical-align: middle; border: var(--ibw) solid var(--gold-dim); }
   .mini.me { border-color: var(--gold); }
   .based { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
-  .ban-group { margin: 10px 0 4px; font-size: 13px; color: var(--text); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .ban-group { margin: 10px 0 4px; font-size: calc(13px * var(--fs)); color: var(--text); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .ban-group:first-of-type { margin-top: 0; }
   button.ban { font: inherit; color: inherit; text-align: start; background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; padding: 5px 0; width: 100%; }
   .ban.act { cursor: pointer; }
@@ -370,12 +370,12 @@
   .ban.act:hover .ban-icon { box-shadow: 0 0 0 2px var(--bad); }
   .turn { color: var(--gold); margin: 0 0 6px; }
   .ban { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; padding: 5px 0; border-top: 1px solid var(--line); }
-  .ban-icon { width: 36px; height: 36px; border-radius: 4px; border: 1px solid var(--bad); }
-  .gain { color: var(--good); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ban-icon { width: 36px; height: 36px; border-radius: var(--r-icon); border: var(--ibw) solid var(--bad); }
+  .gain { color: var(--good); font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
   .reason { display: flex; align-items: center; gap: 4px; }
   .picks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
   .pick { padding: 0; line-height: 0; }
-  .pick img { width: 32px; height: 32px; border-radius: 3px; }
+  .pick img { width: 32px; height: 32px; border-radius: var(--r-icon); }
   .vs-form { display: flex; gap: 6px; }
   .vs-form input { flex: 1; min-width: 0; }
   .vs-line { margin: 8px 0 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }

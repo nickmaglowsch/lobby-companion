@@ -27,7 +27,7 @@
   <p class="muted small">{advice.note ?? "—"}</p>
 {:else if compact}
   {#each groups(cards) as [rarity, list] (rarity)}
-    <div class="strip {rarity}" title={t(`cards.${rarity}`)}>
+    <div class="strip {rarity}" data-ui="augments" title={t(`cards.${rarity}`)}>
       {#each list.slice(0, 3) as a (a.name)}<span class="s" title={tip(a)}>{#if MARK[a.tag]}<i class={a.tag}>{MARK[a.tag]}</i>{/if}{a.name}</span>{/each}
     </div>
   {/each}
@@ -39,7 +39,7 @@
     </select>
     <span class="muted">{t("cards.buildHint")}</span>
   </label>
-  <div class="cols">
+  <div class="cols" data-ui="augments">
     {#each groups(cards) as [rarity, list] (rarity)}
       <section class={rarity}>
         <h3>{t(`cards.${rarity}`)}</h3>
@@ -84,34 +84,34 @@
 
 <style>
   p { margin: 0; }
-  .small { font-size: 11px; }
-  .prismatic { --r: #b98cff; }
-  .gold { --r: #e5c76b; }
-  .silver { --r: #b8c4cc; }
+  .small { font-size: calc(11px * var(--fs)); }
+  .prismatic { --r: var(--prismatic); }
+  .gold { --r: var(--card-gold); }
+  .silver { --r: var(--card-silver); }
   .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   section { min-width: 0; }
-  h3 { margin: 0 0 4px; font-size: 12px; color: var(--r, var(--gold)); }
+  h3 { margin: 0 0 4px; font-size: calc(12px * var(--fs)); color: var(--r, var(--gold)); }
   h3.down { color: var(--bad); }
-  .card { display: grid; grid-template-columns: 30px 1fr auto; gap: 6px; align-items: center; min-height: 34px; margin-bottom: 3px; padding: 1px 6px 1px 2px; background: var(--panel); border: 1px solid var(--line); border-inline-start: 2px solid var(--r); border-radius: 4px; font-size: 12px; }
+  .card { display: grid; grid-template-columns: 30px 1fr auto; gap: 6px; align-items: center; min-height: 34px; margin-bottom: 3px; padding: 1px 6px 1px 2px; background: var(--panel); border: var(--bw) solid var(--card-border); border-inline-start: 2px solid var(--r); border-radius: var(--r-sm); font-size: calc(12px * var(--fs)); background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card.strong { border-color: var(--r); }
   .card.off { opacity: 0.5; }
   .style { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-  .style select { font-size: 11px; padding: 1px 4px; color: var(--gold); }
+  .style select { font-size: calc(11px * var(--fs)); padding: 1px 4px; color: var(--gold); }
   .nm { overflow: hidden; line-height: 1.3; max-height: 2.6em; }
   img { width: 30px; height: 30px; }
   .noimg { width: 30px; text-align: center; color: var(--r); }
-  i { font-style: normal; font-size: 11px; }
+  i { font-style: normal; font-size: calc(11px * var(--fs)); }
   i.strong { color: var(--gold); }
   i.combo { color: var(--good); }
-  i.build { color: #ff9d5c; }
-  i.class { color: #5cb8ff; }
+  i.build { color: var(--build); }
+  i.class { color: var(--ally); }
   .legend { display: flex; gap: 12px; flex-wrap: wrap; margin: 2px 0 8px; }
   .extra { display: flex; gap: 24px; flex-wrap: wrap; }
-  .combo-line { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; font-size: 12px; margin-bottom: 2px; }
+  .combo-line { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; font-size: calc(12px * var(--fs)); margin-bottom: 2px; }
   .piece { display: inline-flex; gap: 3px; align-items: center; color: var(--r); }
   .piece img, .piece .noimg { width: 20px; height: 20px; }
   .foot { margin-top: 8px; }
-  .link { font-size: 11px; padding: 0 2px; }
-  .strip { display: flex; flex-wrap: wrap; gap: 0 10px; padding-inline-start: 6px; margin-bottom: 4px; border-inline-start: 2px solid var(--r); font-size: 12px; line-height: 1.4; }
-  .s i { margin-inline-end: 3px; font-size: 10px; }
+  .link { font-size: calc(11px * var(--fs)); padding: 0 2px; }
+  .strip { display: flex; flex-wrap: wrap; gap: 0 10px; padding-inline-start: 6px; margin-bottom: 4px; border-inline-start: 2px solid var(--r); font-size: calc(12px * var(--fs)); line-height: 1.4; }
+  .s i { margin-inline-end: 3px; font-size: calc(10px * var(--fs)); }
 </style>

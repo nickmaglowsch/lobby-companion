@@ -77,7 +77,7 @@
 </script>
 
 {#if info && !hidden}
-  <section class="update" class:floating role="status">
+  <section class="update" data-ui="update" class:floating role="status">
     <p>
       <strong>{t("updateBanner.available", { version: info.version })}</strong>
       <span class="muted">{t("updateBanner.current", { current: info.current })}</span>
@@ -104,14 +104,14 @@
 {/if}
 
 <style>
-  .update { border: 1px solid var(--gold); border-radius: 6px; background: var(--panel); padding: 8px 10px; display: grid; gap: 6px; }
-  .update.floating { position: fixed; inset-inline-end: 12px; bottom: 52px; z-index: 10; width: 300px; padding: 6px 10px; gap: 4px; font-size: 13px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.6); }
+  .update { border: 1px solid var(--gold); border-radius: var(--r-md); background: var(--panel); padding: 8px 10px; display: grid; gap: 6px; }
+  .update.floating { position: fixed; inset-inline-end: 12px; bottom: 52px; z-index: 10; width: 300px; padding: 6px 10px; gap: 4px; font-size: calc(13px * var(--fs)); box-shadow: var(--dialog-shadow); }
   p { margin: 0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   /* O resto dos botões vem do estilo global (`+page.svelte`). */
   .link { padding: 4px 6px; }
   .later { margin-inline-start: auto; color: var(--muted); }
-  .small { font-size: 12px; }
+  .small { font-size: calc(12px * var(--fs)); }
   .bad { color: var(--bad); }
   .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--gold); transition: width 0.2s; }

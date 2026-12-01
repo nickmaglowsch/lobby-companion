@@ -13,6 +13,7 @@
   import Match from "./Match.svelte";
   import SettingsDialog from "./parts/SettingsDialog.svelte";
   import RuneEditor from "./parts/RuneEditor.svelte";
+  import AskDialog from "./parts/AskDialog.svelte";
 
   onMount(() => {
     let un: (() => void) | undefined;
@@ -41,6 +42,7 @@
     <SettingsDialog />
   {/if}
   <RuneEditor />
+  <AskDialog />
 {/if}
 
 <style>
