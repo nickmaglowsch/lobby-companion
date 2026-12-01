@@ -1,6 +1,6 @@
 // Dados sintéticos para ver a interface no navegador (`npm run dev`), fora do Tauri.
 // Números inventados: não redistribuímos dados do lolalytics.
-import type { Assets, Augment, Cards, Composition, OverlayFrame, OwnPage, Settings, Snapshot, UpdateInfo } from "./api";
+import type { Assets, Augment, Cards, Composition, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
 
 const item = (name: string, categories: string[] = []) => ({ name, icon: "", categories });
 
@@ -55,6 +55,8 @@ export const mockSnapshot: Snapshot = {
   banning: false,
   locked: true,
   canBan: false,
+  canPick: false,
+  myChampion: 31,
   championId: 31,
   lane: "jungle",
   loading: false,
@@ -212,7 +214,7 @@ export const mockSettings: Settings = {
   suggestBans: true, suggestPicks: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
   language: "", clientLocale: "pt_BR",
   overlay: {
-    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
+    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
   },
 };
@@ -228,6 +230,9 @@ export const mockOverlay: OverlayFrame = {
   inhibitors: [{ x: 1853.4, y: 867.3, seconds: 154, ally: false }],
   nextItem: { id: 3068, cost: 650 },
   cs: { total: 85, perMin: 5.9 },
+  versus: { tier: "platinum", lines: [
+    { id: "cs", mine: 85, reference: 94.4, verdict: "even" }, { id: "takedowns", mine: 9, reference: 4.9, verdict: "good" }, { id: "deaths", mine: 2, reference: 1.7, verdict: "even" },
+  ] },
   lanes: [1150, 400, 1800, 2350, 700].map((gold, i) => ({ x: 959.55, y: 349.2 + 75.6 * i, gold, allyAhead: i !== 2 })),
   graph: {
     rect: { x: 680.1, y: 710.1, w: 558, h: 135 },
@@ -262,10 +267,28 @@ export const mockOverlay: OverlayFrame = {
   },
   loading: false,
   settings: {
-    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
+    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
   },
 };
+
+/** Tier list de exemplo (números inventados). */
+export function mockTiers(lane: string | null): TierList {
+  const ids = Object.keys(mockAssets.champions).map(Number);
+  const shift = lane ? ["top", "jungle", "middle", "bottom", "support"].indexOf(lane) : 5;
+  const entries = ids.map((_, i) => {
+    const id = ids[(i * 5 + shift * 3) % ids.length];
+    return {
+      id, rank: i + 1, tier: Math.min(15, 1 + Math.floor((i * 15) / ids.length)), wr: 54.1 - i * 0.31 + ((i * 7) % 5) * 0.35,
+      pr: 1.1 + ((i * 37) % 90) / 10, br: lane ? 0.4 + ((i * 53) % 140) / 10 : 0, games: 412000 - i * 17300 - ((i * 7919) % 9000),
+      pctLane: lane ? 98 - ((i * 29) % 60) : 0, defaultLane: lane ?? "",
+    };
+  });
+  return {
+    lane: lane ?? "", aram: !lane, avgWr: 51.2, entries, warning: null,
+    pageUrl: lane ? `https://lolalytics.com/lol/tierlist/?tier=emerald_plus&lane=${lane}` : "https://lolalytics.com/lol/tierlist/aram/?tier=all",
+  };
+}
 
 /** O scout com a opção do OP.GG ligada: uma linha sem resposta. */
 export const mockOpgg = (): OverlayFrame["scout"] => {
@@ -327,7 +350,7 @@ export async function mockAram(mode: "aram" | "mayhem") {
     },
   });
   Object.assign(mockSnapshot.build!, { aram: true, lane: "", lanes: [] });
-  Object.assign(mockOverlay, { cards: mode === "mayhem" ? mockCards : null, inhibitors: [], cs: null, lanes: [] });
+  Object.assign(mockOverlay, { cards: mode === "mayhem" ? mockCards : null, inhibitors: [], cs: null, versus: null, lanes: [] });
 }
 
 // Mensagens que no app vêm traduzidas pelo Rust: no navegador, dos mesmos arquivos do backend.

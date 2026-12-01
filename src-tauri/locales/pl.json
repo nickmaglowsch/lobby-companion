@@ -93,5 +93,6 @@
   "import.otherMode": "ten build jest z innego trybu gry: nic nie zaimportowano",
   "cards.unavailable": "ulepszenia niedostępne: {error}",
   "cards.invalid": "ulepszenia: nieoczekiwana odpowiedź z arammayhem.com",
-  "review.unavailable": "Dane tej gry nie są dostępne w kliencie."
+  "review.unavailable": "Dane tej gry nie są dostępne w kliencie.",
+  "pick.notNow": "teraz nie można wybrać bohatera"
 }

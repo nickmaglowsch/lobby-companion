@@ -92,5 +92,6 @@
   "import.otherMode": "acest build este din alt mod de joc: nu se importă nimic",
   "cards.unavailable": "augmentări indisponibile: {error}",
   "cards.invalid": "augmentări: răspuns neașteptat de la arammayhem.com",
-  "review.unavailable": "Datele acestui meci nu sunt disponibile în client."
+  "review.unavailable": "Datele acestui meci nu sunt disponibile în client.",
+  "pick.notNow": "acum nu poți selecta un campion"
 }

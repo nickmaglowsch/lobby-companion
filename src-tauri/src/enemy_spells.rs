@@ -220,6 +220,9 @@ pub(crate) mod tests {
             position: String::new(),
             items: Vec::new(),
             cs: 0,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
             spells: [raw(one), raw(two)],
             hidden: false,
         }

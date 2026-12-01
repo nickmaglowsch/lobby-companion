@@ -90,5 +90,6 @@
   "import.otherMode": "這套出裝屬於其他遊戲模式: 不匯入任何內容",
   "cards.unavailable": "無法取得增幅裝置: {error}",
   "cards.invalid": "增幅裝置: arammayhem.com 的回應不符預期",
-  "review.unavailable": "用戶端中沒有這場對戰的資料。"
+  "review.unavailable": "用戶端中沒有這場對戰的資料。",
+  "pick.notNow": "現在無法選擇英雄"
 }

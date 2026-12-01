@@ -1,8 +1,9 @@
 <script lang="ts">
   // Formulário de configurações (no Clássico fica no fim da página; nos outros, numa janela por cima).
-  import { api, tiers, regions, patches, championIcon } from "$lib/api";
+  import { api, tiers, regions, patches, championIcon, RANK_IDS } from "$lib/api";
   import { app, layouts } from "$lib/app.svelte";
   import { compare, LOCALES, t } from "$lib/i18n/index.svelte";
+  import { tierName } from "./profile";
 
   /** Toda mudança no formulário grava (o `change` de cada campo sobe até aqui); ligar a procura
    *  de atualizações já procura uma. */
@@ -81,6 +82,16 @@
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.inhibitors} /> {t("settings.overlayInhibitors")}</label>
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.nextItem} /> {t("settings.overlayNextItem")}</label>
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.csPerMin} /> {t("settings.overlayCs")}</label>
+      <label class="sub"><input type="checkbox" bind:checked={settings.overlay.versus} /> {t("settings.overlayVersus")}</label>
+      {#if settings.overlay.versus}
+        <label class="sub">{t("settings.overlayVersusTier")}
+          <select bind:value={settings.overlay.versusTier}>
+            <option value="">{t("settings.overlayVersusNext")}</option>
+            {#each RANK_IDS as r (r)}<option value={r}>{tierName(r)}</option>{/each}
+          </select>
+        </label>
+        <span class="sub muted small">{t("settings.overlayVersusHint")}</span>
+      {/if}
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.goldDiff} /> {t("settings.overlayGoldDiff")}</label>
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.goldGraph} /> {t("settings.overlayGraph")}</label>
       <label class="sub"><input type="checkbox" bind:checked={settings.overlay.cards} /> {t("settings.overlayCards")}</label>

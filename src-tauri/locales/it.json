@@ -91,5 +91,6 @@
   "import.otherMode": "questa build è di un'altra modalità: non importo niente",
   "cards.unavailable": "potenziamenti non disponibili: {error}",
   "cards.invalid": "potenziamenti: risposta inattesa da arammayhem.com",
-  "review.unavailable": "I dati di questa partita non sono disponibili nel client."
+  "review.unavailable": "I dati di questa partita non sono disponibili nel client.",
+  "pick.notNow": "ora non puoi selezionare un campione"
 }

@@ -18,7 +18,7 @@
   import { signed } from "./parts/fmt";
   import { t, i18n } from "$lib/i18n/index.svelte";
   import MetricToggle from "./parts/MetricToggle.svelte";
-  import ModeSelect from "./parts/ModeSelect.svelte";
+  import TopBar from "./parts/TopBar.svelte";
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
   import { banExplain, gainText, itemLegend, itemsSub } from "$lib/metric";
@@ -43,7 +43,6 @@
     const i = text.indexOf(mark);
     return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + mark.length)];
   }
-  let search = $state("");
   let vsSearch = $state("");
 
   const findChampion = (text: string) => app.findChampion(text);
@@ -52,29 +51,17 @@
     app.chooseVs(id);
   }
   const changeVsLane = (lane: string) => app.changeVsLane(lane);
-  function pickChampion() {
-    if (app.search(search)) search = "";
-  }
   const changeLane = (lane: string) => app.changeLane(lane);
   const importNow = () => app.importNow();
   const chooseRunes = (c: RuneChoice) => app.chooseRunes(c);
 </script>
 
+<div class="top"><TopBar sub /></div>
 <main>
-  <header>
-    <span class="dot" class:on={snap?.connected}></span>
-    <span class="status">
-      {#if !snap?.connected}{t("common.clientClosedLong")}{:else}{phaseName(snap.phase)}{/if}
-    </span>
-    <button class="home" title={t("nav.home")} aria-label={t("nav.home")} onclick={() => app.goHome()}>⌂</button>
-    <ModeSelect />
-    <form class="search" onsubmit={(e) => { e.preventDefault(); pickChampion(); }}>
-      <input list="champs" placeholder={t("vClassic.searchPlaceholder")} aria-label={t("vClassic.searchPlaceholder")} bind:value={search} disabled={!assets} />
-      <datalist id="champs">
-        {#each champions as c (c.id)}<option value={c.name}></option>{/each}
-      </datalist>
-    </form>
-  </header>
+  <datalist id="champs">
+    {#each champions as c (c.id)}<option value={c.name}></option>{/each}
+  </datalist>
+  {#if app.pickError}<p class="msg bad">{app.pickError}</p>{/if}
 
   {#if snap?.error}<p class="msg bad">{snap.error}</p>{/if}
   {#if snap?.warning}<p class="msg warn">{snap.warning}</p>{/if}
@@ -176,7 +163,7 @@
   {/if}
 
   {#if snap?.inChampSelect && (snap.picks || snap.synergy)}
-    <PickSuggest advice={snap.picks} synergy={snap.synergy} {assets} locked={snap.locked} onPick={(id, lane) => api.lookup(id, lane)} />
+    <PickSuggest advice={snap.picks} synergy={snap.synergy} {assets} locked={snap.locked} canPick={snap.canPick} mine={snap.myChampion} onPick={(id, lane) => app.pick(id, lane)} />
   {/if}
 
   {#if build && snap}
@@ -332,13 +319,8 @@
 </main>
 
 <style>
-  main { padding: 10px 12px 16px; display: grid; gap: 10px; }
-  header { display: flex; align-items: center; gap: 8px; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
-  .dot.on { background: var(--good); }
-  .status { white-space: nowrap; }
-  .search { margin-inline-start: auto; }
-  .search input { width: 160px; }
+  main { padding: 10px 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .top { position: sticky; top: 0; z-index: 5; }
   button.active { border-color: var(--gold); color: var(--gold); }
   .msg { margin: 0; padding: 6px 8px; border-radius: 4px; background: var(--panel); }
   .msg.bad { color: var(--bad); }
@@ -365,7 +347,7 @@
   .own-meta { margin: 4px 0; }
   .tabs { flex-wrap: wrap; justify-content: flex-end; }
   .own-tab { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row2 { display: grid; grid-template-columns: auto 1fr; gap: 16px; }
+  .row2 { display: flex; flex-wrap: wrap; gap: 8px 16px; }
   .combo { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
   .combo img { width: 28px; height: 28px; border-radius: 4px; border: 1px solid var(--gold-dim); }
   .prio { margin: 0 0 6px; font-weight: 600; }
@@ -397,5 +379,4 @@
   .vs-form { display: flex; gap: 6px; }
   .vs-form input { flex: 1; min-width: 0; }
   .vs-line { margin: 8px 0 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  .home { padding: 0 7px; font-size: 15px; }
 </style>

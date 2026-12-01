@@ -7,6 +7,7 @@
     [
       app.snap?.error ? { kind: "bad", text: app.snap.error } : null,
       app.importError ? { kind: "bad", text: app.importError } : null,
+      app.pickError ? { kind: "bad", text: app.pickError } : null,
       app.banError ? { kind: "bad", text: app.banError } : null,
       app.snap?.canBan ? { kind: "turn", text: t("notices.banTurn") } : null,
       app.snap?.warning ? { kind: "warn", text: app.snap.warning } : null,

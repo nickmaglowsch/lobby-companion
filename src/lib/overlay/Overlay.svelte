@@ -6,10 +6,11 @@
   import { onMount } from "svelte";
   import { api, championIcon, icon, type Assets, type Cards, type Offered, type OverlayFrame, type Rank, type ScoutRow } from "$lib/api";
   import { fixed, num, setLocale, t } from "$lib/i18n/index.svelte";
+  import { tierName } from "$lib/views/parts/profile";
 
   type Widget = "cs" | "item" | "cards" | "spells" | "scout";
   // As cartas e o scout ficam à esquerda do placar (em 16:9 cabem sem encostar nele), o scout em cima.
-  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.28], spells: [0.885, 0.1], scout: [0.004, 0.06] };
+  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.28], spells: [0.885, 0.155], scout: [0.004, 0.06] };
   const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   /** Quantas cartas por raridade cabem na janelinha. */
   const CARDS = 5;
@@ -70,6 +71,7 @@
     return moved[w] ?? saved ?? DEFAULT_POS[w];
   }
 
+  const STAT = { cs: "stat.csTotal", takedowns: "stat.takedowns", deaths: "stat.deaths" } as const;
   const mmss = (sec: number) => {
     const x = Math.max(0, Math.ceil(sec));
     return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
@@ -183,11 +185,23 @@
       {/if}
     {/if}
 
-    {#if s.csPerMin && f.cs}
+    {#if (s.csPerMin && f.cs) || (s.versus && f.versus)}
       {@const [x, y] = pos("cs")}
       <div class="widget cs" class:movable={editing} style:left="{x * 100}%" style:top="{y * 100}%" role="presentation" onpointerdown={(e) => down(e, "cs")}>
-        <b>{fixed(f.cs.perMin, 1)}</b> <span>{t("overlay.csPerMin")}</span>
-        <span class="muted">({num(f.cs.total)})</span>
+        {#if s.csPerMin && f.cs}
+          <span><b>{fixed(f.cs.perMin, 1)}</b> {t("overlay.csPerMin")}{#if !(s.versus && f.versus)} <span class="muted">({num(f.cs.total)})</span>{/if}</span>
+        {/if}
+        <!-- Você agora contra a média de outro elo no mesmo minuto; colorido só o que foge do normal. -->
+        {#if s.versus && f.versus}
+          <div class="versus">
+            <span class="h wide">{t("overlay.versus", { tier: tierName(f.versus.tier) })}</span>
+            {#each f.versus.lines as l (l.id)}
+              <span class="muted">{t(STAT[l.id])}</span>
+              <span class="n {l.verdict}">{num(l.mine)}</span>
+              <span class="n muted">{l.id === "cs" ? num(Math.round(l.reference)) : fixed(l.reference, 1)}</span>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -309,6 +323,10 @@
     padding: calc(3px * var(--k)) calc(7px * var(--k)); text-shadow: 0 0 2px #000;
   }
   .widget.movable { pointer-events: auto; cursor: grab; outline: 1px dashed #c8aa6e; }
+  .widget.cs { display: grid; justify-items: start; gap: calc(2px * var(--k)); }
+  .versus { display: grid; grid-template-columns: auto auto auto; column-gap: calc(8px * var(--k)); font-size: calc(12px * var(--k)); }
+  .versus .wide { grid-column: 1 / -1; }
+  .versus .n { text-align: end; font-variant-numeric: tabular-nums; }
   .cs b { color: #c8aa6e; font-size: calc(15px * var(--k)); }
   .muted { color: #a09b8c; font-weight: 400; }
   .spells { display: grid; grid-template-columns: repeat(4, auto); row-gap: calc(3px * var(--k)); }
@@ -324,7 +342,7 @@
     background: rgba(1, 10, 19, 0.86); font-size: calc(12px * var(--k));
   }
   .scout img { width: calc(18px * var(--k)); height: calc(18px * var(--k)); border-radius: 50%; }
-  .scout .h { color: #c8aa6e; font-size: calc(9px * var(--k)); text-transform: uppercase; }
+  .scout .h, .versus .h { color: #c8aa6e; font-size: calc(9px * var(--k)); text-transform: uppercase; }
   .scout .team { grid-column: 1 / -1; color: #ff6b7d; font-weight: 700; line-height: 1.1; }
   .scout .team.ally { color: #5cb8ff; padding-top: calc(2px * var(--k)); border-top: 1px solid rgba(200, 170, 110, 0.35); }
   .scout .wide { grid-column: 2 / -1; }

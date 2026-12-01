@@ -91,5 +91,6 @@
   "import.otherMode": "ce build vient d'un autre mode de jeu : rien n'est importé",
   "cards.unavailable": "optimisations indisponibles : {error}",
   "cards.invalid": "optimisations : réponse inattendue d'arammayhem.com",
-  "review.unavailable": "Les données de cette partie ne sont pas disponibles dans le client."
+  "review.unavailable": "Les données de cette partie ne sont pas disponibles dans le client.",
+  "pick.notNow": "impossible de sélectionner un champion maintenant"
 }

@@ -2,7 +2,7 @@
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import {
   api, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems,
-  type Assets, type Build, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot,
+  type Assets, type Build, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
 import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
@@ -16,8 +16,10 @@ export const layouts = (): [Layout, string][] =>
  *  "cards" (cartas do ARAM: Desordem) só se escolhe à mão. */
 export type Stage = "bans" | "picks" | "build" | "cards" | "idle";
 
-/** Tela da janela: inicial, análise de uma partida ou a da seleção (build, bans, picks). */
-export type Screen = "home" | "match" | "live";
+/** Tela da janela: inicial, tier list, análise de uma partida ou a da seleção (build, bans, picks). */
+export type Screen = "home" | "tiers" | "match" | "live";
+/** Coluna que ordena a tier list. */
+export type TierSort = "rank" | "name" | "wr" | "delta" | "pr" | "br" | "pctLane" | "games";
 
 class AppState {
   snap = $state<Snapshot | null>(null);
@@ -40,6 +42,9 @@ class AppState {
   /** Campeão sendo banido agora (clique na sugestão) e o erro do último ban. */
   banBusy = $state<number | null>(null);
   banError = $state<string | null>(null);
+  /** Erro da última pré-seleção (clique numa sugestão de pick). */
+  pickError = $state<string | null>(null);
+  private pickSeq = 0;
   /** Troca da opção dos timers da selva em andamento e o erro da última. */
   timersBusy = $state(false);
   timersError = $state<string | null>(null);
@@ -54,6 +59,23 @@ class AppState {
   matchId = $state(0);
   review = $state<Review | null>(null);
   reviewError = $state<string | null>(null);
+  /** Tier list: lane ("aram" = ARAM; "" = ainda não escolhida), elo, busca, ordem e rolagem (ficam ao
+   *  ir para um build e voltar). */
+  tierLane = $state("");
+  /** Elo escolhido na tela; "" = o das configurações. */
+  private tierChoice = $state("");
+  tierElo = $derived(this.tierChoice || this.settings?.tier || "emerald_plus");
+  tierFilter = $state("");
+  tierScroll = 0;
+  tierList = $state.raw<TierList | null>(null);
+  tierBusy = $state(false);
+  tierError = $state<string | null>(null);
+  tierSort = $state<TierSort>("rank");
+  tierDown = $state(false);
+  private tierSeq = 0;
+  /** Do que é a lista em tela (lane, elo, região e período) e quando ela veio. */
+  private tierKey = "";
+  private tierAt = 0;
   private compareSeq = 0;
   private reviewSeq = 0;
   private compSeq = 0;
@@ -131,6 +153,9 @@ class AppState {
     return api.setMode(mode);
   }
 
+  /** Buscando o build de um campeão (ainda sem nada dele na tela): o nome, no lugar do texto vazio. */
+  pending = $derived(this.snap?.loading && !this.build && this.champ ? `${this.champ.name}…` : "");
+
   champName = (id: number) => this.assets?.champions[id]?.name ?? `#${id}`;
 
   findChampion(text: string): Champion | undefined {
@@ -182,6 +207,8 @@ class AppState {
   private applySnapshot(s: Snapshot) {
     // Seleção nova: esquece a lane de confronto escolhida na anterior.
     if (s.phase === "ChampSelect" && this.snap?.phase !== "ChampSelect") this.vsLaneChoice = null;
+    // Travou ou saiu da seleção: o erro da pré-seleção não diz mais nada.
+    if (!s.canPick) this.pickError = null;
     // Idioma trocado (configuração ou cliente aberto em outro idioma): carrega e só então mostra.
     setLocale(s.locale);
     this.followPhase(this.snap, s);
@@ -256,6 +283,67 @@ class AppState {
     this.loadHome();
   }
 
+  /** Abre a tier list: na primeira vez, na lane que você mais joga (numa sala de ARAM, no ARAM). */
+  openTiers() {
+    this.screen = "tiers";
+    if (!this.tierLane) {
+      const count = new Map<string, number>();
+      for (const g of this.home?.games.slice(0, 20) ?? []) if (g.lane) count.set(g.lane, (count.get(g.lane) ?? 0) + 1);
+      const usual = [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "top";
+      this.tierLane = this.aram ? "aram" : (this.snap?.inChampSelect && this.snap.picks?.lane) || usual;
+    }
+    this.refreshTiers();
+  }
+
+  setTierLane(lane: string) {
+    if (lane === this.tierLane) return;
+    this.tierLane = lane;
+    this.tierList = null;
+    this.tierScroll = 0;
+    this.refreshTiers();
+  }
+
+  setTierElo(tier: string) {
+    this.tierChoice = tier === this.settings?.tier ? "" : tier;
+    this.tierScroll = 0;
+    this.refreshTiers();
+  }
+
+  /** Busca a tier list se a da tela é de outro filtro, falhou ou tem mais de uma hora. */
+  refreshTiers() {
+    const s = this.settings;
+    const key = [this.tierLane, this.tierLane === "aram" ? "" : this.tierElo, s?.region, s?.patch].join();
+    if (key === this.tierKey && (this.tierBusy || (this.tierList && Date.now() - this.tierAt < 3_600_000))) return;
+    this.tierKey = key;
+    this.loadTiers();
+  }
+
+  private async loadTiers() {
+    const mine = ++this.tierSeq;
+    this.tierBusy = true;
+    this.tierError = null;
+    try {
+      const list = await api.tierList(this.tierLane === "aram" ? null : this.tierLane, this.tierElo);
+      if (mine !== this.tierSeq) return;
+      this.tierList = list;
+      this.tierAt = Date.now();
+    } catch (e) {
+      if (mine !== this.tierSeq) return;
+      this.tierList = null;
+      this.tierError = String(e);
+    } finally {
+      if (mine === this.tierSeq) this.tierBusy = false;
+    }
+  }
+
+  /** Build de um campeão da tier list em tela. */
+  openBuild(championId: number) {
+    const list = this.tierList;
+    if (!list) return;
+    this.screen = "live";
+    return api.openBuild(championId, list.lane || null, list.aram);
+  }
+
   openMatch(id: number) {
     if (id !== this.matchId) this.review = null;
     this.matchId = id;
@@ -284,7 +372,10 @@ class AppState {
 
   /** Fase nova: a seleção vai para o build; a partida que terminou, para a análise. */
   private followPhase(before: Snapshot | null, now: Snapshot) {
+    if (!before && import.meta.env.DEV && new URLSearchParams(location.search).get("tela") === "tiers") this.openTiers();
     if (now.inChampSelect && !before?.inChampSelect) this.screen = "live";
+    // Olhando outra tela na seleção: a sua vez de banir e o campeão travado trazem de volta.
+    else if (now.inChampSelect && ((now.canBan && !before?.canBan) || (now.locked && !before?.locked))) this.screen = "live";
     else if (now.postGame && now.postGame !== before?.postGame) {
       // Janela reaberta muito depois (já fora da tela de fim): fica na inicial.
       if (before || ["WaitingForStats", "PreEndOfGame", "EndOfGame"].includes(now.phase)) this.openMatch(now.postGame);
@@ -344,6 +435,8 @@ class AppState {
     return this.enqueue(async () => {
       if (!this.settings) return;
       await api.saveSettings($state.snapshot(this.settings));
+      // Elo, região ou período novos com a tier list aberta.
+      if (this.screen === "tiers") this.refreshTiers();
       // Idioma trocado: o backend também manda o locale novo no snapshot; lendo aqui, a troca
       // aparece logo (e no navegador, onde não há evento).
       if (this.settings.language === this.savedLanguage) return;
@@ -374,6 +467,22 @@ class AppState {
       this.banError = t("app.banFailed", { error: String(e) });
     } finally {
       this.banBusy = null;
+    }
+  }
+
+  /** Clique numa sugestão de pick: mostra o build e, se você ainda não travou, marca o campeão no
+   *  cliente. Nunca trava. */
+  async pick(championId: number, lane: string | null) {
+    const mine = ++this.pickSeq;
+    this.pickError = null;
+    await this.lookup(championId, lane);
+    if (!this.snap?.canPick) return;
+    try {
+      await api.pickChampion(championId);
+      // O cliente confirma pelo WebSocket; o destaque já aparece (vale o último clique).
+      if (mine === this.pickSeq && this.snap) this.snap.myChampion = championId;
+    } catch (e) {
+      if (mine === this.pickSeq) this.pickError = t("app.pickFailed", { error: String(e) });
     }
   }
 

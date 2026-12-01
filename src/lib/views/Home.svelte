@@ -4,7 +4,6 @@
   import { app } from "$lib/app.svelte";
   import { num, pct, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
-  import Nav from "./parts/Nav.svelte";
   import LineChart from "./parts/LineChart.svelte";
   import GapBars from "./parts/GapBars.svelte";
   import MatchRow from "./parts/MatchRow.svelte";
@@ -50,7 +49,7 @@
 </script>
 
 <div class="home">
-  <TopBar status={false}><Nav /></TopBar>
+  <TopBar />
   {#if !home}
     <p class="muted empty">{t("home.empty")}</p>
   {:else}
@@ -124,7 +123,7 @@
 </div>
 
 <style>
-  .home { height: 100vh; display: grid; grid-template-rows: 48px minmax(0, 1fr); overflow: hidden; }
+  .home { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
   main { display: grid; grid-template-columns: 276px minmax(0, 1fr); gap: 14px; padding: 12px; min-height: 0; }
   section { min-height: 0; min-width: 0; }
   .side { display: grid; align-content: start; gap: 10px; overflow-y: auto; }

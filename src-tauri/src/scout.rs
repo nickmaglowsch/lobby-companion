@@ -1039,6 +1039,9 @@ mod tests {
             position: position.into(),
             items: Vec::new(),
             cs: 0,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
             spells: [String::new(), String::new()],
             hidden,
         }

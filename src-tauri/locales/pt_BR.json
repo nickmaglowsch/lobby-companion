@@ -91,5 +91,6 @@
   "import.otherMode": "esse build é de outro modo de jogo: nada importado",
   "cards.unavailable": "cartas indisponíveis: {error}",
   "cards.invalid": "cartas: resposta inesperada do arammayhem.com",
-  "review.unavailable": "O cliente não tem os dados desta partida."
+  "review.unavailable": "O cliente não tem os dados desta partida.",
+  "pick.notNow": "não dá para selecionar um campeão agora"
 }

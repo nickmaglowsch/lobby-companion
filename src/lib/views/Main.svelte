@@ -9,6 +9,7 @@
   import Tabs from "./Tabs.svelte";
   import Phase from "./Phase.svelte";
   import Home from "./Home.svelte";
+  import Tiers from "./Tiers.svelte";
   import Match from "./Match.svelte";
   import SettingsDialog from "./parts/SettingsDialog.svelte";
   import RuneEditor from "./parts/RuneEditor.svelte";
@@ -27,12 +28,13 @@
 
 {#if app.settings}
   {#if app.screen !== "live"}
-    {#if app.screen === "home"}<Home />{:else}<Match />{/if}
+    {#if app.screen === "home"}<Home />{:else if app.screen === "tiers"}<Tiers />{:else}<Match />{/if}
     <UpdateBanner inChampSelect={app.snap?.inChampSelect ?? false} floating />
     <SettingsDialog />
   {:else if app.layout === "classic"}
     <div class="classic-banner"><UpdateBanner inChampSelect={app.snap?.inChampSelect ?? false} /></div>
     <Classic />
+    <SettingsDialog />
   {:else}
     {#if app.layout === "grid"}<Grid />{:else if app.layout === "tabs"}<Tabs />{:else}<Phase />{/if}
     <UpdateBanner inChampSelect={app.snap?.inChampSelect ?? false} floating />

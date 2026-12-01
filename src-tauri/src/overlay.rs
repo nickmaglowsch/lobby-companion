@@ -16,10 +16,12 @@ use crate::enemy_spells::{self, Slot, Timer};
 use crate::fit::{Profile, Style};
 use crate::hud::{self, HudConfig, Rect};
 use crate::live::{self, Game, Player, Team};
+use crate::lola::averages::{self, Reference};
 use crate::mayhem::Cards;
 use crate::mode::MAYHEM_GAME_MODE;
 use crate::scout::{self, Scouting};
 use crate::settings::OverlaySettings;
+use crate::versus;
 use serde::Serialize;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -34,10 +36,12 @@ pub const INHIB_RESPAWN: f64 = 300.0;
 const MAP_SIZE: f64 = 14850.0;
 /// Mapa do Summoner's Rift na API da partida (`mapNumber`).
 const RIFT_MAP: i64 = 11;
+/// `gameMode` das partidas normais e ranqueadas do Rift.
+const RIFT_GAME_MODE: &str = "CLASSIC";
 /// Mapa do ARAM na API da partida (`mapNumber`).
 const ARAM_MAP: i64 = 12;
-/// Voltas do laço (≈ segundos) até pedir de novo as cartas que não vieram.
-const CARDS_RETRY: u32 = 60;
+/// Voltas do laço (≈ segundos) até pedir de novo as cartas ou as médias que não vieram.
+const RETRY: u32 = 60;
 /// Um ponto do gráfico a cada 10 s de jogo.
 const GRAPH_STEP: f64 = 10.0;
 const POSITIONS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
@@ -69,6 +73,16 @@ pub struct OverlayState {
     spells: Mutex<Vec<Timer>>,
     /// Scout dos dois times desta partida (`scout.rs`).
     scout: Mutex<Scouting>,
+    /// Médias do seu campeão na sua rota no outro elo, e de quem elas são.
+    versus: Mutex<Option<(VersusKey, Reference)>>,
+}
+
+/// De quem são as médias da comparação ao vivo: campeão, lane e elo da configuração.
+#[derive(Debug, Clone, PartialEq)]
+struct VersusKey {
+    alias: String,
+    lane: &'static str,
+    tier: String,
 }
 
 /// O placar no último quadro, para o Alt+clique.
@@ -330,6 +344,8 @@ pub struct Frame {
     pub inhibitors: Vec<InhibTimer>,
     pub next_item: Option<NextItem>,
     pub cs: Option<Cs>,
+    /// Você contra a média de outro elo, agora.
+    pub versus: Option<versus::View>,
     pub lanes: Vec<LaneDiff>,
     pub graph: Option<Graph>,
     /// Cartas do ARAM: Desordem (a janela mostra com a tecla do placar).
@@ -771,6 +787,7 @@ pub fn preview_frame(settings: &OverlaySettings, hud_cfg: &HudConfig, w: f64, h:
             total: 112,
             per_min: 7.5,
         }),
+        versus: Some(versus::preview()),
         lanes: (0..5)
             .map(|row| {
                 let (x, y) = hud::scoreboard_row_center(row, w, h);
@@ -1369,6 +1386,49 @@ async fn start_scout(shared: &Arc<Shared>, st: &Arc<OverlayState>, session: u32)
     true
 }
 
+/// As médias que a comparação ao vivo quer agora. `None` = desligada, fora das partidas normais do
+/// Summoner's Rift, sem saber quem é você ou sem rota (personalizada, treino).
+fn versus_wanted(me: &Me, game: &Game, settings: &OverlaySettings) -> Option<VersusKey> {
+    if !settings.versus || game.map != RIFT_MAP || game.mode != RIFT_GAME_MODE {
+        return None;
+    }
+    let p = find_me(game, me.alias.as_deref())?;
+    Some(VersusKey {
+        alias: p.alias.clone(),
+        lane: versus::lane(&p.position)?,
+        tier: settings.versus_tier.clone(),
+    })
+}
+
+/// Busca as médias (uma requisição ao lolalytics por campeão, lane e elo, com o cache de sempre).
+async fn fetch_versus(shared: &Shared, st: &OverlayState, session: u32, key: VersusKey) {
+    let tier = match versus::TIERS.iter().find(|t| **t == key.tier) {
+        Some(tier) => *tier,
+        None => {
+            // Só o número da fila: na flex vale o elo da flex.
+            let queue = match shared.lcu.read().await.clone() {
+                Some(lcu) => lcu.get("/lol-gameflow/v1/session").await.ok(),
+                None => None,
+            }
+            .and_then(|s| s.pointer("/gameData/queue/id")?.as_i64())
+            .unwrap_or(0);
+            crate::career::next_tier(shared, queue).await
+        }
+    };
+    let slug = crate::assets::lolalytics_slug(&key.alias);
+    match averages::fetch(&shared.lola, &slug, key.lane, tier).await {
+        Ok(Some(r)) => {
+            let mut versus = lock(&st.versus);
+            // A partida pode ter acabado durante a busca: a seguinte começa vazia.
+            if st.session.load(Ordering::SeqCst) == session {
+                *versus = Some((key, r));
+            }
+        }
+        Ok(None) => eprintln!("[overlay] comparação: poucas partidas em {tier}"),
+        Err(e) => eprintln!("[overlay] comparação: {e}"),
+    }
+}
+
 /// O scout de agora para o quadro. `game` = a partida e o seu lado (não há no carregamento).
 fn scout_view(
     st: &OverlayState,
@@ -1393,6 +1453,7 @@ async fn follow_game(
     *lock(&st.scan) = None;
     st.clear_board();
     lock(&st.spells).clear();
+    *lock(&st.versus) = None;
     let session = {
         let mut scout = lock(&st.scout);
         *scout = Scouting::default();
@@ -1468,6 +1529,8 @@ async fn follow_game(
     let mut ticks: u32 = 0;
     // Campeão, build e volta da última vez que pedimos as cartas (a base pode falhar: tenta de novo).
     let mut cards_asked: Option<(String, Option<[u8; 7]>, u32)> = None;
+    // Médias pedidas por último e em que volta (a busca pode falhar: tenta de novo).
+    let mut versus_asked: Option<(VersusKey, u32)> = None;
     // Scout: já pedido nesta partida; e se a API já respondeu (o carregamento acabou).
     let (mut scout_asked, mut started) = (false, false);
     loop {
@@ -1549,7 +1612,7 @@ async fn follow_game(
         {
             let key = build.as_ref().map(Profile::rounded);
             let again = cards_asked.as_ref().is_none_or(|(a, b, at)| {
-                (a, b) != (&alias, &key) || ticks.wrapping_sub(*at) >= CARDS_RETRY
+                (a, b) != (&alias, &key) || ticks.wrapping_sub(*at) >= RETRY
             });
             if again {
                 cards_asked = Some((alias.clone(), key, ticks));
@@ -1618,6 +1681,24 @@ async fn follow_game(
         if settings.scout && game.map == RIFT_MAP {
             let mine = find_me(&game, lock(&st.me).alias.as_deref()).map(|p| p.team);
             frame.scout = scout_view(st, mine.map(|t| (&game, t)), assets.as_deref());
+        }
+        let wanted = versus_wanted(&lock(&st.me), &game, &settings);
+        if let Some(key) = wanted {
+            let ready = lock(&st.versus).clone().filter(|(k, _)| *k == key);
+            if let Some((_, reference)) = ready {
+                let me = lock(&st.me);
+                frame.versus = find_me(&game, me.alias.as_deref())
+                    .and_then(|p| versus::view(p, game.time, &reference));
+            } else if versus_asked
+                .as_ref()
+                .is_none_or(|(k, at)| *k != key || ticks.wrapping_sub(*at) >= RETRY)
+            {
+                versus_asked = Some((key.clone(), ticks));
+                let (shared, st) = (shared.clone(), st.clone());
+                tauri::async_runtime::spawn(async move {
+                    fetch_versus(&shared, &st, session, key).await;
+                });
+            }
         }
         if !settings.spells {
             lock(&st.spells).clear();
@@ -1693,6 +1774,9 @@ mod tests {
             position: pos.into(),
             items: items.iter().map(|i| (*i, 1)).collect(),
             cs,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
             spells: Default::default(),
             hidden: false,
         }
@@ -2052,6 +2136,51 @@ mod tests {
         assert!(frame(&g, &settings).cards.is_some());
         st.set_game_cards("Pyke", Arc::new(crate::mayhem::tests::rank(8)), None);
         assert!(frame(&g, &settings).cards.is_none());
+    }
+
+    /// As médias são do seu campeão, na sua rota e no elo escolhido; fora do Rift, nada.
+    #[test]
+    fn versus_wants_the_averages_of_my_lane() {
+        let me = Me {
+            alias: Some("Chogath".into()),
+            ..Default::default()
+        };
+        let rift = |position: &str| {
+            let mut g = game(
+                vec![player("Chogath", Team::Order, position, &[], 40)],
+                vec![],
+                600.0,
+            );
+            g.mode = RIFT_GAME_MODE.into();
+            g
+        };
+        let on = OverlaySettings {
+            versus_tier: "diamond".into(),
+            ..OverlaySettings::default()
+        };
+        let key = versus_wanted(&me, &rift("JUNGLE"), &on).unwrap();
+        assert_eq!(
+            (key.alias.as_str(), key.lane, key.tier.as_str()),
+            ("Chogath", "jungle", "diamond")
+        );
+        let off = OverlaySettings {
+            versus: false,
+            ..on.clone()
+        };
+        assert!(versus_wanted(&me, &rift("JUNGLE"), &off).is_none());
+        // Treino e personalizada não têm rota; URF e ARAM têm outro ritmo.
+        assert!(versus_wanted(&me, &rift("NONE"), &on).is_none());
+        let urf = Game {
+            mode: "URF".into(),
+            ..rift("JUNGLE")
+        };
+        assert!(versus_wanted(&me, &urf, &on).is_none());
+        let aram = Game {
+            map: ARAM_MAP,
+            ..rift("JUNGLE")
+        };
+        assert!(versus_wanted(&me, &aram, &on).is_none());
+        assert!(versus_wanted(&Me::default(), &rift("JUNGLE"), &on).is_none());
     }
 
     /// As cartas são pedidas de novo quando a build muda, não a cada volta.

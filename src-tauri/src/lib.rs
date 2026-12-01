@@ -31,7 +31,9 @@ pub mod replay;
 pub mod review;
 pub mod scout;
 pub mod settings;
+pub mod tiers;
 pub mod update;
+pub mod versus;
 pub mod winprob;
 
 use app::{ImportReport, Shared, Snapshot};
@@ -269,6 +271,22 @@ async fn lookup(
     Ok(())
 }
 
+/// Build de um campeão da tier list (sem lane e com `aram` = a do ARAM).
+#[tauri::command]
+async fn open_build(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    champion_id: i64,
+    lane: Option<String>,
+    aram: bool,
+) -> Result<(), String> {
+    let shared = shared.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        app::open_build(&app, &shared, champion_id, lane, aram).await
+    });
+    Ok(())
+}
+
 /// Campeão do outro lado (`None` = build geral). Só muda o que a janela mostra e importa.
 #[tauri::command]
 async fn set_vs(
@@ -344,6 +362,12 @@ async fn get_composition(
 #[tauri::command]
 async fn ban_champion(shared: State<'_, Arc<Shared>>, champion_id: i64) -> Result<(), String> {
     app::ban_champion(&shared, champion_id).await
+}
+
+/// Clique numa sugestão de pick: marca o campeão no cliente, sem travar.
+#[tauri::command]
+async fn pick_champion(shared: State<'_, Arc<Shared>>, champion_id: i64) -> Result<(), String> {
+    app::pick_champion(&shared, champion_id).await
 }
 
 /// Liga/desliga a opção "mostrar todos os timers no minimapa" do próprio jogo.
@@ -477,6 +501,16 @@ async fn get_compare(
     career::compare(&shared, ladder).await
 }
 
+/// Tier list de uma lane (ou do ARAM, sem lane) no elo escolhido na tela.
+#[tauri::command]
+async fn get_tier_list(
+    shared: State<'_, Arc<Shared>>,
+    lane: Option<String>,
+    tier: String,
+) -> Result<tiers::View, String> {
+    tiers::get(&shared, lane, tier).await
+}
+
 /// Análise de uma partida sua (tela de fim de partida).
 #[tauri::command]
 async fn get_review(
@@ -548,12 +582,14 @@ pub fn run() {
             get_settings,
             save_settings,
             lookup,
+            open_build,
             set_vs,
             set_mode,
             set_card_style,
             reimport,
             get_composition,
             ban_champion,
+            pick_champion,
             set_jungle_timers,
             get_own_pages,
             save_own_runes,
@@ -566,6 +602,7 @@ pub fn run() {
             get_home,
             refresh_home,
             get_compare,
+            get_tier_list,
             get_review,
             get_update,
             check_update,
@@ -654,6 +691,23 @@ pub fn cli(args: &[String]) -> bool {
         Some("--opgg") => {
             let champion = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(0);
             tauri::async_runtime::block_on(opgg::diag(champion));
+            true
+        }
+        Some("--tiers") => {
+            let lane = args.get(1).cloned().unwrap_or_else(|| "jungle".into());
+            let tier = args
+                .get(2)
+                .cloned()
+                .unwrap_or_else(|| Settings::default().tier);
+            tauri::async_runtime::block_on(tiers::cli(lane, tier));
+            true
+        }
+        Some("--versus") => {
+            let arg = |i: usize, default: &str| {
+                args.get(i).cloned().unwrap_or_else(|| default.to_string())
+            };
+            let (slug, lane, tier) = (arg(1, "chogath"), arg(2, "jungle"), arg(3, "platinum"));
+            tauri::async_runtime::block_on(versus::cli(slug, lane, tier));
             true
         }
         Some("--hud") => {

@@ -64,6 +64,10 @@ pub struct OverlaySettings {
     pub gold_diff: bool,
     /// CS por minuto.
     pub cs_per_min: bool,
+    /// Você contra a média de outro elo no mesmo minuto (`versus.rs`).
+    pub versus: bool,
+    /// Elo da comparação: "" = o próximo do seu; senão um de `versus::TIERS`.
+    pub versus_tier: String,
     /// Gráfico do ouro em itens dos times (com a tecla do placar).
     pub gold_graph: bool,
     /// Cartas do ARAM: Desordem (com a tecla do placar).
@@ -102,6 +106,8 @@ impl Default for OverlaySettings {
             next_item: true,
             gold_diff: true,
             cs_per_min: true,
+            versus: true,
+            versus_tier: String::new(),
             gold_graph: true,
             cards: true,
             offered: false,
@@ -175,7 +181,7 @@ impl Settings {
         if classic {
             (480.0, 780.0, 380.0, 480.0)
         } else {
-            (720.0, 600.0, 700.0, 580.0)
+            (720.0, 636.0, 700.0, 616.0)
         }
     }
 
@@ -210,6 +216,7 @@ mod tests {
         assert_eq!(s.client_locale, "");
         assert_eq!(s.overlay, OverlaySettings::default());
         assert!(s.overlay.enabled && s.overlay.gold_graph);
+        assert!(s.overlay.versus && s.overlay.versus_tier.is_empty());
         assert_eq!(s.overlay.scoreboard_key, 9);
         // Zona cinza da política da Riot: só liga quem marcar a caixa.
         assert!(!s.overlay.spells && s.overlay.spells_copy && s.overlay.scout);

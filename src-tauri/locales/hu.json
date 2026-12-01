@@ -91,5 +91,6 @@
   "import.otherMode": "ez a build másik játékmódból való: semmi sem lett importálva",
   "cards.unavailable": "a fejlesztések nem érhetők el: {error}",
   "cards.invalid": "fejlesztések: váratlan válasz az arammayhem.com oldaltól",
-  "review.unavailable": "A meccs adatai nem érhetők el a kliensben."
+  "review.unavailable": "A meccs adatai nem érhetők el a kliensben.",
+  "pick.notNow": "most nem választhatsz hőst"
 }

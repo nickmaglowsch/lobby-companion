@@ -90,5 +90,6 @@
   "import.otherMode": "这套出装属于其他游戏模式: 不导入任何内容",
   "cards.unavailable": "无法获取强化符文: {error}",
   "cards.invalid": "强化符文: arammayhem.com 返回了意外的内容",
-  "review.unavailable": "客户端中没有这局的数据。"
+  "review.unavailable": "客户端中没有这局的数据。",
+  "pick.notNow": "现在无法选择英雄"
 }

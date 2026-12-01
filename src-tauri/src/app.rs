@@ -12,7 +12,7 @@ use crate::bans::{self, BanPick};
 use crate::champselect::{self, Ally, Draft, Me};
 use crate::fit::{Profile, Style};
 use crate::i18n::{self, Lang};
-use crate::import::{ban, itemset, runes, spells};
+use crate::import::{ban, itemset, pick, runes, spells};
 use crate::lcu::ws::{self, LcuEvent};
 use crate::lcu::{self, Lcu};
 use crate::lola::extra::{self, Counters, Team};
@@ -111,6 +111,10 @@ pub struct Snapshot {
     pub locked: bool,
     /// É a sua vez de banir: clicar numa sugestão de ban bane no cliente.
     pub can_ban: bool,
+    /// Você ainda não travou: clicar numa sugestão de pick marca o campeão no cliente, sem travar.
+    pub can_pick: bool,
+    /// O seu campeão na seleção (travado, marcado ou declarado); 0 = nenhum.
+    pub my_champion: i64,
     pub champion_id: i64,
     /// Lane do lolalytics (`None` = a mais jogada do campeão).
     pub lane: Option<String>,
@@ -531,6 +535,8 @@ async fn disconnect(app: &AppHandle, shared: &Shared) {
             s.in_champ_select = false;
             s.banning = false;
             s.can_ban = false;
+            s.can_pick = false;
+            s.my_champion = 0;
             s.locked = false;
         })
         .await;
@@ -634,6 +640,7 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
                 s.in_champ_select = false;
                 s.banning = false;
                 s.can_ban = false;
+                s.can_pick = false;
             })
             .await;
             if shared.settings.lock().await.close_in_game {
@@ -701,6 +708,8 @@ async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, session: Option<V
             s.in_champ_select = false;
             s.banning = false;
             s.can_ban = false;
+            s.can_pick = false;
+            s.my_champion = 0;
             s.locked = false;
             s.enemy_picks.clear();
             s.ally_picks.clear();
@@ -711,6 +720,7 @@ async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, session: Option<V
     let draft = champselect::parse_draft(session);
     // Vez de banir: só avisa a janela quando muda (a sessão chega a cada segundo).
     let can_ban = champselect::my_ban_action(session).is_some();
+    let can_pick = champselect::my_pick_action(session).is_some();
     // Overlay: você na partida é achado pelo campeão (o app não lê nomes).
     if me.current_champion() > 0 {
         let alias = champion_alias(shared, me.current_champion()).await;
@@ -753,14 +763,19 @@ async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, session: Option<V
         }
         (draft_view, me_changed, start)
     };
-    let ban_changed = shared.snapshot.lock().await.can_ban != can_ban;
-    if draft_view.is_none() && !me_changed && !ban_changed {
+    let turn_changed = {
+        let s = shared.snapshot.lock().await;
+        (s.can_ban, s.can_pick) != (can_ban, can_pick)
+    };
+    if draft_view.is_none() && !me_changed && !turn_changed {
         return;
     }
     let refresh = draft_view.is_some();
     let shown = me.current_champion();
     update(app, shared, |s| {
         s.can_ban = can_ban;
+        s.can_pick = can_pick;
+        s.my_champion = shown;
         if let Some((allies, enemies, banning)) = draft_view {
             s.in_champ_select = true;
             s.banning = banning;
@@ -810,6 +825,11 @@ pub async fn load_build(
         if s.mode.is_aram() {
             s.vs_champion_id = 0;
             s.vs_lane = None;
+        }
+        // O build de outro campeão (ou de outro modo) não fica na tela com o nome deste.
+        let stale = |b: &Arc<Build>| b.aram != s.mode.is_aram();
+        if s.champion_id != champion_id || s.build.as_ref().is_some_and(stale) {
+            s.build = None;
         }
         s.champion_id = champion_id;
         s.lane.clone_from(&lane);
@@ -1985,6 +2005,25 @@ pub async fn lookup(app: &AppHandle, shared: &Arc<Shared>, champion_id: i64, lan
     load_build(app, shared, champion_id, lane, apply, generation).await;
 }
 
+/// Clique na tier list: o build do campeão no modo dela. Na seleção quem manda no modo é a sala.
+pub async fn open_build(
+    app: &AppHandle,
+    shared: &Arc<Shared>,
+    champion_id: i64,
+    lane: Option<String>,
+    aram: bool,
+) {
+    update(app, shared, |s| {
+        if !s.in_champ_select && s.mode.is_aram() != aram {
+            s.mode = if aram { Mode::Aram } else { Mode::Rift };
+            s.vs_champion_id = 0;
+            s.vs_lane = None;
+        }
+    })
+    .await;
+    lookup(app, shared, champion_id, lane).await;
+}
+
 /// Campeão do build em tela (as páginas próprias são por campeão).
 async fn view_champion(shared: &Shared) -> Option<i64> {
     let s = shared.snapshot.lock().await;
@@ -2171,6 +2210,17 @@ pub async fn ban_champion(shared: &Shared, champion_id: i64) -> Result<(), Strin
         .clone()
         .ok_or_else(|| crate::t!("err.clientClosed"))?;
     ban::apply(&lcu, champion_id).await
+}
+
+/// Clique numa sugestão de pick: marca o campeão no cliente, sem travar (`import::pick`).
+pub async fn pick_champion(shared: &Shared, champion_id: i64) -> Result<(), String> {
+    let lcu = shared
+        .lcu
+        .read()
+        .await
+        .clone()
+        .ok_or_else(|| crate::t!("err.clientClosed"))?;
+    pick::apply(&lcu, champion_id).await
 }
 
 #[cfg(test)]
