@@ -184,6 +184,8 @@ export interface Snapshot {
   borderlessSwitched: boolean;
   /** Opção "mostrar todos os timers no minimapa" do jogo, como está em uso; null = não deu para ler. */
   jungleTimers: boolean | null;
+  /** Partida que acabou de terminar (a janela abre na análise dela); 0 = nenhuma. */
+  postGame: number;
 }
 
 export type DamageType = "physical" | "magic" | "mixed";
@@ -227,6 +229,8 @@ export interface Settings {
   replaceCurrentPage: boolean;
   flashSlot: number;
   closeInGame: boolean;
+  /** Abre a janela na análise quando a partida termina. */
+  postGame: boolean;
   suggestBans: boolean;
   suggestPicks: boolean;
   pickPool: "mastery" | "tier";
@@ -275,6 +279,61 @@ export interface EnemySpell { championId: number; spell: number; ready: number; 
 
 /** Elo de uma fila; `division` 0 = sem divisão (Mestre para cima). */
 export interface Rank { tier: string; division: number; lp: number; wins: number; losses: number }
+
+export type Ladder = "solo" | "flex";
+/** Elo lido num momento (`profile.rs`); `points` = 100 por divisão, 400 por elo. */
+export interface RankPoint { t: number; rank: Rank; points: number }
+export interface LpChange { delta: number; tier: string; division: number; lp: number }
+/** Uma partida sua no histórico. `detail` só depois que o app lê a partida inteira. */
+export interface MatchLine {
+  id: number; created: number; queue: number; map: number; duration: number; patch: string;
+  remake: boolean; win: boolean; champion: number; lane: string;
+  kills: number; deaths: number; assists: number;
+  cs: number; gold: number; damage: number; taken: number; vision: number; level: number;
+  items: number[]; spells: number[]; keystone: number; subStyle: number;
+  lp: LpChange | null;
+  detail: { kp: number; damageShare: number; opponent: number; cs10: number | null; goldDiff15: number | null; csDiff10: number | null } | null;
+}
+export interface Home {
+  name: string; tag: string; icon: number; level: number;
+  ranks: Partial<Record<Ladder, RankPoint[]>>;
+  games: MatchLine[];
+}
+/** Uma métrica sua contra o próximo elo: taxas por minuto, diferença em fração e o erro padrão dela. */
+export interface Gap { id: string; mine: number; reference: number; diff: number; error: number; lowerBetter: boolean; sure: boolean }
+export interface Compare { tier: string; games: number; used: number; gaps: Gap[] }
+
+export type Verdict = "good" | "even" | "bad";
+export interface ReviewMetric {
+  id: string; mine: number; reference: number | null; opponent: number | null; usual: number | null;
+  lowerBetter: boolean; verdict: Verdict | null;
+}
+/** Ponto a melhorar ou destaque; `against`: com o que `target` se compara ("" = não é comparação). */
+export interface ReviewTip { id: string; value: number; target: number; against: "" | "reference" | "usual" | "opponent"; times: number[] }
+export interface ReviewRow {
+  champion: number; lane: string; ally: boolean; me: boolean; level: number;
+  kills: number; deaths: number; assists: number; cs: number; gold: number; damage: number; vision: number; items: number[];
+}
+export type Objective = "dragon" | "elder" | "baron" | "herald" | "grubs" | "atakhan" | "tower" | "inhibitor";
+export interface ReviewSide { kills: number; gold: number; towers: number; dragons: number; barons: number; heralds: number; grubs: number }
+export interface ReviewDeath { t: number; zone: string; killers: number[]; allies: number; caught: boolean; lost: Objective | null }
+export interface ReviewSwing {
+  from: number; to: number; before: number; after: number; kills: number; deaths: number; died: boolean;
+  taken: Objective[]; lost: Objective[];
+}
+/** Análise de uma partida (`review.rs`). Tempos em ms. */
+export interface Review {
+  id: number; queue: number; rift: boolean; created: number; duration: number; patch: string;
+  win: boolean; champion: number; lane: string; opponent: number;
+  lp: LpChange | null;
+  reference: { tier: string; averages: { n: number; minutes: number }; pageUrl: string } | null;
+  usualGames: number;
+  metrics: ReviewMetric[]; tips: ReviewTip[]; highlights: ReviewTip[];
+  points: { t: number; win: number | null; teamGold: number; laneGold: number | null }[];
+  marks: { t: number; kind: Objective; ally: boolean }[];
+  kills: number[]; deaths: ReviewDeath[]; swings: ReviewSwing[]; rows: ReviewRow[];
+  mine: ReviewSide; theirs: ReviewSide;
+}
 
 /** Um inimigo no scout (`scout::Row`): nada que o identifique além do campeão. */
 export interface ScoutRow {
@@ -389,6 +448,15 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   if (cmd === "get_assets") {
     return (await (mockAssetsWithIcons ??= import("./mockIcons").then((x) => x.withIcons(m.mockAssets)))) as T;
   }
+  // ?tela=inicio|partida: a tela inicial ou a de fim de partida (sem ela, a da seleção).
+  const tela = q.get("tela");
+  if (tela) Object.assign(m.mockSnapshot, { inChampSelect: false, canBan: false, phase: tela === "partida" ? "EndOfGame" : "None", postGame: tela === "partida" ? 1 : 0 });
+  if (["get_home", "get_compare", "get_review"].includes(cmd)) {
+    const p = await import("./mockProfile");
+    if (cmd === "get_home") return p.mockHome as T;
+    if (cmd === "get_compare") return p.mockCompare(args?.ladder as Ladder) as T;
+    return p.mockReview(args?.id as number) as T;
+  }
   const fake: Record<string, unknown> = {
     get_snapshot: m.mockSnapshot,
     get_settings: m.mockSettings,
@@ -448,6 +516,13 @@ export const api = {
   installUpdate: () => call<void>("install_update"),
   onUpdate: (cb: (u: UpdateInfo) => void) => on("update-available", cb),
   onUpdateProgress: (cb: (p: UpdateProgress) => void) => on("update-progress", cb),
+  /** Tela inicial; null = o app ainda não viu nenhuma conta. */
+  home: () => call<Home | null>("get_home"),
+  /** Lê de novo do cliente o elo e o histórico (chega pelo `onCareer`). */
+  refreshHome: () => call<void>("refresh_home"),
+  compare: (ladder: Ladder) => call<Compare>("get_compare", { ladder }),
+  review: (id: number) => call<Review>("get_review", { id }),
+  onCareer: (cb: () => void) => on("career", cb),
   /** Último quadro do overlay (depois chegam pelo `onOverlay`). */
   overlayFrame: () => call<OverlayFrame | null>("overlay_frame"),
   /** Liga/desliga o modo de ajuste do overlay. */

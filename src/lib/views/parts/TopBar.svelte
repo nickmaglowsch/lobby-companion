@@ -16,9 +16,12 @@
   {#if status}
     <span class="phase">{#if !app.snap?.connected}{t("common.clientClosed")}{:else}{phaseName(app.snap.phase)}{/if}</span>
   {/if}
+  {#if app.screen === "live"}
+    <button class="icon" title={t("nav.home")} aria-label={t("nav.home")} onclick={() => app.goHome()}>⌂</button>
+  {/if}
   {@render children?.()}
   <span class="grow"></span>
-  <ModeSelect />
+  {#if app.screen === "live"}<ModeSelect />{/if}
   <Search width={118} />
   <button class="icon" title={t("parts.settings")} onclick={() => (app.settingsOpen = true)}>⚙</button>
 </header>

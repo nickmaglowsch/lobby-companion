@@ -66,6 +66,7 @@
     <span class="status">
       {#if !snap?.connected}{t("common.clientClosedLong")}{:else}{phaseName(snap.phase)}{/if}
     </span>
+    <button class="home" title={t("nav.home")} aria-label={t("nav.home")} onclick={() => app.goHome()}>⌂</button>
     <ModeSelect />
     <form class="search" onsubmit={(e) => { e.preventDefault(); pickChampion(); }}>
       <input list="champs" placeholder={t("vClassic.searchPlaceholder")} aria-label={t("vClassic.searchPlaceholder")} bind:value={search} disabled={!assets} />
@@ -396,4 +397,5 @@
   .vs-form { display: flex; gap: 6px; }
   .vs-form input { flex: 1; min-width: 0; }
   .vs-line { margin: 8px 0 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .home { padding: 0 7px; font-size: 15px; }
 </style>

@@ -90,5 +90,6 @@
   "import.unsupportedMode": "bu oyun modu için veri yok: yalnızca dizilim gösteriliyor, hiçbir şey aktarılmadı",
   "import.otherMode": "bu dizilim başka bir oyun modundan: hiçbir şey aktarılmadı",
   "cards.unavailable": "eklentiler alınamadı: {error}",
-  "cards.invalid": "eklentiler: arammayhem.com beklenmeyen yanıt verdi"
+  "cards.invalid": "eklentiler: arammayhem.com beklenmeyen yanıt verdi",
+  "review.unavailable": "Bu oyunun verisi istemcide yok."
 }
