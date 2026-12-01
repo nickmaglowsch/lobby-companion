@@ -1,22 +1,24 @@
-//! Scout do time inimigo (pedido explícito do usuário em 2026-11-30): elo solo e flex, sequência de
-//! vitórias ou derrotas, quanto joga com o campeão e se está fora da rota. Aparece no overlay, na
+//! Scout dos dois times (pedidos explícitos do usuário: inimigos em 2026-11-30, aliados em
+//! 2026-12-01): elo solo e flex, sequência de vitórias ou derrotas, quanto joga com o campeão e se está fora da rota. Aparece no overlay, na
 //! tela de carregamento e com a tecla do placar.
 //!
 //! É a única exceção à regra de não ler PUUIDs de outros jogadores, com estes limites:
 //! - só com a partida já começando (`GameStart`/`InProgress`/`Reconnect` **na própria sessão**):
 //!   na seleção de campeões ninguém é lido;
-//! - só os inimigos **visíveis**. A Riot proíbe identificar ou analisar quem o jogo esconde ("Products
+//! - só os jogadores **visíveis** (menos você). A Riot proíbe identificar ou analisar quem o jogo esconde ("Products
 //!   cannot identify or analyze players who are deliberately hidden by the game"). O cliente deixa
 //!   quem usa o modo streamer fora de `teamOne`/`teamTwo`, mas o põe em `playerChampionSelections`
 //!   **com o PUUID**: essa lista nunca é lida. Perfil privado também fica oculto, e sem resposta
 //!   sobre a privacidade nada é pedido;
-//! - nomes e Riot IDs nunca são lidos; o PUUID vive só nas variáveis da busca (nada de `Debug`, log,
+//! - nomes e Riot IDs só são lidos com o OP.GG ligado (`opgg.rs`, desligado por padrão), das mesmas
+//!   pessoas, e só para a consulta; o PUUID vive só nas variáveis da busca (nada de `Debug`, log,
 //!   arquivo ou janela) e morre com ela. Os erros do LCU trazem o caminho: são descartados;
-//! - só GET no cliente. Nada vai para fora do PC.
+//! - só GET no cliente. Nada vai para fora do PC, a não ser a consulta ao OP.GG.
 
 use crate::lcu::Lcu;
 use crate::live::{Game, Team};
-use futures_util::future::{join, join_all};
+use crate::opgg::{OpGg, RiotId, Season};
+use futures_util::future::{join, join_all, join3};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
@@ -28,7 +30,7 @@ const SOLO_QUEUE: i64 = 420;
 const FLEX_QUEUE: i64 = 440;
 /// Filas do Rift que contam: normal, solo, às cegas, flex, rápida e relâmpago.
 const RIFT_QUEUES: [i64; 6] = [400, SOLO_QUEUE, 430, FLEX_QUEUE, 480, 490];
-/// Partidas pedidas por inimigo (o cliente responde 20 por vez, em 4 a 7 s).
+/// Partidas pedidas por jogador (o cliente responde 20 por vez, em 4 a 7 s).
 const HISTORY: u32 = 20;
 /// Partida mais curta que isto (segundos) foi refeita.
 const REMAKE: i64 = 300;
@@ -50,10 +52,11 @@ pub struct Rank {
     pub division: u8,
     pub lp: i64,
     pub wins: u32,
+    /// 0 também quando o cliente esconde (parece sempre esconder as dos outros): sem ela não há WR.
     pub losses: u32,
 }
 
-/// Quanto o inimigo joga com o campeão da partida.
+/// Quanto o jogador joga com o campeão da partida.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Habit {
@@ -63,7 +66,7 @@ pub enum Habit {
     New,
 }
 
-/// Uma linha do scout: um inimigo, sem nada que o identifique além do campeão.
+/// Uma linha do scout: um jogador, sem nada que o identifique além do campeão.
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Row {
@@ -83,6 +86,8 @@ pub struct Row {
     pub habit: Option<Habit>,
     /// Lane que mais joga, só quando está fora da rota.
     pub off_role: Option<&'static str>,
+    /// A temporada no OP.GG, só com a opção ligada.
+    pub season: Option<Season>,
     /// Lane nesta partida (a da API da partida vence a da sessão).
     #[serde(skip)]
     lane: Option<usize>,
@@ -95,22 +100,34 @@ pub struct Row {
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
-    pub rows: Vec<Row>,
+    pub enemies: Vec<Row>,
     /// Inimigos que o jogo esconde (modo streamer): só a contagem.
-    pub hidden: u32,
+    pub hidden_enemies: u32,
+    /// O seu time, menos você.
+    pub allies: Vec<Row>,
+    pub hidden_allies: u32,
 }
 
-/// Um inimigo visível na sessão do gameflow. Sem `Debug` de propósito: tem o PUUID.
-struct Enemy {
+impl View {
+    fn sides(&mut self) -> [(bool, &mut Vec<Row>); 2] {
+        [(false, &mut self.enemies), (true, &mut self.allies)]
+    }
+}
+
+/// Um jogador visível na sessão do gameflow. Sem `Debug` de propósito: tem o PUUID.
+struct Seen {
+    ally: bool,
     champion_id: i64,
     puuid: String,
     lane: Option<usize>,
 }
 
-/// Os inimigos visíveis e quantos o jogo esconde.
-struct Enemies {
-    list: Vec<Enemy>,
-    hidden: u32,
+/// Os visíveis de cada time (sem você) e quantos o jogo esconde.
+struct Teams {
+    enemies: Vec<Seen>,
+    hidden_enemies: u32,
+    allies: Vec<Seen>,
+    hidden_allies: u32,
 }
 
 fn lane_index(position: &str) -> Option<usize> {
@@ -166,14 +183,14 @@ fn rift_game(session: &Value) -> bool {
         && text(queue, "category") != "VersusAi"
 }
 
-/// O outro time, achado pelo seu PUUID; sem ele (o cliente esconde você), pelo lado que a API da
+/// Os dois times, com o seu lado achado pelo seu PUUID; sem ele (o cliente esconde você), pelo lado que a API da
 /// partida diz ou pelo seu campeão. `None` = a sessão ainda não tem os times.
-fn enemies(
+fn teams(
     session: &Value,
     my_puuid: &str,
     my_champion: i64,
     my_team: Option<Team>,
-) -> Option<Enemies> {
+) -> Option<Teams> {
     let data = session.get("gameData")?;
     let one = data.get("teamOne")?.as_array()?;
     let two = data.get("teamTwo")?.as_array()?;
@@ -201,24 +218,39 @@ fn enemies(
     if others.is_empty() || others.iter().any(|p| int(p, "championId") <= 0) {
         return None;
     }
-    let list: Vec<Enemy> = others
-        .iter()
-        .filter(|p| visible(p) && usable_puuid(text(p, "puuid")))
-        .map(|p| Enemy {
+    let seen = |p: &Value, ally: bool| {
+        (visible(p) && usable_puuid(text(p, "puuid"))).then(|| Seen {
+            ally,
             champion_id: int(p, "championId"),
             puuid: text(p, "puuid").to_string(),
             lane: lane_index(text(p, "selectedPosition")),
         })
+    };
+    let enemies: Vec<Seen> = others.iter().filter_map(|p| seen(p, false)).collect();
+    // Sem saber quem é você, o seu time fica de fora (a sua linha viria junto).
+    let know_me = !my_puuid.is_empty() || my_champion > 0;
+    let mates: Vec<Seen> = allies
+        .iter()
+        .filter(|p| know_me && !me(p) && !champion(p) && int(p, "championId") > 0)
+        .filter_map(|p| seen(p, true))
         .collect();
     // Em personalizadas faltar gente é normal, e bot não é jogador escondido.
     let custom = data.get("isCustomGame").and_then(Value::as_bool) == Some(true);
     let size = count(&data["queue"], "numPlayersPerTeam").max(len_u32(allies));
-    let hidden = if custom {
-        0
-    } else {
-        size.saturating_sub(len_u32(&list))
+    let missing = |size: u32, list: &[Seen]| match custom {
+        true => 0,
+        false => size.saturating_sub(len_u32(list)),
     };
-    Some(Enemies { list, hidden })
+    let hidden_allies = match know_me {
+        true => missing(size.saturating_sub(1), &mates),
+        false => 0,
+    };
+    Some(Teams {
+        hidden_enemies: missing(size, &enemies),
+        enemies,
+        hidden_allies,
+        allies: mates,
+    })
 }
 
 /// Elo de uma fila em `ranked-stats`. `None` = sem elo.
@@ -352,7 +384,7 @@ fn habit(games: u32, total: u32, mastery: Option<u64>) -> Option<Habit> {
 }
 
 impl Row {
-    fn new(e: &Enemy) -> Self {
+    fn new(e: &Seen) -> Self {
         Self {
             champion_id: e.champion_id,
             loading: true,
@@ -411,40 +443,56 @@ impl Scouting {
     ) -> Option<View> {
         if let Some((game, mine)) = game {
             self.my_team = Some(mine);
-            for row in &mut self.view.rows {
-                let Some(alias) = alias(row.champion_id) else {
-                    continue;
-                };
-                let player = game
-                    .players
-                    .iter()
-                    .find(|p| p.team != mine && p.alias.eq_ignore_ascii_case(&alias));
-                if let Some(p) = player {
-                    if p.hidden {
-                        row.hide();
+            for (ally, rows) in self.view.sides() {
+                for row in rows {
+                    let Some(alias) = alias(row.champion_id) else {
+                        continue;
+                    };
+                    let player = game
+                        .players
+                        .iter()
+                        .find(|p| (p.team == mine) == ally && p.alias.eq_ignore_ascii_case(&alias));
+                    if let Some(p) = player {
+                        if p.hidden {
+                            row.hide();
+                        }
+                        row.lane = lane_index(&p.position).or(row.lane);
                     }
-                    row.lane = lane_index(&p.position).or(row.lane);
                 }
             }
         }
-        if self.view.rows.is_empty() {
+        if self.view.enemies.is_empty() && self.view.allies.is_empty() {
             return None;
         }
         let mut view = self.view.clone();
-        for row in &mut view.rows {
-            row.off_role = row.find_off_role();
-        }
-        // Ordem do placar quando a lane de todos é conhecida; senão a do cliente.
-        if view.rows.iter().all(|r| r.lane.is_some()) {
-            view.rows.sort_by_key(|r| r.lane);
+        for (_, rows) in view.sides() {
+            for row in rows.iter_mut() {
+                row.off_role = row.find_off_role();
+            }
+            // Ordem do placar quando a lane de todos é conhecida; senão a do cliente.
+            if rows.iter().all(|r| r.lane.is_some()) {
+                rows.sort_by_key(|r| r.lane);
+            }
         }
         Some(view)
     }
-    /// Linha do campeão. A que já está escondida não recebe mais nada.
-    fn row(&mut self, champion_id: i64, f: impl FnOnce(&mut Row)) {
-        let row = self
-            .view
-            .rows
+    /// A linha existe e o jogo ainda mostra o jogador?
+    fn shown(&self, ally: bool, champion_id: i64) -> bool {
+        let rows = match ally {
+            true => &self.view.allies,
+            false => &self.view.enemies,
+        };
+        rows.iter()
+            .any(|r| r.champion_id == champion_id && !r.hidden)
+    }
+    /// Linha do campeão (às cegas os dois times podem ter o mesmo). A que já está escondida não
+    /// recebe mais nada.
+    fn row(&mut self, ally: bool, champion_id: i64, f: impl FnOnce(&mut Row)) {
+        let rows = match ally {
+            true => &mut self.view.allies,
+            false => &mut self.view.enemies,
+        };
+        let row = rows
             .iter_mut()
             .find(|r| r.champion_id == champion_id && !r.hidden);
         if let Some(r) = row {
@@ -466,22 +514,47 @@ async fn get(lcu: &Lcu, path: &str) -> Option<Value> {
     None
 }
 
-/// Muda a linha de um inimigo.
+/// Muda a linha de um jogador.
 type Change = Box<dyn FnOnce(&mut Row) + Send>;
 
-/// Busca um inimigo e vai pondo na linha dele o que chega: o elo antes, o histórico depois.
-async fn fetch_enemy(lcu: &Lcu, e: Enemy, put: &(dyn Fn(i64, Change) + Send + Sync)) {
-    let Enemy {
-        champion_id, puuid, ..
+/// Busca um jogador e vai pondo na linha dele o que chega: o elo antes, o histórico depois.
+async fn fetch_player(
+    lcu: &Lcu,
+    opgg: Option<&OpGg>,
+    e: Seen,
+    put: &(dyn Fn(bool, i64, Change) + Send + Sync),
+    shown: &(dyn Fn(bool, i64) -> bool + Send + Sync),
+) {
+    let Seen {
+        ally,
+        champion_id,
+        puuid,
+        ..
     } = e;
-    // Perfil privado (ou sem resposta): nada mais é pedido. Da resposta só se lê `privacy`.
-    let public = get(lcu, &format!("/lol-summoner/v2/summoners/puuid/{puuid}"))
+    // Perfil privado (ou sem resposta): nada mais é pedido. Da resposta só se lê `privacy` e, com o
+    // OP.GG ligado, o Riot ID.
+    let summoner = get(lcu, &format!("/lol-summoner/v2/summoners/puuid/{puuid}"))
         .await
-        .is_some_and(|s| text(&s, "privacy") == "PUBLIC");
-    if !public {
-        put(champion_id, Box::new(Row::hide));
+        .filter(|s| text(s, "privacy") == "PUBLIC");
+    let Some(summoner) = summoner else {
+        put(ally, champion_id, Box::new(Row::hide));
         return;
-    }
+    };
+    let id = opgg.map(|api| {
+        let id = RiotId {
+            name: text(&summoner, "gameName").to_string(),
+            tag: text(&summoner, "tagLine").to_string(),
+        };
+        (api, id)
+    });
+    drop(summoner);
+    let season = async {
+        let Some((api, id)) = id else { return };
+        let allowed = || shown(ally, champion_id);
+        if let Some(s) = api.season(id, champion_id, allowed).await {
+            put(ally, champion_id, Box::new(move |r| r.season = Some(s)));
+        }
+    };
     let ranked = format!("/lol-ranked/v1/ranked-stats/{puuid}");
     let mastery = format!("/lol-champion-mastery/v1/{puuid}/champion-mastery");
     let matches = format!(
@@ -499,6 +572,7 @@ async fn fetch_enemy(lcu: &Lcu, e: Enemy, put: &(dyn Fn(i64, Change) + Send + Sy
                 .map_or(0, |(_, p)| p)
         });
         put(
+            ally,
             champion_id,
             Box::new(move |r| {
                 r.solo = solo;
@@ -507,22 +581,27 @@ async fn fetch_enemy(lcu: &Lcu, e: Enemy, put: &(dyn Fn(i64, Change) + Send + Sy
             }),
         );
     };
-    let ((), past) = join(quick, get(lcu, &matches)).await;
-    let past = past.map(|v| history(&v)).unwrap_or_default();
-    put(
-        champion_id,
-        Box::new(move |r| {
-            r.set_history(&past);
-            r.loading = false;
-        }),
-    );
+    let recent = async {
+        let past = get(lcu, &matches).await;
+        let past = past.map(|v| history(&v)).unwrap_or_default();
+        put(
+            ally,
+            champion_id,
+            Box::new(move |r| {
+                r.set_history(&past);
+                r.loading = false;
+            }),
+        );
+    };
+    join3(quick, recent, season).await;
 }
 
-/// Espera a sessão ter os times e busca os inimigos visíveis, até `running` dizer que a partida
-/// acabou. `with` roda a função com o `Scouting` da partida travado.
+/// Espera a sessão ter os times e busca os jogadores visíveis, até `running` dizer que a partida
+/// acabou. `opgg` = a opção do OP.GG. `with` roda a função com o `Scouting` da partida travado.
 pub async fn run(
     lcu: Lcu,
     my_champion: i64,
+    opgg: bool,
     running: impl Fn() -> bool + Send + Sync,
     with: impl Fn(&mut dyn FnMut(&mut Scouting)) + Send + Sync,
 ) {
@@ -538,36 +617,59 @@ pub async fn run(
         {
             let mut team = None;
             with(&mut |s| team = s.my_team);
-            found = enemies(&session, my_puuid, my_champion, team);
+            found = teams(&session, my_puuid, my_champion, team);
             if found.is_some() {
                 break;
             }
         }
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
-    let Some(Enemies { list, hidden }) = found else {
+    let Some(t) = found else {
         eprintln!("[overlay] scout: nenhum time para ler (outro modo?)");
         return;
     };
     eprintln!(
-        "[overlay] scout: {} inimigos visíveis, {hidden} escondidos",
-        list.len()
+        "[overlay] scout: {} inimigos visíveis, {} escondidos; {} aliados visíveis, {} escondidos",
+        t.enemies.len(),
+        t.hidden_enemies,
+        t.allies.len(),
+        t.hidden_allies
     );
     with(&mut |s| {
         s.view = View {
-            rows: list.iter().map(Row::new).collect(),
-            hidden,
+            enemies: t.enemies.iter().map(Row::new).collect(),
+            hidden_enemies: t.hidden_enemies,
+            allies: t.allies.iter().map(Row::new).collect(),
+            hidden_allies: t.hidden_allies,
         };
     });
-    let put = |champion: i64, change: Change| {
+    let opgg = match opgg {
+        true => get(&lcu, "/riotclient/region-locale")
+            .await
+            .and_then(|v| OpGg::new(text(&v, "region"))),
+        false => None,
+    };
+    let shown = |ally: bool, champion: i64| {
+        let mut yes = false;
+        with(&mut |s| yes = s.shown(ally, champion));
+        yes
+    };
+    let put = |ally: bool, champion: i64, change: Change| {
         let mut change = Some(change);
         with(&mut |s| {
             if let Some(f) = change.take() {
-                s.row(champion, f);
+                s.row(ally, champion, f);
             }
         });
     };
-    join_all(list.into_iter().map(|e| fetch_enemy(&lcu, e, &put))).await;
+    // Os inimigos primeiro: são o que mais interessa, e o histórico é lento no cliente.
+    for list in [t.enemies, t.allies] {
+        if !running() {
+            return;
+        }
+        let all = list.into_iter();
+        join_all(all.map(|e| fetch_player(&lcu, opgg.as_ref(), e, &put, &shown))).await;
+    }
     if running() {
         eprintln!("[overlay] scout: pronto");
     }
@@ -575,7 +677,7 @@ pub async fn run(
 
 /// `cargo run -- --scout`: o que o scout lê da partida aberta, sem nada que identifique jogadores
 /// (só nomes de campos, contagens e as linhas que a janela mostraria). Só GET.
-pub async fn diag() {
+pub async fn diag(opgg: bool) {
     let lcu = crate::lcu::discover().and_then(|c| Lcu::new(&c).ok());
     let Some(lcu) = lcu else {
         println!("cliente: fechado (lockfile não encontrado)");
@@ -613,10 +715,13 @@ pub async fn diag() {
             .unwrap_or_else(std::sync::PoisonError::into_inner));
     };
     let start = std::time::Instant::now();
-    run(lcu, 0, || start.elapsed().as_secs() < 20, &with).await;
+    run(lcu, 0, opgg, || start.elapsed().as_secs() < 20, &with).await;
     with(&mut |s| {
-        for r in s.view(None, &|_| None).unwrap_or_default().rows {
-            println!("{r:?}");
+        for (ally, rows) in s.view(None, &|_| None).unwrap_or_default().sides() {
+            println!("{}", if ally { "aliados:" } else { "inimigos:" });
+            for r in rows {
+                println!("{r:?}");
+            }
         }
     });
     println!("{:.1} s", start.elapsed().as_secs_f64());
@@ -624,13 +729,13 @@ pub async fn diag() {
 
 /// Linhas de exemplo do modo de ajuste (números inventados).
 pub fn preview() -> View {
-    let rank = |tier: &str, division, lp, wins, losses| {
+    let rank = |tier: &str, division, lp, wins| {
         Some(Rank {
             tier: tier.into(),
             division,
             lp,
             wins,
-            losses,
+            losses: 0,
         })
     };
     let row = |champion_id, solo, flex, streak, (games, wins)| Row {
@@ -643,21 +748,32 @@ pub fn preview() -> View {
         mastery: Some(152_000),
         ..Default::default()
     };
-    let emerald = rank("EMERALD", 2, 40, 61, 54);
-    let master = rank("MASTER", 0, 120, 140, 121);
+    let emerald = rank("EMERALD", 2, 40, 61);
+    let master = rank("MASTER", 0, 120, 140);
     let mut rows = vec![
-        row(122, emerald, rank("PLATINUM", 4, 12, 20, 22), -4, (9, 3)),
-        row(64, rank("DIAMOND", 4, 8, 88, 80), None, 3, (5, 4)),
-        row(99, rank("GOLD", 1, 71, 30, 33), None, 0, (1, 0)),
-        row(222, master, rank("DIAMOND", 1, 33, 18, 10), 6, (11, 8)),
-        row(412, None, rank("SILVER", 1, 5, 12, 15), -2, (4, 2)),
+        row(122, emerald, rank("PLATINUM", 4, 12, 20), -4, (9, 3)),
+        row(64, rank("DIAMOND", 4, 8, 88), None, 3, (5, 4)),
+        row(99, rank("GOLD", 1, 71, 30), None, 0, (1, 0)),
+        row(222, master, rank("DIAMOND", 1, 33, 18), 6, (11, 8)),
+        row(412, None, rank("SILVER", 1, 5, 12), -2, (4, 2)),
     ];
     rows[0].habit = Some(Habit::Main);
     rows[2].habit = Some(Habit::New);
     rows[2].mastery = Some(4_000);
     rows[2].off_role = Some("support");
     rows[3].habit = Some(Habit::Main);
-    View { rows, hidden: 0 }
+    let mut allies = vec![
+        row(86, rank("PLATINUM", 1, 60, 44), None, 2, (7, 4)),
+        row(60, rank("EMERALD", 3, 25, 52), None, -3, (3, 1)),
+        row(103, None, rank("GOLD", 2, 30, 16), 0, (2, 1)),
+        row(89, rank("DIAMOND", 4, 2, 71), None, 4, (8, 6)),
+    ];
+    allies[3].habit = Some(Habit::Main);
+    View {
+        enemies: rows,
+        allies,
+        ..Default::default()
+    }
 }
 
 #[cfg(test)]
@@ -670,6 +786,7 @@ mod tests {
     const ME: &str = "11111111-1111-1111-1111-111111111111";
     const A: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
     const B: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    const ALLY: &str = "dddddddd-dddd-dddd-dddd-dddddddddddd";
     const HIDDEN: &str = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 
     fn session(phase: &str) -> Value {
@@ -679,7 +796,7 @@ mod tests {
             "gameData": {
                 "isCustomGame": false,
                 "queue": {"id": 420, "gameMode": "CLASSIC", "category": "PvP", "numPlayersPerTeam": 3},
-                "teamOne": [{"puuid": ME, "championId": 31}, {"puuid": "x", "championId": 1},
+                "teamOne": [{"puuid": ME, "championId": 31}, {"puuid": ALLY, "championId": 1, "selectedPosition": "TOP"},
                             {"puuid": "y", "championId": 2}],
                 "teamTwo": [{"puuid": A, "championId": 64, "selectedPosition": "JUNGLE"},
                             {"puuid": B, "championId": 99, "selectedPosition": ""}],
@@ -706,13 +823,13 @@ mod tests {
 
     #[test]
     fn hidden_players_are_only_counted() {
-        let e = enemies(&session("InProgress"), ME, 0, None).unwrap();
-        let ids: Vec<_> = e.list.iter().map(|x| x.champion_id).collect();
+        let e = teams(&session("InProgress"), ME, 0, None).unwrap();
+        let ids: Vec<_> = e.enemies.iter().map(|x| x.champion_id).collect();
         // O de `playerChampionSelections` (modo streamer) não entra.
         assert_eq!(ids, vec![64, 99]);
-        assert_eq!(e.hidden, 1);
-        assert_eq!(e.list[0].lane, Some(1));
-        assert_eq!(e.list[1].lane, None);
+        assert_eq!(e.hidden_enemies, 1);
+        assert_eq!(e.enemies[0].lane, Some(1));
+        assert_eq!(e.enemies[1].lane, None);
         // Marcado como escondido, sem PUUID ou com o PUUID zerado: fora.
         for (key, value) in [
             ("nameVisibilityType", "HIDDEN"),
@@ -722,46 +839,80 @@ mod tests {
         ] {
             let mut s = session("InProgress");
             s["gameData"]["teamTwo"][0][key] = json!(value);
-            let e = enemies(&s, ME, 0, None).unwrap();
-            assert_eq!(e.list.len(), 1, "{key}={value}");
-            assert_eq!(e.hidden, 2);
+            let e = teams(&s, ME, 0, None).unwrap();
+            assert_eq!(e.enemies.len(), 1, "{key}={value}");
+            assert_eq!(e.hidden_enemies, 2);
+            // O mesmo vale para o seu time.
+            let mut s = session("InProgress");
+            s["gameData"]["teamOne"][1][key] = json!(value);
+            let e = teams(&s, ME, 0, None).unwrap();
+            assert!(e.allies.is_empty(), "{key}={value}");
+            assert_eq!(e.hidden_allies, 2);
         }
+    }
+
+    #[test]
+    fn your_team_comes_without_you() {
+        let s = session("InProgress");
+        let ids = |my_puuid: &str, champion: i64, team: Option<Team>| {
+            let t = teams(&s, my_puuid, champion, team).unwrap();
+            assert!(t.allies.iter().all(|a| a.ally) && t.enemies.iter().all(|e| !e.ally));
+            let ids: Vec<_> = t.allies.iter().map(|a| a.champion_id).collect();
+            (ids, t.hidden_allies)
+        };
+        // O de PUUID inválido só é contado.
+        assert_eq!(ids(ME, 0, None), (vec![1], 1));
+        assert_eq!(ids("", 31, None), (vec![1], 1));
+        // Sem saber quem é você, ninguém do seu time entra.
+        assert_eq!(ids("", 0, Some(Team::Order)), (vec![], 0));
+        // Você em modo streamer (fora da sessão): os aliados vêm, e você não conta como escondido.
+        let mut gone = session("InProgress");
+        gone["gameData"]["teamOne"]
+            .as_array_mut()
+            .unwrap()
+            .remove(0);
+        let t = teams(&gone, ME, 31, Some(Team::Order)).unwrap();
+        assert_eq!((t.allies.len(), t.hidden_allies), (1, 1));
+        // Personalizada: faltar gente é normal.
+        let mut custom = session("InProgress");
+        custom["gameData"]["isCustomGame"] = json!(true);
+        assert_eq!(teams(&custom, ME, 0, None).unwrap().hidden_allies, 0);
     }
 
     #[test]
     fn finds_the_other_team() {
         let s = session("InProgress");
-        let first = |e: Option<Enemies>| e.map(|e| e.list.len());
+        let first = |e: Option<Teams>| e.map(|e| e.enemies.len());
         // Sem o seu PUUID: pelo lado da API da partida, senão pelo seu campeão.
-        assert_eq!(first(enemies(&s, "", 31, None)), Some(2));
-        assert_eq!(first(enemies(&s, "", 0, Some(Team::Order))), Some(2));
-        assert_eq!(first(enemies(&s, "", 0, None)), None);
+        assert_eq!(first(teams(&s, "", 31, None)), Some(2));
+        assert_eq!(first(teams(&s, "", 0, Some(Team::Order))), Some(2));
+        assert_eq!(first(teams(&s, "", 0, None)), None);
         // O mesmo campeão nos dois times (às cegas) não diz nada.
         let mut blind = session("InProgress");
         blind["gameData"]["teamTwo"][0]["championId"] = json!(31);
-        assert_eq!(first(enemies(&blind, "", 31, None)), None);
+        assert_eq!(first(teams(&blind, "", 31, None)), None);
         // Times ainda vazios ou sem campeão.
         let mut empty = session("GameStart");
         empty["gameData"]["teamTwo"] = json!([]);
-        assert_eq!(first(enemies(&empty, ME, 0, None)), None);
+        assert_eq!(first(teams(&empty, ME, 0, None)), None);
         let mut early = session("GameStart");
         early["gameData"]["teamTwo"][0]["championId"] = json!(0);
-        assert_eq!(first(enemies(&early, ME, 0, None)), None);
+        assert_eq!(first(teams(&early, ME, 0, None)), None);
     }
 
     #[test]
     fn reads_both_ranks() {
         let v = json!({"queues": [
-            {"queueType": "RANKED_FLEX_SR", "tier": "PLATINUM", "division": "I", "leaguePoints": 68, "wins": 28, "losses": 40},
+            {"queueType": "RANKED_FLEX_SR", "tier": "PLATINUM", "division": "I", "leaguePoints": 52, "wins": 33, "losses": 31},
             {"queueType": "RANKED_SOLO_5x5", "tier": "MASTER", "division": "I", "leaguePoints": 120, "wins": 1, "losses": 2},
             {"queueType": "RANKED_TFT", "tier": "", "division": "NA"}
         ]});
         let flex = rank(&v, "RANKED_FLEX_SR").unwrap();
         assert_eq!(
             (flex.tier.as_str(), flex.division, flex.lp),
-            ("PLATINUM", 1, 68)
+            ("PLATINUM", 1, 52)
         );
-        assert_eq!((flex.wins, flex.losses), (28, 40));
+        assert_eq!((flex.wins, flex.losses), (33, 31));
         assert_eq!(rank(&v, "RANKED_SOLO_5x5").unwrap().division, 0);
         assert_eq!(rank(&v, "RANKED_TFT"), None);
         assert_eq!(rank(&json!({}), "RANKED_SOLO_5x5"), None);
@@ -897,8 +1048,9 @@ mod tests {
     fn the_game_gives_the_lane_and_hides_players() {
         let mut s = Scouting {
             view: View {
-                rows: vec![row(99, None), row(64, None)],
-                hidden: 0,
+                enemies: vec![row(99, None), row(64, None)],
+                allies: vec![row(99, None)],
+                ..Default::default()
             },
             my_team: None,
         };
@@ -907,9 +1059,10 @@ mod tests {
             64 => Some("LeeSin".to_string()),
             _ => None,
         };
-        s.row(64, |r| r.streak = 3);
+        s.row(false, 64, |r| r.streak = 3);
+        s.row(true, 99, |r| r.streak = 4);
         // No carregamento: a ordem do cliente.
-        let ids = |v: &View| v.rows.iter().map(|r| r.champion_id).collect::<Vec<_>>();
+        let ids = |v: &View| v.enemies.iter().map(|r| r.champion_id).collect::<Vec<_>>();
         assert_eq!(ids(&s.view(None, &alias).unwrap()), vec![99, 64]);
         let mut game = Game {
             time: 1.0,
@@ -920,37 +1073,46 @@ mod tests {
             players: vec![
                 player("Lux", "MIDDLE", Team::Chaos, false),
                 player("Leesin", "JUNGLE", Team::Chaos, false),
-                // O mesmo campeão no seu time (às cegas) não conta.
+                // O mesmo campeão no seu time (às cegas) só mexe na linha do seu time.
                 player("Lux", "TOP", Team::Order, true),
             ],
             events: Vec::new(),
         };
         let v = s.view(Some((&game, Team::Order)), &alias).unwrap();
         assert_eq!(ids(&v), vec![64, 99]);
-        assert_eq!(v.rows[0].streak, 3);
-        assert!(!v.rows[1].hidden);
+        assert_eq!(v.enemies[0].streak, 3);
+        assert!(!v.enemies[1].hidden);
+        assert!(v.allies[0].hidden && v.allies[0].streak == 0);
         assert_eq!(s.my_team, Some(Team::Order));
         // Escondido pela API: some tudo, e o que chega depois não aparece.
+        assert!(s.shown(false, 64) && s.shown(false, 99));
+        // O aliado escondido acima: nada dele sai para o OP.GG.
+        assert!(!s.shown(true, 99) && !s.shown(false, 1));
+        s.row(false, 64, |r| r.season = Some(Season::default()));
         game.players[1].hidden = true;
         s.view(Some((&game, Team::Order)), &alias);
-        s.row(64, |r| r.streak = 5);
+        s.row(false, 64, |r| r.streak = 5);
         let v = s.view(None, &alias).unwrap();
-        assert!(v.rows[0].hidden);
-        assert_eq!(v.rows[0].streak, 0);
+        assert!(v.enemies[0].hidden);
+        assert_eq!((v.enemies[0].streak, v.enemies[0].season), (0, None));
+        assert!(!s.shown(false, 64));
     }
 
     #[test]
     fn nothing_that_identifies_a_player_reaches_the_window() {
-        let e = enemies(&session("InProgress"), ME, 0, None).unwrap();
+        let e = teams(&session("InProgress"), ME, 0, None).unwrap();
+        assert!(!e.enemies.is_empty() && !e.allies.is_empty());
         let view = View {
-            rows: e.list.iter().map(Row::new).collect(),
-            hidden: e.hidden,
+            enemies: e.enemies.iter().map(Row::new).collect(),
+            hidden_enemies: e.hidden_enemies,
+            allies: e.allies.iter().map(Row::new).collect(),
+            hidden_allies: e.hidden_allies,
         };
         let json = serde_json::to_string(&view).unwrap();
-        for id in [ME, A, B, HIDDEN] {
+        for id in [ME, ALLY, A, B, HIDDEN] {
             assert!(!json.contains(id), "{json}");
         }
         assert!(Scouting::default().view(None, &|_| None).is_none());
-        assert_eq!(preview().rows.len(), 5);
+        assert_eq!((preview().enemies.len(), preview().allies.len()), (5, 4));
     }
 }

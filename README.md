@@ -24,7 +24,7 @@ A janela mostra o build completo: runas, feitiços, ordem de habilidades, iníci
 
 - **Overlay na partida** (opcional): próximo item, timer de inibidor, CS por minuto e, com o Tab, diferença de ouro em itens por rota e o gráfico dos times. Em tela cheia janela nenhuma aparece por cima do jogo, então, com o overlay ligado, o app troca para "Sem bordas" antes da partida.
 - **Timer dos feitiços inimigos** (opcional, **desligado por padrão**): com o Tab segurado, Alt+clique no feitiço de um inimigo começa a contagem e copia "Ahri Flash ~14:32" para você colar no chat. Marcado à mão, com a recarga base; nunca ultimates. A Riot não aprovou este recurso: use por sua conta e risco.
-- **Scout do time inimigo** (no overlay, dá para desligar): na tela de carregamento e com o Tab segurado, uma janelinha com o elo solo e flex de cada inimigo, a sequência de vitórias ou derrotas, quanto joga com o campeão e se está fora da rota. Só no Summoner's Rift, lido do seu cliente, sem nomes e sem salvar nem enviar nada. Quem o jogo esconde (modo streamer) e perfis privados não aparecem.
+- **Scout dos dois times** (no overlay, dá para desligar): na tela de carregamento e com o Tab segurado, uma janelinha com o elo solo e flex de cada inimigo e de cada aliado, a sequência de vitórias ou derrotas, quanto joga com o campeão e se está fora da rota. Só no Summoner's Rift, lido do seu cliente, sem nomes e sem salvar nem enviar nada. Quem o jogo esconde (modo streamer) e perfis privados não aparecem. Opcional, **desligado por padrão**: o WR da temporada pelo [OP.GG](https://op.gg), que manda a ele o Riot ID dos jogadores que o jogo mostra.
 - **Tela inicial:** o seu elo na solo e na flex com a **evolução** (o app guarda cada mudança de PdL a partir de quando você instala: o cliente só diz o elo de agora), as suas últimas ranqueadas **contra o próximo elo** (no Ouro, contra a Platina: a média do lolalytics nos mesmos campeões e rotas, com margem de erro) e o histórico, que vai além das 20 partidas do cliente.
 - **Fim de partida:** a janela abre sozinha na análise (dá para desligar): o que dava para melhorar e o que foi bem, os seus números contra o próximo elo, o oponente de rota e a sua média, a chance de vitória ao longo do tempo, as viradas, as suas mortes e o placar (só campeões, sem nomes). Só estatística, sem IA, sem nota. Clicar numa partida do histórico abre a mesma análise.
 - **Timers da selva do próprio jogo:** uma caixa nas configurações liga e desliga a opção do League, com o cliente aberto e fora de partida.
@@ -33,7 +33,7 @@ A janela abre sozinha na seleção de campeões e **fecha quando a partida come�
 
 > Não afiliado à Riot Games nem ao lolalytics. O lolalytics não tem API pública: o app usa o mesmo endpoint JSON que o site usa, com cache de 6 h e no máximo uma requisição por segundo, e sempre linka a página original.
 
-**[Code signing policy](CODE_SIGNING_POLICY.md)** · Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (em andamento: veja [docs/SIGNING.md](docs/SIGNING.md)). Privacidade: o app só fala com o cliente do League no seu computador, com o lolalytics (campeão, lane, elo e filtros; nada pessoal), com o arammayhem.com (só no ARAM: Desordem; dois arquivos iguais para todos, nada pessoal) e com o GitHub, para saber se há versão nova (pode desligar nas configurações).
+**[Code signing policy](CODE_SIGNING_POLICY.md)** · Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (em andamento: veja [docs/SIGNING.md](docs/SIGNING.md)). Privacidade: o app só fala com o cliente do League no seu computador, com o lolalytics (campeão, lane, elo e filtros; nada pessoal), com o arammayhem.com (só no ARAM: Desordem; dois arquivos iguais para todos, nada pessoal), com o OP.GG (só se você ligar; Riot ID e região dos jogadores que o jogo mostra) e com o GitHub, para saber se há versão nova (pode desligar nas configurações).
 
 ## Instalar e usar
 
@@ -45,7 +45,7 @@ A janela abre sozinha na seleção de campeões e **fecha quando a partida come�
 
 Configurações (na própria janela, ⚙): **idioma** (automático, pelo cliente, ou um fixo), **layout** (Por fase, padrão: a janela mostra só a etapa da seleção, bans → escolha → build; Grade: três colunas; Abas; Clássico: a lista completa com rolagem), elo (padrão **Esmeralda+**), região (padrão **global**), período (patch atual / 7 / 30 dias), o que importar, amostra mínima por item, métrica dos bans, picks e itens (WPA ou WR), tecla do Flash, substituir a página atual quando não houver espaço para uma nova.
 
-O app **nunca** escolhe campeão, aceita fila, age sozinho nem lê nomes de outros jogadores (o scout usa o identificador interno dos inimigos que o jogo mostra, só depois da seleção e só na memória). O único ban é o que você clica na sua vez. Ele só escreve em:
+O app **nunca** escolhe campeão, aceita fila, age sozinho nem mostra ou guarda nomes de outros jogadores (o scout usa o identificador interno dos jogadores da partida que o jogo mostra, só depois da seleção e só na memória; o Riot ID deles só é lido se você ligar o OP.GG). O único ban é o que você clica na sua vez. Ele só escreve em:
 `/lol-perks/v1/pages`, `/lol-perks/v1/currentpage`, `/lol-item-sets/v1/item-sets/{id}/sets`, `/lol-champ-select/v1/session/my-selection` e, para o ban no clique, `/lol-champ-select/v1/session/actions/{id}` (só a sua ação de ban em andamento).
 A página de runas criada se chama `LC: <Campeão> <Lane>` (`LC: <Campeão> <nome da página>` quando é uma página sua; a lane no idioma do app); o conjunto de itens, `LC: …`. O idioma do cliente é lido com um GET (`/riotclient/region-locale`). Salvar a sua página só lê a página atual do cliente. Os seus conjuntos e páginas ficam intactos.
 
@@ -87,4 +87,4 @@ Estrutura:
 
 ## Licença
 
-MIT. League of Legends é marca da Riot Games, Inc. Dados de builds: lolalytics.com.
+MIT. League of Legends é marca da Riot Games, Inc. Dados de builds: lolalytics.com. Temporada no scout (opcional): OP.GG.

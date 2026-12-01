@@ -212,7 +212,7 @@ export const mockSettings: Settings = {
   suggestBans: true, suggestPicks: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
   language: "", clientLocale: "pt_BR",
   overlay: {
-    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true, scout: true, spells: false, spellsCopy: true,
+    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
   },
 };
@@ -244,20 +244,35 @@ export const mockOverlay: OverlayFrame = {
   ].sort((a, b) => a.ready - b.ready),
   // Números inventados.
   scout: {
-    rows: [
-      { championId: 122, hidden: false, loading: false, solo: { tier: "EMERALD", division: 2, lp: 40, wins: 61, losses: 54 }, flex: { tier: "PLATINUM", division: 4, lp: 12, wins: 20, losses: 22 }, streak: -4, games: 9, wins: 3, mastery: 152000, habit: "main", offRole: null },
-      { championId: 64, hidden: false, loading: false, solo: { tier: "DIAMOND", division: 4, lp: 8, wins: 88, losses: 80 }, flex: null, streak: 3, games: 5, wins: 4, mastery: 88000, habit: null, offRole: null },
-      { championId: 99, hidden: false, loading: false, solo: { tier: "GOLD", division: 1, lp: 71, wins: 30, losses: 33 }, flex: null, streak: 0, games: 1, wins: 0, mastery: 4000, habit: "new", offRole: "support" },
-      { championId: 222, hidden: false, loading: false, solo: { tier: "MASTER", division: 0, lp: 120, wins: 140, losses: 121 }, flex: { tier: "DIAMOND", division: 1, lp: 33, wins: 18, losses: 10 }, streak: 6, games: 11, wins: 8, mastery: 1240000, habit: "main", offRole: null },
-      { championId: 412, hidden: true, loading: false, solo: null, flex: null, streak: 0, games: 0, wins: 0, mastery: null, habit: null, offRole: null },
+    enemies: [
+      { championId: 122, hidden: false, loading: false, solo: { tier: "EMERALD", division: 2, lp: 40, wins: 61, losses: 0 }, flex: { tier: "PLATINUM", division: 4, lp: 12, wins: 20, losses: 0 }, streak: -4, games: 9, wins: 3, mastery: 152000, habit: "main", offRole: null, season: null },
+      { championId: 64, hidden: false, loading: false, solo: { tier: "DIAMOND", division: 4, lp: 8, wins: 88, losses: 0 }, flex: null, streak: 3, games: 5, wins: 4, mastery: 88000, habit: null, offRole: null, season: null },
+      { championId: 99, hidden: false, loading: false, solo: { tier: "GOLD", division: 1, lp: 71, wins: 30, losses: 0 }, flex: null, streak: 0, games: 1, wins: 0, mastery: 4000, habit: "new", offRole: "support", season: null },
+      { championId: 222, hidden: false, loading: false, solo: { tier: "MASTER", division: 0, lp: 120, wins: 140, losses: 0 }, flex: { tier: "DIAMOND", division: 1, lp: 33, wins: 18, losses: 0 }, streak: 6, games: 11, wins: 8, mastery: 1240000, habit: "main", offRole: null, season: null },
+      { championId: 412, hidden: true, loading: false, solo: null, flex: null, streak: 0, games: 0, wins: 0, mastery: null, habit: null, offRole: null, season: null },
     ],
-    hidden: 0,
+    hiddenEnemies: 0,
+    allies: [
+      { championId: 86, hidden: false, loading: false, solo: { tier: "PLATINUM", division: 1, lp: 60, wins: 44, losses: 0 }, flex: null, streak: 2, games: 7, wins: 4, mastery: 310000, habit: null, offRole: null, season: null },
+      { championId: 60, hidden: false, loading: false, solo: { tier: "EMERALD", division: 3, lp: 25, wins: 52, losses: 0 }, flex: null, streak: -3, games: 3, wins: 1, mastery: 46000, habit: null, offRole: null, season: null },
+      { championId: 103, hidden: false, loading: false, solo: null, flex: { tier: "GOLD", division: 2, lp: 30, wins: 16, losses: 0 }, streak: 0, games: 2, wins: 1, mastery: 9000, habit: "new", offRole: null, season: null },
+      { championId: 89, hidden: false, loading: false, solo: { tier: "DIAMOND", division: 4, lp: 2, wins: 71, losses: 0 }, flex: null, streak: 4, games: 8, wins: 6, mastery: 720000, habit: "main", offRole: null, season: null },
+    ],
+    hiddenAllies: 0,
   },
   loading: false,
   settings: {
-    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true, scout: true, spells: false, spellsCopy: true,
+    enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
   },
+};
+
+/** O scout com a opção do OP.GG ligada: uma linha sem resposta. */
+export const mockOpgg = (): OverlayFrame["scout"] => {
+  const s = structuredClone(mockOverlay.scout);
+  s?.enemies.forEach((e, i) => { if (!e.hidden && i !== 2) e.season = { solo: e.solo && [e.solo.wins, e.solo.wins - 6 + i * 4], champion: [40 + i * 13, 19 + i * 8] }; });
+  s?.allies.forEach((e, i) => { e.season = { solo: e.solo && [e.solo.wins, e.solo.wins + 5 - i * 3], champion: [12 + i * 21, 7 + i * 10] }; });
+  return s;
 };
 
 /** "kiwi:X" = ícone da pasta do Desordem; o resto vem da pasta da Arena. */

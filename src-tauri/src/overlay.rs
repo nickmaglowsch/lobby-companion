@@ -67,7 +67,7 @@ pub struct OverlayState {
     board: Mutex<Option<Board>>,
     /// Contagens dos feitiços inimigos. Trava sempre depois da `board`.
     spells: Mutex<Vec<Timer>>,
-    /// Scout do time inimigo desta partida (`scout.rs`).
+    /// Scout dos dois times desta partida (`scout.rs`).
     scout: Mutex<Scouting>,
 }
 
@@ -336,7 +336,7 @@ pub struct Frame {
     pub cards: Option<Arc<Cards>>,
     /// Feitiços inimigos que você marcou.
     pub spells: Vec<enemy_spells::View>,
-    /// Scout do time inimigo (a janela mostra no carregamento e com a tecla do placar).
+    /// Scout dos dois times (a janela mostra no carregamento e com a tecla do placar).
     pub scout: Option<scout::View>,
     /// Tela de carregamento: a API da partida ainda não responde.
     pub loading: bool,
@@ -1354,6 +1354,7 @@ async fn start_scout(shared: &Arc<Shared>, st: &Arc<OverlayState>, session: u32)
             .map(|(id, _)| *id)
     });
     let st = st.clone();
+    let opgg = shared.settings.lock().await.overlay.opgg;
     tauri::async_runtime::spawn(async move {
         let running = || st.session.load(Ordering::SeqCst) == session;
         let with = |f: &mut dyn FnMut(&mut Scouting)| {
@@ -1363,7 +1364,7 @@ async fn start_scout(shared: &Arc<Shared>, st: &Arc<OverlayState>, session: u32)
                 f(&mut s);
             }
         };
-        scout::run(lcu, champion.unwrap_or(0), running, with).await;
+        scout::run(lcu, champion.unwrap_or(0), opgg, running, with).await;
     });
     true
 }

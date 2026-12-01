@@ -259,8 +259,10 @@ export interface OverlaySettings {
   cards: boolean;
   /** Marca as cartas oferecidas lendo a tela (`offer.rs`); desligado por padrão. */
   offered: boolean;
-  /** Scout do time inimigo, no carregamento e com a tecla do placar (`scout.rs`). */
+  /** Scout dos dois times, no carregamento e com a tecla do placar (`scout.rs`). */
   scout: boolean;
+  /** WR da temporada no OP.GG para o scout (manda o Riot ID de quem o jogo mostra); desligado por padrão. */
+  opgg: boolean;
   /** Timer dos feitiços inimigos marcado com Alt+clique no placar; desligado por padrão. */
   spells: boolean;
   /** O clique copia o texto para você colar no chat. */
@@ -277,7 +279,7 @@ export interface OverlaySettings {
 /** Feitiço inimigo que você marcou (`enemy_spells::View`): hora da volta no relógio do jogo. */
 export interface EnemySpell { championId: number; spell: number; ready: number; seconds: number; x: number; y: number }
 
-/** Elo de uma fila; `division` 0 = sem divisão (Mestre para cima). */
+/** Elo de uma fila; `division` 0 = sem divisão (Mestre para cima); `losses` 0 = o cliente pode ter escondido. */
 export interface Rank { tier: string; division: number; lp: number; wins: number; losses: number }
 
 export type Ladder = "solo" | "flex";
@@ -335,7 +337,7 @@ export interface Review {
   mine: ReviewSide; theirs: ReviewSide;
 }
 
-/** Um inimigo no scout (`scout::Row`): nada que o identifique além do campeão. */
+/** Um jogador no scout (`scout::Row`): nada que o identifique além do campeão. */
 export interface ScoutRow {
   championId: number;
   /** Perfil privado ou escondido pelo jogo: só o campeão. */
@@ -352,8 +354,11 @@ export interface ScoutRow {
   habit: "main" | "new" | null;
   /** Lane que mais joga, só quando está fora da rota. */
   offRole: string | null;
+  /** Temporada no OP.GG: solo = [vitórias, derrotas]; champion = [partidas, vitórias] nas ranqueadas. */
+  season: { solo: [number, number] | null; champion: [number, number] | null } | null;
 }
-export interface Scout { rows: ScoutRow[]; hidden: number }
+/** `allies` = o seu time, menos você. */
+export interface Scout { enemies: ScoutRow[]; hiddenEnemies: number; allies: ScoutRow[]; hiddenAllies: number }
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -472,6 +477,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
       edit: q.get("edit") !== "0",
       preview: q.get("edit") !== "0",
       settings: { ...m.mockSettings.overlay, spells: q.get("feiticos") === "1" },
+      // ?opgg=1: o scout com a temporada do OP.GG (números inventados).
+      ...(q.get("opgg") === "1" ? { scout: m.mockOpgg() } : {}),
       // ?carregando=1: a tela de carregamento (só o scout).
       ...(q.get("carregando") === "1" ? { loading: true, edit: false, preview: false, minimap: null, inhibitors: [], nextItem: null, cs: null, lanes: [], graph: null, spells: [] } : {}),
     },

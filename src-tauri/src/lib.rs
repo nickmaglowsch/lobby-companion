@@ -22,6 +22,7 @@ pub mod mayhem;
 pub mod metric;
 pub mod mode;
 pub mod offer;
+pub mod opgg;
 pub mod overlay;
 pub mod own_runes;
 pub mod picks;
@@ -646,7 +647,13 @@ pub fn cli(args: &[String]) -> bool {
             true
         }
         Some("--scout") => {
-            tauri::async_runtime::block_on(scout::diag());
+            let opgg = args.get(1).is_some_and(|a| a == "opgg");
+            tauri::async_runtime::block_on(scout::diag(opgg));
+            true
+        }
+        Some("--opgg") => {
+            let champion = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(0);
+            tauri::async_runtime::block_on(opgg::diag(champion));
             true
         }
         Some("--hud") => {
