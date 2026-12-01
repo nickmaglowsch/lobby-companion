@@ -91,5 +91,6 @@
   "import.otherMode": "bu dizilim başka bir oyun modundan: hiçbir şey aktarılmadı",
   "cards.unavailable": "eklentiler alınamadı: {error}",
   "cards.invalid": "eklentiler: arammayhem.com beklenmeyen yanıt verdi",
-  "review.unavailable": "Bu oyunun verisi istemcide yok."
+  "review.unavailable": "Bu oyunun verisi istemcide yok.",
+  "pick.notNow": "şu anda şampiyon seçemezsin"
 }

@@ -91,5 +91,6 @@
   "import.otherMode": "this build is from another game mode: nothing imported",
   "cards.unavailable": "augments unavailable: {error}",
   "cards.invalid": "augments: unexpected response from arammayhem.com",
-  "review.unavailable": "This game's data is not available in the client."
+  "review.unavailable": "This game's data is not available in the client.",
+  "pick.notNow": "you can't select a champion right now"
 }

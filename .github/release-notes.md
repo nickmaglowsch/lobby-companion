@@ -18,7 +18,7 @@ O instalador **não é assinado** com certificado do Windows. Confira o SHA-256 
 
 A atualização pelo app usa a assinatura do atualizador do Tauri: o app só roda um instalador baixado se ele foi assinado com a chave do projeto.
 
-Privacidade: o app só se comunica com o cliente do League no seu computador, com o lolalytics.com (campeões, lanes e filtros) e com o GitHub, para saber se há versão nova (pode desligar nas configurações). Nada pessoal é enviado.
+Privacidade: o app só se comunica com o cliente do League no seu computador, com o lolalytics.com (campeões, lanes, elo e filtros), com o arammayhem.com (só no ARAM: Desordem) e com o GitHub, para saber se há versão nova (pode desligar nas configurações). Nada pessoal é enviado, a menos que você ligue o OP.GG no scout: ele recebe o Riot ID e a região dos outros jogadores da partida que o jogo mostra.
 
 ## Avisos
 - Não afiliado à Riot Games nem ao lolalytics.

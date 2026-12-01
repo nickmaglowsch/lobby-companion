@@ -91,5 +91,6 @@
   "import.otherMode": "esta build es de otro modo de juego: no se importa nada",
   "cards.unavailable": "aumentos no disponibles: {error}",
   "cards.invalid": "aumentos: respuesta inesperada de arammayhem.com",
-  "review.unavailable": "Los datos de esta partida no están disponibles en el cliente."
+  "review.unavailable": "Los datos de esta partida no están disponibles en el cliente.",
+  "pick.notNow": "no se puede seleccionar un campeón ahora"
 }

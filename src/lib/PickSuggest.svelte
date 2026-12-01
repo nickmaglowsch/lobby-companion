@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Cartão "Sugestão de pick": só sugestão (texto e ícones). Clicar mostra o build do campeão
-  // na janela (`lookup`), sem mudar nada no cliente: a janela só importa sozinha o build do
-  // campeão que você mesmo escolheu ou declarou (`may_apply`).
+  // Cartão "Sugestão de pick". Clicar mostra o build do campeão e, antes de travar, marca ele no
+  // cliente, sem travar (`app.pick`). A janela só importa sozinha o build do campeão que você
+  // mesmo escolheu ou declarou (`may_apply`).
   import {
     api, championIcon, pct, pts, laneName,
     type Assets, type PickAdvice, type PickPart, type SynergyAdvice,
@@ -11,11 +11,14 @@
   import MetricToggle from "./views/parts/MetricToggle.svelte";
   import { gainText, pickExplain } from "./metric";
 
-  let { advice, synergy, assets, locked, onPick }: {
+  let { advice, synergy, assets, locked, canPick, mine, onPick }: {
     advice: PickAdvice | null;
     synergy: SynergyAdvice | null;
     assets: Assets | null;
     locked: boolean;
+    canPick: boolean;
+    /** O seu campeão agora (0 = nenhum). */
+    mine: number;
     onPick: (championId: number, lane: string | null) => void;
   } = $props();
 
@@ -54,11 +57,11 @@
   {/if}
   {#if showList}
     {#each advice?.suggestions ?? [] as s (s.championId)}
-      <button class="pick" onclick={() => onPick(s.championId, advice?.lane ?? null)} title={t("pickSuggest.viewBuild", { name: name(s.championId) })}>
+      <button class="pick" onclick={() => onPick(s.championId, advice?.lane ?? null)} title={t(canPick ? "pickList.select" : "pickSuggest.viewBuild", { name: name(s.championId) })} class:mine={mine === s.championId} aria-pressed={mine === s.championId}>
         <img class="pick-icon" src={championIcon(s.championId)} alt={name(s.championId)} />
         <div class="body">
           <div>
-            <b>{name(s.championId)}</b>
+            <b>{mine === s.championId ? "✓ " : ""}{name(s.championId)}</b>
             <span class="total" class:up={s.total >= 0} class:down={s.total < 0}>{gainText(advice?.metric, pts(s.total))}</span>
             {#if s.mastery !== null}<span class="muted small">· {t("pickSuggest.mastery", { points: s.mastery })}</span>{/if}
           </div>
@@ -94,6 +97,7 @@
     border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .pick:hover .pick-icon { border-color: var(--gold); }
   .pick-icon { width: 36px; height: 36px; border-radius: 4px; border: 1px solid var(--gold-dim); }
+  .pick.mine .pick-icon { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
   .body { display: grid; gap: 1px; }
   .total { font-size: 12px; font-variant-numeric: tabular-nums; }
   .part { font-variant-numeric: tabular-nums; }

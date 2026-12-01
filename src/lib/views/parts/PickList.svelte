@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Sugestões de pick compactas. Clicar só mostra o build na janela (não muda nada no cliente).
+  // Sugestões de pick compactas. Clicar mostra o build e, antes de travar, marca o campeão no cliente
+  // (sem travar).
   import { championIcon, pct, laneName, type PickPart, type PickSuggestion } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
@@ -15,6 +16,7 @@
     });
   const why = (s: PickSuggestion) =>
     [
+      ...(app.snap?.canPick ? [t("pickList.select", { name: app.champName(s.championId) }), ""] : []),
       t("metric.total", { value: gainText(advice?.metric, signed(s.total)) }),
       t("pickList.base", { delta: signed(s.base), wr: pct(s.wr), count: s.games }),
       ...s.parts.map(partText),
@@ -22,7 +24,8 @@
       pickExplain(advice?.metric),
     ].join("\n");
   const best = (s: PickSuggestion) => [...s.parts].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
-  const pick = (id: number) => app.lookup(id, advice?.lane ?? null);
+  const pick = (id: number) => app.pick(id, advice?.lane ?? null);
+  const mine = (id: number) => !!app.snap?.inChampSelect && app.snap.myChampion === id;
 </script>
 
 {#if advice?.loading && !list.length}
@@ -32,9 +35,9 @@
 {:else if variant === "cards"}
   <div class="cards">
     {#each list as s, i (s.championId)}
-      <button class="card" class:top={i === 0} onclick={() => pick(s.championId)} title={why(s)}>
+      <button class="card" class:top={i === 0} class:mine={mine(s.championId)} aria-pressed={mine(s.championId)} onclick={() => pick(s.championId)} title={why(s)}>
         <img src={championIcon(s.championId)} alt="" />
-        <b>{app.champName(s.championId)}</b>
+        <b>{mine(s.championId) ? "✓ " : ""}{app.champName(s.championId)}</b>
         <span class="score" class:up={s.total >= 0} class:down={s.total < 0}>{signed(s.total)}</span>
         <span class="muted small">{pct(s.wr)}{s.mastery !== null ? ` · ${t("pickList.mastery", { k: Math.round(s.mastery / 1000) })}` : ""}</span>
         <span class="parts">
@@ -48,10 +51,10 @@
 {:else}
   {#each list as s (s.championId)}
     {@const b = best(s)}
-    <button class="row" onclick={() => pick(s.championId)} title={why(s)}>
+    <button class="row" class:mine={mine(s.championId)} aria-pressed={mine(s.championId)} onclick={() => pick(s.championId)} title={why(s)}>
       <img src={championIcon(s.championId)} alt="" />
       <span class="txt">
-        <span><b>{app.champName(s.championId)}</b> <span class:up={s.total >= 0} class:down={s.total < 0}>{signed(s.total)}</span>
+        <span><b>{mine(s.championId) ? "✓ " : ""}{app.champName(s.championId)}</b> <span class:up={s.total >= 0} class:down={s.total < 0}>{signed(s.total)}</span>
           {#if variant === "detailed"}<span class="muted small">{pct(s.wr)}</span>{/if}</span>
         {#if variant === "detailed"}
           <span class="parts inline">
@@ -77,6 +80,8 @@
   .card { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 10px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; text-align: center; }
   .card:hover { border-color: var(--gold-dim); }
   .card.top { border-color: var(--gold); }
+  .card.mine { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
+  .row.mine > img { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
   .card > img { width: 58px; height: 58px; border-radius: 6px; }
   .score { font-size: 18px; font-weight: 600; }
   .parts { display: grid; gap: 2px; font-size: 11px; margin-top: 4px; }

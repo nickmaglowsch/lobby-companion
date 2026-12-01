@@ -46,6 +46,10 @@ pub struct TierEntry {
     pub pct_lane: f64,
     /// Lane mais jogada do campeão.
     pub default_lane: String,
+    /// Posição na tier list do lolalytics e a faixa dela (1 = S+, 2 = S, … 15 = D-); 0 = partidas de
+    /// menos. Faixas conferidas em 2026-12-01 com as letras de `header.tier` do build.
+    pub rank: u64,
+    pub tier: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -90,6 +94,8 @@ pub fn parse_list(v: &Value) -> Result<TierList, String> {
                     games: u(e.get("games")),
                     pct_lane: f(e.get("pctLane")),
                     default_lane: s(e.get("defaultLane")),
+                    rank: u(e.get("rank")),
+                    tier: u(e.get("tier")),
                 },
             ))
         })

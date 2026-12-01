@@ -3,7 +3,7 @@
   // (Draft · Build · Runas · Confronto). A aba segue a etapa da seleção até você clicar em outra.
   import { championIcon, icon, pct, laneName, phaseName, api } from "$lib/api";
   import { app } from "$lib/app.svelte";
-  import Search from "./parts/Search.svelte";
+  import TopBar from "./parts/TopBar.svelte";
   import Notices from "./parts/Notices.svelte";
   import BanList from "./parts/BanList.svelte";
   import PickList from "./parts/PickList.svelte";
@@ -49,6 +49,7 @@
 </script>
 
 <div class="tabs-layout">
+  <TopBar />
   <header>
     {#if b && app.snap}
       <img class="portrait" src={championIcon(app.snap.championId)} alt="" />
@@ -65,7 +66,7 @@
         <div class="muted small">WR <b class="txt">{pct(b.wr)}</b> · PR {pct(b.pr)} · BR {pct(b.br)}{#if b.rank} · #{b.rank}/{b.rankTotal}{/if} · {t("common.games", { count: b.n })}</div>
       </div>
     {:else}
-      <div class="who"><div class="title"><b>Lobby Companion</b></div><div class="muted small">{app.snap?.inChampSelect ? t("vTabs.lockToSee") : t("vTabs.searchToSee")}</div></div>
+      <div class="who"><div class="title"><b>{app.pending || "Lobby Companion"}</b></div><div class="muted small">{app.pending ? "" : t(app.snap?.inChampSelect ? "vTabs.lockToSee" : "vTabs.searchToSee")}</div></div>
     {/if}
     <div class="right">
       <span class="phase"><span class="dot" class:on={app.snap?.connected}></span>{#if !app.snap?.connected}{t("common.clientClosed")}{:else}{phaseName(app.snap.phase)}{/if}</span>
@@ -75,12 +76,10 @@
 
   <nav>
     {#each TABS as [id, label] (id)}
-      <button class:on={tab === id} onclick={() => (chosen = id)}>{t(label)}</button>
+      <button class="tab" class:on={tab === id} onclick={() => (chosen = id)}>{t(label)}</button>
     {/each}
     <span class="grow"></span>
     <ModeSelect />
-    <Search width={112} />
-    <button class="icon" title={t("views.settings")} aria-label={t("views.settings")} onclick={() => (app.settingsOpen = true)}>⚙</button>
   </nav>
   <Notices />
 
@@ -143,7 +142,7 @@
         </section>
       </div>
     {:else if !b}
-      <p class="muted empty">{app.snap?.inChampSelect ? t("common.emptyLocked") : t("vTabs.emptyIdle")}</p>
+      <p class="muted empty">{app.pending || t(app.snap?.inChampSelect ? "common.emptyLocked" : "vTabs.emptyIdle")}</p>
     {:else if tab === "build"}
       <div class="two">
         <section>
@@ -216,7 +215,7 @@
 </div>
 
 <style>
-  .tabs-layout { height: 100vh; display: grid; grid-template-rows: 64px 38px auto 1fr; overflow: hidden; }
+  .tabs-layout { height: 100vh; display: grid; grid-template-rows: auto 58px 34px auto minmax(0, 1fr); overflow: hidden; }
   header { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--panel); min-width: 0; }
   .portrait { width: 46px; height: 46px; border: 2px solid var(--gold); border-radius: 6px; }
   .who { min-width: 0; }
@@ -228,9 +227,8 @@
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
   .dot.on { background: var(--good); }
   nav { display: flex; align-items: center; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--gold-dim); }
-  nav > button:not(.icon) { align-self: stretch; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 0 12px; }
+  nav > button.tab { align-self: stretch; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 0 12px; }
   nav > button.on { color: var(--gold); border-bottom-color: var(--gold); }
-  .icon { width: 28px; height: 28px; padding: 0; font-size: 15px; margin-inline-start: 6px; }
   .grow { flex: 1; }
   main { min-height: 0; overflow: hidden; }
   .two { display: grid; grid-template-columns: 1fr 1fr; height: 100%; }

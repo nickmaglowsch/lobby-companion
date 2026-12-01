@@ -82,7 +82,13 @@ export function minGamesFor(build: Build, configured: number): number {
 export interface Ally { championId: number; lane: string | null; me: boolean }
 export interface BanReason { allyChampionId: number; lane: string; wr: number; baseWr: number; n: number }
 /** Um campeão na tier list de uma lane (lolalytics `ep=list`). */
-export interface TierEntry { id: number; wr: number; pr: number; br: number; games: number; pctLane: number; defaultLane: string }
+export interface TierEntry { id: number; wr: number; pr: number; br: number; games: number; pctLane: number; defaultLane: string;
+  /** Posição e faixa do lolalytics (1 = S+, 2 = S, … 15 = D−); 0 = partidas de menos. */
+  rank: number; tier: number }
+/** Tier list de uma lane (`tiers.rs`); `lane` vazia = ARAM. */
+export interface TierList { lane: string; aram: boolean; avgWr: number; entries: TierEntry[]; pageUrl: string; warning: string | null }
+/** Você agora contra a média de outro elo (`versus.rs`). "even" = dentro da variação normal. */
+export interface Versus { tier: string; lines: { id: "cs" | "takedowns" | "deaths"; mine: number; reference: number; verdict: Verdict }[] }
 /** `tier` só nos bans pela tier list (ninguém do time declarou ainda). */
 export interface BanPick { championId: number; gain: number; reasons: BanReason[]; tier: TierEntry | null }
 export interface BanAdvice {
@@ -159,6 +165,10 @@ export interface Snapshot {
   locked: boolean;
   /** É a sua vez de banir: clicar numa sugestão de ban bane no cliente. */
   canBan: boolean;
+  /** Ainda não travou: clicar numa sugestão de pick marca o campeão no cliente, sem travar. */
+  canPick: boolean;
+  /** O seu campeão na seleção (travado, marcado ou declarado); 0 = nenhum. */
+  myChampion: number;
   championId: number;
   lane: string | null;
   loading: boolean;
@@ -254,6 +264,10 @@ export interface OverlaySettings {
   nextItem: boolean;
   goldDiff: boolean;
   csPerMin: boolean;
+  /** Você contra a média de outro elo no mesmo minuto. */
+  versus: boolean;
+  /** "" = o próximo elo; senão um de `RANK_IDS`. */
+  versusTier: string;
   goldGraph: boolean;
   /** Cartas do ARAM: Desordem. */
   cards: boolean;
@@ -378,6 +392,7 @@ export interface OverlayFrame {
   inhibitors: { x: number; y: number; seconds: number; ally: boolean }[];
   nextItem: { id: number; cost: number } | null;
   cs: { total: number; perMin: number } | null;
+  versus: Versus | null;
   lanes: { x: number; y: number; gold: number; allyAhead: boolean }[];
   graph: { rect: Rect; points: [number, number][] } | null;
   cards: Cards | null;
@@ -428,7 +443,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   }
   if (q.get("layout")) m.mockSettings.layout = q.get("layout")!;
   const fase = q.get("fase");
-  if (fase) Object.assign(m.mockSnapshot, { banning: fase === "bans", locked: fase === "build" });
+  if (fase) Object.assign(m.mockSnapshot, { banning: fase === "bans", locked: fase === "build", canPick: fase !== "build" });
   // Primeira consulta com ?fase=bans: é a sua vez de banir (depois o mock segue o clique).
   if (fase === "bans" && !mockBanTurnSet) {
     mockBanTurnSet = true;
@@ -439,6 +454,10 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   if (modo === "aram" || modo === "mayhem") await m.mockAram(modo);
   if (cmd === "ban_champion") {
     m.mockSnapshot.canBan = false;
+    return undefined as T;
+  }
+  if (cmd === "pick_champion") {
+    m.mockSnapshot.myChampion = args?.championId as number;
     return undefined as T;
   }
   if (cmd === "set_jungle_timers") {
@@ -453,9 +472,14 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   if (cmd === "get_assets") {
     return (await (mockAssetsWithIcons ??= import("./mockIcons").then((x) => x.withIcons(m.mockAssets)))) as T;
   }
-  // ?tela=inicio|partida: a tela inicial ou a de fim de partida (sem ela, a da seleção).
+  // ?tela=inicio|tiers|partida: a tela inicial, a tier list ou a de fim de partida (sem ela, a da seleção).
   const tela = q.get("tela");
   if (tela) Object.assign(m.mockSnapshot, { inChampSelect: false, canBan: false, phase: tela === "partida" ? "EndOfGame" : "None", postGame: tela === "partida" ? 1 : 0 });
+  if (cmd === "get_tier_list") return m.mockTiers(args?.lane as string | null) as T;
+  if (cmd === "open_build") {
+    Object.assign(m.mockSnapshot, { championId: args?.championId });
+    return undefined as T;
+  }
   if (["get_home", "get_compare", "get_review"].includes(cmd)) {
     const p = await import("./mockProfile");
     if (cmd === "get_home") return p.mockHome as T;
@@ -480,7 +504,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
       // ?opgg=1: o scout com a temporada do OP.GG (números inventados).
       ...(q.get("opgg") === "1" ? { scout: m.mockOpgg() } : {}),
       // ?carregando=1: a tela de carregamento (só o scout).
-      ...(q.get("carregando") === "1" ? { loading: true, edit: false, preview: false, minimap: null, inhibitors: [], nextItem: null, cs: null, lanes: [], graph: null, spells: [] } : {}),
+      ...(q.get("carregando") === "1" ? { loading: true, edit: false, preview: false, minimap: null, inhibitors: [], nextItem: null, cs: null, versus: null, lanes: [], graph: null, spells: [] } : {}),
     },
   };
   return fake[cmd] as T;
@@ -492,6 +516,10 @@ export const api = {
   settings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) => call<void>("save_settings", { settings }),
   lookup: (championId: number, lane: string | null) => call<void>("lookup", { championId, lane }),
+  /** Tier list de uma lane (null = ARAM) num elo. */
+  tierList: (lane: string | null, tier: string) => call<TierList>("get_tier_list", { lane, tier }),
+  /** Build de um campeão da tier list, no modo dela. */
+  openBuild: (championId: number, lane: string | null, aram: boolean) => call<void>("open_build", { championId, lane, aram }),
   setVs: (vsChampionId: number | null, vsLane: string | null) => call<void>("set_vs", { vsChampionId, vsLane }),
   /** Modo do build em tela (Summoner's Rift, ARAM, ARAM: Desordem). */
   setMode: (mode: GameMode) => call<void>("set_mode", { mode }),
@@ -501,6 +529,8 @@ export const api = {
   composition: (allies: number[], enemies: number[]) => call<Composition>("get_composition", { allies, enemies }),
   /** Na sua vez de banir: marca e trava o ban desse campeão no cliente. */
   banChampion: (championId: number) => call<void>("ban_champion", { championId }),
+  /** Marca esse campeão no cliente, sem travar. */
+  pickChampion: (championId: number) => call<void>("pick_champion", { championId }),
   /** Liga/desliga, no cliente, a opção dos timers da selva no minimapa do próprio jogo. */
   setJungleTimers: (on: boolean) => call<void>("set_jungle_timers", { on }),
   /** Páginas de runas próprias (todas). */
@@ -567,6 +597,9 @@ export { pct, pts, num, laneName, phaseName } from "./i18n/index.svelte";
 
 /** Lanes do lolalytics (o nome no idioma da janela vem de `laneName`). */
 export const LANE_IDS = ["top", "jungle", "middle", "bottom", "support"];
+
+/** Elos exatos do lolalytics, para a comparação ao vivo. */
+export const RANK_IDS = ["iron", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "master", "grandmaster", "challenger"];
 
 /** Filtros de elo (os nomes vêm da tradução). */
 export const tiers = (): [string, string][] =>

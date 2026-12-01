@@ -92,5 +92,6 @@
   "import.otherMode": "tento build je z jiného herního režimu: nic se neimportovalo",
   "cards.unavailable": "augmenty nejsou dostupné: {error}",
   "cards.invalid": "augmenty: neočekávaná odpověď z arammayhem.com",
-  "review.unavailable": "Data tohoto zápasu nejsou v klientovi k dispozici."
+  "review.unavailable": "Data tohoto zápasu nejsou v klientovi k dispozici.",
+  "pick.notNow": "teď nelze vybrat šampiona"
 }

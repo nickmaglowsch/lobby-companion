@@ -91,5 +91,6 @@
   "import.otherMode": "dieser Build gehört zu einem anderen Spielmodus: nichts importiert",
   "cards.unavailable": "Augments nicht verfügbar: {error}",
   "cards.invalid": "Augments: unerwartete Antwort von arammayhem.com",
-  "review.unavailable": "Die Daten dieses Spiels sind im Client nicht verfügbar."
+  "review.unavailable": "Die Daten dieses Spiels sind im Client nicht verfügbar.",
+  "pick.notNow": "Champion-Auswahl gerade nicht möglich"
 }

@@ -153,6 +153,9 @@ pub struct Player {
     /// `(itemID, count)`.
     pub items: Vec<(i64, u32)>,
     pub cs: u32,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
     /// Nomes internos dos dois feitiços (`enemy_spells::spell_id`).
     pub spells: [String; 2],
     /// O jogo esconde este jogador (modo streamer): o scout não mostra nada dele.
@@ -234,6 +237,9 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
                     })
                     .collect(),
                 cs: u32_of(p.pointer("/scores/creepScore")),
+                kills: u32_of(p.pointer("/scores/kills")),
+                deaths: u32_of(p.pointer("/scores/deaths")),
+                assists: u32_of(p.pointer("/scores/assists")),
                 spells: SPELL_SLOTS
                     .map(|slot| str_of(&p["summonerSpells"][slot], "rawDisplayName").to_string()),
                 hidden: p.get("hidden").and_then(Value::as_bool) == Some(true),
@@ -429,6 +435,7 @@ mod tests {
         assert_eq!(p.alias, "Chogath");
         assert_eq!(p.team, Team::Order);
         assert_eq!(p.position, "JUNGLE");
+        assert_eq!((p.kills, p.deaths, p.assists), (8, 2, 1));
         assert_eq!(p.items, vec![(3068, 1)]);
         assert_eq!(p.cs, 85);
         assert!(!p.hidden);

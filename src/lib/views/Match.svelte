@@ -5,7 +5,6 @@
   import { app } from "$lib/app.svelte";
   import { fixed, num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
-  import Nav from "./parts/Nav.svelte";
   import LineChart from "./parts/LineChart.svelte";
   import { ago, at, clock, kda, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
@@ -47,7 +46,7 @@
 </script>
 
 <div class="match">
-  <TopBar status={false}><Nav /></TopBar>
+  <TopBar />
   {#if !r}
     <p class="muted empty">{app.reviewError ?? t("review.loading")}</p>
   {:else}
@@ -168,7 +167,7 @@
 </div>
 
 <style>
-  .match { height: 100vh; display: grid; grid-template-rows: 48px auto auto minmax(0, 1fr); overflow: hidden; }
+  .match { height: 100vh; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); overflow: hidden; }
   .hero { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: linear-gradient(90deg, rgb(232 64 87 / 0.14), transparent 60%); }
   .hero.win { background: linear-gradient(90deg, rgb(47 191 113 / 0.14), transparent 60%); }
   .hero > img { width: 46px; height: 46px; border-radius: 6px; border: 2px solid var(--bad); }

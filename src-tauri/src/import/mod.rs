@@ -2,5 +2,6 @@
 
 pub mod ban;
 pub mod itemset;
+pub mod pick;
 pub mod runes;
 pub mod spells;

@@ -43,8 +43,8 @@
 </script>
 
 <div class="phase-layout">
-  <TopBar status={!app.snap?.inChampSelect}>
-    {#if app.snap?.inChampSelect || app.mode === "mayhem"}
+  <TopBar sub children={app.snap?.inChampSelect || app.mode === "mayhem" ? steps : undefined} />
+  {#snippet steps()}
       <ol>
         {#each STEPS as [id, label], i (id)}
           <li class:on={step === id} class:done={stageIndex > i}>
@@ -52,8 +52,7 @@
           </li>
         {/each}
       </ol>
-    {/if}
-  </TopBar>
+  {/snippet}
   <Notices />
 
   {#if step === "cards"}
@@ -107,7 +106,7 @@
           <MetricToggle />
           {#if p.loading}<span class="muted small">{t("common.calculating")}</span>{/if}</h2>
         <PickList variant="cards" />
-        <p class="muted small">{t("vPhase.pickHint")}</p>
+        <p class="muted small">{t(app.snap?.canPick ? "vPhase.pickHintSelect" : "vPhase.pickHint")}</p>
       {:else}
         <p class="muted empty">{t("vPhase.picksOff")}</p>
       {/if}
@@ -126,7 +125,7 @@
       {/if}
     </main>
   {:else if !b}
-    <main><p class="muted empty">{app.snap?.inChampSelect ? t("common.emptyLocked") : t("common.emptyIdle")}</p></main>
+    <main><p class="muted empty">{app.pending || t(app.snap?.inChampSelect ? "common.emptyLocked" : "common.emptyIdle")}</p></main>
   {:else}
     <main class="build">
       <section class="left">
@@ -194,9 +193,9 @@
 </div>
 
 <style>
-  .phase-layout { height: 100vh; display: grid; grid-template-rows: 48px auto 1fr; overflow: hidden; }
+  .phase-layout { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
   ol { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
-  ol button { display: flex; align-items: center; gap: 6px; border: none; background: none; color: var(--muted); padding: 4px 10px; border-radius: 14px; }
+  ol button { display: flex; align-items: center; gap: 6px; border: none; background: none; color: var(--muted); padding: 2px 10px; white-space: nowrap; border-radius: 14px; }
   .n { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); display: grid; place-items: center; font-size: 11px; }
   li.done .n { border-color: var(--good); color: var(--good); }
   li.on button { color: var(--gold); background: #1e282d; }

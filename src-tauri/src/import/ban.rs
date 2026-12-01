@@ -1,6 +1,6 @@
 //! Ban no clique: o jogador clica num campeão da sugestão de ban **na própria vez de banir** e o
-//! app marca e trava esse ban no cliente. Única ação de seleção que o app faz, e só a pedido
-//! (clique); nada de pick, hover de pick, aceitar fila ou trocar posição.
+//! app marca e trava esse ban no cliente. Com a pré-seleção (`import::pick`), são as únicas ações de
+//! seleção que o app faz, e só a pedido (clique); nada de travar pick, aceitar fila ou trocar posição.
 //!
 //! A sessão é lida de novo na hora do clique: o ban só sai se a ação em andamento é um ban do
 //! próprio `localPlayerCellId` e se o campeão não foi banido, escolhido nem declarado.

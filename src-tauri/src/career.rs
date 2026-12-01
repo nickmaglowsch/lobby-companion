@@ -204,6 +204,12 @@ async fn slug(shared: &Shared, champion: i64) -> Option<String> {
     Some(lolalytics_slug(&assets.as_ref()?.champion(champion)?.alias))
 }
 
+/// Elo do lolalytics com que se comparar numa partida da fila: o seguinte ao seu.
+pub async fn next_tier(shared: &Shared, queue: i64) -> &'static str {
+    let store = shared.career.store.lock().await;
+    averages::next_tier(store.current().map_or("", |a| a.tier_for(queue)))
+}
+
 /// Você contra o próximo elo na fila. Busca no lolalytics a média de cada campeão × lane mais
 /// jogado nas ranqueadas recentes (cache de 6 h, 1 requisição por segundo).
 pub async fn compare(shared: &Shared, ladder: Ladder) -> Result<Compare, String> {

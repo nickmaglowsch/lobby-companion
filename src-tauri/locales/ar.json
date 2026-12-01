@@ -95,5 +95,6 @@
   "import.otherMode": "هذا البناء من طور لعب آخر: لم يُستورد شيء",
   "cards.unavailable": "التعزيزات غير متاحة: {error}",
   "cards.invalid": "التعزيزات: رد غير متوقع من arammayhem.com",
-  "review.unavailable": "بيانات هذه المباراة غير متاحة في العميل."
+  "review.unavailable": "بيانات هذه المباراة غير متاحة في العميل.",
+  "pick.notNow": "لا يمكن اختيار بطل الآن"
 }

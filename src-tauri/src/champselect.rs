@@ -214,6 +214,26 @@ pub fn my_ban_action(session: &Value) -> Option<i64> {
         .as_i64()
 }
 
+/// Id da sua ação de escolha ainda não concluída (a em andamento, senão a que ainda vai chegar: antes
+/// da vez, marcar declara o campeão). `None` = já travou, ou o modo não tem escolha (ARAM).
+pub fn my_pick_action(session: &Value) -> Option<i64> {
+    let cell = session.get("localPlayerCellId")?.as_i64()?;
+    let running = |a: &&Value| a.get("isInProgress").and_then(Value::as_bool) == Some(true);
+    let mine: Vec<&Value> = actions(session)
+        .filter(|a| {
+            a.get("actorCellId").and_then(Value::as_i64) == Some(cell)
+                && is(a, "type", "pick")
+                && !completed(a)
+        })
+        .collect();
+    mine.iter()
+        .copied()
+        .find(running)
+        .or_else(|| mine.first().copied())?
+        .get("id")?
+        .as_i64()
+}
+
 /// Posição do cliente → lane do lolalytics.
 pub fn lolalytics_lane(position: &str) -> Option<&'static str> {
     match position {

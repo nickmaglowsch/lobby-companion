@@ -90,5 +90,6 @@
   "import.otherMode": "build này thuộc chế độ chơi khác: không nhập gì",
   "cards.unavailable": "không tải được lõi nâng cấp: {error}",
   "cards.invalid": "lõi nâng cấp: arammayhem.com trả về dữ liệu lạ",
-  "review.unavailable": "Client không có dữ liệu của trận này."
+  "review.unavailable": "Client không có dữ liệu của trận này.",
+  "pick.notNow": "hiện không thể chọn tướng"
 }

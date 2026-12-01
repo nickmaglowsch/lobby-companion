@@ -27,7 +27,8 @@
 </script>
 
 <div class="grid-layout">
-  <TopBar status={!b}><ChampLine /></TopBar>
+  <TopBar sub children={b ? champ : undefined} />
+  {#snippet champ()}<ChampLine />{/snippet}
   <Notices />
 
   <div class="cols">
@@ -78,7 +79,7 @@
         <h2>{t("common.skills")}</h2>
         <SkillGrid cell={11} />
       {:else}
-        <p class="muted small empty">{app.snap?.inChampSelect ? t("common.emptyLocked") : t("common.emptySearch")}</p>
+        <p class="muted small empty">{app.pending || t(app.snap?.inChampSelect ? "common.emptyLocked" : "common.emptySearch")}</p>
       {/if}
     </section>
 
@@ -132,9 +133,9 @@
 </div>
 
 <style>
-  .grid-layout { height: 100vh; display: grid; grid-template-rows: 44px auto 1fr 44px; overflow: hidden; }
+  .grid-layout { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) 44px; overflow: hidden; }
   .cols { display: grid; grid-template-columns: 236px 1fr 250px; min-height: 0; }
-  section { padding: 8px 12px; border-inline-end: 1px solid var(--line); overflow: hidden; opacity: 0.75; transition: opacity 0.2s; }
+  section { padding: 8px 12px; border-inline-end: 1px solid var(--line); overflow: hidden auto; scrollbar-width: thin; opacity: 0.75; transition: opacity 0.2s; }
   section:last-child { border-inline-end: none; }
   section.focus, section:hover { opacity: 1; }
   h2 { margin: 10px 0 6px; font-size: 12px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 6px; align-items: baseline; }
