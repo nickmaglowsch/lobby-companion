@@ -432,7 +432,7 @@
   "settings.overlayScout": "A két csapat felderítése (töltéskor és az eredményjelző gombját tartva)",
   "settings.overlayScoutHint": "Rang, sorozat és a hőssel játszott meccsek, a saját kliensedből olvasva. A játék által elrejtett játékosok (streamer mód) és a privát profilok nem jelennek meg. Nincsenek nevek; semmi sem kerül mentésre vagy elküldésre.",
   "settings.overlayOpgg": "Szezonbeli győzelmi arány az OP.GG-ről",
-  "settings.overlayOpggHint": "Alapból kikapcsolva. Elküldi az OP.GG-nek minden, a játék által mutatott játékos Riot ID-ját (meccsenként és játékosonként egy kérés). A nevek nem jelennek meg és nem kerülnek mentésre, a játék által elrejtett játékosokat pedig soha nem küldi el. Az OP.GG adatai elavultak lehetnek.",
+  "settings.overlayOpggHint": "Alapból kikapcsolva. Elküldi az OP.GG-nek minden, a játék által mutatott játékos Riot ID-ját (meccsenként és játékosonként egy kérés). A nevek nem jelennek meg és nem kerülnek mentésre, a játék által elrejtett játékosokat pedig soha nem küldi el. Az OP.GG adatai elavultak lehetnek. A saját Riot ID-dat is elküldi, hogy a kezdőképernyőn megjelenjen a szóló/duó rangod alakulása.",
   "nav.home": "Kezdőlap",
   "nav.build": "Build",
   "nav.match": "Meccs",

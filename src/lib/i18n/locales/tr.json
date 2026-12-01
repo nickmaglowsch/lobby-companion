@@ -432,7 +432,7 @@
   "settings.overlayScout": "İki takımın analizi (yükleme ekranında ve skor tablosu tuşu basılıyken)",
   "settings.overlayScoutHint": "Kademe, seri ve şampiyonla oynanan maçlar kendi istemcinden okunur. Oyunun gizlediği oyuncular (yayıncı modu) ve gizli profiller görünmez. İsim yok; hiçbir şey kaydedilmez veya gönderilmez.",
   "settings.overlayOpgg": "OP.GG’den sezon kazanma oranı",
-  "settings.overlayOpggHint": "Varsayılan olarak kapalı. Oyunun gösterdiği her oyuncunun Riot ID’sini OP.GG’ye gönderir (maç başına oyuncu başına bir istek). İsimler gösterilmez veya kaydedilmez; oyunun gizlediği oyuncular asla gönderilmez. OP.GG güncel olmayabilir.",
+  "settings.overlayOpggHint": "Varsayılan olarak kapalı. Oyunun gösterdiği her oyuncunun Riot ID’sini OP.GG’ye gönderir (maç başına oyuncu başına bir istek). İsimler gösterilmez veya kaydedilmez; oyunun gizlediği oyuncular asla gönderilmez. OP.GG güncel olmayabilir. Ana ekranda tekli/çiftli derecenin gelişimini göstermek için senin Riot ID'ni de gönderir.",
   "nav.home": "Ana sayfa",
   "nav.build": "Build",
   "nav.match": "Maç",

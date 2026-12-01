@@ -4,7 +4,7 @@ import type { Compare, Home, Ladder, MatchLine, RankPoint, Review, ReviewRow } f
 
 const DAY = 86_400_000;
 const now = Date.now();
-const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM"];
+const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"];
 const ranks = (start: number, deltas: number[]): RankPoint[] => {
   let p = start;
   return deltas.map((d, i) => {
@@ -33,7 +33,8 @@ const games: MatchLine[] = CHAMPS.map((champion, i) => {
 export const mockHome: Home = {
   name: "Invocador", tag: "BR1", icon: 29, level: 214,
   ranks: {
-    solo: ranks(1130, [0, 22, -19, 21, 23, -18, -20, 22, 24, 21, -17, 22, 20, -19, 23, 22, -18, 21, 24, -19, 22]),
+    // Ouro → Platina → Esmeralda, como a evolução da temporada que vem do OP.GG.
+    solo: ranks(1580, [0, 22, -19, 21, 23, -18, -20, 22, 24, 21, -17, 22, 20, -19, 23, 22, -18, 21, 24, -19, 22, 23, 21, -18, 24, 22, -20, 23, 21, 24, -19, 22, 25, 21, -18, 23, 24, -21, 22, 23, 20, -19, 24, 22]),
     flex: ranks(1010, [0, 25, -20, 24, 26, -21, 25, -22, 24]),
   },
   games,
