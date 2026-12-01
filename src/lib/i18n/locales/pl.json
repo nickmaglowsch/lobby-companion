@@ -735,7 +735,7 @@
   "themes.copied": "Skopiowano.",
   "themes.unsaved": "Są niezapisane zmiany. Kliknij ponownie, aby je porzucić.",
   "store.title": "Sklep",
-  "store.intro": "Motywy stworzone przez graczy. Każdy sprawdza człowiek, zanim się tu pojawi.",
+  "store.intro": "Motywy stworzone przez graczy. Każdy sprawdza robot; żaden człowiek ich nie przegląda.",
   "store.search": "Szukaj motywów",
   "store.refresh": "Odśwież listę",
   "store.loading": "Wczytywanie sklepu…",
@@ -750,10 +750,12 @@
   "store.installed": "Dodany",
   "store.differs": "Inny niż twój",
   "store.publish": "Opublikuj",
-  "store.publishHint": "Aplikacja kopiuje motyw i otwiera GitHub w przeglądarce. Wklej go tam, kliknij „Propose changes” i otwórz pull request (wymagane konto GitHub). Po sprawdzeniu pojawi się w sklepie dla wszystkich.",
+  "store.publishHint": "Aplikacja kopiuje motyw i otwiera GitHub w przeglądarce. Wklej go tam, kliknij „Propose changes” i otwórz pull request (wymagane konto GitHub). Jeśli przejdzie automatyczną kontrolę, pojawi się w sklepie dla wszystkich.",
   "store.publishTerms": "Motyw stanie się publiczny, z nazwą autora powyżej, na licencji MIT.",
   "store.publishGo": "Kopiuj i otwórz GitHub",
   "store.needInfo": "Najpierw podaj autora i opis (co najmniej 10 liter).",
   "store.cssNote": "ma własny CSS",
-  "store.taken": "Inny motyw w sklepie używa już tego id ({id}). Zduplikuj swój pod inną nazwą."
+  "store.taken": "Inny motyw w sklepie używa już tego id ({id}). Zduplikuj swój pod inną nazwą.",
+  "store.report": "Zgłoś ten motyw",
+  "store.onlySvg": "Sklep przyjmuje tylko rysunki SVG: usuń obrazy i czcionki albo udostępnij kodem."
 }

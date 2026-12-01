@@ -679,7 +679,7 @@
   "themes.copied": "Copié.",
   "themes.unsaved": "Des modifications ne sont pas enregistrées. Cliquez à nouveau pour les abandonner.",
   "store.title": "Boutique",
-  "store.intro": "Des thèmes créés par les joueurs. Chacun est relu par une personne avant d’apparaître ici.",
+  "store.intro": "Des thèmes créés par les joueurs. Un robot vérifie chacun d’eux ; personne ne les relit.",
   "store.search": "Chercher un thème",
   "store.refresh": "Actualiser la liste",
   "store.loading": "Chargement de la boutique…",
@@ -694,10 +694,12 @@
   "store.installed": "Ajouté",
   "store.differs": "Différent du vôtre",
   "store.publish": "Publier",
-  "store.publishHint": "L’application copie le thème et ouvre GitHub dans votre navigateur. Collez-le, cliquez sur « Propose changes » et ouvrez la pull request (un compte GitHub est nécessaire). Après relecture, il apparaît dans la boutique pour tout le monde.",
+  "store.publishHint": "L’application copie le thème et ouvre GitHub dans votre navigateur. Collez-le, cliquez sur « Propose changes » et ouvrez la pull request (un compte GitHub est nécessaire). Si la vérification automatique réussit, il apparaît dans la boutique pour tout le monde.",
   "store.publishTerms": "Le thème devient public, avec le nom d’auteur ci-dessus, sous licence MIT.",
   "store.publishGo": "Copier et ouvrir GitHub",
   "store.needInfo": "Indiquez d’abord l’auteur et une description (10 lettres ou plus).",
   "store.cssNote": "contient du CSS",
-  "store.taken": "Un autre thème de la boutique utilise déjà cet identifiant ({id}). Dupliquez le vôtre sous un autre nom."
+  "store.taken": "Un autre thème de la boutique utilise déjà cet identifiant ({id}). Dupliquez le vôtre sous un autre nom.",
+  "store.report": "Signaler ce thème",
+  "store.onlySvg": "La boutique n’accepte que les dessins SVG : retirez les images et les polices, ou partagez par code."
 }

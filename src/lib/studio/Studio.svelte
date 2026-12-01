@@ -282,6 +282,7 @@
           <details><summary>CSS</summary><pre>{[th.css, th.overlayCss].filter(Boolean).join("\n\n")}</pre></details>
           <div class="acts"><button onclick={() => store.add(false, false)}>{t(store.replacing ? "store.replace" : "themes.addNoCss")}</button></div>
         {/if}
+        <p><button class="lnk" onclick={() => store.report()}>{t("store.report")}</button></p>
       </div>
     </section>
   {:else if !store.open}
@@ -362,6 +363,7 @@
     <p>{t("store.publishHint")}</p>
     <p class="hint">{t("store.publishTerms")}</p>
     {#if store.taken}<p class="warn">{t("store.taken", { id: studio.draft.id })}</p>
+    {:else if !store.onlySvg}<p class="warn">{t("store.onlySvg")}</p>
     {:else if !studio.draft.author.trim() || studio.draft.description.trim().length < MIN_DESCRIPTION}<p class="warn">{t("store.needInfo")}</p>{/if}
     <div class="acts end">
       <button onclick={() => (store.publishing = false)}>{t("themes.cancel")}</button>

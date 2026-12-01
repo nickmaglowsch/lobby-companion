@@ -707,7 +707,7 @@
   "themes.copied": "Copiat.",
   "themes.unsaved": "Ai modificări nesalvate. Fă clic din nou ca să le abandonezi.",
   "store.title": "Magazin",
-  "store.intro": "Teme făcute de jucători. O persoană verifică fiecare temă înainte să apară aici.",
+  "store.intro": "Teme făcute de jucători. Un robot verifică fiecare temă; nicio persoană nu le revizuiește.",
   "store.search": "Caută teme",
   "store.refresh": "Actualizează lista",
   "store.loading": "Se încarcă magazinul…",
@@ -722,10 +722,12 @@
   "store.installed": "Adăugată",
   "store.differs": "Diferită de a ta",
   "store.publish": "Publică",
-  "store.publishHint": "Aplicația copiază tema și deschide GitHub în browser. Lipește-o acolo, apasă „Propose changes” și deschide pull requestul (ai nevoie de cont GitHub). După verificare apare în magazin pentru toată lumea.",
+  "store.publishHint": "Aplicația copiază tema și deschide GitHub în browser. Lipește-o acolo, apasă „Propose changes” și deschide pull requestul (ai nevoie de cont GitHub). Dacă trece verificarea automată, apare în magazin pentru toată lumea.",
   "store.publishTerms": "Tema devine publică, cu numele autorului de mai sus, sub licența MIT.",
   "store.publishGo": "Copiază și deschide GitHub",
   "store.needInfo": "Completează mai întâi autorul și o descriere (cel puțin 10 litere).",
   "store.cssNote": "are CSS propriu",
-  "store.taken": "Altă temă din magazin folosește deja acest id ({id}). Duplică tema ta cu alt nume."
+  "store.taken": "Altă temă din magazin folosește deja acest id ({id}). Duplică tema ta cu alt nume.",
+  "store.report": "Raportează această temă",
+  "store.onlySvg": "Magazinul acceptă doar desene SVG: elimină imaginile și fonturile sau distribuie prin cod."
 }

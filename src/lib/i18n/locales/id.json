@@ -651,7 +651,7 @@
   "themes.copied": "Disalin.",
   "themes.unsaved": "Ada perubahan yang belum disimpan. Klik lagi untuk membuangnya.",
   "store.title": "Toko",
-  "store.intro": "Tema buatan pemain. Setiap tema ditinjau oleh seseorang sebelum muncul di sini.",
+  "store.intro": "Tema buatan pemain. Setiap tema diperiksa robot; tidak ada orang yang meninjaunya.",
   "store.search": "Cari tema",
   "store.refresh": "Segarkan daftar",
   "store.loading": "Memuat toko…",
@@ -666,10 +666,12 @@
   "store.installed": "Ditambahkan",
   "store.differs": "Berbeda dari milikmu",
   "store.publish": "Terbitkan",
-  "store.publishHint": "Aplikasi menyalin tema dan membuka GitHub di browser. Tempel di sana, klik “Propose changes”, lalu buka pull request (perlu akun GitHub). Setelah ditinjau, tema muncul di toko untuk semua orang.",
+  "store.publishHint": "Aplikasi menyalin tema dan membuka GitHub di browser. Tempel di sana, klik “Propose changes”, lalu buka pull request (perlu akun GitHub). Jika lolos pemeriksaan otomatis, tema muncul di toko untuk semua orang.",
   "store.publishTerms": "Tema menjadi publik, dengan nama pembuat di atas, di bawah lisensi MIT.",
   "store.publishGo": "Salin dan buka GitHub",
   "store.needInfo": "Isi dulu pembuat dan deskripsi (minimal 10 huruf).",
   "store.cssNote": "punya CSS sendiri",
-  "store.taken": "Tema lain di toko sudah memakai id ini ({id}). Duplikat milikmu dengan nama lain."
+  "store.taken": "Tema lain di toko sudah memakai id ini ({id}). Duplikat milikmu dengan nama lain.",
+  "store.report": "Laporkan tema ini",
+  "store.onlySvg": "Toko hanya menerima gambar SVG: hapus gambar dan font, atau bagikan lewat kode."
 }

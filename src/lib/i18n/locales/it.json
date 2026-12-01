@@ -679,7 +679,7 @@
   "themes.copied": "Copiato.",
   "themes.unsaved": "Ci sono modifiche non salvate. Clicca di nuovo per abbandonarle.",
   "store.title": "Negozio",
-  "store.intro": "Temi creati dai giocatori. Una persona controlla ognuno prima che appaia qui.",
+  "store.intro": "Temi creati dai giocatori. Un robot controlla ognuno; nessuna persona li esamina.",
   "store.search": "Cerca temi",
   "store.refresh": "Aggiorna elenco",
   "store.loading": "Caricamento del negozio…",
@@ -694,10 +694,12 @@
   "store.installed": "Aggiunto",
   "store.differs": "Diverso dal tuo",
   "store.publish": "Pubblica",
-  "store.publishHint": "L’app copia il tema e apre GitHub nel browser. Incollalo lì, fai clic su “Propose changes” e apri la pull request (serve un account GitHub). Dopo la revisione appare nel negozio per tutti.",
+  "store.publishHint": "L’app copia il tema e apre GitHub nel browser. Incollalo lì, fai clic su “Propose changes” e apri la pull request (serve un account GitHub). Se il controllo automatico riesce, appare nel negozio per tutti.",
   "store.publishTerms": "Il tema diventa pubblico, con il nome dell’autore qui sopra, sotto licenza MIT.",
   "store.publishGo": "Copia e apri GitHub",
   "store.needInfo": "Prima inserisci l’autore e una descrizione (almeno 10 lettere).",
   "store.cssNote": "ha CSS proprio",
-  "store.taken": "Un altro tema del negozio usa già questo id ({id}). Duplica il tuo con un altro nome."
+  "store.taken": "Un altro tema del negozio usa già questo id ({id}). Duplica il tuo con un altro nome.",
+  "store.report": "Segnala questo tema",
+  "store.onlySvg": "Il negozio accetta solo disegni SVG: rimuovi immagini e font, oppure condividi con un codice."
 }
