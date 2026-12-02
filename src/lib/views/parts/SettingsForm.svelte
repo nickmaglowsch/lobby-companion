@@ -50,7 +50,6 @@
       </div>
       <div class="group">
         <SettingsRow title={t("settings.postGame")} desc={t("settings.d.postGame")} bind:checked={settings.postGame} />
-        <SettingsRow title={t("settings.closeInGame")} desc={t("settings.d.closeInGame")} bind:checked={settings.closeInGame} />
         <SettingsRow title={t("settings.t.checkUpdates")} desc={t("settings.checkUpdates")} name="checkUpdates" bind:checked={settings.checkUpdates} />
       </div>
     {:else if section === "data"}

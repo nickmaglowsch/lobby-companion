@@ -239,7 +239,6 @@
   "settings.importRunes": "Rúnaoldal",
   "settings.importItems": "Tárgykészlet (WR a blokkcímekben)",
   "settings.replaceCurrentPage": "Nincs hely új oldalnak: a jelenlegi cseréje",
-  "settings.closeInGame": "Ablak bezárása, amikor a meccs indul",
   "settings.suggestBans": "Kitiltások javaslása a csapatom hősei alapján",
   "settings.suggestPicks": "Pick javaslása a szerepkörömre (counter + szinergia)",
   "settings.pickPool": "Jelöltek",
@@ -790,7 +789,6 @@
   "settings.d.runes": "Létrehozza a kliensben az „LC:” oldalt a build rúnáival.",
   "settings.d.items": "A játékbeli boltba teszi a buildet, a címben a tárgyak győzelmi arányával.",
   "settings.d.spells": "A hősválasztás alatt kiválasztja helyetted a build varázslatait.",
-  "settings.d.closeInGame": "Játék közben memóriát szabadít fel. Az alkalmazás a tálcán marad.",
   "settings.d.postGame": "A Summoner's Rift és az ARAM esetén. Egyéni vagy megismételt játékban soha.",
   "settings.d.tier": "A buildek, tiltás- és pickjavaslatok mögötti játékok rangja.",
   "settings.d.minGames": "Az ennél kevesebb játékkal rendelkező tárgyak kimaradnak a buildből."

@@ -221,7 +221,6 @@
   "settings.importRunes": "ルーンページ",
   "settings.importItems": "アイテムセット (ブロック名にWR)",
   "settings.replaceCurrentPage": "新しいページの空きがない場合: 現在のページを置き換える",
-  "settings.closeInGame": "試合開始時にウィンドウを閉じる",
   "settings.suggestBans": "味方チームのチャンピオンをもとにBANを提案",
   "settings.suggestPicks": "自分のロールのピックを提案 (カウンター + シナジー)",
   "settings.pickPool": "候補",
@@ -762,7 +761,6 @@
   "settings.d.runes": "ビルドのルーンで「LC:」ページをクライアントに作成します。",
   "settings.d.items": "各アイテムの勝率をタイトルに付けて、ビルドをゲーム内ショップに入れます。",
   "settings.d.spells": "チャンピオン選択中にビルドのサモナースペルを選びます。",
-  "settings.d.closeInGame": "試合中のメモリを解放します。アプリはトレイに残ります。",
   "settings.d.postGame": "サモナーズリフトとARAMで有効。カスタムやリメイクでは開きません。",
   "settings.d.tier": "ビルドとBAN・ピックの提案に使う試合のランク。",
   "settings.d.minGames": "試合数がこれより少ないアイテムはビルドに入りません。"

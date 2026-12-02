@@ -221,7 +221,6 @@
   "settings.importRunes": "룬 페이지",
   "settings.importItems": "아이템 세트 (블록 제목에 승률)",
   "settings.replaceCurrentPage": "새 페이지 자리가 없으면 현재 페이지를 교체",
-  "settings.closeInGame": "게임이 시작되면 창 닫기",
   "settings.suggestBans": "우리 팀 챔피언을 기준으로 밴 추천",
   "settings.suggestPicks": "내 포지션 픽 추천 (카운터 + 시너지)",
   "settings.pickPool": "후보",
@@ -762,7 +761,6 @@
   "settings.d.runes": "빌드의 룬으로 클라이언트에 \"LC:\" 페이지를 만듭니다.",
   "settings.d.items": "각 아이템의 승률을 제목에 넣어 빌드를 게임 내 상점에 추가합니다.",
   "settings.d.spells": "챔피언 선택 중 빌드의 소환사 주문을 대신 선택합니다.",
-  "settings.d.closeInGame": "게임 중 메모리를 비웁니다. 앱은 트레이에 남아 있습니다.",
   "settings.d.postGame": "소환사의 협곡과 무작위 총력전에서만 열립니다. 사용자 설정 게임이나 다시하기에서는 열리지 않습니다.",
   "settings.d.tier": "빌드와 금지·픽 추천에 쓰이는 게임의 티어입니다.",
   "settings.d.minGames": "게임 수가 이보다 적은 아이템은 빌드에서 빠집니다."

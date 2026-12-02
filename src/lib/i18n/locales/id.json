@@ -221,7 +221,6 @@
   "settings.importRunes": "Halaman rune",
   "settings.importItems": "Set item (WR di judul blok)",
   "settings.replaceCurrentPage": "Tidak ada ruang untuk halaman baru: ganti halaman saat ini",
-  "settings.closeInGame": "Tutup jendela saat game dimulai",
   "settings.suggestBans": "Sarankan ban berdasarkan champion timku",
   "settings.suggestPicks": "Sarankan pick untuk role-ku (counter + sinergi)",
   "settings.pickPool": "Kandidat",
@@ -762,7 +761,6 @@
   "settings.d.runes": "Membuat halaman \"LC:\" di client dengan rune dari build.",
   "settings.d.items": "Menaruh build di toko dalam game, dengan win rate tiap item di judulnya.",
   "settings.d.spells": "Memilihkan summoner spell dari build saat pemilihan champion.",
-  "settings.d.closeInGame": "Membebaskan memori selama game. Aplikasi tetap ada di tray.",
   "settings.d.postGame": "Untuk Summoner's Rift dan ARAM. Tidak pernah di game custom atau remake.",
   "settings.d.tier": "Rank dari game yang dipakai untuk build serta saran ban dan pick.",
   "settings.d.minGames": "Item dengan game lebih sedikit dari ini tidak masuk build."

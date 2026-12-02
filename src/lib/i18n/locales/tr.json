@@ -239,7 +239,6 @@
   "settings.importRunes": "Rün sayfası",
   "settings.importItems": "Eşya seti (blok başlıklarında WR)",
   "settings.replaceCurrentPage": "Yeni sayfa için yer yoksa: güncel sayfanın yerine yaz",
-  "settings.closeInGame": "Maç başlayınca pencereyi kapat",
   "settings.suggestBans": "Takımımın şampiyonlarına göre yasak öner",
   "settings.suggestPicks": "Rolüm için seçim öner (counter + sinerji)",
   "settings.pickPool": "Adaylar",
@@ -790,7 +789,6 @@
   "settings.d.runes": "İstemcide buildin rünleriyle \"LC:\" sayfasını oluşturur.",
   "settings.d.items": "Buildi, başlıkta her eşyanın kazanma oranıyla oyun içi mağazaya koyar.",
   "settings.d.spells": "Şampiyon seçiminde buildin büyülerini senin yerine seçer.",
-  "settings.d.closeInGame": "Oyun sırasında belleği boşaltır. Uygulama bildirim alanında kalır.",
   "settings.d.postGame": "Sihirdar Vadisi ve ARAM için. Özel veya iptal edilen oyunlarda asla.",
   "settings.d.tier": "Buildler ile yasaklama ve seçim önerilerinin dayandığı oyunların kümesi.",
   "settings.d.minGames": "Bundan az oyunu olan eşyalar buildin dışında kalır."

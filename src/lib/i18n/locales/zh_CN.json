@@ -221,7 +221,6 @@
   "settings.importRunes": "符文页",
   "settings.importItems": "出装方案 (分组标题显示 WR)",
   "settings.replaceCurrentPage": "没有空位新建符文页时: 替换当前页",
-  "settings.closeInGame": "游戏开始时关闭窗口",
   "settings.suggestBans": "根据我方英雄建议禁用",
   "settings.suggestPicks": "为我的位置建议英雄 (克制 + 协同)",
   "settings.pickPool": "候选",
@@ -762,7 +761,6 @@
   "settings.d.runes": "用出装的符文在客户端创建“LC:”符文页。",
   "settings.d.items": "把出装放进游戏内商店，标题带有每件装备的胜率。",
   "settings.d.spells": "在英雄选择时替你选好出装的召唤师技能。",
-  "settings.d.closeInGame": "对局中释放内存，应用仍在托盘运行。",
   "settings.d.postGame": "适用于召唤师峡谷和极地大乱斗，自定义和重开的对局不会打开。",
   "settings.d.tier": "出装、禁用和选人推荐所用对局的段位。",
   "settings.d.minGames": "场次低于此值的装备不会进入出装。"

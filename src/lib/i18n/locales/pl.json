@@ -275,7 +275,6 @@
   "settings.importRunes": "Strona run",
   "settings.importItems": "Zestaw przedmiotów (WR w tytułach bloków)",
   "settings.replaceCurrentPage": "Brak miejsca na nową stronę: zastąp bieżącą",
-  "settings.closeInGame": "Zamknij okno, gdy gra się zaczyna",
   "settings.suggestBans": "Proponuj bany wg bohaterów mojej drużyny",
   "settings.suggestPicks": "Proponuj pick na moją rolę (counter + synergia)",
   "settings.pickPool": "Kandydaci",
@@ -846,7 +845,6 @@
   "settings.d.runes": "Tworzy w kliencie stronę „LC:” z runami z buildu.",
   "settings.d.items": "Umieszcza build w sklepie w grze, z procentem wygranych przedmiotów w tytule.",
   "settings.d.spells": "Wybiera za ciebie czary z buildu podczas wyboru bohaterów.",
-  "settings.d.closeInGame": "Zwalnia pamięć podczas gry. Aplikacja zostaje w zasobniku.",
   "settings.d.postGame": "Dla Summoner's Rift i ARAM. Nigdy w grach własnych ani powtórzonych.",
   "settings.d.tier": "Ranga gier, z których pochodzą buildy oraz sugestie banów i picków.",
   "settings.d.minGames": "Przedmioty z mniejszą liczbą gier nie trafiają do buildu."

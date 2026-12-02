@@ -257,7 +257,6 @@
   "settings.importRunes": "Pagină de rune",
   "settings.importItems": "Set de obiecte (WR în titlurile blocurilor)",
   "settings.replaceCurrentPage": "Fără loc pentru o pagină nouă: înlocuiește-o pe cea curentă",
-  "settings.closeInGame": "Închide fereastra când începe meciul",
   "settings.suggestBans": "Sugerează banuri după campionii echipei mele",
   "settings.suggestPicks": "Sugerează un pick pentru rolul meu (counter + sinergie)",
   "settings.pickPool": "Candidați",
@@ -818,7 +817,6 @@
   "settings.d.runes": "Creează în client pagina „LC:” cu runele din build.",
   "settings.d.items": "Pune buildul în magazinul din joc, cu rata de victorie a fiecărui obiect în titlu.",
   "settings.d.spells": "Alege vrăjile din build în locul tău în timpul selecției.",
-  "settings.d.closeInGame": "Eliberează memorie în timpul jocului. Aplicația rămâne în bara de sistem.",
   "settings.d.postGame": "Pentru Summoner's Rift și ARAM. Niciodată în jocuri personalizate sau anulate.",
   "settings.d.tier": "Rangul meciurilor din spatele buildurilor și al sugestiilor.",
   "settings.d.minGames": "Obiectele cu mai puține meciuri de atât rămân în afara buildului."

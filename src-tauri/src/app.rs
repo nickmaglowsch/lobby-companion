@@ -649,9 +649,6 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
                 s.can_pick = false;
             })
             .await;
-            if shared.settings.lock().await.close_in_game {
-                crate::close_main(app);
-            }
             // Overlay: o laço espera a API da partida responder e termina com a partida.
             let (app, shared) = (app.clone(), shared.clone());
             tauri::async_runtime::spawn(async move { crate::overlay::run(app, shared).await });

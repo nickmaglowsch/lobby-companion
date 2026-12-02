@@ -239,7 +239,6 @@ export interface Settings {
   minGames: number;
   replaceCurrentPage: boolean;
   flashSlot: number;
-  closeInGame: boolean;
   /** Abre a janela na análise quando a partida termina. */
   postGame: boolean;
   suggestBans: boolean;
