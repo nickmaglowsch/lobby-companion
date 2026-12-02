@@ -82,6 +82,9 @@ pub struct Row {
     /// Partidas recentes com este campeão.
     pub games: u32,
     pub wins: u32,
+    /// Partidas recentes do Rift (todas) e vitórias nelas: o WR quando o elo não traz as derrotas.
+    pub recent: u32,
+    pub recent_wins: u32,
     pub mastery: Option<u64>,
     pub habit: Option<Habit>,
     /// Lane que mais joga, só quando está fora da rota.
@@ -114,12 +117,13 @@ impl View {
     }
 }
 
-/// Um jogador visível na sessão do gameflow. Sem `Debug` de propósito: tem o PUUID.
-struct Seen {
-    ally: bool,
-    champion_id: i64,
-    puuid: String,
-    lane: Option<usize>,
+/// Um jogador visível na sessão do gameflow (ou no placar do fim, `postgame.rs`). Sem `Debug` de
+/// propósito: tem o PUUID.
+pub(crate) struct Seen {
+    pub(crate) ally: bool,
+    pub(crate) champion_id: i64,
+    pub(crate) puuid: String,
+    pub(crate) lane: Option<usize>,
 }
 
 /// Os visíveis de cada time (sem você) e quantos o jogo esconde.
@@ -130,7 +134,7 @@ struct Teams {
     hidden_allies: u32,
 }
 
-fn lane_index(position: &str) -> Option<usize> {
+pub(crate) fn lane_index(position: &str) -> Option<usize> {
     Some(match position.to_ascii_uppercase().as_str() {
         "TOP" => 0,
         "JUNGLE" => 1,
@@ -142,7 +146,7 @@ fn lane_index(position: &str) -> Option<usize> {
 }
 
 /// PUUID que dá para pôr num caminho (e que não é o vazio dos bots e dos escondidos).
-fn usable_puuid(p: &str) -> bool {
+pub(crate) fn usable_puuid(p: &str) -> bool {
     p.len() >= 32
         && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
         && p.bytes().any(|b| b != b'0' && b != b'-')
@@ -165,7 +169,7 @@ fn len_u32<T>(v: &[T]) -> u32 {
 }
 
 /// O jogo mostra este jogador? Sem o campo, vale estar na lista do time.
-fn visible(p: &Value) -> bool {
+pub(crate) fn visible(p: &Value) -> bool {
     matches!(
         text(p, "nameVisibilityType").to_ascii_uppercase().as_str(),
         "" | "VISIBLE" | "UNHIDDEN"
@@ -384,7 +388,7 @@ fn habit(games: u32, total: u32, mastery: Option<u64>) -> Option<Habit> {
 }
 
 impl Row {
-    fn new(e: &Seen) -> Self {
+    pub(crate) fn new(e: &Seen) -> Self {
         Self {
             champion_id: e.champion_id,
             loading: true,
@@ -407,11 +411,17 @@ impl Row {
             .iter()
             .filter(|p| p.champion == self.champion_id)
             .fold((0, 0), |(n, w), p| (n + 1, w + u32::from(p.win)));
+        self.recent = len_u32(games);
+        self.recent_wins = len_u32(&games.iter().filter(|p| p.win).collect::<Vec<_>>());
         self.roles = [0; 5];
         for lane in games.iter().filter_map(|p| p.lane) {
             self.roles[lane] += 1;
         }
         self.habit = habit(self.games, len_u32(games), self.mastery);
+    }
+    /// Fecha a linha: a lane que mais joga, se estiver fora da rota.
+    pub(crate) fn finish(&mut self) {
+        self.off_role = self.find_off_role();
     }
     /// A lane que mais joga, se a desta partida é no máximo 15% das recentes.
     fn find_off_role(&self) -> Option<&'static str> {
@@ -515,10 +525,10 @@ async fn get(lcu: &Lcu, path: &str) -> Option<Value> {
 }
 
 /// Muda a linha de um jogador.
-type Change = Box<dyn FnOnce(&mut Row) + Send>;
+pub(crate) type Change = Box<dyn FnOnce(&mut Row) + Send>;
 
 /// Busca um jogador e vai pondo na linha dele o que chega: o elo antes, o histórico depois.
-async fn fetch_player(
+pub(crate) async fn fetch_player(
     lcu: &Lcu,
     opgg: Option<&OpGg>,
     e: Seen,

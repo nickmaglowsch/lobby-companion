@@ -157,6 +157,10 @@ export interface CardAdvice {
 export interface BenchOption { championId: number; mine: boolean; wr: number | null; games: number; combos: number; strong: boolean }
 export interface BenchAdvice { loading: boolean; options: BenchOption[]; note: string | null; pageUrl: string | null }
 
+/** Um jogador da partida na janela (`lineup.rs`). `name`/`opgg` só na partida e de quem o jogo mostra. */
+export interface LineupMember { championId: number; lane: string | null; me: boolean; name: string | null; opgg: string | null }
+export interface Lineup { loading: boolean; allies: LineupMember[]; enemies: LineupMember[]; hiddenAllies: number; hiddenEnemies: number }
+
 export interface Snapshot {
   connected: boolean;
   phase: string;
@@ -197,6 +201,8 @@ export interface Snapshot {
   jungleTimers: boolean | null;
   /** Partida que acabou de terminar (a janela abre na análise dela); 0 = nenhuma. */
   postGame: number;
+  /** Os dois times da partida em andamento (só na partida; na seleção, `allyPicks`/`enemyPicks`). */
+  lineup: Lineup | null;
 }
 
 export type DamageType = "physical" | "magic" | "mixed";
@@ -391,6 +397,9 @@ export interface ScoutRow {
   /** Partidas recentes com o campeão. */
   games: number;
   wins: number;
+  /** Partidas recentes do Rift (todas) e vitórias nelas. */
+  recent: number;
+  recentWins: number;
   mastery: number | null;
   habit: "main" | "new" | null;
   /** Lane que mais joga, só quando está fora da rota. */
@@ -398,6 +407,8 @@ export interface ScoutRow {
   /** Temporada no OP.GG: solo = [vitórias, derrotas]; champion = [partidas, vitórias] nas ranqueadas. */
   season: { solo: [number, number] | null; champion: [number, number] | null } | null;
 }
+/** Um jogador no placar do fim (`postgame.rs`). `name`/`scout` null = escondido pelo jogo ou perfil fechado. */
+export interface MatchPlayer { champion: number; ally: boolean; me: boolean; name: string | null; opgg: string | null; scout: ScoutRow | null }
 /** `allies` = o seu time, menos você. */
 export interface Scout { enemies: ScoutRow[]; hiddenEnemies: number; allies: ScoutRow[]; hiddenAllies: number }
 
@@ -500,6 +511,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   }
   // ?offline=1: só a janela aberta, sem o cliente do League (montar a página no app).
   if (q.get("offline") === "1") Object.assign(m.mockSnapshot, { connected: false, phase: "None", inChampSelect: false, canBan: false });
+  // &jogo=1: a partida começou (os times com nomes inventados, `lineup.rs`).
+  if (q.get("jogo") === "1") Object.assign(m.mockSnapshot, { phase: "InProgress", inChampSelect: false, canBan: false, canPick: false, banning: false, lineup: m.mockLineup });
   if (["get_own_pages", "save_own_runes", "save_own_runes_page", "delete_own_runes", "choose_runes"].includes(cmd)) {
     return m.mockOwnCommand(cmd, args ?? {}) as T;
   }
@@ -515,14 +528,15 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     Object.assign(m.mockSnapshot, { championId: args?.championId });
     return undefined as T;
   }
-  if (["get_home", "get_compare", "get_review"].includes(cmd)) {
+  if (["get_home", "get_compare", "get_review", "match_players"].includes(cmd)) {
     const p = await import("./mockProfile");
     if (cmd === "get_home") return p.mockHome as T;
+    if (cmd === "match_players") return p.mockMatchPlayers(args?.id as number) as T;
     if (cmd === "get_compare") return p.mockCompare(args?.ladder as Ladder) as T;
     return p.mockReview(args?.id as number, (args?.tier as string | null) ?? null) as T;
   }
   if (cmd.startsWith("store_")) return (await import("./mockStore")).mockStore(cmd, args ?? {}) as T;
-  if (["active_theme", "list_themes", "save_theme", "delete_theme", "choose_theme", "save_download", "open_themes_folder", "reset_overlay_pos"].includes(cmd)) {
+  if (["active_theme", "list_themes", "save_theme", "delete_theme", "choose_theme", "save_download", "open_themes_folder", "reset_overlay_pos", "official_themes"].includes(cmd)) {
     return m.mockThemes(cmd, args ?? {}) as T;
   }
   const fake: Record<string, unknown> = {
@@ -599,6 +613,8 @@ export const api = {
   compare: (ladder: Ladder) => call<Compare>("get_compare", { ladder }),
   /** `tier`: elo da comparação ("diamond"); null = o próximo do seu. */
   review: (id: number, tier: string | null = null) => call<Review>("get_review", { id, tier }),
+  /** Nome, elo e hábitos dos jogadores de uma partida sua; só quando o placar abre. */
+  matchPlayers: (id: number) => call<MatchPlayer[]>("match_players", { id }),
   onCareer: (cb: () => void) => on("career", cb),
   /** Último quadro do overlay (depois chegam pelo `onOverlay`). */
   overlayFrame: () => call<OverlayFrame | null>("overlay_frame"),
@@ -607,7 +623,7 @@ export const api = {
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
   saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells" | "scout", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
   // ----- temas (`themes.rs`) -----
-  /** Tema escolhido: `theme` é o arquivo do usuário (null = um dos que vêm com o app). */
+  /** Tema escolhido: `theme` é o arquivo do usuário (null = um dos oficiais, que vêm da loja). */
   activeTheme: () => call<{ id: string; theme: unknown }>("active_theme"),
   /** Temas do usuário, como estão nos arquivos (`theme` null = não é JSON). */
   themes: () => call<{ file: string; theme: unknown }[]>("list_themes"),
@@ -627,6 +643,8 @@ export const api = {
   storeItems: (force: boolean) => call<StoreItem[]>("store_items", { force }),
   storeTheme: (id: string) => call<unknown>("store_theme", { id }),
   storeImage: (id: string) => call<string>("store_image", { id }),
+  /** Temas oficiais (o principal e o Voltagem) como o backend baixou da loja; vazio = ainda nenhum. */
+  officialThemes: () => call<unknown[]>("official_themes"),
   onOverlay: (cb: (f: OverlayFrame) => void) => on("overlay", cb),
   onOverlayOffered: (cb: (o: Offered[]) => void) => on("overlay-offered", cb),
   onOverlaySpells: (cb: (v: EnemySpell[]) => void) => on("overlay-spells", cb),

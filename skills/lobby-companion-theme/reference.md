@@ -290,6 +290,7 @@ In `css`, select with `[data-ui="name"]`:
 - `rank`: rank screen (opened from the rank chart)
 - `rank-seasons`: season list of the rank screen
 - `rank-chart`: selected season: tiles and chart
+- `team-list`: both teams next to the build (champions; player names in game)
 - `tiers`: tier list screen
 - `tiers-filters`: lane, name and rank filters
 - `tiers-list`: tier list body

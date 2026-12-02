@@ -45,9 +45,9 @@ To publish it for everyone, the user clicks **Publish** in the studio (author an
 }
 ```
 
-To start from a complete theme, copy one from `examples/`.
+To start from a complete theme, copy one of the published themes: https://github.com/nickmaglowsch/lobby-companion-themes/tree/main/themes (`voltagem.json` uses most fields).
 
-`id` is also the file name (a-z, 0-9 and -). `hextec` and `voltagem` belong to the app: use another one. Give the theme its own name, and do not copy logos, brand names or game art into it.
+`id` is also the file name (a-z, 0-9 and -). `hextec` and `voltagem` are the app's own themes: use another id. Give the theme its own name, and do not copy logos, brand names or game art into it.
 
 ## Rules the app enforces
 

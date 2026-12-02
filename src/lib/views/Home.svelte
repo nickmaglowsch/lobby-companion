@@ -8,6 +8,7 @@
   import LineChart from "./parts/LineChart.svelte";
   import GapBars from "./parts/GapBars.svelte";
   import MatchRow from "./parts/MatchRow.svelte";
+  import TeamList from "./parts/TeamList.svelte";
   import { date, day, dayName, kda, rankName, textWidth, tierName } from "./parts/profile";
   import { QUEUES, gaps, rankAxis, seasonList, seasonPoints, tierColor } from "./parts/seasons";
 
@@ -81,6 +82,13 @@
   {:else}
     <main class:right={look.side === "right"}>
       <section class="side">
+        {#if app.snap?.lineup}
+          <!-- Partida em andamento: os dois times, com o OP.GG de quem o jogo mostra. -->
+          <div class="card">
+            <h2>{t("team.title")} <button class="link small" onclick={() => (app.screen = "live")}>{t("nav.build")} ›</button></h2>
+            <TeamList />
+          </div>
+        {/if}
         {#each look.sections as string[] as part (part)}
         {#if part === "profile"}
         <div class="me" data-ui="home-profile">
