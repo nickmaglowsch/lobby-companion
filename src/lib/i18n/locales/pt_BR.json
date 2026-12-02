@@ -239,7 +239,6 @@
   "settings.importRunes": "Página de runas",
   "settings.importItems": "Conjunto de itens (WR no título dos blocos)",
   "settings.replaceCurrentPage": "Sem espaço para página nova: substituir a página atual",
-  "settings.closeInGame": "Fechar a janela quando a partida começar",
   "settings.suggestBans": "Sugerir bans pelos campeões do meu time",
   "settings.suggestPicks": "Sugerir pick para a minha posição (counter + sinergia)",
   "settings.pickPool": "Candidatos",
@@ -752,7 +751,6 @@
   "settings.d.runes": "Cria a página \"LC:\" no cliente com as runas do build.",
   "settings.d.items": "Põe o build na loja do jogo, com o win rate de cada item no título.",
   "settings.d.spells": "Escolhe os feitiços do build por você na seleção.",
-  "settings.d.closeInGame": "Libera memória durante a partida. O app continua na bandeja.",
   "settings.d.postGame": "Vale para o Summoner's Rift e o ARAM. Nunca em personalizada ou refeita.",
   "settings.d.tier": "Elo das partidas usadas nos builds e nas sugestões de ban e pick.",
   "settings.d.minGames": "Itens com menos partidas que isto ficam fora do build."

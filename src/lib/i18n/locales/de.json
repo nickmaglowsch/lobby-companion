@@ -239,7 +239,6 @@
   "settings.importRunes": "Runenseite",
   "settings.importItems": "Gegenstandsset (WR in den Blocktiteln)",
   "settings.replaceCurrentPage": "Kein Platz für eine neue Seite: aktuelle Seite ersetzen",
-  "settings.closeInGame": "Fenster schließen, wenn das Spiel startet",
   "settings.suggestBans": "Banns nach den Champions meines Teams vorschlagen",
   "settings.suggestPicks": "Pick für meine Rolle vorschlagen (Counter + Synergie)",
   "settings.pickPool": "Kandidaten",
@@ -752,7 +751,6 @@
   "settings.d.runes": "Erstellt im Client die Seite „LC:“ mit den Runen des Builds.",
   "settings.d.items": "Legt den Build in den Shop im Spiel, mit der Siegquote jedes Gegenstands im Titel.",
   "settings.d.spells": "Wählt in der Championauswahl die Beschwörerzauber des Builds für dich.",
-  "settings.d.closeInGame": "Gibt während des Spiels Speicher frei. Die App bleibt im Infobereich.",
   "settings.d.postGame": "Für Kluft der Beschwörer und ARAM. Nie bei benutzerdefinierten oder abgebrochenen Spielen.",
   "settings.d.tier": "Rang der Spiele hinter Builds sowie Bann- und Pick-Vorschlägen.",
   "settings.d.minGames": "Gegenstände mit weniger Spielen als hier angegeben bleiben außen vor."

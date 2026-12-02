@@ -257,7 +257,6 @@
   "settings.importRunes": "Stránka run",
   "settings.importItems": "Sada předmětů (WR v názvech bloků)",
   "settings.replaceCurrentPage": "Není místo na novou stránku: nahradit aktuální",
-  "settings.closeInGame": "Zavřít okno, když začne hra",
   "settings.suggestBans": "Navrhovat bany podle šampionů mého týmu",
   "settings.suggestPicks": "Navrhovat pick pro mou roli (counter + synergie)",
   "settings.pickPool": "Kandidáti",
@@ -780,7 +779,6 @@
   "settings.d.runes": "Vytvoří v klientu stránku „LC:“ s runami buildu.",
   "settings.d.items": "Vloží build do herního obchodu s procentem výher každého předmětu v názvu.",
   "settings.d.spells": "Během výběru za tebe zvolí kouzla z buildu.",
-  "settings.d.closeInGame": "Během hry uvolní paměť. Aplikace zůstane v oznamovací oblasti.",
   "settings.d.postGame": "Pro Summoner's Rift a ARAM. Nikdy ve vlastních ani zrušených hrách.",
   "settings.d.tier": "Rank her, ze kterých vycházejí buildy a návrhy banů a picků.",
   "settings.d.minGames": "Předměty s méně hrami do buildu nepatří."

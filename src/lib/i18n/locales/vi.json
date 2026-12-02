@@ -221,7 +221,6 @@
   "settings.importRunes": "Trang ngọc",
   "settings.importItems": "Bộ trang bị (WR trong tên khối)",
   "settings.replaceCurrentPage": "Hết chỗ cho trang mới: thay trang hiện tại",
-  "settings.closeInGame": "Đóng cửa sổ khi trận đấu bắt đầu",
   "settings.suggestBans": "Gợi ý cấm theo tướng trong đội tôi",
   "settings.suggestPicks": "Gợi ý chọn tướng cho vị trí của tôi (khắc chế + phối hợp)",
   "settings.pickPool": "Ứng viên",
@@ -724,7 +723,6 @@
   "settings.d.runes": "Tạo trang \"LC:\" trong client với ngọc của build.",
   "settings.d.items": "Đưa build vào cửa hàng trong trận, kèm tỉ lệ thắng của từng trang bị ở tiêu đề.",
   "settings.d.spells": "Chọn phép bổ trợ của build cho bạn khi chọn tướng.",
-  "settings.d.closeInGame": "Giải phóng bộ nhớ trong trận. Ứng dụng vẫn ở khay hệ thống.",
   "settings.d.postGame": "Cho Summoner's Rift và ARAM. Không bao giờ ở trận tùy chọn hoặc trận hủy.",
   "settings.d.tier": "Bậc hạng của các trận dùng cho build và gợi ý cấm, chọn.",
   "settings.d.minGames": "Trang bị có ít trận hơn mức này không được đưa vào build."

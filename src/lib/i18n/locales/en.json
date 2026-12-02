@@ -239,7 +239,6 @@
   "settings.importRunes": "Rune page",
   "settings.importItems": "Item set (WR in block titles)",
   "settings.replaceCurrentPage": "No room for a new page: replace the current one",
-  "settings.closeInGame": "Close the window when the game starts",
   "settings.suggestBans": "Suggest bans based on my team's champions",
   "settings.suggestPicks": "Suggest a pick for my role (counter + synergy)",
   "settings.pickPool": "Candidates",
@@ -752,7 +751,6 @@
   "settings.d.runes": "Creates the \"LC:\" page in the client with the build's runes.",
   "settings.d.items": "Puts the build in the in-game shop, with each item's win rate in the title.",
   "settings.d.spells": "Picks the build's summoner spells for you during champ select.",
-  "settings.d.closeInGame": "Frees memory during the game. The app stays in the tray.",
   "settings.d.postGame": "For Summoner's Rift and ARAM. Never in custom games or remakes.",
   "settings.d.tier": "Rank of the games behind builds, bans and pick suggestions.",
   "settings.d.minGames": "Items with fewer games than this stay out of the build."

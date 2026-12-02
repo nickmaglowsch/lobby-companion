@@ -239,7 +239,6 @@
   "settings.importRunes": "Pagina delle rune",
   "settings.importItems": "Set di oggetti (WR nei titoli dei blocchi)",
   "settings.replaceCurrentPage": "Nessuno spazio per una nuova pagina: sostituisci quella attuale",
-  "settings.closeInGame": "Chiudi la finestra quando inizia la partita",
   "settings.suggestBans": "Suggerisci ban in base ai campioni della mia squadra",
   "settings.suggestPicks": "Suggerisci un pick per il mio ruolo (counter + sinergia)",
   "settings.pickPool": "Candidati",
@@ -752,7 +751,6 @@
   "settings.d.runes": "Crea nel client la pagina \"LC:\" con le rune della build.",
   "settings.d.items": "Mette la build nel negozio di gioco, con il win rate di ogni oggetto nel titolo.",
   "settings.d.spells": "Sceglie per te gli incantesimi della build durante la selezione.",
-  "settings.d.closeInGame": "Libera memoria durante la partita. L'app resta nell'area di notifica.",
   "settings.d.postGame": "Per la Landa degli evocatori e ARAM. Mai nelle personalizzate o nelle partite annullate.",
   "settings.d.tier": "Grado delle partite usate per build e suggerimenti di ban e pick.",
   "settings.d.minGames": "Gli oggetti con meno partite di così restano fuori dalla build."

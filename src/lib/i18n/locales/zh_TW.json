@@ -221,7 +221,6 @@
   "settings.importRunes": "符文頁",
   "settings.importItems": "裝備組合 (區塊標題顯示 WR)",
   "settings.replaceCurrentPage": "沒有空位新增符文頁時: 取代目前的頁面",
-  "settings.closeInGame": "遊戲開始時關閉視窗",
   "settings.suggestBans": "依我方英雄建議禁用",
   "settings.suggestPicks": "為我的位置建議英雄 (克制 + 搭配)",
   "settings.pickPool": "候選",
@@ -724,7 +723,6 @@
   "settings.d.runes": "用配置的符文在用戶端建立「LC:」符文頁。",
   "settings.d.items": "把配置放進遊戲內商店，標題附上每件道具的勝率。",
   "settings.d.spells": "在英雄選擇時替你選好配置的召喚師技能。",
-  "settings.d.closeInGame": "對局中釋放記憶體，應用程式仍在系統匣執行。",
   "settings.d.postGame": "適用於召喚峽谷與隨機單中，自訂和重開的對局不會開啟。",
   "settings.d.tier": "配置、禁用與選角推薦所用對局的牌位。",
   "settings.d.minGames": "場次低於此值的道具不會進入配置。"

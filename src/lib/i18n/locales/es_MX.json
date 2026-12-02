@@ -239,7 +239,6 @@
   "settings.importRunes": "Página de runas",
   "settings.importItems": "Conjunto de objetos (WR en los títulos de los bloques)",
   "settings.replaceCurrentPage": "Sin espacio para una página nueva: reemplazar la actual",
-  "settings.closeInGame": "Cerrar la ventana cuando empiece la partida",
   "settings.suggestBans": "Sugerir bans según los campeones de mi equipo",
   "settings.suggestPicks": "Sugerir un pick para mi rol (counter + sinergia)",
   "settings.pickPool": "Candidatos",
@@ -752,7 +751,6 @@
   "settings.d.runes": "Crea la página \"LC:\" en el cliente con las runas de la build.",
   "settings.d.items": "Pone la build en la tienda del juego, con el win rate de cada objeto en el título.",
   "settings.d.spells": "Elige por ti los hechizos de la build durante la selección.",
-  "settings.d.closeInGame": "Libera memoria durante la partida. La aplicación sigue en la bandeja.",
   "settings.d.postGame": "Para la Grieta del Invocador y ARAM. Nunca en personalizadas ni partidas anuladas.",
   "settings.d.tier": "Rango de las partidas usadas en las builds y en las sugerencias de bloqueo y pick.",
   "settings.d.minGames": "Los objetos con menos partidas que esto quedan fuera de la build."
