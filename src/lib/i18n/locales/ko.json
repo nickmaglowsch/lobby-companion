@@ -721,7 +721,7 @@
   "store.cssNote": "자체 CSS 포함",
   "store.taken": "스토어의 다른 테마가 이미 이 id({id})를 사용합니다. 다른 이름으로 복제하세요.",
   "store.report": "이 테마 신고",
-  "store.onlySvg": "스토어는 SVG 그림만 받습니다. 이미지와 글꼴을 빼거나 코드로 공유하세요.",
+  "store.noPictures": "스토어는 SVG 그림과 woff2 글꼴만 받습니다. 이미지를 빼거나 코드로 공유하세요.",
   "review.stats": "통계",
   "review.graphs": "그래프",
   "review.bans": "금지",

@@ -749,7 +749,7 @@
   "store.cssNote": "contient du CSS",
   "store.taken": "Un autre thème de la boutique utilise déjà cet identifiant ({id}). Dupliquez le vôtre sous un autre nom.",
   "store.report": "Signaler ce thème",
-  "store.onlySvg": "La boutique n’accepte que les dessins SVG : retirez les images et les polices, ou partagez par code.",
+  "store.noPictures": "La boutique n’accepte que les dessins SVG et les polices woff2 : retirez les images, ou partagez par code.",
   "review.stats": "Statistiques",
   "review.graphs": "Graphiques",
   "review.bans": "Bannissements",

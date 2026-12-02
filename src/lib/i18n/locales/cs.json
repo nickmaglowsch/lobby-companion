@@ -777,7 +777,7 @@
   "store.cssNote": "má vlastní CSS",
   "store.taken": "Jiný motiv v obchodě už toto id používá ({id}). Duplikuj svůj pod jiným názvem.",
   "store.report": "Nahlásit tento motiv",
-  "store.onlySvg": "Obchod přijímá jen kresby SVG: odstraň obrázky a písma, nebo sdílej kódem.",
+  "store.noPictures": "Obchod přijímá jen kresby SVG a písma woff2: odstraň obrázky, nebo sdílej kódem.",
   "review.stats": "Statistiky",
   "review.graphs": "Grafy",
   "review.bans": "Bany",
