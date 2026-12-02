@@ -37,5 +37,5 @@
   img.style { width: 22px; height: 22px; background: none; opacity: 0.8; }
   img.shard { width: 20px; height: 20px; }
   .sep { width: 8px; }
-  .meta { color: var(--muted); font-size: calc(12px * var(--fs)); }
+  .meta { color: var(--muted); font-size: var(--t-sm); }
 </style>

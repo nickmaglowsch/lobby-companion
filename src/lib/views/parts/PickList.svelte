@@ -72,22 +72,22 @@
 
 <style>
   button { font: inherit; color: inherit; cursor: pointer; }
-  .row { display: flex; gap: 8px; align-items: center; width: 100%; padding: 3px 0; border: none; background: none; text-align: start; border-radius: 0; }
+  .row { display: flex; gap: 8px; align-items: center; width: 100%; padding: 4px 0; border: none; background: none; text-align: start; border-radius: 0; }
   .row > img { width: 32px; height: 32px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   .row:hover > img { border-color: var(--gold); }
-  .txt { display: grid; line-height: 1.25; font-size: calc(13px * var(--fs)); }
+  .txt { display: grid; line-height: 1.25; font-size: var(--t-md); }
   .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  .card { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 10px 6px; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); text-align: center; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
+  .card { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 14px 8px; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); text-align: center; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card:hover { border-color: var(--gold-dim); }
   .card.top { border-color: var(--gold); }
   .card.mine { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
   .row.mine > img { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
   .card > img { width: 58px; height: 58px; border-radius: var(--r-icon); }
-  .score { font-size: calc(18px * var(--fs)); font-weight: 600; }
-  .parts { display: grid; gap: 2px; font-size: calc(11px * var(--fs)); margin-top: 4px; }
+  .score { font-size: var(--t-xl); font-weight: 600; }
+  .parts { display: grid; gap: 2px; font-size: var(--t-xs); margin-top: 4px; }
   .parts.inline { display: flex; gap: 8px; margin: 0; }
-  .parts span { display: flex; align-items: center; gap: 3px; justify-content: center; }
+  .parts span { display: flex; align-items: center; gap: 4px; justify-content: center; }
   .parts img { width: 14px; height: 14px; border-radius: 2px; }
-  .small { font-size: calc(11px * var(--fs)); }
+  .small { font-size: var(--t-xs); }
   p { margin: 0; }
 </style>

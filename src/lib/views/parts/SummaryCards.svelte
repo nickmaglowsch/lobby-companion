@@ -106,11 +106,11 @@
 </div>
 
 <style>
-  .versus { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: calc(12px * var(--fs)); }
+  .versus { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: var(--t-sm); }
   .versus::before, .versus::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line)); }
   .versus::after { background: linear-gradient(90deg, var(--line), transparent); }
   .seg { display: flex; gap: 2px; padding: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); }
-  .seg button { display: flex; align-items: center; gap: 6px; border: none; background: none; color: var(--muted); padding: 2px 10px; border-radius: var(--r-sm); font-size: calc(12px * var(--fs)); }
+  .seg button { display: flex; align-items: center; gap: 6px; border: none; background: none; color: var(--muted); padding: 2px 10px; border-radius: var(--r-sm); font-size: var(--t-sm); }
   .seg button.on { background: var(--active); color: var(--text); }
   .seg img { width: 16px; height: 16px; border-radius: 50%; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: calc(10px * var(--gap)); }
@@ -118,21 +118,21 @@
   /* A arte some antes das barras: o texto fica sempre sobre a cor do cartão. */
   .art { position: absolute; z-index: -1; inset: 0 0 auto; height: 160px; background: 50% 18% / cover no-repeat; opacity: 0.16; mask-image: linear-gradient(#000 20%, transparent); }
   @container style(--scheme: light) { .art { opacity: 0.1; } }
-  h2 { margin: 0; text-align: center; font-size: calc(11px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); }
+  h2 { margin: 0; text-align: center; font-size: calc(var(--t-xs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); }
   .main { display: grid; justify-items: center; padding: 4px 0 2px; }
-  .main b { font-size: calc(32px * var(--fs)); line-height: 1.15; font-variant-numeric: tabular-nums; }
-  .main span { color: var(--muted); font-size: calc(11px * var(--fs)); }
-  .cmp { margin: 2px 0 6px; text-align: center; font-size: calc(11px * var(--fs)); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .main b { font-size: var(--t-3xl); line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .main span { color: var(--muted); font-size: var(--t-xs); }
+  .cmp { margin: 2px 0 6px; text-align: center; font-size: var(--t-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ring .cmp { margin-top: -8px; }
-  .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: baseline; padding-top: 5px; font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: baseline; padding-top: 6px; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .val { display: flex; gap: 6px; align-items: baseline; }
-  small { color: var(--muted); font-size: calc(10px * var(--fs)); }
-  small img { width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-inline-end: 3px; }
+  small { color: var(--muted); font-size: var(--t-2xs); }
+  small img { width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-inline-end: 4px; }
   b.good { color: var(--good); }
   b.bad { color: var(--bad); }
   .track { grid-column: 1 / -1; position: relative; height: 5px; background: var(--panel-2); border-radius: 2px; box-shadow: inset 0 0 0 1px var(--line); }
-  .track.thick { display: block; height: 10px; margin: 5px 0 3px; border-radius: var(--r-sm); }
+  .track.thick { display: block; height: 10px; margin: 6px 0 4px; border-radius: var(--r-sm); }
   .track.thick i { border-radius: var(--r-sm); }
   .track i { position: absolute; inset-block: 0; inset-inline-start: 0; background: color-mix(in srgb, var(--text) 70%, var(--muted)); border-radius: 2px; }
   .track i.good { background: var(--good); }

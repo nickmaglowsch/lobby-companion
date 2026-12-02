@@ -42,11 +42,11 @@
 {/if}
 
 <style>
-  .paths { display: grid; gap: 3px; margin-top: 8px; font-size: calc(12px * var(--fs)); }
+  .paths { display: grid; gap: 4px; margin-top: 8px; font-size: var(--t-sm); }
   .line { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
   .line.alt { opacity: 0.85; }
   .label { width: 58px; color: var(--muted); }
   .seq { display: flex; gap: 1px; }
-  .k { width: 14px; height: 15px; display: grid; place-items: center; font-size: calc(10px * var(--fs)); font-weight: 600; border-radius: 2px; background: var(--line); }
+  .k { width: 14px; height: 15px; display: grid; place-items: center; font-size: var(--t-2xs); font-weight: 600; border-radius: 2px; background: var(--line); }
   .kR { background: var(--gold); color: var(--on-accent); }
 </style>

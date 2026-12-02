@@ -123,7 +123,7 @@ export const SPEC: Record<string, Section> = {
     gap: number(1, 0.6, 1.6, 0.05, "Spacing multiplier between cards and rows.", "--gap"),
   },
   type: {
-    family: { kind: "font", def: "\"Segoe UI\", system-ui, sans-serif", v: "--font", doc: "Text font stack. Installed fonts, generic families or a font asset's name." },
+    family: { kind: "font", def: "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, sans-serif", v: "--font", doc: "Text font stack. Installed fonts, generic families or a font asset's name." },
     headFamily: { kind: "font", def: "inherit", v: "--font-head", doc: "Heading font stack (\"inherit\" = same as text)." },
     scale: number(1, 0.85, 1.25, 0.01, "Text size multiplier.", "--fs"),
     headScale: number(1, 0.8, 1.6, 0.05, "Extra multiplier for headings.", "--hs"),

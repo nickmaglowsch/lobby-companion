@@ -179,29 +179,29 @@
   .dialog { position: fixed; z-index: 21; top: 16px; left: 50%; transform: translateX(-50%); width: min(660px, calc(100vw - 16px));
     max-height: calc(100vh - 32px); display: grid; grid-template-rows: auto 1fr auto; background: var(--panel); border: 1px solid var(--gold-dim); border-radius: var(--r-md); box-shadow: var(--dialog-shadow); }
   .head { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
-  .head .name { flex: 1; min-width: 0; max-width: 220px; margin-left: auto; font-size: calc(13px * var(--fs)); }
-  h2 { margin: 0; font-size: calc(14px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
-  .close { border: none; background: none; color: var(--muted); font-size: calc(16px * var(--fs)); padding: 0 4px; }
+  .head .name { flex: 1; min-width: 0; max-width: 220px; margin-left: auto; font-size: var(--t-md); }
+  h2 { margin: 0; font-size: calc(var(--t-base) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
+  .close { border: none; background: none; color: var(--muted); font-size: var(--t-lg); padding: 0 4px; }
   .body { padding: 10px 14px; overflow: auto; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 460px) { .cols { grid-template-columns: 1fr; } }
   section { display: grid; gap: 6px; align-content: start; }
   .trees { display: flex; gap: 4px; margin-bottom: 4px; }
-  .tree { padding: 3px; border-radius: 50%; line-height: 0; opacity: 0.55; }
+  .tree { padding: 4px; border-radius: 50%; line-height: 0; opacity: 0.55; }
   .tree.on { opacity: 1; border-color: var(--gold); }
   .tree img { width: 22px; height: 22px; }
-  .row { display: flex; gap: 6px; padding: 3px 0; border-top: 1px solid var(--line); }
+  .row { display: flex; gap: 6px; padding: 4px 0; border-top: 1px solid var(--line); }
   .rune { display: grid; justify-items: center; gap: 1px; padding: 2px; border-color: transparent; background: none; width: 52px; }
   .rune img { width: 30px; height: 30px; border-radius: 50%; opacity: 0.45; filter: grayscale(0.7); background: var(--panel-2); }
   .rune.key img { width: 38px; height: 38px; }
   .rune.shard img { width: 20px; height: 20px; }
   .rune.on img { opacity: 1; filter: none; box-shadow: 0 0 0 2px var(--gold); }
   .rune:hover img { opacity: 0.9; }
-  .wr { font-size: calc(10px * var(--fs)); color: var(--muted); font-variant-numeric: tabular-nums; min-height: 13px; }
+  .wr { font-size: var(--t-2xs); color: var(--muted); font-variant-numeric: tabular-nums; min-height: 13px; }
   .rune.on .wr { color: var(--text); }
   .shards { margin-top: 4px; }
   .foot { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
   .foot > span { flex: 1; }
-  .small { font-size: calc(11px * var(--fs)); }
+  .small { font-size: var(--t-xs); }
   .bad { color: var(--bad); }
 </style>

@@ -89,17 +89,17 @@
 <style>
   .card { background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 10px; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  h2 { margin: 0 0 6px; font-size: calc(14px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
-  .small { font-size: calc(12px * var(--fs)); }
+  h2 { margin: 0 0 6px; font-size: calc(var(--t-base) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
+  .small { font-size: var(--t-sm); }
   p { margin: 6px 0 0; }
   .mini { width: 18px; height: 18px; border-radius: var(--r-icon); vertical-align: middle; border: var(--ibw) solid var(--gold-dim); }
-  .pick { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; width: 100%; text-align: start; padding: 5px 0; margin: 0;
+  .pick { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; width: 100%; text-align: start; padding: 6px 0; margin: 0;
     border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .pick:hover .pick-icon { border-color: var(--gold); }
   .pick-icon { width: 36px; height: 36px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
   .pick.mine .pick-icon { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
   .body { display: grid; gap: 1px; }
-  .total { font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .total { font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .part { font-variant-numeric: tabular-nums; }
   button.link { border: none; background: none; color: var(--gold); cursor: pointer; padding: 0 4px; font: inherit; }
 </style>

@@ -25,7 +25,7 @@
 </div>
 
 <style>
-  .it { display: grid; justify-items: center; font-size: calc(10px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .it { display: grid; justify-items: center; font-size: var(--t-2xs); font-variant-numeric: tabular-nums; }
   .it.low { opacity: 0.45; }
   img { width: var(--s); height: var(--s); border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); background: var(--panel-2); }
   .def img { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }

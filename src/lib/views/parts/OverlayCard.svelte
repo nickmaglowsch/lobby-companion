@@ -20,14 +20,14 @@
   .card.on { background: color-mix(in srgb, var(--good) 5%, var(--panel)); }
   .art { aspect-ratio: 200 / 88; opacity: 0.5; filter: saturate(0.4); transition: opacity var(--speed); }
   .on .art { opacity: 1; filter: none; }
-  .text { flex: 1; display: grid; align-content: start; gap: 2px; padding: 9px 11px 4px; }
-  b { font-size: calc(13px * var(--fs)); line-height: 1.3; }
-  .text span { color: var(--muted); font-size: calc(11px * var(--fs)); line-height: 1.35; }
-  .text .hint { margin-top: 3px; opacity: 0.85; }
-  .options { display: grid; gap: 6px; padding: 4px 11px; font-size: calc(11.5px * var(--fs)); }
-  label { display: block; position: relative; margin: 7px 11px 11px; }
+  .text { flex: 1; display: grid; align-content: start; gap: 2px; padding: 8px 12px 4px; }
+  b { font-size: var(--t-md); line-height: 1.3; }
+  .text span { color: var(--muted); font-size: var(--t-xs); line-height: 1.35; }
+  .text .hint { margin-top: 4px; opacity: 0.85; }
+  .options { display: grid; gap: 6px; padding: 4px 12px; font-size: var(--t-sm); }
+  label { display: block; position: relative; margin: 8px 12px 12px; }
   label input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
-  label span { display: block; text-align: center; padding: 5px 8px; border-radius: var(--r-sm); background: var(--panel-2); color: var(--muted); font-size: calc(12px * var(--fs)); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+  label span { display: block; text-align: center; padding: 6px 8px; border-radius: var(--r-sm); background: var(--panel-2); color: var(--muted); font-size: var(--t-sm); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
   .on label span { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); box-shadow: none; }
   label:hover span { box-shadow: inset 0 0 0 1px currentColor; }
   input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 1px; }

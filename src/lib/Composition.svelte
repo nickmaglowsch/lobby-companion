@@ -74,8 +74,8 @@
 
 <style>
   .card { background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 10px; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
-  h2 { margin: 0 0 6px; font-size: calc(14px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
-  .team { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 3px 0; font-size: calc(13px * var(--fs)); }
+  h2 { margin: 0 0 6px; font-size: calc(var(--t-base) * var(--hs)); color: var(--h-color); font-family: var(--font-head); }
+  .team { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 0; font-size: var(--t-md); }
   .label { color: var(--muted); min-width: 84px; }
   .icons { display: flex; gap: 2px; }
   .icons img { width: 22px; height: 22px; border-radius: var(--r-icon); border: 2px solid var(--line); }
@@ -86,9 +86,9 @@
   .bar .physical { background: var(--physical); }
   .bar .magic { background: var(--magic); }
   .def { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-  .item { display: grid; justify-items: center; font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .item { display: grid; justify-items: center; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .item img { width: 30px; height: 30px; border-radius: var(--r-icon); border: var(--ibw) solid var(--good); }
   .note { color: var(--good); margin: 6px 0 0; }
-  .small { font-size: calc(12px * var(--fs)); }
-  .tiny { font-size: calc(10px * var(--fs)); }
+  .small { font-size: var(--t-sm); }
+  .tiny { font-size: var(--t-2xs); }
 </style>

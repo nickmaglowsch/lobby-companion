@@ -25,7 +25,7 @@
 
 <style>
   .notices { display: grid; gap: 2px; }
-  p { margin: 0; padding: 3px 12px; font-size: calc(12px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--panel-2); }
+  p { margin: 0; padding: 4px 12px; font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--panel-2); }
   .bad { color: var(--bad); }
   .warn { color: var(--warn); }
   .info { color: var(--muted); }

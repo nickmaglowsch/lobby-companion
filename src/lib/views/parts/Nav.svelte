@@ -35,5 +35,5 @@
     :global([data-nav="side"]) button { padding: 8px 10px; white-space: normal; text-align: start; }
     :global([data-nav="side"][data-nav-style="underline"]) .on { box-shadow: inset 2px 0 0 var(--gold); background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 16%, transparent), transparent); }
   }
-  @media (max-width: 520px) { nav { gap: 0; } button { padding-inline: 7px; font-size: calc(13px * var(--fs)); } }
+  @media (max-width: 520px) { nav { gap: 0; } button { padding-inline: 8px; font-size: var(--t-md); } }
 </style>

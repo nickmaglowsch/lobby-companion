@@ -1,518 +1,329 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-type="software" data-radius="soft" data-ground="painting" data-buttons="pill" data-motion>
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Lobby Companion</title>
-  <meta name="description" content="Runas, feitiços e conjunto de itens do lolalytics importados na seleção de campeões do League of Legends, ARAM e as cartas do ARAM: Desordem, e um overlay opcional na partida. Leve, gratuito e de código aberto." />
-  <meta property="og:title" content="Lobby Companion" />
-  <meta property="og:description" content="Runas, feitiços e itens do lolalytics na seleção de campeões, e um overlay leve na partida." />
-  <meta property="og:image" content="img/fase-build.png" />
-  <link rel="icon" href="favicon.png" />
-  <style>
-    /* Mesmos tokens e componentes da janela do app (src/routes/+page.svelte e src/lib/views). */
-    :root {
-      --bg: #010a13; --panel: #0a1428; --panel-2: #091428; --line: #1e2328;
-      --text: #f0e6d2; --muted: #a09b8c; --gold: #c8aa6e; --gold-dim: #785a28;
-      --good: #2fbf71; --bad: #e84057; --warn: #e5a93b;
-      color-scheme: dark;
-    }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
-    a { color: var(--gold); }
-    img { max-width: 100%; height: auto; display: block; }
-    .wrap { width: min(1120px, 100% - 32px); margin: 0 auto; }
-    .muted { color: var(--muted); }
-
-    /* barra de cima: como a TopBar do app (ponto de conexão + título) */
-    nav.top { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
-    nav.top .wrap { display: flex; align-items: center; gap: 10px; height: 48px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); text-decoration: none; }
-    .brand img { width: 24px; height: 24px; border: 1px solid var(--gold); border-radius: 4px; }
-    nav.top .links { margin-left: auto; display: flex; gap: 2px; align-self: stretch; }
-    nav.top .links a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); text-decoration: none; font-size: 14px; border-bottom: 2px solid transparent; }
-    nav.top .links a:hover { color: var(--gold); border-bottom-color: var(--gold); }
-    @media (max-width: 640px) { nav.top .links a:not(.gh) { display: none; } }
-
-    /* botões: os mesmos do app */
-    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 4px; font: inherit; font-weight: 600; text-decoration: none;
-      background: var(--panel); color: var(--text); border: 1px solid var(--gold-dim); cursor: pointer; }
-    .btn:hover { border-color: var(--gold); }
-    .btn.primary { background: #1e282d; border-color: var(--gold); color: var(--gold); font-size: 16px; padding: 10px 20px; }
-    .btn svg { width: 18px; height: 18px; }
-
-    /* títulos: dourado em maiúsculas, como os h2 dos layouts */
-    .eyebrow, .card h3, .panel-text h3 { color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
-    .eyebrow { font-size: 13px; }
-    h1 { font-size: clamp(32px, 4.6vw, 48px); line-height: 1.12; margin: 10px 0 14px; }
-    h1 span { color: var(--gold); }
-    h2 { font-size: clamp(24px, 3.2vw, 30px); margin: 0 0 8px; }
-    .sub { color: var(--muted); margin: 0 0 28px; max-width: 44em; }
-
-    /* topo */
-    .hero { padding: 56px 0 40px; border-bottom: 1px solid var(--line); }
-    .hero .wrap { display: grid; grid-template-columns: 1fr 1.15fr; gap: 44px; align-items: center; }
-    @media (max-width: 900px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); } }
-    .hero .wrap > *, .showcase > *, .two > * { min-width: 0; }
-    .lead { color: var(--muted); font-size: 17px; margin: 0 0 24px; max-width: 34em; }
-    .cta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .meta { margin-top: 14px; font-size: 12px; color: var(--muted); }
-    .meta strong { color: var(--text); }
-    .meta code { font-size: 11px; word-break: break-all; }
-    .shot { border: 1px solid var(--gold-dim); border-radius: 6px; overflow: hidden; background: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.6); }
-
-    section { padding: 56px 0; }
-    section.alt { background: var(--panel-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-
-    /* layouts: abas sublinhadas e passos numerados, como no app */
-    .tabs { display: flex; gap: 2px; flex-wrap: wrap; margin-bottom: 18px; border-bottom: 1px solid var(--gold-dim); }
-    .tabs button { font: inherit; font-size: 14px; color: var(--muted); background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 14px; cursor: pointer; margin-bottom: -1px; }
-    .tabs button[aria-selected="true"] { color: var(--gold); border-bottom-color: var(--gold); }
-    .showcase { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-    @media (max-width: 900px) { .showcase { grid-template-columns: minmax(0, 1fr); } }
-    .panel-text { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
-    .panel-text h3 { margin: 0 0 8px; font-size: 14px; }
-    .panel-text p { color: var(--muted); margin: 0 0 10px; }
-    .panel-text p:last-child { margin-bottom: 0; }
-    .panel-text strong { color: var(--text); }
-    .steps { display: flex; gap: 4px; margin: 12px 0; flex-wrap: wrap; }
-    .steps button { display: flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; border: none; background: none; color: var(--muted); padding: 4px 10px; border-radius: 14px; cursor: pointer; }
-    .steps .n { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); display: grid; place-items: center; font-size: 11px; }
-    .steps button[aria-pressed="true"] { color: var(--gold); background: #1e282d; }
-    .steps button[aria-pressed="true"] .n { border-color: var(--gold); }
-    .classic-shot { max-width: 380px; }
-
-    /* overlay: o print grande e os recortes dentro dos cartões */
-    .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-top: 16px; }
-    .ov-grid .card img { border: 1px solid var(--line); border-radius: 4px; margin-bottom: 10px; }
-    .ov-grid .card.wide { grid-column: span 2; }
-    @media (max-width: 600px) { .ov-grid .card.wide { grid-column: auto; } }
-    .ov-note { margin: 14px 0 0; font-size: 14px; }
-    .ov-note strong { color: var(--text); }
-    [hidden] { display: none !important; }
-
-    /* ARAM e Desordem */
-    .showcase + .ov-grid { margin-top: 28px; }
-    @media (min-width: 901px) { .showcase.flip { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } .flip > .shot { order: 2; } }
-    .showcase + .showcase { margin-top: 28px; }
-    .card img.piece { width: auto; max-height: 260px; margin: 0 auto 10px; }
-    .card.wide img.piece { max-height: 110px; margin-left: 0; }
-    .card.wide img.piece[src*="scout"] { max-height: 215px; }
-    .opt { font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--warn); border: 1px solid var(--warn); border-radius: 10px; padding: 0 8px; }
-
-    /* recursos: cartões como os do app */
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
-    .card:hover { border-color: var(--gold-dim); }
-    .card h3 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
-    .card p { margin: 0; color: var(--muted); font-size: 14px; }
-    .ic { width: 26px; height: 26px; border-radius: 4px; display: grid; place-items: center; border: 1px solid var(--gold-dim); color: var(--gold); flex: none; }
-    .ic svg { width: 15px; height: 15px; }
-
-    /* segurança */
-    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
-    ul.check { list-style: none; margin: 0; display: grid; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
-    ul.check li { padding-left: 24px; position: relative; color: var(--muted); }
-    ul.check li strong { color: var(--text); }
-    ul.check li::before { content: "✓"; position: absolute; left: 0; color: var(--good); font-weight: 700; }
-    ul.check.no li::before { content: "✗"; color: var(--bad); }
-
-    /* instalar: passos numerados como o stepper */
-    ol.install { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
-    ol.install li { counter-increment: s; display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; }
-    ol.install li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--gold); color: var(--gold); display: grid; place-items: center; font-size: 12px; margin-top: 1px; }
-    ol.install p { margin: 2px 0 0; color: var(--muted); }
-    /* aviso: como o aviso de atualização do app */
-    .note { margin-top: 22px; padding: 10px 12px; border: 1px solid var(--gold); background: var(--panel); border-radius: 6px; font-size: 14px; }
-
-    details { border-top: 1px solid var(--line); padding: 12px 0; }
-    details:last-of-type { border-bottom: 1px solid var(--line); }
-    summary { cursor: pointer; color: var(--gold); }
-    details p { color: var(--muted); margin: 8px 0 0; }
-
-    footer { padding: 28px 0; color: var(--muted); font-size: 12px; background: var(--panel); border-top: 1px solid var(--line); }
-    footer .wrap { display: grid; gap: 8px; }
-    footer .legal { font-size: 11px; opacity: 0.8; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lobby Companion: runas e itens na seleção de campeões do LoL</title>
+<meta name="description" content="App gratuito para Windows que importa runas, feitiços e itens do lolalytics quando você trava o campeão no League of Legends, com overlay opcional na partida.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lobby Companion: runas e itens na seleção de campeões do LoL">
+<meta property="og:description" content="Runas, feitiços e itens do lolalytics no cliente assim que você trava o campeão.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.png" type="image/png">
+<meta name="theme-color" content="#010a13">
+<link rel="canonical" href="https://nickmaglowsch.github.io/lobby-companion/">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #010a13; --p-surface: #0a1428; --p-ink: #f0e6d2; --p-muted: #a09b8c;
+  --p-accent: #c8aa6e; --p-accent-ink: #010a13; --p-action: #c8aa6e; --p-action-ink: #010a13;
+  --p-inv-bg: #f0e6d2; --p-inv-surface: #dcd4c3; --p-inv-ink: #010a13; --p-inv-muted: #4d5354;
+  --p-inv-accent: #010a13; --p-inv-accent-ink: #f0e6d2; --p-inv-action: #010a13; --p-inv-action-ink: #f0e6d2;
+  --font-display: "Instrument Sans", system-ui, sans-serif;
+  --font-text: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.028em;
+  --display-tracking-xl: -0.036em;
+  --display-stretch: 96%;
+  --ly-scale: 1.04;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/pinned-chapters/moment.js">
+<link rel="modulepreload" href="assets/moments/liquid-type/moment.js">
+<!-- page CSS: only inside visuals, plus one --p-h per card group -->
+<style>
+  /* the app's own window in the hero frame: the real screenshot, its top rows above the fade */
+  /* its box ends at the frame's foot (the screenshot is cut there, top kept), so nothing of it lies under the next section */
+  .hero--centred .hero__window > .hero__shot { display: block; height: calc(100% - var(--s-6)); object-fit: cover; object-position: top center; border-radius: 12px; border: 1px solid rgb(200 170 110 / .45); box-shadow: 0 18px 48px rgb(0 0 0 / .5); }
+  .hero__mark { display: inline-block; width: .78em; height: .78em; vertical-align: -.06em; margin-inline: .04em .14em; border-radius: .14em; border: 2px solid var(--p-accent); }
+  /* the tour's screens: the top of each window, cut by the frame's foot */
+  #fases .frame__img, #modos .frame__img { object-position: top center; }
+  #fases .frame { --ratio: 110%; }
+  /* the chapters' screens */
+  #partida .mo-pc__visual img { object-position: top center; }
+  /* the overlay's pieces: cut from real captures, shown whole on the game's own dark */
+  #overlay .panel { --p-h: 236px; background: #010a13; }
+  #overlay .panel--wide > .frame__img { object-position: left bottom; }
+  #overlay .panel--piece > .frame__img { object-fit: scale-down; padding: 20px; }
+  #modos .panel { --p-h: 300px; }
+  @media (max-width: 639px) { #overlay .panel { --p-h: 180px; } #modos .panel { --p-h: 200px; } .hero--centred .hero__window > .hero__shot { height: calc(100% - var(--s-4)); } }
+  /* the statement, set large for its moment */
+  #regras h2 { font-size: clamp(44px, 6.4vw, 104px); line-height: 1.02; max-width: 14ch; }
+  #regras .statement__body { max-width: 62ch; margin-top: var(--s-7); font-size: var(--t-lead); line-height: 1.5; }
+  #regras .rules { list-style: none; padding: 0; margin-block: var(--s-8) var(--s-6); row-gap: var(--s-5); }
+  #regras .rules li { border-top: 1px solid var(--line); padding-top: var(--s-4); }
+  #regras .rules p { margin-top: var(--s-2); color: var(--muted); max-width: 36ch; }
+  .faq__shot { --ratio: 84%; margin-top: var(--s-7); }
+  /* the effect's pause disc sits on the light painted ground: its ring in the page's dark ink */
+  .hero__window .loop-pause:focus-visible { outline-color: var(--p-bg); }
+  @media (max-width: 1023px) { #fases .frame { margin-top: var(--s-6); } }
+  /* stacked, the three modes take two screens on a tablet and a laptop, and the tour's frame gets shorter */
+  @media (min-width: 640px) and (max-width: 1279px) {
+    #modos { --h: 2; }
+    /* each mode a row of its own: its words on the left, its screen on the right */
+    #modos .grid > .card.span-4 { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-rows: auto 1fr; column-gap: var(--s-6); align-items: start; }
+    #modos .grid > .card > .panel { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; --p-h: 260px; }
+  }
+  @media (min-width: 640px) and (max-width: 1023px) { #fases .frame { --ratio: 80%; } #modos .grid > .card > .panel { --p-h: 400px; } }
+  /* a phone: the chapters, the overlay pieces and the modes each fill two screens */
+  @media (max-width: 639px) {
+    #overlay, #modos { --hm: 2; }
+    #modos .panel { --p-h: 270px; }
+    #partida:not(.is-live) .mo-pc__visual > img { aspect-ratio: 5 / 4; max-height: none; }
+    main > #partida[data-moment="pinned-chapters"][data-moment]:not(.is-live) { min-height: 200vh; min-height: 200lvh; }
+  }
+  .faq code { font-family: var(--font-mono); font-size: 14px; word-break: break-all; }
+</style>
 </head>
 <body>
-  <nav class="top">
-    <div class="wrap">
-      <span class="dot" title="Conectado"></span>
-      <a class="brand" href="#"><img src="img/icon.png" alt="" />Lobby Companion</a>
-      <div class="links">
-        <a href="#layouts">Layouts</a>
-        <a href="#evolucao">Evolução</a>
-        <a href="#aram">ARAM</a>
-        <a href="#overlay">Overlay</a>
-        <a href="#temas">Temas</a>
-        <a href="#recursos">Recursos</a>
-        <a href="#seguranca">Segurança</a>
-        <a href="#instalar">Instalar</a>
-        <a class="gh" href="https://github.com/nickmaglowsch/lobby-companion">GitHub</a>
-      </div>
-    </div>
-  </nav>
-
-  <header class="hero">
-    <div class="wrap">
-      <div>
-        <div class="eyebrow">League of Legends · seleção de campeões</div>
-        <h1>Trave o campeão.<br /><span>O build já está no cliente.</span></h1>
-        <p class="lead">Runas, feitiços e um conjunto de itens com o win rate de cada item, direto do lolalytics, importados assim que você trava o campeão. Sugere bans e picks para o seu time; no ARAM e no ARAM: Desordem, o build do modo e as melhores cartas. Na partida, um overlay leve e opcional: próximo item, timer de inibidor, CS por minuto e a diferença de ouro com o Tab.</p>
-        <div class="cta">
-          <a class="btn primary" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
-            Baixar para Windows
-          </a>
-          <a class="btn" href="https://github.com/nickmaglowsch/lobby-companion">Código no GitHub</a>
-        </div>
-        <div class="meta">
-          Versão <strong data-release="version">0.5.0</strong> · <span data-release="date">26/11/2026</span> · Windows 10/11 · grátis e de código aberto (MIT)<br />
-          <a href="https://github.com/nickmaglowsch/lobby-companion/releases/latest">Notas da versão</a> · SHA-256 <code data-release="sha256">1569C2EEF4C1DE5D1FC21A617DD270B9F8735FCB6F39F7186885D92A08C4835B</code>
-        </div>
-      </div>
-      <div class="shot"><img src="img/fase-build.png" width="1440" height="1272" alt="Janela do Lobby Companion no layout Por fase, etapa Build: runas, feitiços, ordem de habilidades e o caminho de itens com win rate" /></div>
-    </div>
-  </header>
-
-  <section id="layouts">
-    <div class="wrap">
-      <h2>Quatro jeitos de ver a seleção</h2>
-      <p class="sub">Escolha o layout nas configurações. Os três primeiros cabem numa janela de 720×600, sem rolagem. As imagens usam dados de exemplo.</p>
-      <div class="tabs" role="tablist">
-        <button role="tab" aria-selected="true" data-tab="fase">Por fase</button>
-        <button role="tab" aria-selected="false" data-tab="grade">Grade</button>
-        <button role="tab" aria-selected="false" data-tab="abas">Abas</button>
-        <button role="tab" aria-selected="false" data-tab="classico">Clássico</button>
-      </div>
-
-      <div class="showcase" data-panel="fase">
-        <div class="shot"><img data-step-img src="img/fase-bans.png" width="1440" height="1272" alt="Layout Por fase" /></div>
-        <div class="panel-text">
-          <h3>Por fase <span class="muted" style="text-transform: none; font-weight: 400">· padrão</span></h3>
-          <p>A janela mostra só o que importa agora e avança sozinha junto com o cliente.</p>
-          <div class="steps">
-            <button aria-pressed="true" data-step="img/fase-bans.png"><span class="n">1</span>Bans</button>
-            <button aria-pressed="false" data-step="img/fase-escolha.png"><span class="n">2</span>Escolha</button>
-            <button aria-pressed="false" data-step="img/fase-build.png"><span class="n">3</span>Build</button>
+<!-- type: software (site-kind software)
+     deal: hero centred, nav nav-centre, close close-type, footer footer-dark, rhythm dark-band (the overlay
+     section on the inverse ground), buttons pill, mark wordmark (the client's own icon instead), palette: the
+     app's own colours through start.mjs brand (navy #010a13, gold #c8aa6e), type instrument; effect
+     painterly-landscape in the hero window
+     moments: pinned-chapters in #partida (the match from the first minute to the profile), liquid-type in #regras
+     (the one rule the app keeps). Beats: hero, #partida, #regras, each with a calm section between. -->
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Pular para o conteúdo</a>
+    <a class="nav__logo" href="#top"><img src="img/icon.png" alt="" width="28" height="28" style="border-radius: 6px">Lobby Companion</a>
+    <nav class="nav__links" aria-label="Principal">
+      <div class="nav__item"><a class="nav__link" href="#fases">Seleção</a></div>
+      <div class="nav__item"><a class="nav__link" href="#partida">Partida</a></div>
+      <div class="nav__item"><a class="nav__link" href="#overlay">Overlay</a></div>
+      <div class="nav__item">
+        <a class="nav__link" href="#modos">Modos <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-4">
+              <p class="t-label">Outros modos e o visual</p>
+              <a href="#desordem">Cartas do Desordem<span>Pela sua build, sem win rate</span></a>
+              <a href="#aram">Build do ARAM<span>Runas, itens e o banco</span></a>
+              <a href="#temas">Temas<span>Estúdio, IA e loja de temas</span></a>
+            </div>
           </div>
-          <p><strong>Bans:</strong> duas listas de 5, pelo seu time e contra o seu pick; na sua vez, um clique bane.<br />
-             <strong>Escolha:</strong> sugestões de pick com a nota de cada confronto e dupla, mais a composição de dano dos times.<br />
-             <strong>Build:</strong> runas (a mais jogada, a de maior win rate ou a sua), feitiços, habilidades e o caminho de itens com o win rate de cada um.</p>
         </div>
       </div>
-      <div class="showcase" data-panel="grade" hidden>
-        <div class="shot"><img src="img/grade.png" width="1440" height="1272" alt="Layout Grade: três colunas com draft, runas e itens" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Grade</h3>
-          <p>Tudo sempre à vista em três colunas: draft (bans, picks e dano), runas com feitiços e habilidades, e itens. A coluna da etapa atual fica em destaque, e os números de apoio ficam no tooltip.</p>
-        </div>
-      </div>
-      <div class="showcase" data-panel="abas" hidden>
-        <div class="shot"><img src="img/abas.png" width="1440" height="1272" alt="Layout Abas, aba Draft com bans e sugestões de pick" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Abas</h3>
-          <p>O campeão e o botão Importar ficam fixos no topo. Embaixo, uma aba por vez: Draft, Build, Runas (com o win rate das alternativas de cada fileira) e Confronto. A aba acompanha a etapa da seleção até você clicar em outra.</p>
-        </div>
-      </div>
-      <div class="showcase" data-panel="classico" hidden>
-        <div class="shot classic-shot"><img src="img/classico.png" width="960" height="1560" alt="Layout Clássico: uma coluna com rolagem" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Clássico</h3>
-          <p>Uma coluna com tudo, com rolagem: bans com o motivo de cada um, picks, build completo, tendência de win rate e perfil de dano.</p>
-        </div>
-      </div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">Baixar para Windows</a>
     </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__c">
+        <a class="pill" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest"><span>Versão <span data-release="version">0.8.15</span> · <span data-release="date">01/12/2026</span></span><span class="muted">Ver as notas da versão</span></a>
+        <h1 id="hero-h" aria-label="Runas e itens na seleção de campeões"><img class="hero__mark" src="img/icon.png" alt=""> Runas e itens na seleção de campeões</h1>
+        <p class="hero__lead">Trave o campeão e o Lobby Companion põe no cliente do League of Legends as runas, os feitiços e os itens do lolalytics. Grátis para Windows 10 e 11.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">Baixar para Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--secondary" href="https://github.com/nickmaglowsch/lobby-companion">Ver o código no GitHub</a>
+        </div>
+      </div>
+      <div class="hero__window" data-fx="painterly-landscape" data-fx-seed="7">
+        <img class="ly-piece hero__shot" src="img/s/grade-1440.jpg" srcset="img/s/grade-800.jpg 800w, img/s/grade-1440.jpg 1440w" sizes="(max-width: 639px) 100vw, 880px" width="1440" height="1272" alt="Janela do Lobby Companion na seleção, layout Grade: bans e picks sugeridos, runas com feitiços e habilidades, e o caminho de itens com o win rate de cada um">
+      </div>
+    </div></div>
   </section>
 
-  <section id="evolucao" class="alt">
+  <section class="section" id="fases" aria-labelledby="fases-h">
     <div class="wrap">
-      <h2>Sua evolução, tier list e fim de partida <span class="muted" style="font-size: 15px; font-weight: 400">· novo</span></h2>
-      <p class="sub">Fora da seleção, a janela mostra como você está jogando; quando a partida termina, abre sozinha na análise dela (dá para desligar). As imagens usam dados de exemplo.</p>
-      <div class="showcase">
-        <div class="shot"><img src="img/inicio.png" width="1440" height="1272" alt="Tela inicial: elo da solo e da flex, gráfico da evolução, comparação com a média da Platina e o histórico de partidas separado por dia" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Tela inicial</h3>
-          <p><strong>Elo da solo e da flex</strong> com a evolução: um ponto por ranqueada jogada com o app aberto, cada bolinha na cor do elo (Ouro amarelo, Platina turquesa, Esmeralda verde…). O cliente só diz o elo de agora, então o app guarda cada mudança no seu PC, a partir do dia em que você instala. Com o OP.GG ligado (desligado por padrão), a solo ganha também os registros que o OP.GG tem de antes, um a cada poucos dias: para isso, o seu Riot ID vai para o OP.GG.</p>
-          <p><strong>Você contra o próximo elo:</strong> no Ouro, as suas últimas ranqueadas contra a média da Platina, com os mesmos campeões e na mesma rota. Vem com a margem de erro: o que está dentro da variação normal fica cinza.</p>
-          <p><strong>Histórico por dia,</strong> com o saldo, o KDA e os PdL de cada um. O cliente só guarda as 20 últimas partidas; o app vai juntando as suas.</p>
-        </div>
-      </div>
-      <div class="showcase flip">
-        <div class="shot"><img src="img/tiers.png" width="1440" height="1272" alt="Tier list do topo: posição, faixa de S+ a D−, campeão, win rate, diferença para a média, pick, ban, quanto joga na rota e partidas" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Tier list</h3>
-          <p><strong>Cada lane e o ARAM,</strong> no elo que você escolher: faixa, win rate e quanto ele passa da média, pick, ban e quanto o campeão joga mesmo naquela rota.</p>
-          <p><strong>Do seu jeito:</strong> clique no título de uma coluna para ordenar por ela, filtre pelo nome e clique num campeão para ver o build.</p>
-          <p>Faixas e ordem são do lolalytics, com o link para a página original.</p>
-        </div>
-      </div>
-      <div class="showcase">
-        <div class="shot"><img src="img/fim.png" width="1440" height="1272" alt="Fim de partida: três cartões (combate, economia e mapa) com anéis e barras contra a média da Platina, o que dava para melhorar e o que foi bem" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>O que dava para melhorar</h3>
-          <p><strong>Só estatística, sem IA:</strong> CS, ouro, dano, mortes e visão contra o campeão no próximo elo, o oponente de rota ou a sua média, ajustados à duração da partida. Você escolhe com quem comparar num clique.</p>
-          <p><strong>Desempenho contra o elo que você quiser:</strong> escolha do Ferro ao Desafiante e veja o seu CS a cada minuto contra a média do campeão nesse elo, o farm de cada fase e o dano e as mortes de combate, com um texto do que foi bem e do que foi mal.</p>
-          <p><strong>Momentos:</strong> mortes cedo, mortes que entregaram um dragão ou barão, vezes em que você foi pego sozinho, vantagem perdida. Cada um com o minuto.</p>
-          <p>Não dá nota nem ranking, e dos outros jogadores mostra só o campeão.</p>
-        </div>
-      </div>
-      <div class="showcase flip">
-        <div class="shot"><img src="img/placar.png" width="1440" height="1272" alt="Placar dos dois times: campeão, feitiços, runas, itens, abates, CS e dano de cada um, com os objetivos no topo" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Placar e estatísticas <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3>
-          <p><strong>Os dois times</strong> com feitiços, runas, itens, participação nos abates, dano, objetivos e bans.</p>
-          <p><strong>Estatísticas:</strong> os dez campeões lado a lado em combate, dano, defesa, economia e mapa, com o maior de cada linha em destaque.</p>
-          <p>Só campeões: nada de nomes, nota ou "melhor da partida".</p>
-        </div>
-      </div>
-      <div class="showcase">
-        <div class="shot"><img src="img/graficos.png" width="1440" height="1272" alt="Gráficos: uma linha por campeão com o ouro ao longo da partida, a sua em destaque e a lista dos dois times ao lado" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Gráficos <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3>
-          <p><strong>Ouro, CS e nível</strong> dos dez campeões, minuto a minuto. A sua linha vem em destaque; passe o mouse ou clique em outro campeão para ver a dele.</p>
-        </div>
-      </div>
-      <div class="showcase flip">
-        <div class="shot"><img src="img/linha.png" width="1440" height="1272" alt="Linha do tempo: gráfico da chance de vitória, as viradas da partida e onde você morreu" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Linha do tempo</h3>
-          <p><strong>Chance de vitória, ouro do time e ouro da rota</strong> minuto a minuto, as viradas com o que aconteceu em cada uma e as suas mortes: onde, para quem e quantos aliados estavam perto.</p>
-          <p>A chance vem de um modelo treinado em 15 mil ranqueadas, e as posições são estimadas a partir de um ponto por minuto. No ARAM aparecem os números, o placar, as estatísticas e os gráficos.</p>
-        </div>
-      </div>
-      <div class="showcase">
-        <div class="shot"><img src="img/config.png" width="1440" height="1272" alt="Configurações: menu de seções ao lado e os recursos do overlay em cartões com um desenho, a explicação e o botão de ligar" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Configurações <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3>
-          <p><strong>Por seção:</strong> aplicativo, dados, importação, seleção, overlay e as suas runas, cada opção com a explicação do que faz.</p>
-          <p><strong>Overlay em cartões:</strong> cada recurso com um desenho de onde ele aparece, para ligar e desligar um por um.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="aram">
-    <div class="wrap">
-      <h2>ARAM e ARAM: Desordem <span class="muted" style="font-size: 15px; font-weight: 400">· novo</span></h2>
-      <p class="sub">O app reconhece o modo da sala (ou você escolhe no seletor, no topo da janela) e mostra o que vale para ele. As imagens usam dados de exemplo.</p>
-      <div class="showcase">
-        <div class="shot"><img src="img/desordem.png" width="1440" height="1272" alt="ARAM: Desordem: as melhores cartas para o Cho'Gath em três colunas (prismáticas, ouro e prata), com os combos e a carta a evitar" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Cartas do Desordem</h3>
-          <p><strong>As melhores para o seu campeão,</strong> separadas em prismáticas, ouro e prata, com os combos que funcionam e o que evitar.</p>
-          <p><strong>Pela sua build:</strong> um Kog'Maw de AP e um de velocidade de ataque recebem listas diferentes. Antes da partida vale a build importada ou o estilo que você escolher; durante, os itens que você compra mudam a ordem.</p>
-          <p><strong>Sem win rate de carta:</strong> a Riot não permite. A ordem vem dos combos, da popularidade e da build, com dados abertos do <a href="https://arammayhem.com/data/">arammayhem.com</a> (CC BY 4.0).</p>
-        </div>
-      </div>
-      <div class="showcase flip">
-        <div class="shot"><img src="img/aram.png" width="1440" height="1272" alt="ARAM: o seu campeão e os do banco, cada um com o win rate no ARAM" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>ARAM</h3>
-          <p><strong>Build do modo:</strong> runas, feitiços e itens das partidas de ARAM, importados para o mapa certo. O build do Rift nunca vai para o ARAM, nem o contrário.</p>
-          <p><strong>Banco:</strong> o seu campeão e os disponíveis, cada um com o win rate no ARAM. Clicar só mostra o build; a troca é com você, no cliente.</p>
-          <p>O Desordem usa o build do ARAM comum, porque o lolalytics não tem o modo separado. A janela avisa.</p>
-        </div>
-      </div>
-      <div class="ov-grid">
-        <div class="card">
-          <img class="piece" src="img/overlay-cartas.png" width="449" height="878" alt="Janelinha do overlay com as cartas do Desordem por raridade e a carta a evitar" loading="lazy" />
-        </div>
-        <div class="card wide">
-          <h3>Na partida</h3>
-          <p>Com o Tab segurado, a lista de cartas do seu campeão aparece ao lado do placar e acompanha os itens que você compra. Diferença por rota, CS por minuto e inibidores saem da frente no ARAM.</p>
-          <h3 style="margin-top: 16px">Cartas oferecidas <span class="opt">desligado por padrão</span></h3>
-          <p>Se você ligar, o overlay lê na tela o nome das cartas que o jogo oferece e marca #1, #2 e #3 em cima delas, com o motivo. A leitura é feita no seu PC pelo leitor de texto do Windows, só na faixa dos nomes, e nada é salvo nem enviado. Escolher a carta é com você. A Riot não tem regra publicada sobre ler a tela: use por sua conta e risco.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="overlay" class="alt">
-    <div class="wrap">
-      <h2>Overlay na partida <span class="muted" style="font-size: 15px; font-weight: 400">· novo na 0.8.0</span></h2>
-      <p class="sub">Uma camada transparente por cima do jogo, que deixa o clique passar. Usa o que o jogo já mostra ou anuncia para todos, o que você mesmo marca, médias do lolalytics para comparar e, no scout, elo e partidas recentes que o cliente do League informa. Cada recurso liga e desliga nas configurações. As imagens são um print de uma partida real com o overlay de exemplo por cima.</p>
-      <div class="shot"><img src="img/overlay-tab.jpg" width="1920" height="1080" alt="Partida com o Tab segurado: o overlay mostra a diferença de ouro em itens no meio de cada linha do placar, o gráfico do ouro dos times embaixo dele, o CS por minuto, o próximo item e o timer de um inibidor no minimapa" loading="lazy" /></div>
-      <div class="ov-grid">
-        <div class="card wide">
-          <img src="img/overlay-mapa.jpg" width="840" height="300" alt="Lembrete Comprar Égide de Fogo Solar por 650 de ouro, acima do inventário, e o timer 2:34 sobre o inibidor do meio inimigo no minimapa" loading="lazy" />
-          <h3>Próximo item e inibidores</h3><p>Quando o ouro da mochila dá, aparece o próximo item do build que o app importou, já descontando os componentes que você tem. No minimapa, cada inibidor derrubado mostra quanto falta para voltar.</p></div>
-        <div class="card">
-          <img src="img/overlay-cs.jpg" width="420" height="110" alt="CS por minuto, 5,9 (85 no total), embaixo do placar de abates e do FPS" loading="lazy" />
-          <h3>CS por minuto</h3><p>Sempre à vista, embaixo das estatísticas do jogo. Ele e o próximo item se arrastam para onde você preferir em <em>Ajustar overlay</em>.</p></div>
-        <div class="card wide">
-          <img class="piece" src="img/overlay-versus.png" width="258" height="148" alt="Embaixo do CS por minuto, a comparação com a média da Platina (dados de exemplo): CS 85 contra 94, abates e assistências 9 contra 4,9 e mortes 2 contra 1,7" loading="lazy" />
-          <h3>Você × outro elo, ao vivo <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3><p>O seu CS, abates + assistências e mortes contra a média do seu campeão na sua rota, no mesmo minuto da partida, no próximo elo ou no que você escolher. Verde ou vermelho só no que foge da variação normal entre partidas. A partir dos 5 minutos, só no Summoner's Rift. É uma média fixa do lolalytics, aproximada: não dá nota nem estima elo. Vem ligado e ainda não foi testado numa partida de verdade: conte no GitHub se algo aparecer errado.</p></div>
-        <div class="card">
-          <h3>Com o Tab segurado</h3><p>No meio de cada linha do placar, a diferença de ouro em itens da sua rota: seta azul para o seu lado quando você está na frente, vermelha para o inimigo. Embaixo do placar, o gráfico do ouro em itens dos times na partida toda.</p></div>
-        <div class="card wide">
-          <img class="piece" src="img/overlay-scout.png" width="468" height="429" alt="Scout dos dois times (dados de exemplo), inimigos em cima e aliados embaixo: em cada linha, o campeão, o elo solo, o elo flex, partidas, win rate e maestria com o campeão, a sequência e as marcas main, off role e novo; um perfil privado sem dados" loading="lazy" />
-          <h3>Scout dos dois times <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3><p>Na tela de carregamento e com o Tab segurado, dos inimigos e dos seus aliados: elo solo e flex, sequência de vitórias ou derrotas, quanto cada um joga com o campeão e quem está fora da rota. Só no Summoner's Rift. Vem do cliente do League no seu PC, sem nomes e sem salvar nem enviar nada. Se você ligar, mostra também o win rate da temporada pelo OP.GG: aí o Riot ID de cada jogador que o jogo mostra vai para ele (desligado por padrão). Quem o jogo esconde (modo streamer) e perfis privados não aparecem. Ainda não testado numa partida de verdade: conte no GitHub se algo aparecer errado. Dá para desligar ou arrastar nas configurações do overlay.</p></div>
-        <div class="card wide">
-          <h3>Como ler o scout</h3><p><strong>E2</strong>: Esmeralda 2 (o win rate da temporada aparece com o OP.GG ligado; o cliente parece não informar as derrotas dos outros). <strong>9× 33%</strong>: partidas no Rift e win rate com o campeão entre as 20 últimas de todos os modos (com o OP.GG, as ranqueadas da temporada), e depois a maestria. <strong>▲3 ▼4</strong>: vitórias ou derrotas seguidas. <strong>main</strong>, <strong>novo</strong> e <strong>off role</strong>: joga muito com ele, quase nada, ou está longe da rota de sempre.</p></div>
-        <div class="card wide">
-          <img class="piece" src="img/overlay-feiticos.png" width="419" height="174" alt="Dois feitiços inimigos marcados: campeão, feitiço, quanto falta e a hora aproximada da volta" loading="lazy" />
-          <h3>Feitiços inimigos <span class="muted" style="text-transform: none; font-weight: 400">· novo</span> <span class="opt">desligado por padrão</span></h3><p>Viu o Flash sair? Com o Tab segurado, Alt+clique no feitiço do inimigo e a contagem começa, no placar e numa janelinha. O clique copia "Ahri Flash ~14:32" para você colar no chat; outro clique cancela. Usa a recarga base, por isso o ~. Só feitiços, nunca ultimates, e só no Summoner's Rift. A Riot não aprovou este recurso: use por sua conta e risco.</p></div>
-        <div class="card">
-          <h3>Timers da selva <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3><p>Os do próprio jogo. Uma caixa nas configurações liga e desliga a opção do League que mostra todos os timers no minimapa, sem você abrir as opções do jogo.</p></div>
-      </div>
-      <p class="muted ov-note"><strong>Encaixe automático:</strong> a posição do minimapa e do placar vem do layout do próprio jogo (16:9, 21:9 ou 4:3, minimapa à direita ou à esquerda, em qualquer tamanho). Precisa do modo Sem bordas: com o overlay ligado, o app troca a tela cheia por ele antes da partida e avisa.</p>
-    </div>
-  </section>
-
-  <section id="temas">
-    <div class="wrap">
-      <h2>Temas: o app com a sua cara <span class="muted" style="font-size: 15px; font-weight: 400">· novo</span></h2>
-      <p class="sub">Cores, formas, formatos e até janelinhas novas no overlay. Faça no estúdio, peça para uma IA ou use o tema de outra pessoa. As imagens usam dados de exemplo.</p>
-      <div class="showcase">
-        <div class="shot"><img src="img/estudio.png" width="1980" height="1230" alt="Estúdio de temas: a lista de temas, a prévia da tela inicial com o tema Voltagem e os campos de cor" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Estúdio com prévia de tudo</h3>
-          <p><strong>22 telas ao vivo:</strong> início, tier list, fim de partida, seleção em cada layout, ARAM, configurações e o overlay na partida, com o Tab, no carregamento e no Desordem. Cada mudança aparece na hora.</p>
-          <p><strong>Não é só cor:</strong> menu em cima ou ao lado, tier list em tabela, cartões ou faixas, cartões de elo, abas, formatos do histórico e do fim de partida, e CSS livre para quem quiser.</p>
-          <p><strong>Overlay do seu jeito:</strong> anel, barra ou número para o CS, posição e estilo de cada janelinha, e janelinhas próprias feitas com os dados que o overlay já tem.</p>
-        </div>
-      </div>
-      <div class="showcase flip">
-        <div class="shot"><img src="img/tema-tiers.png" width="1920" height="1440" alt="Tier list com o tema Voltagem: uma faixa por letra, de S a D, com escudos e os campeões de cada uma" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Peça para a sua IA</h3>
-          <p><strong>Qualquer uma:</strong> descreva o tema, copie as instruções, cole no ChatGPT, no Claude, no Gemini ou em outra e traga a resposta. O app não envia nada a ninguém.</p>
-          <p><strong>Com skill:</strong> baixe a skill para o Claude Code e parecidos. A IA salva na pasta dos temas, confere o arquivo e a prévia se atualiza sozinha.</p>
-          <p><strong>Tema de exemplo:</strong> o Voltagem, inspirado no visual do blitz.gg (sem afiliação), já vem com o app.</p>
-        </div>
-      </div>
-      <div class="showcase">
-        <div class="shot"><img src="img/tema-inicio.png" width="1440" height="1080" alt="Tela inicial com o tema Voltagem: cartões grandes de elo e o histórico com vitórias em verde-água e derrotas em vermelho" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Compartilhe num código</h3>
-          <p><strong>Um texto ou um arquivo:</strong> imagens e fontes vão dentro do tema. Quem recebe cola no estúdio e vê o que tem antes de adicionar.</p>
-          <p><strong>Seguro de usar:</strong> tema não acessa a internet, não lê os seus dados e só muda o visual: não liga recurso nenhum nem mostra informação nova. Com o CSS de outra pessoa em uso, banir e marcar um pick pedem confirmação.</p>
-          <p>Ficou ilegível? O ícone da bandeja tem <em>Voltar ao tema padrão</em>.</p>
-        </div>
-      </div>
-      <div class="showcase flip">
-        <div class="shot"><img src="img/loja.png" width="1980" height="1230" alt="Loja de temas dentro do estúdio: um cartão por tema, com a foto, o nome, o autor e a descrição" loading="lazy" /></div>
-        <div class="panel-text">
-          <h3>Loja de temas <span class="muted" style="text-transform: none; font-weight: 400">· novo</span></h3>
-          <p><strong>Temas de outros jogadores:</strong> abra a loja no estúdio, veja o tema em todas as telas e adicione com um clique. Dá para olhar antes, na <a href="https://nickmaglowsch.github.io/lobby-companion-themes/">galeria</a>.</p>
-          <p><strong>Publique o seu:</strong> o botão <em>Publicar</em> copia o tema e abre o GitHub; você cola e manda um pull request. Um robô confere e tira as fotos e, se tudo passar, ele aparece para todo mundo em minutos, sem ninguém aprovar. Por isso a loja só aceita desenhos SVG (nada de fotos e fontes) e quase nenhum texto, e cada tema só pode ser mudado por quem publicou. Viu algo errado? O tema tem um botão de denúncia. Precisa de conta no GitHub, e o tema fica sob a licença MIT.</p>
-          <p><strong>Só quando você abre:</strong> a lista e as fotos vêm do GitHub, sem nada seu. O app confere cada tema de novo antes de mostrar.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section id="recursos" class="alt">
-    <div class="wrap">
-      <h2>O que ele faz</h2>
-      <p class="sub">Dados do lolalytics (ranqueada solo, Esmeralda+ global por padrão; elo, região e período configuráveis), com cache de 6 horas.</p>
       <div class="grid">
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/></svg></span>Importa ao travar</h3><p>Página de runas, feitiços (com o Flash na tecla de sempre) e conjunto de itens na loja, com o win rate no título de cada bloco.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg></span>Bans em duas listas</h3><p>Quem mais derruba o win rate do seu time e, à parte, os oponentes da sua lane que vão bem contra o seu campeão e aparecem com frequência. Na sua vez de banir, clique na sugestão e o ban sai no cliente <span class="muted">(novo na 0.6.0)</span>.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg></span>Sugestão de pick</h3><p>Do seu pool (maestria) ou da tier list, somando força na lane, counter contra cada inimigo visível e sinergia com cada aliado declarado. Clicar seleciona o campeão no cliente, sem travar, e mostra o build <span class="muted">(novo)</span>.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></span>Suas runas <span class="muted" style="text-transform: none; font-weight: 400">· novo na 0.6.0</span></h3><p>Para quem é mono: quantas páginas quiser por campeão, cada uma com nome, montadas no app (até sem o cliente aberto) ou copiadas do cliente. Todas aparecem ao lado da mais jogada e da de maior WR, com quantos pontos de WR cada runa diferente muda.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h6l2-6 2 12 2-6h4"/></svg></span>Build contra o oponente</h3><p>Escolha o campeão do outro lado e veja runas, feitiços e itens daquele confronto, com o win rate comparado ao geral.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M6 16V9m6 7V4m6 12v-5"/></svg></span>Win rate de tudo</h3><p>Por item e posição na build, núcleo de 3 itens, primeira volta, situacionais, ordem de habilidades e alternativas de runa.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 3"/></svg></span>Composição de dano</h3><p>Quanto do time inimigo é físico ou mágico, e quais itens de armadura ou resistência mágica do seu build estão indo melhor.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></span>Atualiza no clique</h3><p>Avisa quando sai versão nova e instala quando você clicar, conferindo a assinatura do pacote. Nunca sozinho, nunca na seleção.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></span>Leve</h3><p>A janela abre na seleção, é destruída quando a partida começa e volta no fim, com a análise. Durante o jogo ficam só o overlay (se ligado) e um ícone na bandeja.</p></div>
-        <div class="card">
-          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="11" height="15" rx="1.5"/><path d="M9 5V3.5h11V18h-5"/></svg></span>ARAM e cartas</h3><p>Build do ARAM, banco com win rate e, no Desordem, as melhores cartas para o seu campeão e a sua build. <a href="#aram">Veja como é</a>.</p></div>
+        <div class="span-5">
+          <div class="section-head">
+            <h2 id="fases-h">Bans, pick e build na mesma janela</h2>
+            <p>A janela acompanha a fase da seleção e avança sozinha, em um de quatro layouts.</p>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Fases da seleção">
+            <button class="tab" role="tab" id="tab-bans" aria-selected="true" aria-controls="painel-bans tela-bans">Ver bans</button>
+            <button class="tab" role="tab" id="tab-pick" aria-selected="false" aria-controls="painel-pick tela-pick">Escolher pick</button>
+            <button class="tab" role="tab" id="tab-build" aria-selected="false" aria-controls="painel-build tela-build">Importar build</button>
+          </div>
+          <div class="tab-panels">
+            <div role="tabpanel" id="painel-bans" aria-labelledby="tab-bans"><p>Duas listas de 5: quem mais derruba o win rate do seu time e quem vai bem contra o seu pick. Na sua vez de banir, um clique bane.</p></div>
+            <div role="tabpanel" id="painel-pick" aria-labelledby="tab-pick" hidden><p>Do seu pool ou da tier list, com o counter contra cada inimigo e a sinergia com cada aliado. Clicar marca o campeão, sem travar.</p></div>
+            <div role="tabpanel" id="painel-build" aria-labelledby="tab-build" hidden><p>Ao travar, a página de runas, os feitiços e o conjunto de itens entram no cliente, com o win rate de cada item.</p></div>
+          </div>
+        </div>
+        <div class="frame frame--split span-6 start-7">
+          <img class="frame__img" id="tela-bans" src="img/s/fase-bans-1440.jpg" srcset="img/s/fase-bans-800.jpg 800w, img/s/fase-bans-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" width="1440" height="1272" alt="Etapa de bans: duas listas de sugestões com o motivo de cada uma" loading="lazy">
+          <img class="frame__img" id="tela-pick" src="img/s/fase-escolha-1440.jpg" srcset="img/s/fase-escolha-800.jpg 800w, img/s/fase-escolha-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" width="1440" height="1272" alt="Etapa de escolha: picks sugeridos com counter e sinergia, e a composição de dano dos dois times" loading="lazy" hidden>
+          <img class="frame__img" id="tela-build" src="img/s/fase-build-1440.jpg" srcset="img/s/fase-build-800.jpg 800w, img/s/fase-build-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" width="1440" height="1272" alt="Etapa de build: runas, feitiços, ordem de habilidades e itens com win rate" loading="lazy" hidden>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="seguranca">
+  <section class="section" id="partida" style="--h: 2" data-moment="pinned-chapters" aria-labelledby="partida-h">
+    <div class="wrap mo-pc__grid">
+      <div class="mo-pc__text">
+        <h2 id="partida-h">Overlay, análise da partida e evolução</h2>
+        <ol class="mo-pc__steps">
+          <li class="mo-pc__step">
+            <h3>Overlay durante a partida</h3>
+            <p>Próximo item, timer de inibidor, CS por minuto e, com o Tab, a diferença de ouro por rota. Uma janela à parte, que deixa o clique passar.</p>
+            <figure class="mo-pc__visual"><img src="img/s/overlay-tab-1440.jpg" srcset="img/s/overlay-tab-800.jpg 800w, img/s/overlay-tab-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" alt="Partida com o Tab segurado: diferença de ouro no placar, gráfico do ouro dos times, CS por minuto e timer de inibidor no minimapa" width="1920" height="1080" loading="lazy"></figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Análise no fim da partida</h3>
+            <p>A janela abre sozinha com CS, ouro, dano e mortes contra o próximo elo, ajustados à duração, e o seu CS minuto a minuto contra o elo que você escolher. Só estatística, sem nota.</p>
+            <figure class="mo-pc__visual"><img src="img/s/fim-1440.jpg" srcset="img/s/fim-800.jpg 800w, img/s/fim-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" alt="Fim de partida: cartões de combate, economia e mapa contra a média do próximo elo" width="1440" height="1272" loading="lazy"></figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Elo e histórico de partidas</h3>
+            <p>Na tela inicial, o elo da solo e da flex com um ponto por ranqueada, você contra a média do próximo elo e o histórico por dia.</p>
+            <figure class="mo-pc__visual"><img src="img/s/inicio-1440.jpg" srcset="img/s/inicio-800.jpg 800w, img/s/inicio-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" alt="Tela inicial: elo da solo e da flex, gráfico da evolução e histórico por dia" width="1440" height="1272" loading="lazy"></figure>
+          </li>
+        </ol>
+      </div>
+      <div class="mo-pc__visuals frame"></div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="overlay" aria-labelledby="overlay-h">
     <div class="wrap">
-      <h2>O que ele nunca faz</h2>
-      <p class="sub">Usa só a API local do cliente do League e a API de dados da partida que o próprio jogo oferece. Não lê a memória do jogo e não manda tecla nem clique para ele: o overlay é uma janela à parte.</p>
-      <div class="two">
-        <ul class="check no">
-          <li><strong>Não trava campeão nem age sozinho.</strong> Nada de travar pick, aceitar fila ou trocar posição. O único ban é o que você clica numa sugestão, na sua vez de banir, e o campeão só é marcado, sem travar, quando você clica numa sugestão de pick.</li>
-          <li><strong>Não revela ninguém.</strong> Na seleção, dos outros jogadores lê só campeões e posições, o que a própria tela mostra. Na partida, o scout mostra elo e partidas recentes dos dois times, lidos do seu cliente; quem o jogo esconde (modo streamer) e perfis privados ficam de fora. No fim da partida, o placar é só com campeões. Nomes e Riot IDs dos outros nunca aparecem nem são salvos, e só saem do PC se você ligar o OP.GG, sem quem o jogo esconde.</li>
-          <li><strong>Não mostra o que está escondido.</strong> Na partida, o overlay só usa o que o jogo já mostra ou anuncia para todos, além do scout e das médias do lolalytics: nada de recarga de ultimate (nem marcada à mão), nada de descobrir sozinho a recarga de um feitiço e nada de anúncio na tela. O timer de feitiço inimigo só conta o que você marca.</li>
-          <li><strong>Não mostra win rate de carta.</strong> A Riot não permite, e o app não usa.</li>
-        </ul>
-        <ul class="check">
-          <li><strong>Escreve só o que você faria à mão:</strong> página de runas, conjunto de itens, feitiços, o ban que você clicou, o campeão que você marcou clicando numa sugestão (sem travar), a opção dos timers da selva (só quando você clica na caixa) e, com o overlay ligado, a tela cheia trocada por Sem bordas. Suas páginas e conjuntos ficam intactos.</li>
-          <li><strong>Opcionais de verdade:</strong> o timer dos feitiços inimigos e a leitura das cartas oferecidas vêm desligados e avisam do risco antes de você ligar.</li>
-          <li><strong>Privacidade:</strong> conversa com o cliente no seu PC, com o lolalytics (campeão, lane, elo e filtros), com o arammayhem.com (só no ARAM: Desordem) e com o GitHub, para saber se há versão nova e, se você abrir a loja de temas, para baixar a lista, as fotos e os temas. Nada pessoal é enviado, a menos que você ligue o OP.GG no scout: ele recebe o Riot ID e a região dos outros jogadores da partida que o jogo mostra e, para a evolução da tela inicial, o seu. A sua evolução e o seu histórico ficam num arquivo no seu PC.</li>
-          <li><strong>Código aberto:</strong> o instalador é gerado pelo GitHub Actions a partir do código de cada versão, com SHA-256 publicado.</li>
-        </ul>
+      <div class="section-head">
+        <h2 id="overlay-h">O overlay por partes. <span class="muted">Cada recurso liga e desliga nas configurações.</span></h2>
+      </div>
+      <div class="grid">
+        <article class="card card--row span-6 m-nolift">
+          <h3 class="t-card">Lembra o próximo item do build</h3>
+          <p>Quando o ouro dá, já descontando os componentes que você tem. No minimapa, a volta de cada inibidor.</p>
+          <div class="panel panel--wide"><img class="frame__img" src="img/overlay-mapa.jpg" width="840" height="300" alt="Lembrete de comprar o próximo item acima do inventário e o timer de um inibidor no minimapa" loading="lazy"></div>
+        </article>
+        <article class="card card--row span-3 m-nolift">
+          <h3 class="t-card">Compara com outro elo</h3>
+          <p>Seu CS, abates e mortes contra a média do campeão no mesmo minuto.</p>
+          <div class="panel panel--piece"><img class="frame__img" src="img/overlay-versus.png" width="258" height="148" alt="CS, abates e mortes contra a média da Platina" loading="lazy"></div>
+        </article>
+        <article class="card card--row span-3 m-nolift">
+          <h3 class="t-card">Mostra o scout dos times</h3>
+          <p>Elo, sequência e partidas com o campeão. Quem o jogo esconde fica de fora.</p>
+          <div class="panel panel--piece"><img class="frame__img" src="img/overlay-scout.png" width="468" height="429" alt="Uma linha por jogador com elo, partidas com o campeão e maestria" loading="lazy"></div>
+        </article>
       </div>
     </div>
   </section>
 
-  <section id="instalar" class="alt">
+  <section class="section" id="regras" data-moment="liquid-type" aria-labelledby="regras-h">
     <div class="wrap">
-      <h2>Instalar</h2>
-      <ol class="install">
-        <li><div><strong><a href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">Baixe o instalador</a> e execute.</strong>
-          <p>Instala só para o seu usuário, sem pedir administrador. Por cima de uma versão anterior, mantém as configurações.</p></div></li>
-        <li><div><strong>Se o Windows avisar "editor desconhecido":</strong> clique em <em>Mais informações</em> → <em>Executar assim mesmo</em>.
-          <p>O instalador ainda não tem certificado de assinatura do Windows. Confira o SHA-256 nas notas da versão, se quiser.</p></div></li>
-        <li><div><strong>Abra o cliente do League e entre numa fila.</strong>
-          <p>O ponto verde no topo da janela indica que o app achou o cliente. Na seleção, trave o campeão: runas, feitiços e itens entram sozinhos.</p></div></li>
-      </ol>
-      <div class="note">Já tem a versão 0.4.0 ou mais nova? Não precisa baixar de novo: o app avisa quando sai versão nova e atualiza com um clique.</div>
+      <h2 id="regras-h" class="mo-lt__type">O app não trava o campeão por você</h2>
+      <p class="statement__body">O Lobby Companion escreve no cliente só o que você faria à mão: runas, itens, feitiços, o ban que você clicou e o campeão que você marcou, sem travar. Não lê a memória do jogo nem manda tecla para ele.</p>
+      <ul class="grid rules">
+        <li class="span-4"><h3 class="t-card">Na seleção, quem trava é você</h3><p>O app marca o campeão que você clicou. Travar e aceitar a fila são com você.</p></li>
+        <li class="span-4"><h3 class="t-card">Na seleção, nenhum nome dos outros</h3><p>Na seleção, o app lê só campeões, posições e bans, como a tela mostra.</p></li>
+        <li class="span-4"><h3 class="t-card">Na partida, nada que o jogo esconde</h3><p>Nada de recarga de ultimate nem de win rate de carta do Desordem.</p></li>
+      </ul>
+      <p><a class="link" href="privacidade.html">Ler o que sai do seu PC</a></p>
     </div>
   </section>
 
-  <section id="faq">
+  <section class="section" id="modos" aria-labelledby="modos-h">
     <div class="wrap">
-      <h2>Perguntas</h2>
-      <details><summary>É permitido pela Riot?</summary>
-        <p>O app usa a API local do cliente para importar runas, itens e feitiços, como os apps conhecidos de build. Ele não age sozinho (o único ban é o que você clica, na sua vez, e clicar numa sugestão de pick só marca o campeão, sem travar) e não revela nomes ocultos: o scout deixa de fora quem o jogo esconde, como a Riot exige. O overlay lê a API de dados da partida que o próprio jogo oferece, numa janela separada, sem injetar nada no jogo e sem ler memória. Não é afiliado nem endossado pela Riot Games.</p>
-        <p>O OP.GG do scout vem desligado: ligar manda a ele o Riot ID dos jogadores visíveis. A política da Riot não cita apps que mostram elo e histórico dos jogadores visíveis, e a API do cliente, de onde o scout lê, não tem suporte oficial. Ele vem ligado; se preferir, desligue em "Scout dos dois times".</p>
-        <p>Dois recursos são zona cinza e por isso vêm <strong>desligados</strong>: o timer dos feitiços inimigos (a Riot proíbe rastrear ultimates, o que o app não faz, e não cita feitiços; a plataforma Overwolf proíbe os dois nos apps dela) e a leitura das cartas oferecidas no Desordem (não há regra publicada sobre ler a tela). Ligue só se aceitar esse risco.</p></details>
-      <details><summary>Como marco o feitiço do inimigo?</summary>
-        <p>Ligue "Timer dos feitiços inimigos" nas configurações do overlay. Na partida, segure o Tab, segure o Alt e clique no feitiço quando vir o inimigo usar. O texto com a hora da volta fica na área de transferência (dá para desligar) e você cola onde quiser. O clique também chega ao jogo (Alt+clique pode ser o seu atalho de ping). Golpear fica de fora, porque tem cargas.</p></details>
-      <details><summary>O overlay funciona em tela cheia?</summary>
-        <p>Não: em tela cheia o League não deixa janela nenhuma aparecer por cima. Por isso, com o overlay ligado, o app troca o jogo para "Sem bordas" na seleção de campeões (com o jogo fechado) e avisa na janela. Dá para desligar o overlay inteiro ou cada recurso nas configurações.</p></details>
-      <details><summary>Por que o Smart App Control ou o SmartScreen bloqueiam?</summary>
-        <p>Porque o instalador ainda não tem certificado de assinatura de código do Windows, que é pago. O SmartScreen deixa executar em "Mais informações"; o Smart App Control, quando ligado, pode bloquear.</p></details>
-      <details><summary>Dá para usar as minhas próprias runas?</summary>
-        <p>Sim, a partir da 0.6.0. Busque o campeão e clique em "+ Nova página" no cartão de runas (dê um nome; dá para ter várias por campeão): o editor funciona na própria janela, até sem o cliente do League aberto (a partir da 0.6.1; o app guarda os dados das runas da última vez que achou o cliente). Também dá para montar no cliente, até na seleção de campeões, e usar "Copiar do cliente". Cada página aparece pelo nome ao lado da mais jogada e da de maior WR; a escolhida é importada no lugar da do lolalytics, e dá para voltar à mais jogada, editar ou apagar quando quiser. Montar ou copiar a página só grava no seu computador; nada muda no cliente até a importação.</p></details>
-      <details><summary>De onde vêm os números?</summary>
-        <p>Do lolalytics.com, com cache de 6 horas e no máximo uma consulta por segundo. As cartas do Desordem vêm da base aberta do arammayhem.com (CC BY 4.0), só com popularidade e combos. São tendência estatística das partidas do elo escolhido, não leitura do outro time. O app sempre mostra o link para a página original.</p></details>
-      <details><summary>Funciona em Mac ou Linux?</summary>
-        <p>Por enquanto só Windows 10 e 11.</p></details>
+      <div class="section-head">
+        <h2 id="modos-h">Build do ARAM, cartas do Desordem e temas. <span class="muted">O app reconhece a sala.</span></h2>
+      </div>
+      <div class="grid">
+        <article class="card card--row span-4 m-nolift" id="desordem">
+          <h3 class="t-card">Ordena as cartas do Desordem</h3>
+          <p>As melhores para o seu campeão e a sua build, com os combos. Sem win rate de carta.</p>
+          <div class="panel"><img class="frame__img" src="img/s/desordem-1440.jpg" srcset="img/s/desordem-800.jpg 800w, img/s/desordem-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" width="1440" height="1272" alt="Cartas do Desordem para o Cho'Gath em prismáticas, ouro e prata" loading="lazy"></div>
+        </article>
+        <article class="card card--row span-4 m-nolift" id="aram">
+          <h3 class="t-card">Importa o build do ARAM</h3>
+          <p>Runas e itens das partidas de ARAM, no mapa certo, e o banco com o win rate de cada um.</p>
+          <div class="panel"><img class="frame__img" src="img/s/aram-1440.jpg" srcset="img/s/aram-800.jpg 800w, img/s/aram-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" width="1440" height="1272" alt="ARAM: o seu campeão e os do banco com o win rate no modo" loading="lazy"></div>
+        </article>
+        <article class="card card--row span-4 m-nolift" id="temas">
+          <h3 class="t-card">Muda o visual com temas</h3>
+          <p>Monte no estúdio com prévia de 22 telas, peça para uma IA ou baixe um tema da loja.</p>
+          <div class="panel"><img class="frame__img" src="img/s/estudio-1440.jpg" srcset="img/s/estudio-800.jpg 800w, img/s/estudio-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" width="1980" height="1230" alt="Estúdio de temas com a prévia da tela inicial no tema Voltagem" loading="lazy"></div>
+        </article>
+      </div>
     </div>
   </section>
 
-  <footer>
+  <section class="section" id="perguntas" aria-labelledby="perguntas-h">
     <div class="wrap">
-      <div>Lobby Companion · <a href="https://github.com/nickmaglowsch/lobby-companion">GitHub</a> · <a href="https://github.com/nickmaglowsch/lobby-companion/issues">Relatar um problema</a> · Licença MIT · Dados de <a href="https://lolalytics.com">lolalytics.com</a> e <a href="https://arammayhem.com/data/">arammayhem.com</a> (CC BY 4.0); temporada no scout, se ligada, de <a href="https://op.gg">OP.GG</a></div>
-      <div class="legal">Lobby Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Não afiliado ao lolalytics, ao arammayhem.com nem ao OP.GG.</div>
+      <div class="grid">
+        <div class="span-5">
+          <div class="section-head">
+            <h2 id="perguntas-h">Perguntas sobre o app</h2>
+            <p><a class="link" href="https://github.com/nickmaglowsch/lobby-companion/issues">Abrir uma issue no GitHub</a></p>
+          </div>
+          <div class="frame frame--photo faq__shot"><img class="frame__img" src="img/s/config-1440.jpg" srcset="img/s/config-800.jpg 800w, img/s/config-1440.jpg 1440w" sizes="(max-width: 1023px) 100vw, 50vw" width="1440" height="1272" alt="Configurações do overlay: um cartão por recurso, cada um com o botão de ligar" loading="lazy"></div>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>O app é permitido pela Riot?</h3><p>Usa a API local do cliente, como os apps de build conhecidos, e não lê a memória do jogo.</p></div>
+          <div class="faq__item"><h3>O que vem desligado no app?</h3><p>O timer dos feitiços inimigos, a leitura das cartas oferecidas e o OP.GG no scout.</p></div>
+          <div class="faq__item"><h3>Por que o Windows avisa ao instalar?</h3><p>Falta o certificado de assinatura. Clique em Mais informações e em Executar assim mesmo.</p></div>
+          <div class="faq__item"><h3>Como confiro o instalador do app?</h3><p>Pelo SHA-256 da última versão: <code data-release="sha256">34442E5488D14F4AB11D338A42E9A7F85D9613C61EDD9D6A7B0840A7870C7DED</code></p></div>
+          <div class="faq__item"><h3>De onde vêm os números do build?</h3><p>Do lolalytics, guardados por 6 horas; as cartas, do arammayhem.com (CC BY 4.0).</p></div>
+        </div>
+      </div>
     </div>
-  </footer>
+  </section>
+</main>
 
-  <script>
-    // Abas dos layouts e etapas do "Por fase" (a página funciona sem isto: mostra o Por fase).
-    const tabs = document.querySelectorAll("[data-tab]");
-    tabs.forEach((t) => t.addEventListener("click", () => {
-      tabs.forEach((x) => x.setAttribute("aria-selected", String(x === t)));
-      document.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== t.dataset.tab; });
-    }));
-    const steps = document.querySelectorAll("[data-step]");
-    const stepImg = document.querySelector("[data-step-img]");
-    steps.forEach((s) => s.addEventListener("click", () => {
-      steps.forEach((x) => x.setAttribute("aria-pressed", String(x === s)));
-      stepImg.src = s.dataset.step;
-    }));
-  </script>
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Instale antes da próxima fila</h2>
+        <p>Grátis e de código aberto (MIT). Depois, o app avisa quando sai versão nova e atualiza no clique.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">Baixar para Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><img src="img/icon.png" alt="" width="28" height="28" style="border-radius: 6px">Lobby Companion</a>
+          <p class="footer__lede">Builds do lolalytics na seleção de campeões e um overlay leve na partida.</p>
+        </div>
+        <div class="span-2 footer__col"><h3>App</h3><ul><li><a href="#fases">Seleção</a></li><li><a href="#partida">Partida</a></li><li><a href="#overlay">Overlay</a></li><li><a href="#modos">Modos</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Projeto</h3><ul><li><a href="https://github.com/nickmaglowsch/lobby-companion">Código</a></li><li><a href="https://github.com/nickmaglowsch/lobby-companion/releases">Versões</a></li><li><a href="https://nickmaglowsch.github.io/lobby-companion-themes/">Galeria de temas</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Dados</h3><ul><li><a href="https://lolalytics.com">lolalytics.com</a></li><li><a href="https://arammayhem.com/data/">arammayhem.com</a></li><li><a href="https://op.gg">OP.GG</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Ajuda</h3><ul><li><a href="#perguntas">Perguntas</a></li><li><a href="privacidade.html">Privacidade</a></li><li><a href="https://github.com/nickmaglowsch/lobby-companion/issues">Relatar um problema</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Lobby Companion · Licença MIT &nbsp; <a href="privacidade.html">Privacidade</a></span>
+        <div class="socials"></div>
+        <span>Lobby Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Não afiliado ao lolalytics, ao arammayhem.com nem ao OP.GG.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<nav class="actionbar" aria-label="Ações rápidas">
+  <a class="btn btn--primary" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">Baixar para Windows</a>
+</nav>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
 </body>
 </html>

@@ -129,7 +129,7 @@
   .chart:focus-visible { box-shadow: 0 0 0 1px var(--gold-dim); border-radius: var(--r-sm); }
   svg { display: block; }
   .grid { stroke: var(--line); }
-  .tick { fill: var(--muted); font-size: calc(10px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .tick { fill: var(--muted); font-size: var(--t-2xs); font-variant-numeric: tabular-nums; }
   .line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; }
   .fill { fill: var(--gold); opacity: 0.1; }
   .fill.up { fill: var(--good); opacity: 0.22; }
@@ -145,5 +145,5 @@
   .cross { stroke: var(--muted); opacity: 0.6; }
   .dot { fill: var(--gold); stroke: var(--panel); stroke-width: 2; }
   .dot.tier { stroke-width: 1; }
-  .tip { position: absolute; z-index: 2; width: max-content; max-width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: calc(11px * var(--fs)); pointer-events: none; }
+  .tip { position: absolute; z-index: 2; width: max-content; max-width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: var(--t-xs); pointer-events: none; }
 </style>

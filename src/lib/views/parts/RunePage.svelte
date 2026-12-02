@@ -77,11 +77,11 @@
 
 <style>
   .rp { display: grid; gap: 6px; }
-  .seg { display: flex; flex-wrap: wrap; gap: 3px; }
-  .seg button { font-size: calc(11px * var(--fs)); padding: 2px 8px; border-radius: var(--r-sm); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { font-size: var(--t-xs); padding: 2px 8px; border-radius: var(--r-sm); }
   .seg .own-tab { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seg button.on { border-color: var(--gold); color: var(--gold); }
-  .tree { display: flex; align-items: center; gap: 5px; }
+  .tree { display: flex; align-items: center; gap: 6px; }
   img { width: var(--r); height: var(--r); border-radius: 50%; background: var(--panel-2); }
   img.key { width: calc(var(--r) * 1.5); height: calc(var(--r) * 1.5); }
   img.big { width: calc(var(--r) * 2.1); height: calc(var(--r) * 2.1); }
@@ -90,5 +90,5 @@
   .keyed { display: flex; gap: 10px; align-items: center; }
   .col { display: grid; gap: 6px; }
   .sep { width: 4px; }
-  .meta { color: var(--muted); font-size: calc(11px * var(--fs)); margin: 0; }
+  .meta { color: var(--muted); font-size: var(--t-xs); margin: 0; }
 </style>

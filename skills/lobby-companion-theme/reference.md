@@ -61,7 +61,7 @@ Generated from the app's own validator. Every field is optional: leave out what 
 
 | Field | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `family` | font stack | `"\"Segoe UI\", system-ui, sans-serif"` | Text font stack. Installed fonts, generic families or a font asset's name. |
+| `family` | font stack | `"\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, sans-serif"` | Text font stack. Installed fonts, generic families or a font asset's name. |
 | `headFamily` | font stack | `"inherit"` | Heading font stack ("inherit" = same as text). |
 | `scale` | number 0.85 to 1.25 | `1` | Text size multiplier. |
 | `headScale` | number 0.8 to 1.6 | `1` | Extra multiplier for headings. |

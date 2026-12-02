@@ -48,7 +48,7 @@
 {/if}
 
 <style>
-  .trend { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: calc(12px * var(--fs)); flex-wrap: wrap; }
+  .trend { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: var(--t-sm); flex-wrap: wrap; }
   svg { flex: none; background: var(--panel); border-radius: var(--r-sm); }
   polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
   .raw { stroke: var(--muted); stroke-width: 1; opacity: 0.5; }

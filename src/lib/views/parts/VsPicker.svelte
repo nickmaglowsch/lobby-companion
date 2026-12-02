@@ -52,10 +52,10 @@
   .pick img { width: var(--s); height: var(--s); border-radius: var(--r-icon); }
   .pick.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
   .full .pick { display: grid; justify-items: center; gap: 2px; padding: 6px; width: 76px; line-height: 1.2; border-color: var(--gold-dim); background: var(--panel); }
-  .full .pick span { font-size: calc(11px * var(--fs)); }
+  .full .pick span { font-size: var(--t-xs); }
   form { display: flex; gap: 6px; }
   form input { flex: 1; min-width: 0; }
-  .line { margin: 0; font-size: calc(12px * var(--fs)); display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-  .small { font-size: calc(11px * var(--fs)); }
-  .link { font-size: calc(11px * var(--fs)); padding: 0 4px; }
+  .line { margin: 0; font-size: var(--t-sm); display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .small { font-size: var(--t-xs); }
+  .link { font-size: var(--t-xs); padding: 0 4px; }
 </style>

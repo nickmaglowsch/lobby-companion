@@ -43,12 +43,12 @@
 
 <style>
   p { margin: 0; }
-  .small { font-size: calc(11px * var(--fs)); }
+  .small { font-size: var(--t-xs); }
   .hint { margin-top: 8px; }
-  .link { font-size: calc(11px * var(--fs)); padding: 0 2px; }
+  .link { font-size: var(--t-xs); padding: 0 2px; }
   .o { font: inherit; color: inherit; cursor: pointer; min-width: 0; }
-  .v { font-variant-numeric: tabular-nums; font-size: calc(12px * var(--fs)); }
-  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13px * var(--fs)); }
+  .v { font-variant-numeric: tabular-nums; font-size: var(--t-sm); }
+  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-md); }
   .rows { display: grid; gap: 1px; }
   .rows .o { display: grid; grid-template-columns: 26px 1fr auto; gap: 6px; align-items: center; text-align: start; padding: 2px 4px; border: 1px solid transparent; background: none; }
   .rows img { width: 26px; height: 26px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
