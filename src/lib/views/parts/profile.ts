@@ -2,7 +2,7 @@
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
 import type { Averages, Objective, Review, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
 
-const ROMAN = ["", "I", "II", "III", "IV"];
+const ROMAN = ["", "I", "II", "III", "IV", "V"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
 
 /** "GOLD" ou "gold" → "Ouro"; "master_plus" → "Mestre+". */
@@ -68,6 +68,8 @@ export function dayName(ms: number): string {
   return days < 7 ? new Intl.RelativeTimeFormat(i18n.tag, { numeric: "auto" }).format(-Math.max(0, days), "day") : date(ms);
 }
 export const date = (ms: number) => new Intl.DateTimeFormat(i18n.tag, { day: "numeric", month: "short" }).format(ms);
+/** Com o ano: "6 de jan. de 2026". */
+export const fullDate = (ms: number) => new Intl.DateTimeFormat(i18n.tag, { day: "numeric", month: "short", year: "numeric" }).format(ms);
 export const day = (ms: number) => new Intl.DateTimeFormat(i18n.tag, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(ms);
 
 const SHARES = ["kp", "damageShare"];

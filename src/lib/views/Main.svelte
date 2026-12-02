@@ -9,6 +9,7 @@
   import Tabs from "./Tabs.svelte";
   import Phase from "./Phase.svelte";
   import Home from "./Home.svelte";
+  import RankPage from "./Rank.svelte";
   import Tiers from "./Tiers.svelte";
   import Match from "./Match.svelte";
   import SettingsDialog from "./parts/SettingsDialog.svelte";
@@ -29,7 +30,7 @@
 
 {#if app.settings}
   {#if app.screen !== "live"}
-    {#if app.screen === "home"}<Home />{:else if app.screen === "tiers"}<Tiers />{:else}<Match />{/if}
+    {#if app.screen === "home"}<Home />{:else if app.screen === "rank"}<RankPage />{:else if app.screen === "tiers"}<Tiers />{:else}<Match />{/if}
     <UpdateBanner inChampSelect={app.snap?.inChampSelect ?? false} floating />
     <SettingsDialog />
   {:else if app.layout === "classic"}

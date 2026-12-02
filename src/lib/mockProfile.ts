@@ -40,14 +40,36 @@ const games: MatchLine[] = CHAMPS.map((champion, i) => {
   };
 });
 
+// Registros do OP.GG (sem vitórias e derrotas): fim e pico das temporadas passadas e o pico do
+// começo desta, como o `opgg.rs` junta à evolução. Datas e elos inventados.
+const opgg = (daysAgo: number, tier: string, division: number, lp: number): RankPoint => {
+  const rank = { tier, division, lp, wins: 0, losses: 0 };
+  return { t: now - daysAgo * DAY, rank, points: TIERS.indexOf(tier) * 400 + (4 - Math.min(4, division)) * 100 + lp };
+};
+const S27_END = now - 800 * DAY;
+const S31_END = now - 330 * DAY;
+
 export const mockHome: Home = {
   name: "Invocador", tag: "BR1", icon: 29, level: 214,
   ranks: {
     // Ouro → Platina → Esmeralda, como a evolução da temporada que vem do OP.GG.
-    solo: ranks(1580, [0, 22, -19, 21, 23, -18, -20, 22, 24, 21, -17, 22, 20, -19, 23, 22, -18, 21, 24, -19, 22, 23, 21, -18, 24, 22, -20, 23, 21, 24, -19, 22, 25, 21, -18, 23, 24, -21, 22, 23, 20, -19, 24, 22]),
-    flex: ranks(1010, [0, 25, -20, 24, 26, -21, 25, -22, 24]),
+    solo: [
+      opgg(1500, "GOLD", 4, 59), opgg(940, "PLATINUM", 1, 0), opgg(800, "EMERALD", 4, 40),
+      opgg(650, "GOLD", 1, 57), opgg(330, "GOLD", 2, 73), opgg(300, "GOLD", 2, 38), opgg(120, "GOLD", 1, 12),
+      ...ranks(1580, [0, 22, -19, 21, 23, -18, -20, 22, 24, 21, -17, 22, 20, -19, 23, 22, -18, 21, 24, -19, 22, 23, 21, -18, 24, 22, -20, 23, 21, 24, -19, 22, 25, 21, -18, 23, 24, -21, 22, 23, 20, -19, 24, 22]),
+    ],
+    flex: [opgg(800, "EMERALD", 4, 54), opgg(560, "EMERALD", 2, 74), opgg(331, "EMERALD", 2, 38), ...ranks(1010, [0, 25, -20, 24, 26, -21, 25, -22, 24])],
   },
   games,
+  seasons: [{ id: 15, end: now - 1500 * DAY }, { id: 25, end: now - 940 * DAY }, { id: 27, end: S27_END }, { id: 31, end: S31_END }],
+  currentSeason: 33,
+  season: {
+    id: 23, end: now + 35 * DAY,
+    peak: { solo: { tier: "EMERALD", division: 3, lp: 0, wins: 0, losses: 0 }, flex: { tier: "SILVER", division: 1, lp: 0, wins: 0, losses: 0 } },
+    lastEnd: { solo: { tier: "GOLD", division: 2, lp: 0, wins: 0, losses: 0 } },
+    lastPeak: { solo: { tier: "GOLD", division: 1, lp: 0, wins: 0, losses: 0 } },
+  },
+  lpGames: games.filter((g) => g.lp).map((g) => ({ t: g.created + g.duration * 1000, queue: g.queue, champion: g.champion, win: g.win, lp: g.lp! })),
 };
 
 export const mockCompare = (ladder: Ladder): Compare =>
