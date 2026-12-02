@@ -140,7 +140,7 @@
 <style>
   .grid-layout { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) 44px; overflow: hidden; }
   .cols { display: grid; grid-template-columns: 236px 1fr 250px; min-height: 0; }
-  section { padding: 8px 12px; border-inline-end: 1px solid var(--line); overflow: hidden auto; scrollbar-width: thin; opacity: 0.75; transition: opacity 0.2s; }
+  section { padding: 8px 12px; border-inline-end: 1px solid var(--line); overflow: hidden auto; opacity: 0.75; transition: opacity 0.2s; }
   section:last-child { border-inline-end: none; }
   section.focus, section:hover { opacity: 1; }
   h2 { margin: 10px 0 6px; font-size: calc(var(--t-sm) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 6px; align-items: baseline; }

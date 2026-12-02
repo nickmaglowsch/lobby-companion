@@ -473,6 +473,62 @@
      "minimum": 0,
      "maximum": 1,
      "default": 0.15
+    },
+    "scrollbar": {
+     "description": "Scrollbar thumb. Empty = muted at 35%.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "scrollbarHover": {
+     "description": "Scrollbar thumb while hovered or dragged. Empty = muted at 60%.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "scrollbarTrack": {
+     "description": "Scrollbar track (the groove behind the thumb). Empty = transparent.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "scrollbarSize": {
+     "description": "Scrollbar width. 0 hides them (the content still scrolls with the wheel).",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 16,
+     "default": 8
+    },
+    "scrollbarRadius": {
+     "description": "Corner radius of the scrollbar thumb.",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 8,
+     "default": 8
+    },
+    "focus": {
+     "description": "Keyboard focus ring. Empty = accent.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "selection": {
+     "description": "Background of selected text. Empty = accent at 35%.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "inputBg": {
+     "description": "Background of inputs, selects and their drop-down lists. Empty = panel.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
+    },
+    "control": {
+     "description": "Checkboxes, radio buttons and sliders. Empty = accent.",
+     "type": "string",
+     "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+     "default": ""
     }
    }
   },
@@ -686,6 +742,16 @@
      "description": "Champion art in the header and in the summary cards.",
      "type": "boolean",
      "default": true
+    },
+    "cardArt": {
+     "description": "Background of the Economy and Map summary cards (Combat shows the champion art when `splash` is on): drawings of coins and a ward with a glow of the topic's color, only the glow, plain, or the champion art too.",
+     "enum": [
+      "icons",
+      "glow",
+      "plain",
+      "splash"
+     ],
+     "default": "icons"
     },
     "cards": {
      "description": "Main number of each summary card: inside a ring, big and alone, or over a thick bar.",

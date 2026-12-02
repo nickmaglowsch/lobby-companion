@@ -194,7 +194,7 @@
             </li>
           {/each}
         </ul>
-        <div class="cats" role="tablist">
+        <div class="cats lc-seg" role="tablist">
           {#each cats as c (c)}<button role="tab" aria-selected={cat === c} class:on={cat === c} onclick={() => (picked = c)}>{t(`perf.${c}`)}</button>{/each}
         </div>
       </div>
@@ -249,7 +249,7 @@
   option { color: var(--text); background: var(--bg); }
   .panel { min-width: 0; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); }
   .body { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 18px; padding: 14px 16px; }
-  .side { display: grid; gap: 10px; align-content: start; padding: 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--bg) 55%, transparent); }
+  .side { display: grid; gap: 12px; align-content: start; padding: 14px; border-radius: var(--r-md); background: linear-gradient(180deg, color-mix(in srgb, var(--text) 4%, transparent), transparent 50%), color-mix(in srgb, var(--bg) 45%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent); }
   .ring { display: grid; justify-items: center; gap: 2px; }
   .ring :global(.gauge) { width: 150px; }
   .ring b { font-size: var(--t-lg); }
@@ -257,22 +257,23 @@
   .word.good { color: var(--good); }
   .word.bad { color: var(--bad); }
   h3 { margin: 0; font-size: var(--t-sm); color: var(--muted); font-weight: 600; }
-  .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   .bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; font-size: var(--t-md); }
   .bars .name { font-weight: 600; }
   .bars b { font-variant-numeric: tabular-nums; }
-  .track { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: visible; }
-  .track i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 3px; background: var(--muted); }
-  .track em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-inline-start: -1px; background: var(--text); border-radius: 1px; }
+  /* Mesma barra dos cartões do resumo: trilho translúcido, degradê com brilho, comparação como traço fino. */
+  .track { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow: visible; }
+  .track i { --c: var(--muted); position: absolute; inset-block: 0; inset-inline-start: 0; max-width: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 35%, transparent); }
+  .track i:dir(rtl) { background: linear-gradient(270deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); }
+  .track em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-inline-start: -1px; background: var(--gold); border-radius: 2px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel) 70%, transparent); }
   .good { color: var(--good); }
   .bad { color: var(--bad); }
-  .track i.good { background: var(--good); }
-  .track i.bad { background: var(--bad); }
-  .track i.even { background: color-mix(in srgb, var(--text) 70%, transparent); }
+  .track i.good { --c: var(--good); }
+  .track i.bad { --c: var(--bad); }
+  .track i.even { --c: color-mix(in srgb, var(--text) 72%, var(--muted)); }
   .bars small { grid-column: 1 / -1; font-size: var(--t-xs); }
-  .cats { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
-  .cats button { border: none; background: none; color: var(--muted); padding: 4px 12px; border-radius: var(--r-pill); font-size: var(--t-sm); font-weight: 600; }
-  .cats .on { color: var(--gold); background: var(--active); }
+  .cats { justify-self: center; margin-top: 4px; }
+  .cats button { padding-inline: 14px; font-size: var(--t-sm); }
   .main { display: grid; gap: 8px; align-content: start; min-width: 0; }
   .headline p { margin: 0 0 4px; font-size: var(--t-lg); font-weight: 600; line-height: 1.4; }
   mark { background: none; color: var(--gold); }

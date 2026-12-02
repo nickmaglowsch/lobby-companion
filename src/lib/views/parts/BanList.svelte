@@ -26,6 +26,8 @@
   /** Na sua vez de banir, cada sugestão vira um botão que bane no cliente. */
   const can = $derived(!!app.snap?.canBan);
   const tag = $derived(can ? "button" : "div");
+  /** Unidade da métrica embaixo do número ("pp" ou "pts"). */
+  const unit = $derived(gainText(app.snap?.bans?.metric, "").trim());
   const act = (p: BanPick) => (can ? `${t("banList.clickToBan", { name: app.champName(p.championId) })}\n` : "");
 </script>
 
@@ -53,10 +55,12 @@
     <svelte:element this={tag} class="card" data-ui="ban-card" class:top={i === 0} class:act={can} class:busy={app.banBusy === p.championId} role={can ? undefined : "listitem"}
       onclick={() => can && app.ban(p.championId)} title="{act(p)}{why(p)}">
       <img src={championIcon(p.championId)} alt="" />
-      <div>
-        <div class="bn">{app.champName(p.championId)} <span class="up">{signed(p.gain)}</span></div>
+      <div class="txt">
+        <div class="bn">{app.champName(p.championId)}</div>
         <div class="muted small">{short(p)}</div>
       </div>
+      <!-- O número numa coluna só, alinhado à direita: dá para comparar de cima a baixo. -->
+      <div class="val"><b class="up">{signed(p.gain)}</b><span>{unit}</span></div>
       {#if can}<span class="ban-tag">{app.banBusy === p.championId ? t("banList.banning") : t("banList.ban")}</span>{/if}
     </svelte:element>
   {/each}
@@ -68,7 +72,7 @@
   .act { cursor: pointer; }
   .act:hover img { box-shadow: 0 0 0 2px var(--bad); }
   .busy { opacity: 0.6; }
-  .ban-tag { margin-inline-start: auto; font-size: var(--t-xs); color: var(--bad); border: 1px solid var(--bad); border-radius: var(--r-sm); padding: 1px 6px; }
+  .ban-tag { font-size: var(--t-xs); font-weight: 600; color: var(--bad); border: 1px solid var(--bad); border-radius: var(--r-sm); padding: 1px 6px; }
   .strip { display: flex; gap: 4px; }
   .s { display: grid; justify-items: center; width: 40px; font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
   .s img { width: 38px; height: 38px; border-radius: var(--r-icon); border: var(--ibw) solid var(--bad); }
@@ -77,11 +81,15 @@
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.s { width: 40px; }
   button.card { width: 100%; }
-  .card { display: flex; gap: 12px; align-items: center; padding: 10px 12px; margin-bottom: 8px; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
+  .card { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 12px; margin-bottom: 8px; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card.top { border-color: var(--gold-dim); }
   .card img { width: 44px; height: 44px; border-radius: var(--r-icon); }
-  .card .small { margin-top: 2px; }
-  .bn { font-weight: 600; font-size: var(--t-lg); }
+  .card .small { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txt { min-width: 0; }
+  .bn { font-weight: 600; font-size: var(--t-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .val { display: grid; justify-items: end; line-height: 1.15; }
+  .val b { font-size: var(--t-lg); font-weight: 700; }
+  .val span { font-size: var(--t-2xs); color: var(--muted); }
   .up { color: var(--good); font-variant-numeric: tabular-nums; }
   .small { font-size: var(--t-xs); }
 </style>

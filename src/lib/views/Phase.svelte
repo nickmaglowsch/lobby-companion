@@ -133,7 +133,7 @@
       <section class="left">
         <div class="hero">
           <img src={championIcon(app.snap!.championId)} alt="" />
-          <div>
+          <div class="who">
             <div class="bname">{app.champ?.name ?? b.slug}</div>
             <div class="muted small">
               {#if app.lanes.length > 1}
@@ -141,9 +141,14 @@
                   {#each app.lanes as [lane, x] (lane)}<option value={lane}>{laneName(lane)} {Math.round(x)}%</option>{/each}
                 </select>
               {:else}{app.place(b)}{/if}
-              · WR <b class="txt">{pct(b.wr)}</b>{#if b.rank} · #{b.rank}{/if} · {b.patch}
             </div>
           </div>
+        </div>
+        <!-- Faixa de números: valor grande, rótulo pequeno embaixo. -->
+        <div class="stats lc-card lc-stats">
+          <div title={t("common.games", { count: b.n })}><b class:up={b.wr >= 51} class:down={b.wr < 49}>{pct(b.wr)}</b><span>WR</span></div>
+          <div><b>{pct(b.pr)}</b><span>PR</span></div>
+          <div title={b.rank && b.rankTotal ? `#${b.rank}/${b.rankTotal}` : ""}><b>{b.rank ? `#${b.rank}` : "—"}</b><span>{b.patch}</span></div>
         </div>
         <RunePage size={28} layout="key" />
         <div class="spells">
@@ -153,6 +158,7 @@
         <ImportButton big />
       </section>
       <section class="right">
+        <div class="box lc-card">
         <h2>{t("vPhase.path")} <MetricToggle /></h2>
         <div class="path">
           {#if b.startSets[0]}
@@ -170,6 +176,8 @@
               <div class="icons">{#each core.ids as id (id)}<img src={icon(item(id)?.icon)} alt="" title={item(id)?.name} />{/each}</div></div>
           {/if}
         </div>
+        </div>
+        <div class="box lc-card">
         <h2>{t("vPhase.later")}</h2>
         <div class="table">
           {#each [[t("common.boots"), b.boots, b.boots, true], [t("common.itemN", { n: 4 }), b.slots[3] ?? [], b.slots[3] ?? [], true], [t("common.itemN", { n: 5 }), b.slots[4] ?? [], b.slots[4] ?? [], true], [t("common.situationalShort"), app.situational, b.winningItems ?? [], false]] as const as [label, list, from, slot] (label)}
@@ -180,6 +188,7 @@
           {/each}
         </div>
         {#if app.composition?.need}<DamageMix mode="def" />{/if}
+        </div>
         {#if app.mode === "mayhem"}
           <h2>{t("cards.title")} <button class="link small" onclick={() => (chosen = "cards")}>{t("vPhase.view")}</button></h2>
           <CardList compact />
@@ -209,7 +218,7 @@
   ol.dots li.on .n { background: var(--gold); }
   ol.dots li.done .n { background: var(--good); }
   ol.dots li.on button { background: none; }
-  main { min-height: 0; overflow: hidden; padding: 14px 16px; }
+  main { min-height: 0; overflow: hidden; padding: 12px 16px; }
   h2 { margin: 0 0 8px; font-size: calc(var(--t-md) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
   .sub { display: flex; align-items: center; gap: 4px; margin: -4px 0 8px; min-height: 18px; }
@@ -227,26 +236,30 @@
   .build.mirror { grid-template-columns: 1fr 250px; }
   .mirror .left { order: 1; padding-inline: 16px 0; border-inline: 1px solid var(--line) none; }
   /* Os times (na partida, com nomes) podem passar do fim: só esta coluna rola. */
-  .right { display: grid; align-content: start; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
-  .hero { display: flex; gap: 10px; align-items: center; }
-  .hero img { width: 52px; height: 52px; border-radius: var(--r-icon); border: 2px solid var(--gold); }
-  .bname { font-weight: 600; font-size: var(--t-lg); }
-  .lane { font-size: var(--t-xs); padding: 0 2px; color: var(--gold); }
-  .txt { color: var(--text); }
+  .right { display: grid; align-content: start; gap: 10px; min-width: 0; overflow-y: auto; }
+  .box { padding: 8px 12px 10px; min-width: 0; }
+  .box h2 { margin-bottom: 6px; }
+  .box > :last-child { margin-bottom: 0; }
+  .hero { display: flex; gap: 12px; align-items: center; }
+  .hero img { width: 52px; height: 52px; border-radius: var(--r-icon); border: 2px solid var(--gold); box-shadow: 0 2px 10px rgb(0 0 0 / 0.35); }
+  .who { display: grid; gap: 4px; min-width: 0; }
+  .bname { font-weight: 700; font-size: var(--t-xl); line-height: 1.1; letter-spacing: -0.01em; }
+  .lane { font-size: var(--t-xs); padding: 1px 4px; color: var(--gold); }
+  .stats { padding: 8px 0; }
   .spells { display: flex; gap: 6px; align-items: center; }
   .spells img { width: 34px; height: 34px; border-radius: var(--r-icon); }
   .prio { margin-inline-start: 8px; font-size: var(--t-lg); font-weight: 600; color: var(--gold); letter-spacing: 0.06em; }
-  .path { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .path { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pstep { display: grid; gap: 4px; }
   .arrow { color: var(--gold-dim); font-size: var(--t-2xl); }
   .arrow:dir(rtl) { display: inline-block; transform: scaleX(-1); }
   .lbl { font-size: var(--t-xs); color: var(--muted); }
   .icons { display: flex; gap: 6px; }
   .icons img { width: 38px; height: 38px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
-  .table { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px 8px; margin-bottom: 12px; }
+  .table { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
   .table .icons { gap: 10px; }
-  .foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
-  .team { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .team { padding-top: 8px; border-top: 1px solid var(--line); }
   .team:empty { display: none; }
   .empty { padding: 40px 24px; text-align: center; }
   .small { font-size: var(--t-xs); }

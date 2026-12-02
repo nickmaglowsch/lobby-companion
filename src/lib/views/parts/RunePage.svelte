@@ -32,11 +32,13 @@
 
 {#if set}
   <div class="rp" data-ui="runes" style="--r: {size}px">
-    <div class="seg">
+    <!-- Com mais de uma página sua, elas ficam numa linha e as do lolalytics na outra (sem sobrar uma sozinha). -->
+    <div class="seg lc-seg" class:split={app.championPages.length > 1}>
       {#each app.championPages as p (p.id)}
         <button class="own-tab" class:on={app.runeTab === `own:${p.id}`} onclick={() => app.chooseRunes(`own:${p.id}`)}
           title={t("parts.ownTabTip", { name: p.name })}>{p.name}</button>
       {/each}
+      {#if app.championPages.length > 1}<span class="br"></span>{/if}
       <button class:on={app.runeTab === "pick"} onclick={() => app.chooseRunes("pick")}>{t("parts.mostPlayed")}</button>
       <button class:on={app.runeTab === "win"} onclick={() => app.chooseRunes("win")} disabled={!hasWin}>{t("parts.highestWr")}</button>
     </div>
@@ -77,10 +79,12 @@
 
 <style>
   .rp { display: grid; gap: 6px; }
-  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
-  .seg button { font-size: var(--t-xs); padding: 2px 8px; border-radius: var(--r-sm); }
-  .seg .own-tab { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .seg button.on { border-color: var(--gold); color: var(--gold); }
+  /* Controle segmentado comum (`.lc-seg`): aqui ocupa a largura toda e cada linha se estica até a borda. */
+  .seg { display: flex; }
+  .seg button { padding-inline: 8px; }
+  .seg .own-tab { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+  .seg.split button { flex-basis: 0; max-width: none; }
+  .br { flex-basis: 100%; height: 0; }
   .tree { display: flex; align-items: center; gap: 6px; }
   img { width: var(--r); height: var(--r); border-radius: 50%; background: var(--panel-2); }
   img.key { width: calc(var(--r) * 1.5); height: calc(var(--r) * 1.5); }
