@@ -12,3 +12,6 @@ vite.config.ts.timestamp-*
 # site: arquivos da skill de design (checagens e prints), fora do Pages
 site/.taste-skill/
 site/shots/
+
+# temas do app: baixados da loja (scripts/official-themes.mjs), nunca versionados aqui
+src/lib/theme/official/

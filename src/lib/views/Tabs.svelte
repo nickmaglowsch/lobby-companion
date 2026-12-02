@@ -21,6 +21,7 @@
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
   import ModeSelect from "./parts/ModeSelect.svelte";
+  import TeamList from "./parts/TeamList.svelte";
   import { t } from "$lib/i18n/index.svelte";
 
   type Tab = "draft" | "build" | "runas" | "confronto" | "cartas";
@@ -184,6 +185,7 @@
           {/each}
           <h2>{t("common.skills")}</h2>
           <SkillGrid cell={15} numbers />
+          <h2>{t("team.title")}</h2><TeamList />
           {#if b.trend}<h2>{t("vTabs.trend")}</h2><Trend trend={b.trend} />{/if}
           {#if b.damage}<DamageBar damage={b.damage} />{/if}
           {#if app.snap?.pageUrl}<button class="link more" onclick={() => api.openUrl(app.snap!.pageUrl!)}>{t("views.openLolalytics")}</button>{/if}

@@ -1,7 +1,7 @@
 // Dados sintéticos para ver a interface no navegador (`npm run dev`), fora do Tauri.
 // Números inventados: não redistribuímos dados do lolalytics.
 import { query } from "./env";
-import type { Assets, Augment, Cards, Composition, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
+import type { Assets, Augment, Cards, Composition, Lineup, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
 
 const item = (name: string, categories: string[] = []) => ({ name, icon: "", categories });
 
@@ -76,6 +76,7 @@ export const mockSnapshot: Snapshot = {
   borderlessSwitched: false,
   jungleTimers: true,
   postGame: 0,
+  lineup: null,
   vsChampionId: 0,
   vsLane: null,
   enemyPicks: [234, 122, 876, 62],
@@ -251,18 +252,18 @@ export const mockOverlay: OverlayFrame = {
   // Números inventados.
   scout: {
     enemies: [
-      { championId: 122, hidden: false, loading: false, solo: { tier: "EMERALD", division: 2, lp: 40, wins: 61, losses: 0 }, flex: { tier: "PLATINUM", division: 4, lp: 12, wins: 20, losses: 0 }, streak: -4, games: 9, wins: 3, mastery: 152000, habit: "main", offRole: null, season: null },
-      { championId: 64, hidden: false, loading: false, solo: { tier: "DIAMOND", division: 4, lp: 8, wins: 88, losses: 0 }, flex: null, streak: 3, games: 5, wins: 4, mastery: 88000, habit: null, offRole: null, season: null },
-      { championId: 99, hidden: false, loading: false, solo: { tier: "GOLD", division: 1, lp: 71, wins: 30, losses: 0 }, flex: null, streak: 0, games: 1, wins: 0, mastery: 4000, habit: "new", offRole: "support", season: null },
-      { championId: 222, hidden: false, loading: false, solo: { tier: "MASTER", division: 0, lp: 120, wins: 140, losses: 0 }, flex: { tier: "DIAMOND", division: 1, lp: 33, wins: 18, losses: 0 }, streak: 6, games: 11, wins: 8, mastery: 1240000, habit: "main", offRole: null, season: null },
-      { championId: 412, hidden: true, loading: false, solo: null, flex: null, streak: 0, games: 0, wins: 0, mastery: null, habit: null, offRole: null, season: null },
+      { championId: 122, hidden: false, loading: false, recent: 20, recentWins: 11, solo: { tier: "EMERALD", division: 2, lp: 40, wins: 61, losses: 0 }, flex: { tier: "PLATINUM", division: 4, lp: 12, wins: 20, losses: 0 }, streak: -4, games: 9, wins: 3, mastery: 152000, habit: "main", offRole: null, season: null },
+      { championId: 64, hidden: false, loading: false, recent: 20, recentWins: 11, solo: { tier: "DIAMOND", division: 4, lp: 8, wins: 88, losses: 0 }, flex: null, streak: 3, games: 5, wins: 4, mastery: 88000, habit: null, offRole: null, season: null },
+      { championId: 99, hidden: false, loading: false, recent: 20, recentWins: 11, solo: { tier: "GOLD", division: 1, lp: 71, wins: 30, losses: 0 }, flex: null, streak: 0, games: 1, wins: 0, mastery: 4000, habit: "new", offRole: "support", season: null },
+      { championId: 222, hidden: false, loading: false, recent: 20, recentWins: 11, solo: { tier: "MASTER", division: 0, lp: 120, wins: 140, losses: 0 }, flex: { tier: "DIAMOND", division: 1, lp: 33, wins: 18, losses: 0 }, streak: 6, games: 11, wins: 8, mastery: 1240000, habit: "main", offRole: null, season: null },
+      { championId: 412, hidden: true, loading: false, recent: 20, recentWins: 11, solo: null, flex: null, streak: 0, games: 0, wins: 0, mastery: null, habit: null, offRole: null, season: null },
     ],
     hiddenEnemies: 0,
     allies: [
-      { championId: 86, hidden: false, loading: false, solo: { tier: "PLATINUM", division: 1, lp: 60, wins: 44, losses: 0 }, flex: null, streak: 2, games: 7, wins: 4, mastery: 310000, habit: null, offRole: null, season: null },
-      { championId: 60, hidden: false, loading: false, solo: { tier: "EMERALD", division: 3, lp: 25, wins: 52, losses: 0 }, flex: null, streak: -3, games: 3, wins: 1, mastery: 46000, habit: null, offRole: null, season: null },
-      { championId: 103, hidden: false, loading: false, solo: null, flex: { tier: "GOLD", division: 2, lp: 30, wins: 16, losses: 0 }, streak: 0, games: 2, wins: 1, mastery: 9000, habit: "new", offRole: null, season: null },
-      { championId: 89, hidden: false, loading: false, solo: { tier: "DIAMOND", division: 4, lp: 2, wins: 71, losses: 0 }, flex: null, streak: 4, games: 8, wins: 6, mastery: 720000, habit: "main", offRole: null, season: null },
+      { championId: 86, hidden: false, loading: false, recent: 20, recentWins: 11, solo: { tier: "PLATINUM", division: 1, lp: 60, wins: 44, losses: 0 }, flex: null, streak: 2, games: 7, wins: 4, mastery: 310000, habit: null, offRole: null, season: null },
+      { championId: 60, hidden: false, loading: false, recent: 20, recentWins: 11, solo: { tier: "EMERALD", division: 3, lp: 25, wins: 52, losses: 0 }, flex: null, streak: -3, games: 3, wins: 1, mastery: 46000, habit: null, offRole: null, season: null },
+      { championId: 103, hidden: false, loading: false, recent: 20, recentWins: 11, solo: null, flex: { tier: "GOLD", division: 2, lp: 30, wins: 16, losses: 0 }, streak: 0, games: 2, wins: 1, mastery: 9000, habit: "new", offRole: null, season: null },
+      { championId: 89, hidden: false, loading: false, recent: 20, recentWins: 11, solo: { tier: "DIAMOND", division: 4, lp: 2, wins: 71, losses: 0 }, flex: null, streak: 4, games: 8, wins: 6, mastery: 720000, habit: "main", offRole: null, season: null },
     ],
     hiddenAllies: 0,
   },
@@ -432,6 +433,26 @@ export function mockOwnCommand(cmd: string, args: Record<string, unknown>): OwnP
   return structuredClone(mockOwnPages).sort((a, b) => a.championId - b.championId || a.id - b.id);
 }
 
+/** Os times numa partida (`&jogo=1`): nomes inventados, um perfil privado (sem nome) e um escondido pelo jogo. */
+export const mockLineup: Lineup = {
+  loading: false,
+  allies: [
+    { championId: 266, lane: "top", me: false, name: "Pedra Lunar#BR1", opgg: "https://op.gg/lol/summoners/br/Pedra%20Lunar-BR1" },
+    { championId: 31, lane: "jungle", me: true, name: "Você Mesmo#BR1", opgg: "https://op.gg/lol/summoners/br/Voc%C3%AA%20Mesmo-BR1" },
+    { championId: 99, lane: "middle", me: false, name: "Brisa do Norte#0001", opgg: "https://op.gg/lol/summoners/br/Brisa%20do%20Norte-0001" },
+    { championId: 254, lane: "bottom", me: false, name: null, opgg: null },
+    { championId: 19, lane: "support", me: false, name: "Chá Gelado#777", opgg: "https://op.gg/lol/summoners/br/Ch%C3%A1%20Gelado-777" },
+  ],
+  enemies: [
+    { championId: 122, lane: "top", me: false, name: "Raio Laranja#BR1", opgg: "https://op.gg/lol/summoners/br/Raio%20Laranja-BR1" },
+    { championId: 234, lane: "jungle", me: false, name: "Um Nome Bem Comprido Aqui#BR1", opgg: "https://op.gg/lol/summoners/br/Um%20Nome%20Bem%20Comprido%20Aqui-BR1" },
+    { championId: 876, lane: "middle", me: false, name: "Folha Seca#2024", opgg: "https://op.gg/lol/summoners/br/Folha%20Seca-2024" },
+    { championId: 62, lane: "bottom", me: false, name: "Maré Alta#BR1", opgg: "https://op.gg/lol/summoners/br/Mar%C3%A9%20Alta-BR1" },
+  ],
+  hiddenAllies: 0,
+  hiddenEnemies: 1,
+};
+
 /** Temas no navegador: os do usuário ficam no `localStorage`; `?tema=<id>` escolhe um. */
 export function mockThemes(cmd: string, args: Record<string, unknown>): unknown {
   const KEY = "lc-mock-themes";
@@ -444,6 +465,8 @@ export function mockThemes(cmd: string, args: Record<string, unknown>): unknown 
     const chosen = query.get("tema") ?? (all["@active"] as string | undefined) ?? "hextec";
     return { id: chosen, theme: all[chosen] ?? null };
   }
+  // Os oficiais ficam com a cópia embutida (`npm run dev` baixa da loja).
+  if (cmd === "official_themes") return [];
   if (cmd === "list_themes") return Object.entries(all).filter(([k]) => k !== "@active").map(([file, theme]) => ({ file, theme }));
   if (cmd === "save_theme") all[id] = args.theme;
   else if (cmd === "delete_theme") delete all[id];

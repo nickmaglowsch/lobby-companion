@@ -152,6 +152,9 @@ pub struct Snapshot {
     pub jungle_timers: Option<bool>,
     /// Partida que acabou de terminar (a janela abre na análise dela). 0 = nenhuma.
     pub post_game: i64,
+    /// Os dois times da partida em andamento, com o nome de quem o jogo mostra (`lineup.rs`). Só na
+    /// partida: na seleção a janela usa `ally_picks`/`enemy_picks`, sem nomes.
+    pub lineup: Option<crate::lineup::Lineup>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -291,6 +294,11 @@ pub struct Shared {
     picks_gen: AtomicU64,
     /// Geração das cartas do campeão em tela.
     cards_gen: AtomicU64,
+    /// Busca dos times da partida (`lineup.rs`): sobe ao começar uma e ao sair da partida.
+    lineup_gen: AtomicU64,
+    /// Quem o jogo mostrava na última partida, sem nomes (`Lineup::shown`): o placar do fim
+    /// (`postgame.rs`) não identifica os outros.
+    pub last_shown: std::sync::Mutex<Option<crate::lineup::Shown>>,
     /// Páginas de runas próprias (`rune-pages.json`, ao lado de `settings.json`).
     own_runes: Mutex<OwnPages>,
     own_runes_path: PathBuf,
@@ -340,6 +348,8 @@ impl Shared {
             bans_gen: AtomicU64::new(0),
             picks_gen: AtomicU64::new(0),
             cards_gen: AtomicU64::new(0),
+            lineup_gen: AtomicU64::new(0),
+            last_shown: std::sync::Mutex::new(None),
             own_runes: Mutex::new(OwnPages::load(&own_runes_path)),
             own_runes_path,
             system_locale,
@@ -649,12 +659,23 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
                 s.can_pick = false;
             })
             .await;
+            start_lineup(app, shared).await;
             // Overlay: o laço espera a API da partida responder e termina com a partida.
             let (app, shared) = (app.clone(), shared.clone());
             tauri::async_runtime::spawn(async move { crate::overlay::run(app, shared).await });
         }
         _ => {
-            update(app, shared, |s| s.phase = phase.into()).await;
+            next_gen(&shared.lineup_gen);
+            update(app, shared, |s| {
+                s.phase = phase.into();
+                // Só quem o jogo mostrava (sem nomes) fica, para o placar do fim.
+                if let Some(l) = s.lineup.take().filter(|l| l.game_id > 0)
+                    && let Ok(mut last) = shared.last_shown.lock()
+                {
+                    *last = Some(l.shown());
+                }
+            })
+            .await;
             // Depois da partida: a opção pode ter sido trocada dentro do jogo.
             refresh_jungle_timers(app, shared).await;
             if matches!(phase, "WaitingForStats" | "PreEndOfGame" | "EndOfGame") {
@@ -663,6 +684,43 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
             }
         }
     }
+}
+
+/// Os times da partida para a janela (`lineup.rs`): uma busca por partida (GameStart e InProgress chegam
+/// os dois), que para quando a fase sai da partida.
+async fn start_lineup(app: &AppHandle, shared: &Arc<Shared>) {
+    let mine = {
+        let mut snap = shared.snapshot.lock().await;
+        if snap.lineup.is_some() {
+            return;
+        }
+        snap.lineup = Some(crate::lineup::Lineup {
+            loading: true,
+            ..Default::default()
+        });
+        next_gen(&shared.lineup_gen)
+    };
+    let Some(lcu) = shared.lcu.read().await.clone() else {
+        return;
+    };
+    let (app, shared) = (app.clone(), shared.clone());
+    tauri::async_runtime::spawn(async move {
+        let gen_ = &shared.lineup_gen;
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let reading = crate::lineup::run(
+            lcu,
+            || gen_.load(Ordering::SeqCst) == mine,
+            move |l| {
+                let _ = tx.send(l);
+            },
+        );
+        let showing = async {
+            while let Some(l) = rx.recv().await {
+                update_if(&app, &shared, gen_, mine, |s| s.lineup = Some(l)).await;
+            }
+        };
+        futures_util::future::join(reading, showing).await;
+    });
 }
 
 /// Lê do cliente (só GET) a opção dos timers da selva e mostra na janela.

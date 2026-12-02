@@ -211,7 +211,7 @@ pub fn reset(app: &AppHandle) {
     });
 }
 
-fn notify(app: &AppHandle) {
+pub(crate) fn notify(app: &AppHandle) {
     for label in [MAIN, overlay::LABEL, STUDIO] {
         let _ = app.emit_to(label, "theme", ());
     }
