@@ -2,7 +2,7 @@
 // aberta. O tema baixado passa pelo mesmo `normalize` de qualquer outro antes de ser mostrado ou guardado.
 import { api, type StoreItem } from "$lib/api";
 import { t } from "$lib/i18n/index.svelte";
-import { builtin } from "$lib/theme/builtin";
+import { isOfficialId } from "$lib/theme/official.svelte";
 import { compact, normalize, type Theme } from "$lib/theme/schema";
 import { studio, text } from "./state.svelte";
 
@@ -55,7 +55,7 @@ class Store {
     this.error = "";
     try {
       const items = await api.storeItems(force);
-      this.items = items.filter((i) => !builtin(i.id)).sort((a, b) => b.added.localeCompare(a.added) || a.name.localeCompare(b.name));
+      this.items = items.filter((i) => !isOfficialId(i.id)).sort((a, b) => b.added.localeCompare(a.added) || a.name.localeCompare(b.name));
     } catch (e) {
       this.error = String(e);
     }

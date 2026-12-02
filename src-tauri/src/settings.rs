@@ -68,7 +68,7 @@ pub struct OverlaySettings {
     pub cs_per_min: bool,
     /// Você contra a média de outro elo no mesmo minuto (`versus.rs`).
     pub versus: bool,
-    /// Elo da comparação: "" = o próximo do seu; senão um de `versus::TIERS`.
+    /// Elo da comparação: "" = o próximo do seu; "same" = o seu; senão um de `versus::TIERS`.
     pub versus_tier: String,
     /// Gráfico do ouro em itens dos times (com a tecla do placar).
     pub gold_graph: bool,

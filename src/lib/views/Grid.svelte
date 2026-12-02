@@ -16,6 +16,7 @@
   import ImportButton from "./parts/ImportButton.svelte";
   import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
+  import TeamList from "./parts/TeamList.svelte";
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
 
@@ -60,7 +61,11 @@
         <h2>{t("views.damage")}</h2>
         <DamageMix mode="enemy" />
       {/if}
-      {#if !bans && !app.snap?.picks && !app.composition && !app.aram}
+      {#if b}
+        <h2>{t("team.title")}</h2>
+        <TeamList />
+      {/if}
+      {#if !bans && !app.snap?.picks && !app.composition && !app.aram && !app.snap?.lineup}
         <p class="muted small empty">{t("vGrid.emptyDraft")}</p>
       {/if}
     </section>

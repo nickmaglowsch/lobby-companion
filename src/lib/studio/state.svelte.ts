@@ -2,8 +2,8 @@
 // texto pode estar escrevendo ao mesmo tempo).
 import { api, type Assets, type PreviewHost } from "$lib/api";
 import { i18n, setLocale, t } from "$lib/i18n/index.svelte";
-import { builtin, BUILTIN } from "$lib/theme/builtin";
-import { compact, normalize, type Theme } from "$lib/theme/schema";
+import { isOfficialId, MAIN, official } from "$lib/theme/official.svelte";
+import { compact, FORMAT, normalize, type Theme } from "$lib/theme/schema";
 import { fromText, toBase64, toCode, zip } from "$lib/theme/share";
 
 export interface Row { id: string; theme: Theme | null; errors: string[]; builtin: boolean }
@@ -15,13 +15,15 @@ export const text = (th: Theme) => JSON.stringify(compact(th), null, 2);
 const host = () => window as unknown as PreviewHost;
 
 class Studio {
-  rows = $state.raw<Row[]>(BUILTIN.map((theme) => ({ id: theme.id, theme, errors: [], builtin: true })));
-  active = $state("hextec");
-  draft = $state<Theme>(copyOf(BUILTIN[1] ?? BUILTIN[0]));
+  private own = $state.raw<Row[]>([]);
+  /** Os oficiais (da loja, `official.svelte.ts`) e depois os seus. */
+  rows = $derived([...official.list.map((theme): Row => ({ id: theme.id, theme, errors: [], builtin: true })), ...this.own]);
+  active = $state(MAIN);
+  draft = $state<Theme>(copyOf(official.list[1] ?? official.main));
   /** Como o rascunho está no arquivo (para saber se mudou). */
-  private saved = $state(text(BUILTIN[1] ?? BUILTIN[0]));
+  private saved = $state(text(official.list[1] ?? official.main));
   dirty = $derived(text(this.draft) !== this.saved);
-  isBuiltin = $derived(!!builtin(this.draft.id));
+  isBuiltin = $derived(isOfficialId(this.draft.id));
   ready = $state(false);
   message = $state("");
   incoming = $state.raw<Incoming | null>(null);
@@ -34,8 +36,10 @@ class Studio {
     if (snap) await setLocale(snap.locale);
     host().__lcLocale = i18n.locale;
     host().__lcAssets = api.assets().catch((): Assets | null => null);
+    await official.load();
+    if (!this.dirty) this.load(official.list[1] ?? official.main);
     await this.refresh();
-    const { id } = await api.activeTheme().catch(() => ({ id: "hextec" }));
+    const { id } = await api.activeTheme().catch(() => ({ id: MAIN }));
     this.active = id;
     const row = this.rows.find((r) => r.id === id);
     if (row?.theme) this.load(row.theme);
@@ -69,11 +73,11 @@ class Studio {
     const own = files.map(({ file, theme }): Row => {
       const r = theme === null ? { theme: null, errors: [t("themes.unreadable")] } : normalize(theme);
       // O arquivo tem o nome do tema; um que repete o de um tema que vem com o app não vale.
-      const errors = r.theme && r.theme.id !== file ? [t("themes.wrongName", { file: `${r.theme.id}.json` })] : builtin(file) ? [t("themes.reserved")] : r.errors;
+      const errors = r.theme && r.theme.id !== file ? [t("themes.wrongName", { file: `${r.theme.id}.json` })] : isOfficialId(file) ? [t("themes.reserved")] : r.errors;
       return { id: file, theme: errors.length ? null : r.theme, errors, builtin: false };
     });
     const before = new Set(this.rows.map((r) => r.id));
-    this.rows = [...BUILTIN.map((theme): Row => ({ id: theme.id, theme, errors: [], builtin: true })), ...own];
+    this.own = own;
     if (first) return;
     const mine = own.find((r) => r.id === this.draft.id)?.theme;
     const fresh = own.find((r) => !before.has(r.id) && r.theme);
@@ -118,7 +122,7 @@ class Studio {
 
   blank() {
     const name = t("themes.newName");
-    return this.store(normalize({ format: BUILTIN[0].format, id: this.freeId(name), name }).theme!);
+    return this.store(normalize({ format: FORMAT, id: this.freeId(name), name }).theme!);
   }
 
   private async store(th: Theme) {
@@ -168,8 +172,8 @@ class Studio {
 
   async remove(id: string) {
     if (!(await this.attempt(() => api.deleteTheme(id).then(() => true)))) return;
-    if (this.active === id) this.active = "hextec";
-    if (this.draft.id === id) this.load(BUILTIN[0]);
+    if (this.active === id) this.active = MAIN;
+    if (this.draft.id === id) this.load(official.main);
     await this.refresh();
   }
 

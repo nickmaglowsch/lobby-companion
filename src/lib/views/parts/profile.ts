@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Averages, Objective, Review, ReviewMetric, ReviewTip } from "$lib/api";
+import type { Averages, Objective, Review, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
@@ -138,4 +138,36 @@ const GROWTH = { cs: 0.94, gold: 1.11, damage: 1.64, takedowns: 1.18, deaths: 1.
 export function expected(a: Averages, stat: keyof typeof GROWTH, minutes: number): number {
   const total = stat === "takedowns" ? a.kills + a.assists : a[stat];
   return minutes <= 0 ? 0 : total * (minutes / Math.max(a.minutes, 1)) ** GROWTH[stat];
+}
+
+/** Peso de cada número na colocação. */
+const PLACING: [number, (x: ReviewRow, r: Review, team: number) => number][] = [
+  [0.22, (x) => (x.kills + x.assists) / Math.max(1, x.deaths)],
+  [0.18, (x) => x.kp],
+  [0.18, (x, _r, team) => x.damage / Math.max(1, team)],
+  [0.08, (x, r) => x.gold / Math.max(1, r.duration / 60)],
+  [0.08, (x, r) => x.cs / Math.max(1, r.duration / 60)],
+  [0.08, (x, r) => x.vision / Math.max(1, r.duration / 60)],
+  [0.08, (x) => x.objectives + x.turrets * 2000],
+  [0.05, (x) => x.taken + x.mitigated],
+  [0.05, (x) => -x.deaths],
+];
+/** Vitória pesa como meio desvio a mais: o MVP costuma sair do time que ganhou. */
+const WIN_BONUS = 0.6;
+
+/** Colocação na partida, 1 (MVP) a 10, pela conta do app (pedido do usuário em 2026-12-02, "como o
+ *  Blitz"): média ponderada dos desvios de cada número em relação aos dez, mais um bônus pela vitória.
+ *  Não é nota nem dado da Riot, e não sai desta partida (nada de ranking entre jogadores). */
+export function placing(r: Review): Map<ReviewRow, number> {
+  const teamDamage = (ally: boolean) => r.rows.filter((x) => x.ally === ally).reduce((a, x) => a + x.damage, 0);
+  const score = new Map<ReviewRow, number>(r.rows.map((x) => [x, (x.ally === r.win ? WIN_BONUS : 0)]));
+  for (const [w, f] of PLACING) {
+    const v = r.rows.map((x) => f(x, r, teamDamage(x.ally)));
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
+    if (!sd) continue;
+    r.rows.forEach((x, i) => score.set(x, score.get(x)! + (w * (v[i] - mean)) / sd));
+  }
+  const order = [...r.rows].sort((a, b) => score.get(b)! - score.get(a)!);
+  return new Map(order.map((x, i) => [x, i + 1]));
 }

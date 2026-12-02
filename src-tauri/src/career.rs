@@ -260,6 +260,28 @@ async fn load(career: &Career, lcu: &Lcu, id: i64) -> Option<Arc<Game>> {
     Some(game)
 }
 
+/// A linha de uma partida **sua** (do histórico da conta em uso). `None` = não é sua.
+pub async fn own_line(shared: &Shared, id: i64) -> Option<crate::profile::Line> {
+    shared
+        .career
+        .store
+        .lock()
+        .await
+        .current()?
+        .line(id)
+        .cloned()
+}
+
+/// Elo do lolalytics igual ao seu na fila (sem elo, prata).
+pub async fn same_tier(shared: &Shared, queue: i64) -> &'static str {
+    let store = shared.career.store.lock().await;
+    let tier = store
+        .current()
+        .map_or("", |a| a.tier_for(queue))
+        .to_ascii_lowercase();
+    averages::known_tier(&tier).unwrap_or("silver")
+}
+
 /// O que a tela inicial mostra. `None` = o app ainda não viu nenhuma conta.
 pub async fn home(shared: &Shared) -> Option<Home> {
     shared.career.store.lock().await.current().map(Home::of)

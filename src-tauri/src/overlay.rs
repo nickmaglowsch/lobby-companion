@@ -1404,6 +1404,7 @@ fn versus_wanted(me: &Me, game: &Game, settings: &OverlaySettings) -> Option<Ver
 async fn fetch_versus(shared: &Shared, st: &OverlayState, session: u32, key: VersusKey) {
     let tier = match versus::TIERS.iter().find(|t| **t == key.tier) {
         Some(tier) => *tier,
+        // "same" = o seu elo; "" = o seguinte.
         None => {
             // Só o número da fila: na flex vale o elo da flex.
             let queue = match shared.lcu.read().await.clone() {
@@ -1412,7 +1413,10 @@ async fn fetch_versus(shared: &Shared, st: &OverlayState, session: u32, key: Ver
             }
             .and_then(|s| s.pointer("/gameData/queue/id")?.as_i64())
             .unwrap_or(0);
-            crate::career::next_tier(shared, queue).await
+            match key.tier.as_str() {
+                "same" => crate::career::same_tier(shared, queue).await,
+                _ => crate::career::next_tier(shared, queue).await,
+            }
         }
     };
     let slug = crate::assets::lolalytics_slug(&key.alias);
