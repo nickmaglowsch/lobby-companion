@@ -347,12 +347,16 @@ export interface ReviewSwing {
   from: number; to: number; before: number; after: number; kills: number; deaths: number; died: boolean;
   taken: Objective[]; lost: Objective[];
 }
+/** Médias por partida do campeão na lane num elo (`lola/averages.rs`); `cs` inclui a selva. */
+export interface Averages { n: number; minutes: number; kills: number; deaths: number; assists: number; gold: number; cs: number; damage: number; taken: number }
+/** Elos do lolalytics que a análise aceita (`averages::TIERS`). */
+export const REVIEW_TIERS = ["iron", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "master", "grandmaster", "challenger"];
 /** Análise de uma partida (`review.rs`). Tempos em ms. */
 export interface Review {
   id: number; queue: number; rift: boolean; created: number; duration: number; patch: string;
   win: boolean; champion: number; lane: string; opponent: number;
   lp: LpChange | null;
-  reference: { tier: string; averages: { n: number; minutes: number }; pageUrl: string } | null;
+  reference: { tier: string; averages: Averages; pageUrl: string } | null;
   usualGames: number;
   metrics: ReviewMetric[]; tips: ReviewTip[]; highlights: ReviewTip[];
   points: { t: number; win: number | null; teamGold: number; laneGold: number | null }[];
@@ -502,7 +506,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     const p = await import("./mockProfile");
     if (cmd === "get_home") return p.mockHome as T;
     if (cmd === "get_compare") return p.mockCompare(args?.ladder as Ladder) as T;
-    return p.mockReview(args?.id as number) as T;
+    return p.mockReview(args?.id as number, (args?.tier as string | null) ?? null) as T;
   }
   if (cmd.startsWith("store_")) return (await import("./mockStore")).mockStore(cmd, args ?? {}) as T;
   if (["active_theme", "list_themes", "save_theme", "delete_theme", "choose_theme", "save_download", "open_themes_folder", "reset_overlay_pos"].includes(cmd)) {
@@ -580,7 +584,8 @@ export const api = {
   /** Lê de novo do cliente o elo e o histórico (chega pelo `onCareer`). */
   refreshHome: () => call<void>("refresh_home"),
   compare: (ladder: Ladder) => call<Compare>("get_compare", { ladder }),
-  review: (id: number) => call<Review>("get_review", { id }),
+  /** `tier`: elo da comparação ("diamond"); null = o próximo do seu. */
+  review: (id: number, tier: string | null = null) => call<Review>("get_review", { id, tier }),
   onCareer: (cb: () => void) => on("career", cb),
   /** Último quadro do overlay (depois chegam pelo `onOverlay`). */
   overlayFrame: () => call<OverlayFrame | null>("overlay_frame"),

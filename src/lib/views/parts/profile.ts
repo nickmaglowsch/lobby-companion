@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Objective, Review, ReviewMetric, ReviewTip } from "$lib/api";
+import type { Averages, Objective, Review, ReviewMetric, ReviewTip } from "$lib/api";
 
 const ROMAN = ["", "I", "II", "III", "IV"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
@@ -128,4 +128,12 @@ export function against(m: ReviewMetric, base: Base): "good" | "even" | "bad" {
   if (m.id === "deaths" && Math.abs(m.mine - other) < 1.5) return "even";
   const gain = (m.mine / other - 1) * (m.lowerBetter ? -1 : 1);
   return gain >= 0.12 ? "good" : gain <= -0.12 ? "bad" : "even";
+}
+
+/** Quanto cada total cresce com a duração (`Stat::growth` em `lola/averages.rs`): total ∝ minutos^expoente. */
+const GROWTH = { cs: 0.94, gold: 1.11, damage: 1.64, takedowns: 1.18, deaths: 1.18 } as const;
+/** Total médio do elo numa partida de `minutes` minutos (o mesmo que `Averages::expected`). */
+export function expected(a: Averages, stat: keyof typeof GROWTH, minutes: number): number {
+  const total = stat === "takedowns" ? a.kills + a.assists : a[stat];
+  return minutes <= 0 ? 0 : total * (minutes / Math.max(a.minutes, 1)) ** GROWTH[stat];
 }

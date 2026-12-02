@@ -128,7 +128,7 @@ Generated from the app's own validator. Every field is optional: leave out what 
 | `hero` | "bar" "banner" "card" | `"bar"` | Post-game header: slim bar, tall banner or card. |
 | `splash` | true / false | `true` | Champion art in the header and in the summary cards. |
 | `cards` | "ring" "number" "bar" | `"ring"` | Main number of each summary card: inside a ring, big and alone, or over a thick bar. |
-| `tabs` | list of "summary" "scoreboard" "stats" "graphs" "timeline" | `["summary","scoreboard","stats","graphs","timeline"]` | Post-game tabs, in order. |
+| `tabs` | list of "performance" "summary" "scoreboard" "stats" "graphs" "timeline" | `["performance","summary","scoreboard","stats","graphs","timeline"]` | Post-game tabs, in order. |
 | `tabStyle` | "underline" "pill" "block" | `"underline"` | How the selected tab is marked. |
 | `tips` | "edge" "card" "plain" | `"edge"` | Format of the "what you could improve" lines. |
 | `mirror` | true / false | `false` | Swap the two columns under the summary cards. |
@@ -293,6 +293,7 @@ In `css`, select with `[data-ui="name"]`:
 - `match`: post-game screen
 - `match-hero`: post-game header
 - `match-tabs`: post-game tabs
+- `match-performance`: post-game performance tab (you against a rank's average)
 - `match-tip`: one "improve" or "went well" line
 - `match-card`: one summary card (ring and bars)
 - `match-table`: stats table of the ten champions

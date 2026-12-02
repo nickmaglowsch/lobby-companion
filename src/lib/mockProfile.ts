@@ -96,15 +96,30 @@ const gold = [0, 0, -100, 200, 350, 700, 900, 600, 1100, 1900, 1500, 800, 400, 9
 const FOE = [64, 14, 99, 222, 412];
 const MATE = [266, 31, 245, 901, 887];
 
-export const mockReview = (id: number): Review => {
+/** Quanto o elo pesa nas médias do mock (Platina = 1). */
+const TIER_SCALE: Record<string, number> = { iron: 0.72, bronze: 0.78, silver: 0.85, gold: 0.92, platinum: 1, emerald: 1.05, diamond: 1.1, master: 1.16, grandmaster: 1.2, challenger: 1.24 };
+export const mockReview = (id: number, tier: string | null = null): Review => {
+  const k = TIER_SCALE[tier ?? "platinum"] ?? 1;
   const g = games.find((x) => x.id === id) ?? games[0];
   const rift = g.map === 11;
-  const m = (id: string, mine: number, reference: number | null, opponent: number | null, usual: number | null, verdict: "good" | "even" | "bad" | null) =>
-    ({ id, mine, reference, opponent, usual, lowerBetter: id === "deaths", verdict });
+  const m = (id: string, mine: number, base: number | null, opponent: number | null, usual: number | null, verdict: "good" | "even" | "bad" | null) => {
+    // A referência acompanha o elo escolhido, e o veredito com ela.
+    const lowerBetter = id === "deaths";
+    const reference = base === null ? null : lowerBetter ? base / k : base * k;
+    const gain = reference ? (mine / reference - 1) * (lowerBetter ? -1 : 1) : 0;
+    const v = reference ? (gain >= 0.12 ? "good" : gain <= -0.12 ? "bad" : "even") : verdict;
+    return { id, mine, reference, opponent, usual, lowerBetter, verdict: v };
+  };
   return {
     id: g.id, queue: g.queue, rift, created: g.created, duration: 1584, patch: "16.23", win: id === 1 ? false : g.win, champion: 31, lane: rift ? "jungle" : "", opponent: rift ? 14 : 0,
     lp: g.lp ? { ...g.lp, delta: -19 } : null,
-    reference: rift ? { tier: "platinum", averages: { n: 41200, minutes: 29.6 }, pageUrl: "https://lolalytics.com/lol/chogath/build/?tier=platinum&lane=jungle&patch=30" } : null,
+    reference: rift
+      ? {
+          tier: tier ?? "platinum",
+          averages: { n: Math.round(41200 / k ** 6), minutes: 29.6, kills: 5.1 * k, deaths: 4.9 / k, assists: 8.7 * k, gold: 12600 * k, cs: 213 * k, damage: 20750 * k, taken: 31000 },
+          pageUrl: `https://lolalytics.com/lol/chogath/build/?tier=${tier ?? "platinum"}&lane=jungle&patch=30`,
+        }
+      : null,
     usualGames: 12,
     metrics: [
       m("cs", 6.2, 7.2, 6.8, 6.6, "bad"), m("gold", 431, 426, 451, 418, "even"), m("damage", 598, 701, 632, 640, "bad"), m("deaths", 7, 4.9, 4, 5.4, "bad"),

@@ -526,14 +526,16 @@ async fn get_tier_list(
     tiers::get(&shared, lane, tier).await
 }
 
-/// Análise de uma partida sua (tela de fim de partida).
+/// Análise de uma partida sua (tela de fim de partida). `tier`: elo da comparação ("diamond");
+/// sem ele, o próximo do seu.
 #[tauri::command]
 async fn get_review(
     app: AppHandle,
     shared: State<'_, Arc<Shared>>,
     id: i64,
+    tier: Option<String>,
 ) -> Result<review::Review, String> {
-    career::review(&app, shared.inner(), id).await
+    career::review(&app, shared.inner(), id, tier).await
 }
 
 #[tauri::command]
