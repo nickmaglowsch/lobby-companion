@@ -131,6 +131,8 @@ export const SPEC                          = {
     background: css("none", "--bg-image", "`background-image` of the window: gradients or var(--asset-name)."),
     panel: css("none", "--panel-image", "`background-image` of cards."),
     topbar: css("none", "--topbar-image", "`background-image` of the top bar or side rail."),
+    logo: css("none", "--logo-image", "`background-image` of the app mark at the start of the top bar (or side rail): var(--asset-name) of an image asset, e.g. a crest. \"none\" = the Lobby Companion icon. It turns gray while the League client is closed."),
+    logoSize: number(22, 12, 40, 1, "Size of the app mark (a square; the image is fitted inside it).", "--logo-size", "px"),
     shadow: css("none", "--shadow", "`box-shadow` of cards."),
     dialogShadow: css("0 6px 24px rgb(0 0 0 / 0.6)", "--dialog-shadow", "`box-shadow` of dialogs and floating notices."),
     primary: css("none", "--primary-image", "`background-image` of the primary button."),
@@ -240,7 +242,7 @@ export const COLOR_TOKENS = ["text", "muted", "accent", "good", "bad", "ally", "
 /** Ganchos estáveis para o CSS próprio (`[data-ui="..."]`): `scripts/theme-skill.mjs` confere que
  *  cada um existe no código. */
 export const HOOKS                         = {
-  topbar: "top bar (or side rail) of every screen", nav: "menu", subbar: "second line of the bar in champ select",
+  topbar: "top bar (or side rail) of every screen", logo: "app mark at the start of the top bar (gray while the client is closed: [data-ui=\"logo\"][data-off])", nav: "menu", subbar: "second line of the bar in champ select",
   search: "champion search box and its result list",
   home: "home screen", "home-profile": "player name and icon", "home-ranks": "rank cards", "home-evolution": "rank chart card",
   "home-versus": "you vs the next rank", "home-history": "match history column", "home-summary": "history summary bar", "match-row": "one match of the history",

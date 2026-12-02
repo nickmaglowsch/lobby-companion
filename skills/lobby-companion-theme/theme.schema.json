@@ -406,6 +406,19 @@
      "maxLength": 4000,
      "default": "none"
     },
+    "logo": {
+     "description": "`background-image` of the app mark at the start of the top bar (or side rail): var(--asset-name) of an image asset, e.g. a crest. \"none\" = the Lobby Companion icon. It turns gray while the League client is closed.",
+     "type": "string",
+     "maxLength": 4000,
+     "default": "none"
+    },
+    "logoSize": {
+     "description": "Size of the app mark (a square; the image is fitted inside it).",
+     "type": "number",
+     "minimum": 12,
+     "maximum": 40,
+     "default": 22
+    },
     "shadow": {
      "description": "`box-shadow` of cards.",
      "type": "string",

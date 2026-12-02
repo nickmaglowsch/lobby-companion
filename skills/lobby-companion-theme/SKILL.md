@@ -53,6 +53,7 @@ To start from a complete theme, copy one of the published themes: https://github
 
 - **Colors**: `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `hsl()`, `oklch()` and similar, or `transparent`. No color names, no `var()`. An empty string means "inherit" where the default is empty.
 - **CSS values** (`effects.*`, `shadow`): one value, such as a gradient, a shadow or `var(--asset-name)`.
+- **App mark**: the top bar starts with the Lobby Companion icon. To put your own mark there (a crest, a symbol), draw it as an image asset and set `effects.logo` to `var(--asset-name)` (and `effects.logoSize` if it should be bigger); do not paint it into the top bar with CSS.
 - **No network**: no `url()`, `image-set()`, `@import` or `@font-face`. Put files in `assets`: inline `<svg …>…</svg>` (best: you can write it), or base64 `data:image/…` and `data:font/woff2`. Image `bg` becomes `var(--asset-bg)`; a font asset is used by its name. SVG may not have scripts, events, `<image>`, `foreignObject` or links.
 - **Free CSS** (`css` for the window, `overlayCss` for the overlay): no backslashes (type "★", not an escape), no `<`, and only `@media`, `@supports`, `@container`, `@keyframes` and `@layer`. Select with the `[data-ui="…"]` hooks. For the page root write `:scope`, not `:root` or `html`. Your rules beat the app's without `!important`. A problem in the CSS rejects the whole theme.
 - Parts marked `data-lc-safe` (confirmations, credits) cannot be styled.
