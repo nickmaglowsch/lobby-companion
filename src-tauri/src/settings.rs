@@ -98,6 +98,13 @@ pub struct OverlaySettings {
     pub spells_pos: Option<(f64, f64)>,
     /// Idem para o scout.
     pub scout_pos: Option<(f64, f64)>,
+    /// Meta do foco e aviso de conquista na partida (`progress.rs`).
+    pub goals: bool,
+    /// Som do aviso (ligado baixo por padrão, pedido do usuário) e o volume, de 0 a 100.
+    pub sound: bool,
+    pub volume: u8,
+    /// Posição da meta do foco.
+    pub goal_pos: Option<(f64, f64)>,
 }
 
 impl Default for OverlaySettings {
@@ -123,6 +130,10 @@ impl Default for OverlaySettings {
             cards_pos: None,
             spells_pos: None,
             scout_pos: None,
+            goals: true,
+            sound: true,
+            volume: 30,
+            goal_pos: None,
         }
     }
 }

@@ -97,6 +97,8 @@ pub struct Detail {
     /// Contra o oponente de rota.
     pub gold_diff15: Option<i64>,
     pub cs_diff10: Option<i64>,
+    /// Fatos para o progresso (`progress.rs`); só no Rift com a timeline.
+    pub facts: Option<crate::progress::Facts>,
 }
 
 /// Uma partida sua.
@@ -190,6 +192,7 @@ impl Line {
                 cs10: cs10.map(|x| x.0),
                 cs_diff10: cs10.and_then(|x| x.1),
                 gold_diff15: at(15, |s| s.gold).and_then(|x| x.1),
+                facts: crate::progress::facts(g, me),
             }),
             ..Self::new(g.id, p)
         }
@@ -355,6 +358,8 @@ pub struct Account {
     /// Temporada atual no OP.GG (0 = não se sabe).
     pub current_season: i64,
     pub season: ClientSeason,
+    /// Pilares do foco e desde quando valem (`progress.rs`).
+    pub focus: Vec<crate::progress::FocusChoice>,
 }
 
 /// Duas datas de fim tão perto uma da outra são da mesma temporada.
@@ -447,6 +452,12 @@ impl Account {
                 if line.detail.is_none() && old.detail.is_some() {
                     line.detail.clone_from(&old.detail);
                     line.lane.clone_from(&old.lane);
+                }
+                // Lida de novo sem a timeline: os fatos de antes continuam valendo.
+                if let (Some(new), Some(was)) = (line.detail.as_mut(), old.detail.as_ref())
+                    && new.facts.is_none()
+                {
+                    new.facts.clone_from(&was.facts);
                 }
                 let changed = *old != line;
                 *old = line;

@@ -4,7 +4,7 @@
   // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, o CS/min e o próximo item
   // se arrastam e a posição é salva em fração da tela.
   import { onMount } from "svelte";
-  import { api, championIcon, icon, type Assets, type Cards, type Offered, type OverlayFrame, type Rank, type ScoutRow } from "$lib/api";
+  import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type Offered, type OverlayFrame, type Rank, type ScoutRow } from "$lib/api";
   import { fixed, num, setLocale, t } from "$lib/i18n/index.svelte";
   import { devBrowser, preview, query } from "$lib/env";
   import { nodeBindings, BINDINGS, MOVABLE, type CustomWidget, type Values } from "$lib/theme/schema";
@@ -12,12 +12,14 @@
   import { tierName } from "$lib/views/parts/profile";
   import NodeView from "./NodeView.svelte";
   import Ring from "./Ring.svelte";
+  import Medal from "$lib/views/parts/Medal.svelte";
+  import { achName, achText, chime, metricName, value as stat } from "$lib/views/parts/progress";
 
-  type Widget = "cs" | "item" | "cards" | "spells" | "scout";
+  type Widget = "cs" | "item" | "cards" | "spells" | "scout" | "goal";
   /** Janelinha que se arrasta: as de sempre, o gráfico e as próprias do tema ("custom:<id>"). */
   type Place = Widget | "graph" | `custom:${string}`;
   // As cartas e o scout ficam à esquerda do placar (em 16:9 cabem sem encostar nele), o scout em cima.
-  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.28], spells: [0.885, 0.155], scout: [0.004, 0.06] };
+  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.28], spells: [0.885, 0.155], scout: [0.004, 0.06], goal: [0.885, 0.205] };
   const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   /** Quantas cartas por raridade cabem na janelinha. */
   const CARDS = 5;
@@ -100,7 +102,7 @@
   const movable = (p: Place) => editing && (preview ? p.startsWith("custom:") || MOVABLE.includes(p) : p in DEFAULT_POS);
 
   function pos(p: Place): [number, number] | null {
-    const saved = p === "cs" ? s?.csPos : p === "item" ? s?.itemPos : p === "cards" ? s?.cardsPos : p === "scout" ? s?.scoutPos : p === "spells" ? s?.spellsPos : null;
+    const saved = p === "cs" ? s?.csPos : p === "item" ? s?.itemPos : p === "cards" ? s?.cardsPos : p === "scout" ? s?.scoutPos : p === "spells" ? s?.spellsPos : p === "goal" ? s?.goalPos : null;
     const own = p.startsWith("custom:") ? look.custom.find((c) => `custom:${c.id}` === p)?.pos : (w[p]?.pos as [number, number] | null);
     return moved[p] ?? saved ?? own ?? (p in DEFAULT_POS ? DEFAULT_POS[p as Widget] : null);
   }
@@ -175,6 +177,23 @@
   const wrColor = (n: number, w: number, min: number) => (n < min ? "" : w * 100 >= n * 55 ? "good" : w * 100 <= n * 45 ? "bad" : "");
   /** Vitórias e derrotas na solo: do OP.GG, senão do cliente, se ele der as derrotas. */
   const soloRecord = (x: ScoutRow, q: Rank): [number, number] | null => x.season?.solo ?? (q.losses > 0 ? [q.wins, q.losses] : null);
+
+  // ----- foco e avisos -----
+  /** Aviso na tela: o Rust só manda em momento calmo; aqui ele fica uns segundos e some (no ajuste, fica). */
+  let toast = $state<LiveToast | null>(null);
+  let toastKey = "";
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const x = frame?.toast ?? null;
+    const key = x ? `${x.kind}:${x.id}:${x.medal}` : "";
+    if (!x || key === toastKey) return;
+    toastKey = key;
+    toast = x;
+    if (s?.goals && s.sound) chime(s.volume, x.medal);
+    clearTimeout(toastTimer);
+    if (!editing) toastTimer = setTimeout(() => (toast = null), 4500);
+  });
+  const TOAST_TITLE = { achievement: "overlay.toastAchievement", record: "overlay.toastRecord", goal: "overlay.toastGoal" } as const;
 
   function down(e: PointerEvent, w: Place) {
     if (!movable(w)) return;
@@ -325,6 +344,34 @@
                 <span class="n muted">{ref}</span>
               {/if}
             {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    {#if s.goals && (f.goal || toast) && w.goal.show}
+      {@const g = f.goal}
+      <div class="widget goal {w.goal.variant} {skin(w.goal)}" class:movable={movable("goal")} data-ui="o-goal" style="{at('goal')}{vars(w.goal)}" use:inside={at('goal') + vars(w.goal)} role="presentation" onpointerdown={(e) => down(e, "goal")}>
+        {#if g}
+          {@const tone = g.state === "ahead" || g.state === "hit" ? "good" : "bad"}
+          <span class="h">{t("overlay.focus")} · {metricName(g.metric)}</span>
+          <span class="gl">
+            <b class={g.state === "hit" || g.state === "missed" ? tone : ""}>{g.state === "hit" ? "✓ " : g.state === "missed" ? "✗ " : ""}{stat(g.metric, g.value)}</b><span class="muted">/{stat(g.metric, g.target)}</span>
+            {#if g.state === "ahead" || g.state === "behind"}<span class="{tone} pace">{t("overlay.focusPace", { n: stat(g.metric, g.pace) })}</span>{/if}
+          </span>
+          {#if w.goal.variant === "bar"}
+            {@const part = Math.min(1, g.lowerBetter ? g.target / Math.max(g.value, 1e-9) : g.value / Math.max(g.target, 1e-9))}
+            <span class="meter {tone}"><i style:width="{part * 100}%"></i></span>
+          {/if}
+        {/if}
+        {#if toast}
+          <div class="toast" class:alone={!g} style:--mc="var(--rank-{['', 'bronze', 'silver', 'gold'][toast.medal] || 'gold'})">
+            {#if toast.kind === "achievement"}<Medal medal={toast.medal} size={Math.round(30 * k)} glow />{:else}<span class="star">★</span>{/if}
+            <span class="tt">
+              <span class="h">{t(TOAST_TITLE[toast.kind])}</span>
+              <b>{toast.kind === "achievement" ? achName(toast.id) : metricName(toast.id)}</b>
+              <span class="muted">{toast.kind === "achievement" ? achText(toast.id, toast.value) : stat(toast.id, toast.value)}</span>
+            </span>
           </div>
         {/if}
       </div>
@@ -496,6 +543,33 @@
   .inhib.text { background: none; text-shadow: 0 0 3px #000, 0 0 2px #000; }
   .inhib.ring { background: none; padding: 0; font-size: calc(9px * var(--k)); }
 
+  .goal { display: grid; justify-items: start; gap: calc(2px * var(--k)); min-width: calc(130px * var(--k)); }
+  .goal .h, .toast .h { color: var(--hi); font-size: calc(9px * var(--k)); text-transform: uppercase; letter-spacing: 0.04em; }
+  .goal .gl { display: flex; align-items: baseline; gap: calc(3px * var(--k)); }
+  .goal .gl b { font-size: calc(16px * var(--k)); color: var(--w-text, var(--o-text)); }
+  .goal .gl b.good { color: var(--o-good); }
+  .goal .gl b.bad { color: var(--o-bad); }
+  .goal .pace { margin-inline-start: calc(6px * var(--k)); font-size: calc(11px * var(--k)); }
+  .goal .meter { --c: var(--o-bad); width: 100%; height: calc(4px * var(--k)); border-radius: 99px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
+  .goal .meter.good { --c: var(--o-good); }
+  .goal .meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); }
+  /* O aviso pendura embaixo da meta, alinhado pela direita (a meta fica no canto direito da tela). */
+  .toast {
+    position: absolute; top: calc(100% + 6px * var(--k)); inset-inline-end: 0; display: flex; align-items: center; gap: calc(8px * var(--k));
+    padding: calc(6px * var(--k)) calc(10px * var(--k)); white-space: nowrap; border-radius: calc(var(--o-r) * 1px);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--mc) 26%, transparent), transparent 70%), var(--fill);
+    border: calc(var(--o-bw) * 1px) solid color-mix(in srgb, var(--mc) 70%, transparent); box-shadow: 0 0 calc(14px * var(--k)) color-mix(in srgb, var(--mc) 35%, transparent), var(--o-shadow);
+    animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), toast-out 0.5s ease-in 4s forwards;
+  }
+  .toast.alone { position: static; }
+  .toast .tt { display: grid; line-height: 1.2; }
+  .toast b { font-size: calc(14px * var(--k)); color: var(--mc); }
+  .toast .muted { font-size: calc(11px * var(--k)); }
+  .toast .star { font-size: calc(22px * var(--k)); color: var(--mc); }
+  .movable .toast { animation: none; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(calc(-6px * var(--k))) scale(0.96); } }
+  @keyframes toast-out { to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
   .cs { display: grid; justify-items: start; gap: calc(2px * var(--k)); }
   .cs b { color: var(--hi); font-size: calc(15px * var(--k)); }
   .cs .stack { display: grid; line-height: 1.05; }

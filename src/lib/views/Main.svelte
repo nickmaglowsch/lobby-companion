@@ -12,6 +12,7 @@
   import RankPage from "./Rank.svelte";
   import Tiers from "./Tiers.svelte";
   import Match from "./Match.svelte";
+  import Progress from "./Progress.svelte";
   import SettingsDialog from "./parts/SettingsDialog.svelte";
   import RuneEditor from "./parts/RuneEditor.svelte";
   import AskDialog from "./parts/AskDialog.svelte";
@@ -31,7 +32,7 @@
 
 {#if app.settings}
   {#if app.screen !== "live"}
-    {#if app.screen === "home"}<Home />{:else if app.screen === "rank"}<RankPage />{:else if app.screen === "tiers"}<Tiers />{:else}<Match />{/if}
+    {#if app.screen === "home"}<Home />{:else if app.screen === "rank"}<RankPage />{:else if app.screen === "tiers"}<Tiers />{:else if app.screen === "progress"}<Progress />{:else}<Match />{/if}
     <UpdateBanner inChampSelect={app.snap?.inChampSelect ?? false} floating />
     <SettingsDialog />
   {:else if app.layout === "classic"}
