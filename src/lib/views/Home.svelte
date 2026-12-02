@@ -8,26 +8,52 @@
   import LineChart from "./parts/LineChart.svelte";
   import GapBars from "./parts/GapBars.svelte";
   import MatchRow from "./parts/MatchRow.svelte";
-  import { date, day, dayName, kda, pointsName, rankName, textWidth, tierName } from "./parts/profile";
+  import { date, day, dayName, kda, pointsShort, pointsTier, rankName, rankPoints, textWidth, tierName } from "./parts/profile";
 
   const LADDERS: Ladder[] = ["solo", "flex"];
   const home = $derived(app.home);
-  const history = $derived(home?.ranks[app.ladder] ?? []);
+  const QUEUES: Record<Ladder, number> = { solo: 420, flex: 440 };
+  // Evolução como no Blitz: um ponto por ranqueada (o aviso de PdL que o app guarda no fim de cada
+  // uma) junto com o elo lido do cliente e os registros do OP.GG, na ordem do tempo. Elos iguais
+  // seguidos viram um ponto (fica o da partida, que tem o ganho).
+  type Point = { t: number; rank: { tier: string; division: number; lp: number }; points: number; delta: number | null; champion: number | null };
+  const history = $derived.by(() => {
+    const queue = QUEUES[app.ladder];
+    const all: Point[] = [
+      ...(home?.ranks[app.ladder] ?? []).map((p) => ({ t: p.t, rank: p.rank, points: p.points, delta: null, champion: null })),
+      ...(home?.games ?? []).filter((g) => g.queue === queue && g.lp && !g.remake && g.lp.tier).map((g) => ({
+        t: g.created + g.duration * 1000, rank: g.lp!, points: rankPoints(g.lp!), delta: g.lp!.delta, champion: g.champion,
+      })),
+    ].sort((a, b) => a.t - b.t);
+    const out: Point[] = [];
+    for (const p of all) {
+      const last = out.at(-1);
+      if (last && last.points === p.points && last.rank.tier === p.rank.tier) {
+        if (p.delta !== null && last.delta === null) out[out.length - 1] = p;
+      } else out.push(p);
+    }
+    return out;
+  });
   const now = (l: Ladder) => home?.ranks[l]?.at(-1)?.rank;
   const values = $derived(history.map((p) => p.points));
-  // Eixo em divisões inteiras, com folga dos dois lados.
+  // Eixo em divisões inteiras, com folga dos dois lados; o nome curto na cor do elo (E2, P4…).
   const low = $derived(Math.floor((Math.min(...values) - 15) / 100) * 100);
   const high = $derived(Math.ceil((Math.max(...values) + 15) / 100) * 100);
   const ticks = $derived.by(() => {
     const step = Math.max(100, Math.ceil((high - low) / 400) * 100);
     const out = [];
-    for (let y = low; y <= high; y += step) out.push({ y, label: pointsName(y) });
+    for (let y = low; y <= high; y += step) out.push({ y, label: pointsShort(y), color: `var(--rank-${pointsTier(y).toLowerCase()}, var(--muted))` });
     return out;
   });
-  // Um ponto por registro, igualmente espaçados (dias sem jogar não viram uma reta comprida).
+  // Um ponto por partida ou registro, igualmente espaçados (dias sem jogar não viram uma reta comprida).
   const points = $derived(history.map((p, i) => ({ x: i, y: p.points })));
-  // Cada bolinha na cor do elo daquele registro.
+  // Cada bolinha na cor do elo daquele ponto.
   const dots = $derived(history.map((p) => `var(--rank-${p.rank.tier.toLowerCase()}, var(--rank-iron))`));
+  const tip = (i: number) => {
+    const p = history[i];
+    const head = p.delta === null ? "" : `${p.champion ? app.champName(p.champion) + " " : ""}${t("home.lp", { n: pts(p.delta, 0) })} · `;
+    return `${head}${rankName(p.rank)} · ${t("home.lp", { n: num(p.rank.lp) })} · ${day(p.t)}`;
+  };
   const xTicks = $derived.by(() => {
     const n = history.length;
     if (n < 2) return [];
@@ -36,7 +62,6 @@
   });
 
   let filter = $state<"all" | Ladder>("all");
-  const QUEUES: Record<Ladder, number> = { solo: 420, flex: 440 };
   const games = $derived((home?.games ?? []).filter((g) => filter === "all" || g.queue === QUEUES[filter]));
   const recent = $derived(games.filter((g) => !g.remake).slice(0, 20));
   const sum = (f: (g: (typeof recent)[number]) => number) => recent.reduce((a, g) => a + f(g), 0);
@@ -109,7 +134,7 @@
           <h2>{t("home.evolution")} <span class="muted small">{t(`scout.${app.ladder}`)}</span></h2>
           {#if history.length}
             <LineChart area={look.chart === "area"} {points} {ticks} {dots} {xTicks} min={low} max={high} height={126} left={Math.max(62, textWidth(ticks.map((x) => x.label), 10) + 8)} label={t("home.evolution")}
-              tip={(i) => `${rankName(history[i].rank)} · ${t("home.lp", { n: num(history[i].rank.lp) })} · ${day(history[i].t)}`} />
+              {tip} />
           {/if}
           {#if history.length < 2}<p class="muted small">{t("home.evolutionEmpty")}</p>{/if}
         </div>
