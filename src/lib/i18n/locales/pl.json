@@ -805,7 +805,7 @@
   "store.cssNote": "ma własny CSS",
   "store.taken": "Inny motyw w sklepie używa już tego id ({id}). Zduplikuj swój pod inną nazwą.",
   "store.report": "Zgłoś ten motyw",
-  "store.onlySvg": "Sklep przyjmuje tylko rysunki SVG: usuń obrazy i czcionki albo udostępnij kodem.",
+  "store.noPictures": "Sklep przyjmuje tylko rysunki SVG i czcionki woff2: usuń obrazy albo udostępnij kodem.",
   "review.stats": "Statystyki",
   "review.graphs": "Wykresy",
   "review.bans": "Bany",

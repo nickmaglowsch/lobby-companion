@@ -749,7 +749,7 @@
   "store.cssNote": "saját CSS-t tartalmaz",
   "store.taken": "Egy másik téma a boltban már ezt az azonosítót használja ({id}). Készíts másolatot más néven.",
   "store.report": "Téma jelentése",
-  "store.onlySvg": "A bolt csak SVG-rajzokat fogad el: távolítsd el a képeket és betűtípusokat, vagy oszd meg kóddal.",
+  "store.noPictures": "A bolt csak SVG-rajzokat és woff2 betűtípusokat fogad el: távolítsd el a képeket, vagy oszd meg kóddal.",
   "review.stats": "Statisztikák",
   "review.graphs": "Grafikonok",
   "review.bans": "Tiltások",

@@ -721,7 +721,7 @@
   "store.cssNote": "có CSS riêng",
   "store.taken": "Một giao diện khác trong cửa hàng đã dùng id này ({id}). Hãy nhân bản của bạn với tên khác.",
   "store.report": "Báo cáo giao diện này",
-  "store.onlySvg": "Cửa hàng chỉ nhận hình vẽ SVG: hãy bỏ ảnh và phông chữ, hoặc chia sẻ bằng mã.",
+  "store.noPictures": "Cửa hàng chỉ nhận hình vẽ SVG và phông chữ woff2: hãy bỏ ảnh, hoặc chia sẻ bằng mã.",
   "review.stats": "Thống kê",
   "review.graphs": "Biểu đồ",
   "review.bans": "Cấm",

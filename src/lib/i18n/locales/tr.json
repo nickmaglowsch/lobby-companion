@@ -749,7 +749,7 @@
   "store.cssNote": "kendi CSS’i var",
   "store.taken": "Mağazadaki başka bir tema bu kimliği zaten kullanıyor ({id}). Seninkini başka bir adla çoğalt.",
   "store.report": "Bu temayı bildir",
-  "store.onlySvg": "Mağaza yalnızca SVG çizimleri kabul eder: resimleri ve yazı tiplerini kaldır ya da kodla paylaş.",
+  "store.noPictures": "Mağaza yalnızca SVG çizimleri ve woff2 yazı tiplerini kabul eder: resimleri kaldır ya da kodla paylaş.",
   "review.stats": "İstatistikler",
   "review.graphs": "Grafikler",
   "review.bans": "Yasaklamalar",

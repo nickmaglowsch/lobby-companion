@@ -120,8 +120,9 @@ class Store {
   /** Outro tema da loja, de outra pessoa, já usa este id: publicar seria mexer no dela. */
   taken = $derived(!!this.published && this.published.author.trim() !== studio.draft.author.trim());
   /** A loja só aceita desenhos SVG: ninguém olha o tema antes, e foto ou fonte um robô não julga. */
-  onlySvg = $derived(Object.values(studio.draft.assets).every((a) => a.startsWith("<svg")));
-  ready = $derived(!!studio.draft.author.trim() && studio.draft.description.trim().length >= MIN_DESCRIPTION && !this.taken && this.onlySvg);
+  /** A loja recusa imagens; desenhos SVG e fontes woff2 passam (`rules.mjs` do repositório de temas). */
+  noPictures = $derived(Object.values(studio.draft.assets).every((a) => a.startsWith("<svg") || a.startsWith("data:font/woff2;")));
+  ready = $derived(!!studio.draft.author.trim() && studio.draft.description.trim().length >= MIN_DESCRIPTION && !this.taken && this.noPictures);
   /** Só copia e abre a página: quem cola e manda é a pessoa, com a conta dela. */
   async publish() {
     const th = $state.snapshot(studio.draft) as Theme;

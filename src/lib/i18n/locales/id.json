@@ -721,7 +721,7 @@
   "store.cssNote": "punya CSS sendiri",
   "store.taken": "Tema lain di toko sudah memakai id ini ({id}). Duplikat milikmu dengan nama lain.",
   "store.report": "Laporkan tema ini",
-  "store.onlySvg": "Toko hanya menerima gambar SVG: hapus gambar dan font, atau bagikan lewat kode.",
+  "store.noPictures": "Toko hanya menerima gambar SVG dan font woff2: hapus gambarnya, atau bagikan lewat kode.",
   "review.stats": "Statistik",
   "review.graphs": "Grafik",
   "review.bans": "Ban",

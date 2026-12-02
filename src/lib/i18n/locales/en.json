@@ -749,7 +749,7 @@
   "store.cssNote": "has its own CSS",
   "store.taken": "Another theme in the store already uses this id ({id}). Duplicate yours with another name.",
   "store.report": "Report this theme",
-  "store.onlySvg": "The store only accepts SVG drawings: remove the pictures and fonts, or share by code.",
+  "store.noPictures": "The store only accepts SVG drawings and woff2 fonts: remove the pictures, or share by code.",
   "review.stats": "Stats",
   "review.graphs": "Graphs",
   "review.bans": "Bans",
