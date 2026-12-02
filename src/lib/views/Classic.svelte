@@ -20,6 +20,7 @@
   import TopBar from "./parts/TopBar.svelte";
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
+  import TeamList from "./parts/TeamList.svelte";
   import { banExplain, gainText, itemLegend, itemsSub } from "$lib/metric";
 
   const snap = $derived(app.snap);
@@ -204,6 +205,13 @@
           {/if}
         {/each}
       </div>
+    {/if}
+
+    {#if snap.lineup || snap.allyPicks.length || snap.enemyPicks.length}
+      <section class="card">
+        <h2>{t("team.title")}</h2>
+        <TeamList />
+      </section>
     {/if}
 
     {#if !build.aram}

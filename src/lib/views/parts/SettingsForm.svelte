@@ -107,7 +107,7 @@
           <OverlayCard id="cards" title={t("settings.t.cards")} desc={t("settings.overlayCards")} bind:checked={overlay.cards} />
           <OverlayCard id="versus" title={t("settings.t.versus")} desc={t("settings.overlayVersus")} hint={t("settings.overlayVersusHint")} bind:checked={overlay.versus}>
             <label class="opt">{t("settings.overlayVersusTier")}
-              <select bind:value={overlay.versusTier}><option value="">{t("settings.overlayVersusNext")}</option>{#each RANK_IDS as r (r)}<option value={r}>{tierName(r)}</option>{/each}</select></label>
+              <select bind:value={overlay.versusTier}><option value="">{t("settings.overlayVersusNext")}</option><option value="same">{t("settings.overlayVersusSame")}</option>{#each RANK_IDS as r (r)}<option value={r}>{tierName(r)}</option>{/each}</select></label>
           </OverlayCard>
           <OverlayCard id="scout" title={t("settings.t.scout")} desc={t("settings.overlayScout")} hint={t("settings.overlayScoutHint")} bind:checked={overlay.scout}>
             <label class="opt check"><input type="checkbox" bind:checked={overlay.opgg} /> {t("settings.overlayOpgg")}</label>

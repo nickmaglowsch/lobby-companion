@@ -1,7 +1,12 @@
 //! Loja de temas: o catálogo publicado pelo repositório `lobby-companion-themes` no GitHub Pages
-//! (`index.json`, um JSON e uma foto por tema). Só leitura, **só com a loja aberta ou ao publicar**, e nada do
-//! jogador vai junto. Os temas são de outras pessoas: aqui só entram endereços do próprio catálogo, com
-//! limite de tamanho, e quem confere o tema é a janela (`src/lib/theme/schema.ts`), como em qualquer outro.
+//! (`index.json`, um JSON e uma foto por tema). Só leitura, e nada do jogador vai junto. Os temas são de
+//! outras pessoas: aqui só entram endereços do próprio catálogo, com limite de tamanho, e quem confere o
+//! tema é a janela (`src/lib/theme/schema.ts`), como em qualquer outro.
+//!
+//! Quando: com a loja aberta ou ao publicar e, para os **temas oficiais** (`OFFICIAL`: o principal e o
+//! Voltagem, que moram lá e só os code owners mudam), ao abrir o app e a cada 6 h (`watch_official`):
+//! assim mudar um deles lá muda o app sem versão nova. A cópia fica em `official/` e vence a embutida no
+//! build (`scripts/official-themes.mjs`).
 
 use crate::app::Shared;
 use crate::lola::USER_AGENT;
@@ -23,6 +28,11 @@ const MAX_INDEX: usize = 4_000_000;
 const MAX_THEME: usize = 3_000_000;
 const MAX_IMAGE: usize = 400_000;
 const MAX_ITEMS: usize = 2000;
+/** Temas do próprio app, na loja. Mesma lista de `src/lib/theme/official.svelte.ts`. */
+pub const OFFICIAL: [&str; 2] = ["hextec", "voltagem"];
+const OFFICIAL_DIR: &str = "official";
+const OFFICIAL_FIRST: Duration = Duration::from_secs(5);
+const OFFICIAL_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 /// Um tema do catálogo, só com o que a janela mostra.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -204,6 +214,53 @@ impl Store {
         serde_json::from_slice(&bytes).map_err(|_| crate::t!("store.bad"))
     }
 
+    fn official_path(&self, id: &str) -> PathBuf {
+        self.dir.join(OFFICIAL_DIR).join(format!("{id}.json"))
+    }
+
+    /// A última cópia baixada de cada tema oficial (`{hash, theme}` no disco; sem conferir: a janela confere).
+    pub fn official(&self) -> Vec<Value> {
+        OFFICIAL
+            .iter()
+            .filter_map(|id| {
+                let bytes = std::fs::read(self.official_path(id)).ok()?;
+                let mut v: Value = serde_json::from_slice(&bytes).ok()?;
+                Some(v.get_mut("theme")?.take())
+            })
+            .filter(Value::is_object)
+            .collect()
+    }
+
+    /// Baixa os temas oficiais que mudaram na loja. `true` = algum mudou.
+    pub async fn sync_official(&self) -> Result<bool, String> {
+        let items = self.items(false).await?;
+        let mut changed = false;
+        for id in OFFICIAL {
+            let Some(item) = items.iter().find(|i| i.id == id) else {
+                continue;
+            };
+            let path = self.official_path(id);
+            let had = std::fs::read(&path)
+                .ok()
+                .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+            if had.is_some_and(|v| v["hash"] == item.hash.as_str() && v["theme"].is_object()) {
+                continue;
+            }
+            let bytes = self.get(&item.file, MAX_THEME).await?;
+            let theme: Value =
+                serde_json::from_slice(&bytes).map_err(|_| crate::t!("store.bad"))?;
+            if !theme.is_object() {
+                return Err(crate::t!("store.bad"));
+            }
+            let out = serde_json::json!({ "hash": item.hash, "theme": theme });
+            let _ = std::fs::create_dir_all(path.parent().unwrap_or(&self.dir));
+            crate::assets::write_atomic(&path, out.to_string().as_bytes())
+                .map_err(|e| e.to_string())?;
+            changed = true;
+        }
+        Ok(changed)
+    }
+
     /// A foto do tema, como `data:`. Vazio = o tema não tem foto.
     pub async fn image(&self, id: &str) -> Result<String, String> {
         use base64::Engine;
@@ -245,6 +302,26 @@ fn prune(dir: &Path, items: &[Item]) {
             let _ = std::fs::remove_file(e.path());
         }
     }
+}
+
+/// Acompanha os temas oficiais na loja: ao abrir e a cada 6 h. Mudou, as janelas recarregam o tema.
+pub async fn watch_official(app: tauri::AppHandle) {
+    use tauri::Manager;
+    tokio::time::sleep(OFFICIAL_FIRST).await;
+    loop {
+        let shared = app.state::<Arc<Shared>>().inner().clone();
+        match shared.store.sync_official().await {
+            Ok(true) => crate::themes::notify(&app),
+            Ok(false) => {}
+            Err(e) => eprintln!("[temas] loja: {e}"),
+        }
+        tokio::time::sleep(OFFICIAL_EVERY).await;
+    }
+}
+
+#[tauri::command]
+pub async fn official_themes(shared: State<'_, Arc<Shared>>) -> Result<Vec<Value>, String> {
+    Ok(shared.store.official())
 }
 
 #[tauri::command]
@@ -421,6 +498,35 @@ connection: close
             .map(|e| e.file_name())
             .collect();
         assert_eq!(left, ["nota.txt"]);
+        std::fs::remove_dir_all(&s.dir).unwrap();
+    }
+
+    #[test]
+    fn official_themes_follow_the_store() {
+        let cat = |hash: &str| {
+            let mut i = item("hextec");
+            i["hash"] = json!(hash);
+            i["file"] = json!(format!("themes/hextec.{hash}.json"));
+            index(vec![i, item("outro")])
+        };
+        let theme = b"{\"id\":\"hextec\",\"name\":\"Hextec\"}".to_vec();
+        let (base, log) = serve(vec![
+            ("/index.json", 200, cat(H).to_string().into_bytes()),
+            ("/themes/hextec.0123456789abcdef.json", 200, theme),
+        ]);
+        let s = store(base, "oficial");
+        let _ = std::fs::remove_dir_all(&s.dir);
+        assert!(s.official().is_empty());
+        tauri::async_runtime::block_on(async {
+            assert!(s.sync_official().await.unwrap());
+            // Mesmo hash: nada a baixar.
+            assert!(!s.sync_official().await.unwrap());
+        });
+        assert_eq!(s.official(), [json!({"id": "hextec", "name": "Hextec"})]);
+        let log = log.lock().unwrap();
+        assert_eq!(log.iter().filter(|p| p.contains("themes/")).count(), 1);
+        // Só os oficiais: o tema "outro" do catálogo não é baixado.
+        assert!(!log.iter().any(|p| p.contains("outro")));
         std::fs::remove_dir_all(&s.dir).unwrap();
     }
 

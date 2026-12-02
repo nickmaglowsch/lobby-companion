@@ -15,6 +15,7 @@
   import ImportButton from "./parts/ImportButton.svelte";
   import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
+  import TeamList from "./parts/TeamList.svelte";
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
 
@@ -188,6 +189,7 @@
           {#if !b.aram}<VsPicker size={26} />{/if}
           {#if app.snap?.pageUrl}<button class="link" onclick={() => api.openUrl(app.snap!.pageUrl!)}>lolalytics ↗</button>{/if}
         </div>
+        <div class="team"><TeamList /></div>
       </section>
     </main>
   {/if}
@@ -224,7 +226,8 @@
   .left { display: grid; align-content: start; gap: 14px; padding-inline-end: 16px; border-inline-end: 1px solid var(--line); }
   .build.mirror { grid-template-columns: 1fr 250px; }
   .mirror .left { order: 1; padding-inline: 16px 0; border-inline: 1px solid var(--line) none; }
-  .right { display: grid; align-content: start; min-width: 0; }
+  /* Os times (na partida, com nomes) podem passar do fim: só esta coluna rola. */
+  .right { display: grid; align-content: start; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
   .hero { display: flex; gap: 10px; align-items: center; }
   .hero img { width: 52px; height: 52px; border-radius: var(--r-icon); border: 2px solid var(--gold); }
   .bname { font-weight: 600; font-size: var(--t-lg); }
@@ -243,6 +246,8 @@
   .table { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px 8px; margin-bottom: 12px; }
   .table .icons { gap: 10px; }
   .foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .team { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .team:empty { display: none; }
   .empty { padding: 40px 24px; text-align: center; }
   .small { font-size: var(--t-xs); }
 </style>
