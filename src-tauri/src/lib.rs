@@ -722,7 +722,10 @@ pub fn cli(args: &[String]) -> bool {
             true
         }
         Some("--opgg") => {
-            let champion = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(0);
+            let champion = match args.get(1).map(String::as_str) {
+                Some("elo") => -1,
+                a => a.and_then(|a| a.parse().ok()).unwrap_or(0),
+            };
             tauri::async_runtime::block_on(opgg::diag(champion));
             true
         }

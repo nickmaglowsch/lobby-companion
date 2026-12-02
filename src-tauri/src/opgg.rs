@@ -9,10 +9,15 @@
 //!   descartados.
 //! - No máximo uma consulta por jogador por partida, com 1 s entre elas. Sem redirecionamento.
 //! - A resposta é dado: só os números pedidos são lidos.
-//! - Na tela inicial, também a evolução do **seu** elo na solo (`lp_histories`), com o **seu**
-//!   Riot ID: o cliente não guarda histórico de PDL.
+//! - Na tela inicial e na do elo, também a evolução do **seu** elo (`lp_histories`, só da solo), o
+//!   pico da temporada e o elo final e o pico das temporadas passadas, com o **seu** Riot ID: o
+//!   cliente não guarda histórico de PDL. Conferido em 2026-12-01 com o perfil do usuário: o
+//!   `lp_histories` só tem os registros de quando alguém atualizou o perfil no site (2 em 7 dias), e
+//!   nenhuma ferramenta do servidor dá a curva da temporada (`lol_list_summoner_matches` vai até 20
+//!   partidas, sem PDL). As datas das temporadas são as do registro de fim (`rank_info.created_at`).
 
 use crate::lola::USER_AGENT;
+use crate::profile::Ladder;
 use crate::scout::Rank;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -28,9 +33,16 @@ const REGIONS: [&str; 34] = [
     "VN", "ME", "SEA", "KR1", "JP1", "NA1", "EUW1", "EUN1", "OC1", "BR1", "LA2", "LA1", "TR1",
     "PH2", "SG2", "TH2", "TW2", "VN2", "ME1",
 ];
-const LP_FIELDS: [&str; 2] = [
+const LP_FIELDS: [&str; 9] = [
     "data.summoner.lp_histories[].tier_info.{tier,division,lp}",
     "data.summoner.lp_histories[].created_at",
+    "data.summoner.previous_season_tiers[].season_id",
+    "data.summoner.previous_season_tiers[].rank_entries[].game_type",
+    "data.summoner.previous_season_tiers[].rank_entries[].rank_info.{created_at,division,lp,tier}",
+    "data.summoner.previous_season_tiers[].rank_entries[].high_rank_info.{created_at,division,lp,tier}",
+    "data.summoner.current_season_high_tiers.season_id",
+    "data.summoner.current_season_high_tiers.rank_entries[].game_type",
+    "data.summoner.current_season_high_tiers.rank_entries[].high_rank_info.{created_at,division,lp,tier}",
 ];
 /// Elos que o app conhece (os outros nomes ficam de fora).
 const TIERS: [&str; 10] = [
@@ -103,10 +115,10 @@ impl OpGg {
         season(&self.call(id, &FIELDS, allowed).await?, champion_id)
     }
 
-    /// A evolução do **seu** elo na solo que o OP.GG guardou (`lp_histories`: um registro a cada
-    /// poucos dias, do mais novo para o mais velho), para a tela inicial. Só com a opção ligada.
-    pub async fn lp_history(&self, me: RiotId) -> Option<Vec<(i64, Rank)>> {
-        lp_history(&self.call(me, &LP_FIELDS, || true).await?)
+    /// O **seu** elo que o OP.GG guardou (registros, pico da temporada, fim e pico das passadas),
+    /// para as telas inicial e do elo. Só com a opção ligada.
+    pub async fn evolution(&self, me: RiotId) -> Option<Evolution> {
+        evolution(&self.call(me, &LP_FIELDS, || true).await?)
     }
 
     /// Uma consulta ao `lol_get_summoner_profile`, com 1 s entre elas. O corpo da resposta, se veio.
@@ -167,38 +179,112 @@ fn data(body: &str) -> Option<Value> {
     Some(data["data"].clone())
 }
 
-/// Os registros de elo (`lp_histories`), do mais velho para o mais novo. Registro sem data ou sem
-/// elo conhecido fica de fora.
-fn lp_history(body: &str) -> Option<Vec<(i64, Rank)>> {
+/// O que o OP.GG tem do seu elo: pontos datados por fila e onde cada temporada acabou.
+#[derive(Debug, Default, PartialEq)]
+pub struct Evolution {
+    /// Por fila, do mais velho para o mais novo: os registros (`lp_histories`, só da solo), o pico
+    /// da temporada atual e o fim e o pico das passadas, cada um na data em que o OP.GG o viu.
+    pub ranks: Vec<(Ladder, Vec<(i64, Rank)>)>,
+    /// `(temporada do OP.GG, data do registro de fim)` das passadas, da mais velha para a mais nova.
+    pub ends: Vec<(i64, i64)>,
+    /// A temporada atual no OP.GG (0 = não veio).
+    pub current: i64,
+}
+
+/// Um dos elos que o app conhece ("GOLD"…).
+pub(crate) fn known_tier(tier: &str) -> bool {
+    TIERS.contains(&tier)
+}
+
+/// Elo de um `tier_info`/`rank_info`. Elo desconhecido fica de fora.
+fn rank_of(info: &Value) -> Option<Rank> {
+    let tier = info["tier"].as_str()?.to_ascii_uppercase();
+    if !TIERS.contains(&tier.as_str()) {
+        return None;
+    }
+    let lp = info["lp"].as_i64().unwrap_or(0).clamp(0, 10_000);
+    // Do Mestre para cima o OP.GG manda divisão 1; o cliente, nenhuma. Até 2018 havia a V.
+    let division = match tier.as_str() {
+        "MASTER" | "GRANDMASTER" | "CHALLENGER" => 0,
+        _ => u8::try_from(info["division"].as_i64()?)
+            .ok()
+            .filter(|d| (1..=5).contains(d))?,
+    };
+    Some(Rank {
+        tier,
+        division,
+        lp,
+        ..Default::default()
+    })
+}
+
+/// Um elo com a data (`created_at`) do mesmo objeto.
+fn dated(info: &Value) -> Option<(i64, Rank)> {
+    Some((epoch_ms(info["created_at"].as_str()?)?, rank_of(info)?))
+}
+
+fn ladder_of(game_type: &Value) -> Option<Ladder> {
+    match game_type.as_str()? {
+        "SOLORANKED" => Some(Ladder::Solo),
+        "FLEXRANKED" => Some(Ladder::Flex),
+        _ => None,
+    }
+}
+
+fn evolution(body: &str) -> Option<Evolution> {
     let data = data(body)?;
-    let list = data["summoner"]["lp_histories"].as_array()?;
-    let mut out: Vec<(i64, Rank)> = list
-        .iter()
-        .filter_map(|h| {
-            let t = epoch_ms(h["created_at"].as_str()?)?;
-            let tier = h["tier_info"]["tier"].as_str()?.to_ascii_uppercase();
-            if !TIERS.contains(&tier.as_str()) {
-                return None;
+    let summoner = &data["summoner"];
+    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    let mut solo: Vec<(i64, Rank)> = Vec::new();
+    let mut flex: Vec<(i64, Rank)> = Vec::new();
+    let mut push = |ladder: Ladder, p: Option<(i64, Rank)>| {
+        if let Some(p) = p {
+            match ladder {
+                Ladder::Solo => solo.push(p),
+                Ladder::Flex => flex.push(p),
             }
-            let lp = h["tier_info"]["lp"].as_i64()?.clamp(0, 10_000);
-            // Do Mestre para cima o OP.GG manda divisão 1; o cliente, nenhuma.
-            let division = match tier.as_str() {
-                "MASTER" | "GRANDMASTER" | "CHALLENGER" => 0,
-                _ => u8::try_from(h["tier_info"]["division"].as_i64()?)
-                    .ok()
-                    .filter(|d| (1..=4).contains(d))?,
+        }
+    };
+    for h in list(&summoner["lp_histories"]) {
+        let t = h["created_at"].as_str().and_then(epoch_ms);
+        push(Ladder::Solo, t.zip(rank_of(&h["tier_info"])));
+    }
+    let current = &summoner["current_season_high_tiers"];
+    for e in list(&current["rank_entries"]) {
+        if let Some(l) = ladder_of(&e["game_type"]) {
+            push(l, dated(&e["high_rank_info"]));
+        }
+    }
+    let mut ends = Vec::new();
+    for s in list(&summoner["previous_season_tiers"]) {
+        let Some(id) = s["season_id"].as_i64() else {
+            continue;
+        };
+        let mut end = None;
+        for e in list(&s["rank_entries"]) {
+            let Some(l) = ladder_of(&e["game_type"]) else {
+                continue;
             };
-            let rank = Rank {
-                tier,
-                division,
-                lp,
-                ..Default::default()
-            };
-            Some((t, rank))
-        })
-        .collect();
-    out.sort_by_key(|(t, _)| *t);
-    Some(out)
+            let last = dated(&e["rank_info"]);
+            end = end.max(last.as_ref().map(|(t, _)| *t));
+            push(l, last);
+            push(l, dated(&e["high_rank_info"]));
+        }
+        if let Some(end) = end {
+            ends.push((id, end));
+        }
+    }
+    ends.sort_by_key(|(_, t)| *t);
+    let mut ranks = Vec::new();
+    for (ladder, mut v) in [(Ladder::Solo, solo), (Ladder::Flex, flex)] {
+        v.sort_by_key(|(t, _)| *t);
+        ranks.push((ladder, v));
+    }
+    Some(Evolution {
+        ranks,
+        ends,
+        current: current["season_id"].as_i64().unwrap_or(0),
+    })
 }
 
 /// `2026-11-28T01:43:46+09:00` (ou com `Z` e fração de segundo) → milissegundos desde 1970.
@@ -394,6 +480,44 @@ pub async fn diag(champion_id: i64) {
         println!("região {region:?}: sem OP.GG");
         return;
     };
+    if champion_id < 0 {
+        // O que o cliente diz das temporadas (só os campos de temporada; tudo seu).
+        let stats = lcu
+            .get("/lol-ranked/v1/current-ranked-stats")
+            .await
+            .unwrap_or_default();
+        println!("cliente, temporadas: {}", stats["seasons"]);
+        for q in ["RANKED_SOLO_5x5", "RANKED_FLEX_SR"] {
+            let v = &stats["queueMap"][q];
+            let keys = [
+                "highestTier",
+                "highestDivision",
+                "previousSeasonEndTier",
+                "previousSeasonEndDivision",
+                "previousSeasonHighestTier",
+                "previousSeasonHighestDivision",
+            ];
+            let picked: Vec<String> = keys.iter().map(|k| format!("{k}={}", v[k])).collect();
+            println!("cliente, {q}: {}", picked.join(" "));
+        }
+        // `--opgg elo`: o que o OP.GG tem do seu elo (registros e temporadas), sem nomes.
+        match api.evolution(id).await {
+            Some(e) => {
+                println!("temporada atual no OP.GG: {}", e.current);
+                for (id, end) in &e.ends {
+                    println!("temporada {id}: fim em {end}");
+                }
+                for (ladder, list) in &e.ranks {
+                    println!("{ladder:?}: {} pontos", list.len());
+                    for (t, r) in list {
+                        println!("  {t} {} {} {}", r.tier, r.division, r.lp);
+                    }
+                }
+            }
+            None => println!("sem resposta"),
+        }
+        return;
+    }
     println!("{:?}", api.season(id, champion_id, || true).await);
 }
 
@@ -424,8 +548,16 @@ mod tests {
     #[test]
     fn reads_the_lp_history() {
         // Formato do servidor (conferido em 2026-12-01), números inventados, do mais novo ao mais velho.
-        let text = "class LolGetSummonerProfile: data\nclass Data: summoner\nclass Summoner: lp_histories\nclass LpHistorie: created_at,tier_info\nclass TierInfo: tier,division,lp\n\nLolGetSummonerProfile(Data(Summoner([LpHistorie(\"2026-11-28T01:43:46+09:00\",TierInfo(\"MASTER\",1,81)),LpHistorie(\"2026-11-24T20:35:40+09:00\",TierInfo(\"EMERALD\",2,40)),LpHistorie(\"2026-11-20T10:00:00Z\",TierInfo(\"UNKNOWN\",1,0)),LpHistorie(null,TierInfo(\"GOLD\",1,0))])))";
-        let h = lp_history(&body(text)).unwrap();
+        let text = "class LolGetSummonerProfile: data
+class Data: summoner
+class Summoner: lp_histories
+class LpHistorie: created_at,tier_info
+class TierInfo: tier,division,lp
+
+LolGetSummonerProfile(Data(Summoner([LpHistorie(\"2026-11-28T01:43:46+09:00\",TierInfo(\"MASTER\",1,81)),LpHistorie(\"2026-11-24T20:35:40+09:00\",TierInfo(\"EMERALD\",2,40)),LpHistorie(\"2026-11-20T10:00:00Z\",TierInfo(\"UNKNOWN\",1,0)),LpHistorie(null,TierInfo(\"GOLD\",1,0))])))";
+        let e = evolution(&body(text)).unwrap();
+        let h = &e.ranks[0].1;
+        assert_eq!(e.ranks[0].0, Ladder::Solo);
         assert_eq!(h.len(), 2, "sem data ou com elo desconhecido fica de fora");
         assert!(h[0].0 < h[1].0, "do mais velho para o mais novo");
         assert_eq!(
@@ -433,7 +565,52 @@ mod tests {
             ("EMERALD", 2, 40)
         );
         assert_eq!((h[1].1.tier.as_str(), h[1].1.division), ("MASTER", 0));
-        assert_eq!(lp_history("{}"), None);
+        assert!(e.ends.is_empty() && e.ranks[1].1.is_empty());
+        assert_eq!(evolution("{}"), None);
+    }
+
+    #[test]
+    fn reads_the_seasons() {
+        // Formato do servidor (conferido em 2026-12-01 com o perfil do usuário), números inventados.
+        let text = "class LolGetSummonerProfile: data
+class Data: summoner
+class Summoner: current_season_high_tiers,previous_season_tiers
+class CurrentSeasonHighTiers: rank_entries,season_id
+class RankEntrie: game_type,high_rank_info
+class HighRankInfo: created_at,division,lp,tier
+class PreviousSeasonTier: rank_entries,season_id
+class RankEntrie2: game_type,high_rank_info,rank_info
+class RankInfo: created_at,division,lp,tier
+
+LolGetSummonerProfile(Data(Summoner(CurrentSeasonHighTiers([RankEntrie(\"SOLORANKED\",HighRankInfo(\"2026-02-04T07:48:49+09:00\",2,38,\"GOLD\")),RankEntrie(\"FLEXRANKED\",HighRankInfo(\"2026-10-18T18:45:23+09:00\",4,92,\"EMERALD\"))],33),[PreviousSeasonTier([RankEntrie2(\"SOLORANKED\",HighRankInfo(\"2025-02-20T11:36:23+09:00\",1,57,\"GOLD\"),RankInfo(\"2026-01-08T13:40:15+09:00\",2,73,\"GOLD\")),RankEntrie2(\"FLEXRANKED\",null,RankInfo(\"2026-01-08T13:32:45+09:00\",2,38,\"EMERALD\"))],31),PreviousSeasonTier([RankEntrie2(\"SOLORANKED\",null,RankInfo(\"2018-11-13T13:10:41+09:00\",5,13,\"GOLD\")),RankEntrie2(\"FLEXRANKED\",null,null)],11)])))";
+        let e = evolution(&body(text)).unwrap();
+        assert_eq!(e.current, 33);
+        assert_eq!(
+            e.ends.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            [11, 31],
+            "da mais velha para a mais nova"
+        );
+        assert_eq!(
+            e.ends[1].1,
+            epoch_ms("2026-01-08T13:40:15+09:00").unwrap(),
+            "o fim é o registro mais novo"
+        );
+        let solo = &e.ranks[0].1;
+        let names: Vec<_> = solo
+            .iter()
+            .map(|(_, r)| (r.tier.as_str(), r.division, r.lp))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("GOLD", 5, 13),
+                ("GOLD", 1, 57),
+                ("GOLD", 2, 73),
+                ("GOLD", 2, 38)
+            ],
+            "fim e pico das passadas e o pico da atual, na ordem do tempo (a divisão V de 2018 fica)"
+        );
+        assert_eq!(e.ranks[1].1.len(), 2);
     }
 
     #[test]

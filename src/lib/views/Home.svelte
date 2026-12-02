@@ -9,51 +9,26 @@
   import GapBars from "./parts/GapBars.svelte";
   import MatchRow from "./parts/MatchRow.svelte";
   import TeamList from "./parts/TeamList.svelte";
-  import { date, day, dayName, kda, pointsShort, pointsTier, rankName, rankPoints, textWidth, tierName } from "./parts/profile";
+  import { date, day, dayName, kda, rankName, textWidth, tierName } from "./parts/profile";
+  import { QUEUES, gaps, rankAxis, seasonList, seasonPoints, tierColor } from "./parts/seasons";
 
   const LADDERS: Ladder[] = ["solo", "flex"];
   const home = $derived(app.home);
-  const QUEUES: Record<Ladder, number> = { solo: 420, flex: 440 };
   // Evolução como no Blitz: um ponto por ranqueada (o aviso de PdL que o app guarda no fim de cada
-  // uma) junto com o elo lido do cliente e os registros do OP.GG, na ordem do tempo. Elos iguais
-  // seguidos viram um ponto (fica o da partida, que tem o ganho).
-  type Point = { t: number; rank: { tier: string; division: number; lp: number }; points: number; delta: number | null; champion: number | null };
-  const history = $derived.by(() => {
-    const queue = QUEUES[app.ladder];
-    const all: Point[] = [
-      ...(home?.ranks[app.ladder] ?? []).map((p) => ({ t: p.t, rank: p.rank, points: p.points, delta: null, champion: null })),
-      ...(home?.games ?? []).filter((g) => g.queue === queue && g.lp && !g.remake && g.lp.tier).map((g) => ({
-        t: g.created + g.duration * 1000, rank: g.lp!, points: rankPoints(g.lp!), delta: g.lp!.delta, champion: g.champion,
-      })),
-    ].sort((a, b) => a.t - b.t);
-    const out: Point[] = [];
-    for (const p of all) {
-      const last = out.at(-1);
-      if (last && last.points === p.points && last.rank.tier === p.rank.tier) {
-        if (p.delta !== null && last.delta === null) out[out.length - 1] = p;
-      } else out.push(p);
-    }
-    return out;
-  });
+  // uma) junto com o elo lido do cliente e os registros do OP.GG, só da temporada atual. Um ponto por
+  // partida ou registro, igualmente espaçados; muito tempo sem registro vira um trecho tracejado.
+  const history = $derived(home ? seasonPoints(home, app.ladder, seasonList(home)[0]) : []);
   const now = (l: Ladder) => home?.ranks[l]?.at(-1)?.rank;
-  const values = $derived(history.map((p) => p.points));
-  // Eixo em divisões inteiras, com folga dos dois lados; o nome curto na cor do elo (E2, P4…).
-  const low = $derived(Math.floor((Math.min(...values) - 15) / 100) * 100);
-  const high = $derived(Math.ceil((Math.max(...values) + 15) / 100) * 100);
-  const ticks = $derived.by(() => {
-    const step = Math.max(100, Math.ceil((high - low) / 400) * 100);
-    const out = [];
-    for (let y = low; y <= high; y += step) out.push({ y, label: pointsShort(y), color: `var(--rank-${pointsTier(y).toLowerCase()}, var(--muted))` });
-    return out;
-  });
-  // Um ponto por partida ou registro, igualmente espaçados (dias sem jogar não viram uma reta comprida).
+  const axis = $derived(rankAxis(history.length ? history.map((p) => p.points) : [0]));
   const points = $derived(history.map((p, i) => ({ x: i, y: p.points })));
   // Cada bolinha na cor do elo daquele ponto.
-  const dots = $derived(history.map((p) => `var(--rank-${p.rank.tier.toLowerCase()}, var(--rank-iron))`));
+  const dots = $derived(history.map((p) => tierColor(p.rank.tier)));
+  // O espaço dos nomes do eixo é o do maior deles (antes, 62 px fixos empurravam o gráfico).
+  const left = $derived(Math.max(24, textWidth(axis.ticks.map((x) => x.label), 10) + 10));
   const tip = (i: number) => {
     const p = history[i];
     const head = p.delta === null ? "" : `${p.champion ? app.champName(p.champion) + " " : ""}${t("home.lp", { n: pts(p.delta, 0) })} · `;
-    return `${head}${rankName(p.rank)} · ${t("home.lp", { n: num(p.rank.lp) })} · ${day(p.t)}`;
+    return `${head}${rankName(p.rank)} · ${t("home.lp", { n: num(p.rank.lp) })} · ${day(p.t)}${p.client ? "" : " · OP.GG"}`;
   };
   const xTicks = $derived.by(() => {
     const n = history.length;
@@ -139,10 +114,18 @@
         </div>
         {:else if part === "evolution"}
         <div class="card" data-ui="home-evolution">
-          <h2>{t("home.evolution")} <span class="muted small">{t(`scout.${app.ladder}`)}</span></h2>
+          <div class="evo-head">
+            <h2>{t("home.evolution")} <span class="muted small">{t(`scout.${app.ladder}`)}</span></h2>
+            <button class="open" onclick={() => app.openRank()}>{t("elo.open")} ›</button>
+          </div>
           {#if history.length}
-            <LineChart area={look.chart === "area"} {points} {ticks} {dots} {xTicks} min={low} max={high} height={126} left={Math.max(62, textWidth(ticks.map((x) => x.label), 10) + 8)} label={t("home.evolution")}
-              {tip} />
+            <!-- Clicar no gráfico também abre a tela do elo (o botão acima é o caminho pelo teclado). -->
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="go" onclick={() => app.openRank()}>
+              <LineChart area={look.chart === "area"} {points} ticks={axis.ticks} {dots} {xTicks} dashed={gaps(history)} min={axis.low} max={axis.high} height={150} {left} label={t("home.evolution")}
+                {tip} />
+            </div>
           {/if}
           {#if history.length < 2}<p class="muted small">{t("home.evolutionEmpty")}</p>{/if}
         </div>
@@ -213,6 +196,10 @@
   .card p { margin: 6px 0 0; }
   h2 { margin: 0 0 6px; font-size: calc(var(--t-sm) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 6px; align-items: baseline; }
   h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
+  .evo-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .open { border: none; background: none; color: var(--muted); font-size: var(--t-xs); padding: 0 2px; white-space: nowrap; }
+  .open:hover { color: var(--gold); }
+  .go { cursor: pointer; }
   .small { font-size: var(--t-xs); }
   .list { display: flex; flex-direction: column; gap: calc(8px * var(--gap)); }
   .head { display: flex; justify-content: space-between; align-items: center; }
