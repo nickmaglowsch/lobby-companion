@@ -61,7 +61,7 @@
 
 <svelte:window onkeydown={global} />
 
-<div class="search" class:open={shown} style="--w: {width}px" data-ui="search">
+<div class="search" class:open={shown} style="--w: {width}px" data-ui="search" data-tauri-drag-region="false">
   <svg class="glass" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
     <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.6" />
     <line x1="10.6" y1="10.6" x2="14" y2="14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
