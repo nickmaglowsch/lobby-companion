@@ -189,7 +189,9 @@ export const SPEC: Record<string, Section> = {
     splash: bool(true, "Champion art in the header and in the summary cards."),
     cardArt: pick(["icons", "glow", "plain", "splash"], "Background of the Economy and Map summary cards (Combat shows the champion art when `splash` is on): drawings of coins and a ward with a glow of the topic's color, only the glow, plain, or the champion art too."),
     cards: pick(["ring", "number", "bar"], "Main number of each summary card: inside a ring, big and alone, or over a thick bar."),
-    tabs: order(["performance", "progress", "summary", "scoreboard", "stats", "graphs", "timeline"], "Post-game tabs, in order.", ["summary", "timeline", "scoreboard"]),
+    // O desempenho virou parte do resumo: "performance" continua na lista (e no padrão) para o hash dos temas
+    // não mudar, e na tela vale como "summary".
+    tabs: order(["performance", "progress", "summary", "scoreboard", "stats", "graphs", "timeline"], "Post-game tabs, in order. \"performance\" is an old name for \"summary\" (the performance chart is now inside it): either one shows that tab.", ["summary", "timeline", "scoreboard"]),
     tabStyle: pick(["underline", "pill", "block"], "How the selected tab is marked."),
     tips: pick(["edge", "card", "plain"], "Format of the \"what you could improve\" lines."),
     mirror: bool(false, "Swap the two columns under the summary cards."),
@@ -257,7 +259,7 @@ export const HOOKS: Record<string, string> = {
   rank: "rank screen (opened from the rank chart)", "rank-seasons": "season list of the rank screen", "rank-chart": "selected season: tiles and chart",
   "team-list": "both teams next to the build (champions; player names in game)",
   tiers: "tier list screen", "tiers-filters": "lane, name and rank filters", "tiers-list": "tier list body", "tier-grade": "grade (S+, A…)",
-  match: "post-game screen", "match-hero": "post-game header", "match-tabs": "post-game tabs", "match-performance": "post-game performance tab (you against a rank's average)", "match-tip": "one \"improve\" or \"went well\" line",
+  match: "post-game screen", "match-hero": "post-game header", "match-tabs": "post-game tabs", "match-performance": "post-game chart of the chosen summary card (you against the comparison, minute by minute)", "match-tip": "one \"improve\" or \"went well\" line",
   "match-card": "one summary card (ring and bars)", "match-table": "stats table of the ten champions", "match-team": "one team of the scoreboard", "match-graph": "graph card",
   "settings-nav": "settings sections menu", "settings-row": "one setting", "settings-card": "one overlay feature in the settings",
   draft: "champ select screen (any layout)", "draft-steps": "bans → pick → build steps", "draft-build": "build area", "draft-bans": "bans area", "draft-picks": "pick suggestions area",
