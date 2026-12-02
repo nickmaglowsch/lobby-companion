@@ -147,6 +147,16 @@ export const SPEC: Record<string, Section> = {
     topbarBg: color("", "--topbar-bg", "Top bar or side rail background. Empty = panel."),
     blur: number(0, 0, 30, 1, "Backdrop blur of cards (visible when `panel` is translucent).", "--backdrop"),
     speed: number(0.15, 0, 1, 0.05, "Hover transition time.", "--speed", "s"),
+    // Peças do sistema (barras de rolagem, foco, seleção, campos): também são do tema.
+    scrollbar: color("", "--sb-thumb", "Scrollbar thumb. Empty = muted at 35%."),
+    scrollbarHover: color("", "--sb-hover", "Scrollbar thumb while hovered or dragged. Empty = muted at 60%."),
+    scrollbarTrack: color("", "--sb-track", "Scrollbar track (the groove behind the thumb). Empty = transparent."),
+    scrollbarSize: number(8, 0, 16, 1, "Scrollbar width. 0 hides them (the content still scrolls with the wheel).", "--sb-size", "px"),
+    scrollbarRadius: number(8, 0, 8, 1, "Corner radius of the scrollbar thumb.", "--sb-radius", "px"),
+    focus: color("", "--focus", "Keyboard focus ring. Empty = accent."),
+    selection: color("", "--selection", "Background of selected text. Empty = accent at 35%."),
+    inputBg: color("", "--input-bg", "Background of inputs, selects and their drop-down lists. Empty = panel."),
+    control: color("", "--control-accent", "Checkboxes, radio buttons and sliders. Empty = accent."),
   },
   app: {
     scheme: { ...pick(["dark", "light"], "Scrollbars, menus and other system controls. Use \"light\" when `bg` is light."), v: "--scheme" } as Field,
@@ -174,6 +184,7 @@ export const SPEC: Record<string, Section> = {
   match: {
     hero: pick(["bar", "banner", "card"], "Post-game header: slim bar, tall banner or card."),
     splash: bool(true, "Champion art in the header and in the summary cards."),
+    cardArt: pick(["icons", "glow", "plain", "splash"], "Background of the Economy and Map summary cards (Combat shows the champion art when `splash` is on): drawings of coins and a ward with a glow of the topic's color, only the glow, plain, or the champion art too."),
     cards: pick(["ring", "number", "bar"], "Main number of each summary card: inside a ring, big and alone, or over a thick bar."),
     tabs: order(["performance", "summary", "scoreboard", "stats", "graphs", "timeline"], "Post-game tabs, in order.", ["summary", "timeline", "scoreboard"]),
     tabStyle: pick(["underline", "pill", "block"], "How the selected tab is marked."),

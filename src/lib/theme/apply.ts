@@ -9,6 +9,9 @@ const unit = (f: Field, v: unknown) => (f.v === "--backdrop" ? (v ? `blur(${v}px
 const INHERIT: Record<string, string> = {
   "--h-color": "var(--gold)", "--primary-bg": "var(--active)", "--primary-text": "var(--gold)", "--btn-bg": "var(--panel)",
   "--btn-border": "var(--gold-dim)", "--card-border": "var(--line)", "--topbar-bg": "var(--panel)",
+  "--sb-thumb": "color-mix(in srgb, var(--muted) 35%, transparent)", "--sb-hover": "color-mix(in srgb, var(--muted) 60%, transparent)",
+  "--sb-track": "transparent", "--focus": "var(--gold)", "--selection": "color-mix(in srgb, var(--gold) 35%, transparent)",
+  "--input-bg": "var(--panel)", "--control-accent": "var(--gold)",
   "--o-bg": "var(--bg)", "--o-border": "color-mix(in srgb, var(--o-accent) 55%, transparent)", "--o-text": "var(--text)", "--o-muted": "var(--muted)",
   "--o-accent": "var(--gold)", "--o-good": "var(--good)", "--o-bad": "var(--enemy)", "--o-ally": "var(--ally)", "--o-enemy": "var(--enemy)", "--o-gold": "var(--card-gold)",
 };
