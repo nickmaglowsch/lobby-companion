@@ -47,12 +47,12 @@
 
 <style>
   .slot { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
-  .label { color: var(--muted); font-size: calc(12px * var(--fs)); }
+  .label { color: var(--muted); font-size: var(--t-sm); }
   .items { display: flex; gap: 6px; flex-wrap: wrap; }
   .item { display: grid; justify-items: center; width: 52px; }
   .item.low { opacity: 0.45; }
   .item.def img { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
   img { width: 36px; height: 36px; border: var(--ibw) solid var(--gold-dim); border-radius: var(--r-icon); background: var(--panel-2); }
-  .wr { font-size: calc(12px * var(--fs)); font-variant-numeric: tabular-nums; }
-  .pr { font-size: calc(10px * var(--fs)); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .wr { font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+  .pr { font-size: var(--t-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 </style>

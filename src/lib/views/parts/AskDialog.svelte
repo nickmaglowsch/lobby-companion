@@ -25,7 +25,7 @@
 {/if}
 
 <style>
-  dialog { border: 1px solid #c8aa6e; border-radius: 8px; padding: 16px 18px; width: min(380px, 90vw); background: #0a1428; color: #f0e6d2; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; opacity: 1; }
+  dialog { border: 1px solid #c8aa6e; border-radius: 8px; padding: 16px 18px; width: min(380px, 90vw); background: #0a1428; color: #f0e6d2; font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; opacity: 1; }
   dialog::backdrop { background: rgb(0 0 0 / 0.6); }
   p { margin: 0 0 8px; }
   .why { color: #a09b8c; font-size: 12px; }

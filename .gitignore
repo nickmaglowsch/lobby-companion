@@ -8,3 +8,7 @@ node_modules
 !.env.example
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# site: arquivos da skill de design (checagens e prints), fora do Pages
+site/.taste-skill/
+site/shots/

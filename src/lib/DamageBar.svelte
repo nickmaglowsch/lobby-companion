@@ -33,9 +33,9 @@
 {/if}
 
 <style>
-  .dmg { margin-top: 6px; display: grid; gap: 3px; max-width: 280px; }
+  .dmg { margin-top: 6px; display: grid; gap: 4px; max-width: 280px; }
   .bar { display: flex; height: 6px; border-radius: var(--r-sm); overflow: hidden; background: var(--line); }
-  .legend { display: flex; gap: 10px; font-size: calc(11px * var(--fs)); color: var(--muted); }
+  .legend { display: flex; gap: 10px; font-size: var(--t-xs); color: var(--muted); }
   .legend span { display: flex; align-items: center; gap: 4px; }
   i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
   .phys { background: var(--physical); }

@@ -55,22 +55,22 @@
   .dialog { position: fixed; z-index: 21; inset: 0; margin: auto; width: min(960px, calc(100vw - 32px)); height: min(720px, calc(100vh - 32px)); display: grid; grid-template-columns: 182px minmax(0, 1fr);
     background: var(--bg); border: 1px solid var(--card-border); border-radius: calc(var(--r-md) + 2px); box-shadow: var(--dialog-shadow); overflow: hidden; }
   nav { display: flex; flex-direction: column; gap: 2px; padding: 16px 10px; background: var(--panel); border-inline-end: 1px solid var(--line); overflow-y: auto; }
-  h2 { margin: 0 0 8px; padding: 0 10px; font-size: calc(11px * var(--fs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); }
-  nav button { display: flex; align-items: center; gap: 10px; border: none; background: none; color: var(--muted); padding: 7px 10px; border-radius: var(--r-sm); text-align: start; font-size: calc(13px * var(--fs)); line-height: 1.25; }
+  h2 { margin: 0 0 8px; padding: 0 10px; font-size: calc(var(--t-xs) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); }
+  nav button { display: flex; align-items: center; gap: 10px; border: none; background: none; color: var(--muted); padding: 8px 10px; border-radius: var(--r-sm); text-align: start; font-size: var(--t-md); line-height: 1.25; }
   nav button:hover { color: var(--text); }
   nav .on { background: var(--active); color: var(--text); font-weight: 600; }
   svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
   .on svg { color: var(--gold); }
   .page { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
-  .head { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px 9px 18px; border-bottom: 1px solid var(--line); font-size: calc(13px * var(--fs)); }
-  .close { border: none; background: none; color: var(--muted); font-size: calc(15px * var(--fs)); padding: 2px 8px; }
+  .head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 8px 18px; border-bottom: 1px solid var(--line); font-size: var(--t-md); }
+  .close { border: none; background: none; color: var(--muted); font-size: var(--t-lg); padding: 2px 8px; }
   .body { padding: 16px 18px 20px; overflow-y: auto; scrollbar-gutter: stable; }
   /* Janela estreita (clássico): o menu vira uma linha em cima. */
   @media (max-width: 640px) {
     .dialog { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); width: calc(100vw - 16px); height: calc(100vh - 16px); }
     nav { flex-direction: row; padding: 8px; border: none; border-bottom: 1px solid var(--line); overflow: auto hidden; }
     nav h2 { display: none; }
-    nav button { flex: none; padding: 5px 9px; }
+    nav button { flex: none; padding: 6px 8px; }
     .body { padding: 12px; }
   }
 </style>

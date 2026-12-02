@@ -25,11 +25,11 @@
 {/if}
 
 <style>
-  .prio { font-weight: 600; font-size: calc(13px * var(--fs)); margin-bottom: 4px; }
-  .muted { color: var(--muted); font-weight: normal; font-size: calc(11px * var(--fs)); }
+  .prio { font-weight: 600; font-size: var(--t-md); margin-bottom: 4px; }
+  .muted { color: var(--muted); font-weight: normal; font-size: var(--t-xs); }
   .grid { display: grid; gap: 2px; }
   .row { display: flex; gap: 2px; align-items: center; }
-  .k { width: 14px; font-size: calc(11px * var(--fs)); color: var(--gold); font-weight: 600; }
-  .cell { width: var(--c); height: var(--c); background: var(--line); border-radius: 2px; font-size: calc(9px * var(--fs)); display: grid; place-items: center; color: var(--on-accent); }
+  .k { width: 14px; font-size: var(--t-xs); color: var(--gold); font-weight: 600; }
+  .cell { width: var(--c); height: var(--c); background: var(--line); border-radius: 2px; font-size: var(--t-2xs); display: grid; place-items: center; color: var(--on-accent); }
   .cell.on { background: var(--gold); }
 </style>
