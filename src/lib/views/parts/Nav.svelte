@@ -18,7 +18,7 @@
 
 <nav data-ui="nav">
   {#each items as [s, label] (s)}
-    <button class:on={app.screen === s} aria-current={app.screen === s ? "page" : undefined} title={icons === "only" ? t(label) : undefined} aria-label={t(label)} onclick={() => go(s)}>{#if icons !== "none"}<NavIcon name={s} />{/if}{#if icons !== "only"}<span>{t(label)}</span>{/if}</button>
+    <button class:on={app.screen === s || (s === "home" && app.screen === "rank")} aria-current={app.screen === s ? "page" : undefined} title={icons === "only" ? t(label) : undefined} aria-label={t(label)} onclick={() => go(s)}>{#if icons !== "none"}<NavIcon name={s} />{/if}{#if icons !== "only"}<span>{t(label)}</span>{/if}</button>
   {/each}
 </nav>
 

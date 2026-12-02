@@ -19,7 +19,7 @@ export const layouts = (): [Layout, string][] =>
 export type Stage = "bans" | "picks" | "build" | "cards" | "idle";
 
 /** Tela da janela: inicial, tier list, análise de uma partida ou a da seleção (build, bans, picks). */
-export type Screen = "home" | "tiers" | "match" | "live";
+export type Screen = "home" | "rank" | "tiers" | "match" | "live";
 /** Coluna que ordena a tier list. */
 export type TierSort = "rank" | "name" | "wr" | "delta" | "pr" | "br" | "pctLane" | "games";
 
@@ -297,6 +297,11 @@ class AppState {
     this.loadHome();
   }
 
+  /** Tela do elo: a temporada inteira e as passadas, na fila escolhida na inicial. */
+  openRank() {
+    this.screen = "rank";
+  }
+
   /** Abre a tier list: na primeira vez, na lane que você mais joga (numa sala de ARAM, no ARAM). */
   openTiers() {
     this.screen = "tiers";
@@ -396,6 +401,10 @@ class AppState {
   /** Fase nova: a seleção vai para o build; a partida que terminou, para a análise. */
   private followPhase(before: Snapshot | null, now: Snapshot) {
     if (!before && query.get("tela") === "tiers") this.openTiers();
+    if (!before && query.get("tela") === "elo") {
+      this.openRank();
+      if (query.get("fila") === "flex") this.ladder = "flex";
+    }
     if (now.inChampSelect && !before?.inChampSelect) this.screen = "live";
     // Olhando outra tela na seleção: a sua vez de banir e o campeão travado trazem de volta.
     else if (now.inChampSelect && ((now.canBan && !before?.canBan) || (now.locked && !before?.locked))) this.screen = "live";
