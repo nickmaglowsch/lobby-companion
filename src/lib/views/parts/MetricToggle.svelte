@@ -16,7 +16,7 @@
 
 <style>
   .toggle { display: inline-flex; vertical-align: middle; border: var(--bw) solid var(--card-border); border-radius: var(--r-sm); overflow: hidden; margin-left: 6px; }
-  button { font: inherit; font-size: calc(10px * var(--fs)); font-weight: 600; letter-spacing: 0.03em; line-height: 1; padding: 3px 6px; border: none; border-radius: 0; background: none; color: var(--muted); cursor: pointer; }
+  button { font: inherit; font-size: var(--t-2xs); font-weight: 600; letter-spacing: 0.03em; line-height: 1; padding: 4px 6px; border: none; border-radius: 0; background: none; color: var(--muted); cursor: pointer; }
   button + button { border-left: 1px solid var(--line); }
   button:hover { color: var(--gold); }
   button.on { background: var(--gold); color: var(--on-accent); }

@@ -90,16 +90,6 @@ pub fn show_main(app: &AppHandle) {
     });
 }
 
-/// Destrói a janela (libera o WebView); o app continua na bandeja ouvindo o cliente.
-pub fn close_main(app: &AppHandle) {
-    let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        if let Some(w) = handle.get_webview_window(MAIN) {
-            let _ = w.destroy();
-        }
-    });
-}
-
 /// Menu da bandeja; com versão nova, o primeiro item avisa (e abre a janela, onde fica o botão).
 fn tray_menu(app: &AppHandle, update: Option<&str>) -> tauri::Result<Menu<tauri::Wry>> {
     let open = MenuItem::with_id(app, "open", t!("tray.open"), true, None::<&str>)?;
@@ -526,14 +516,16 @@ async fn get_tier_list(
     tiers::get(&shared, lane, tier).await
 }
 
-/// Análise de uma partida sua (tela de fim de partida).
+/// Análise de uma partida sua (tela de fim de partida). `tier`: elo da comparação ("diamond");
+/// sem ele, o próximo do seu.
 #[tauri::command]
 async fn get_review(
     app: AppHandle,
     shared: State<'_, Arc<Shared>>,
     id: i64,
+    tier: Option<String>,
 ) -> Result<review::Review, String> {
-    career::review(&app, shared.inner(), id).await
+    career::review(&app, shared.inner(), id, tier).await
 }
 
 #[tauri::command]

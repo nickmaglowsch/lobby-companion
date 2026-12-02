@@ -82,14 +82,14 @@
 {/if}
 
 <style>
-  .own { display: grid; gap: 3px; font-size: calc(11px * var(--fs)); }
+  .own { display: grid; gap: 4px; font-size: var(--t-xs); }
   .line { margin: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .line img { width: 16px; height: 16px; border-radius: 50%; }
   .chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .chip { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
   .chip img { width: 18px; height: 18px; border-radius: 50%; background: var(--panel-2); }
   .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .acts button.link { border: none; background: none; color: var(--gold); padding: 0; font-size: calc(11px * var(--fs)); cursor: pointer; }
+  .acts button.link { border: none; background: none; color: var(--gold); padding: 0; font-size: var(--t-xs); cursor: pointer; }
   .acts button.link:disabled { opacity: 0.5; cursor: default; }
   .acts button.bad, .bad { color: var(--bad); }
   .nw { white-space: nowrap; }

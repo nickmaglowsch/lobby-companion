@@ -105,13 +105,13 @@
 
 <style>
   .update { border: 1px solid var(--gold); border-radius: var(--r-md); background: var(--panel); padding: 8px 10px; display: grid; gap: 6px; }
-  .update.floating { position: fixed; inset-inline-end: 12px; bottom: 52px; z-index: 10; width: 300px; padding: 6px 10px; gap: 4px; font-size: calc(13px * var(--fs)); box-shadow: var(--dialog-shadow); }
+  .update.floating { position: fixed; inset-inline-end: 12px; bottom: 52px; z-index: 10; width: 300px; padding: 6px 10px; gap: 4px; font-size: var(--t-md); box-shadow: var(--dialog-shadow); }
   p { margin: 0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   /* O resto dos botões vem do estilo global (`+page.svelte`). */
   .link { padding: 4px 6px; }
   .later { margin-inline-start: auto; color: var(--muted); }
-  .small { font-size: calc(12px * var(--fs)); }
+  .small { font-size: var(--t-sm); }
   .bad { color: var(--bad); }
   .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--gold); transition: width 0.2s; }

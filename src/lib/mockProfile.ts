@@ -5,13 +5,23 @@ import type { Compare, Home, Ladder, MatchLine, RankPoint, Review, ReviewRow } f
 const DAY = 86_400_000;
 const now = Date.now();
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"];
+const rankOf = (p: number) => ({ tier: TIERS[Math.floor(p / 400)], division: 4 - Math.floor((p % 400) / 100), lp: p % 100 });
+// Registros de elo antes das partidas do histórico (que ficam nos últimos 6 dias).
 const ranks = (start: number, deltas: number[]): RankPoint[] => {
   let p = start;
   return deltas.map((d, i) => {
     p += d;
-    const rank = { tier: TIERS[Math.floor(p / 400)], division: 4 - Math.floor((p % 400) / 100), lp: p % 100, wins: 30 + Math.ceil(i * 0.55), losses: 28 + Math.floor(i * 0.45) };
-    return { t: now - (deltas.length - i) * 0.8 * DAY, rank, points: p };
+    const rank = { ...rankOf(p), wins: 30 + Math.ceil(i * 0.55), losses: 28 + Math.floor(i * 0.45) };
+    return { t: now - (6.5 + (deltas.length - i) * 0.8) * DAY, rank, points: p };
   });
+};
+// Elo depois de cada solo do histórico, da mais nova para a mais velha, continuando os registros.
+let after = 2006 + 22 + 21 - 19 + 22 + 23 - 19 + 22 + 21 - 19;
+const soloLp = (win: boolean) => {
+  const delta = win ? 22 : -19;
+  const lp = { delta, ...rankOf(after) };
+  after -= delta;
+  return lp;
 };
 
 const CHAMPS = [31, 254, 31, 64, 31, 876, 31, 254, 31, 64, 31, 31, 254, 31];
@@ -25,7 +35,7 @@ const games: MatchLine[] = CHAMPS.map((champion, i) => {
     remake: false, win, champion, lane: rift ? "jungle" : "", kills: 3 + ((i * 5) % 9), deaths: 2 + ((i * 3) % 7), assists: 5 + ((i * 7) % 11),
     cs: rift ? 150 + ((i * 37) % 80) : 42, gold: 9800 + ((i * 911) % 5200), damage: 14000 + ((i * 2711) % 15000), taken: 30000, vision: 18 + (i % 14),
     level: 13 + (i % 5), items: ITEMS.map((x, k) => (k > 3 + (i % 3) && k < 6 ? 0 : x)), spells: [4, 11], keystone: 9923, subStyle: 8200,
-    lp: queue === 420 ? { delta: win ? 22 : -19, tier: "GOLD", division: 2, lp: 41 } : null,
+    lp: queue === 420 ? soloLp(win) : null,
     detail: { kp: 0.44 + ((i * 7) % 30) / 100, damageShare: 0.2, opponent: 64, cs10: 62, goldDiff15: 300, csDiff10: 4 },
   };
 });
@@ -86,15 +96,30 @@ const gold = [0, 0, -100, 200, 350, 700, 900, 600, 1100, 1900, 1500, 800, 400, 9
 const FOE = [64, 14, 99, 222, 412];
 const MATE = [266, 31, 245, 901, 887];
 
-export const mockReview = (id: number): Review => {
+/** Quanto o elo pesa nas médias do mock (Platina = 1). */
+const TIER_SCALE: Record<string, number> = { iron: 0.72, bronze: 0.78, silver: 0.85, gold: 0.92, platinum: 1, emerald: 1.05, diamond: 1.1, master: 1.16, grandmaster: 1.2, challenger: 1.24 };
+export const mockReview = (id: number, tier: string | null = null): Review => {
+  const k = TIER_SCALE[tier ?? "platinum"] ?? 1;
   const g = games.find((x) => x.id === id) ?? games[0];
   const rift = g.map === 11;
-  const m = (id: string, mine: number, reference: number | null, opponent: number | null, usual: number | null, verdict: "good" | "even" | "bad" | null) =>
-    ({ id, mine, reference, opponent, usual, lowerBetter: id === "deaths", verdict });
+  const m = (id: string, mine: number, base: number | null, opponent: number | null, usual: number | null, verdict: "good" | "even" | "bad" | null) => {
+    // A referência acompanha o elo escolhido, e o veredito com ela.
+    const lowerBetter = id === "deaths";
+    const reference = base === null ? null : lowerBetter ? base / k : base * k;
+    const gain = reference ? (mine / reference - 1) * (lowerBetter ? -1 : 1) : 0;
+    const v = reference ? (gain >= 0.12 ? "good" : gain <= -0.12 ? "bad" : "even") : verdict;
+    return { id, mine, reference, opponent, usual, lowerBetter, verdict: v };
+  };
   return {
     id: g.id, queue: g.queue, rift, created: g.created, duration: 1584, patch: "16.23", win: id === 1 ? false : g.win, champion: 31, lane: rift ? "jungle" : "", opponent: rift ? 14 : 0,
     lp: g.lp ? { ...g.lp, delta: -19 } : null,
-    reference: rift ? { tier: "platinum", averages: { n: 41200, minutes: 29.6 }, pageUrl: "https://lolalytics.com/lol/chogath/build/?tier=platinum&lane=jungle&patch=30" } : null,
+    reference: rift
+      ? {
+          tier: tier ?? "platinum",
+          averages: { n: Math.round(41200 / k ** 6), minutes: 29.6, kills: 5.1 * k, deaths: 4.9 / k, assists: 8.7 * k, gold: 12600 * k, cs: 213 * k, damage: 20750 * k, taken: 31000 },
+          pageUrl: `https://lolalytics.com/lol/chogath/build/?tier=${tier ?? "platinum"}&lane=jungle&patch=30`,
+        }
+      : null,
     usualGames: 12,
     metrics: [
       m("cs", 6.2, 7.2, 6.8, 6.6, "bad"), m("gold", 431, 426, 451, 418, "even"), m("damage", 598, 701, 632, 640, "bad"), m("deaths", 7, 4.9, 4, 5.4, "bad"),

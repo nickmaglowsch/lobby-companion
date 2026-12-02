@@ -48,16 +48,16 @@
 <style>
   .team { background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); overflow: hidden; --c: var(--enemy); }
   .team.ally { --c: var(--ally); }
-  header { display: flex; align-items: center; gap: 18px; padding: 5px 12px; font-size: calc(11px * var(--fs)); color: var(--muted); background: var(--panel-2); font-variant-numeric: tabular-nums; }
+  header { display: flex; align-items: center; gap: 18px; padding: 6px 12px; font-size: var(--t-xs); color: var(--muted); background: var(--panel-2); font-variant-numeric: tabular-nums; }
   .side { color: var(--c); min-width: 92px; }
   .objs { display: flex; gap: 10px; margin-inline: auto; }
   .objs span { white-space: nowrap; }
-  .row { display: grid; grid-template-columns: 32px 32px minmax(70px, 1fr) 152px 74px 64px 78px; gap: 9px; align-items: center; padding: 3px 12px; border-top: 1px solid var(--line); font-size: calc(12px * var(--fs)); line-height: 1.2; }
+  .row { display: grid; grid-template-columns: 32px 32px minmax(70px, 1fr) 152px 74px 64px 78px; gap: 8px; align-items: center; padding: 4px 12px; border-top: 1px solid var(--line); font-size: var(--t-sm); line-height: 1.2; }
   .row.me { background: color-mix(in srgb, var(--gold) 9%, transparent); box-shadow: inset 3px 0 0 var(--gold); }
   .me .nm { color: var(--gold); }
   .champ { position: relative; width: 30px; height: 30px; }
   .champ img { width: 100%; height: 100%; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--c); display: block; }
-  .champ i { position: absolute; bottom: -2px; inset-inline-end: -4px; padding: 0 3px; border-radius: 6px; background: var(--bg); color: var(--text); font: 600 calc(9px * var(--fs))/1.3 var(--font); }
+  .champ i { position: absolute; bottom: -2px; inset-inline-end: -4px; padding: 0 4px; border-radius: 6px; background: var(--bg); color: var(--text); font: 600 var(--t-2xs)/1.3 var(--font); }
   .kit { display: grid; grid-template-columns: 15px 15px; gap: 1px; }
   .kit img, .kit i { width: 15px; height: 15px; border-radius: 3px; background: var(--panel-2); display: block; }
   .kit img.rune { background: none; }
@@ -66,9 +66,9 @@
   .items img, .items i { width: 20px; height: 20px; border-radius: var(--r-icon); background: var(--panel-2); display: block; }
   .two, .dmg { display: grid; justify-items: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .two b, .dmg b { font-weight: 600; }
-  small { color: var(--muted); font-size: calc(10px * var(--fs)); }
+  small { color: var(--muted); font-size: var(--t-2xs); }
   .wide { display: none; }
-  .dmg { justify-items: stretch; text-align: end; gap: 3px; }
+  .dmg { justify-items: stretch; text-align: end; gap: 4px; }
   .track { height: 4px; background: var(--panel-2); border-radius: 2px; }
   .track i { display: block; height: 100%; background: var(--c); border-radius: 2px; }
   @media (min-width: 860px) {
@@ -79,7 +79,7 @@
   }
   @media (max-width: 640px) {
     header { gap: 10px; flex-wrap: wrap; }
-    .row { grid-template-columns: 32px 32px minmax(0, 1fr) 66px 56px; gap: 7px; }
+    .row { grid-template-columns: 32px 32px minmax(0, 1fr) 66px 56px; gap: 8px; }
     .items, .dmg { display: none; }
   }
 </style>

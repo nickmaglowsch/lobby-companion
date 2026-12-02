@@ -52,6 +52,6 @@
   .arc { fill: none; stroke: currentColor; stroke-width: 6; }
   .mark { stroke: var(--gold); stroke-width: 2; }
   .in { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; }
-  .in b { color: var(--text); font-size: calc(24px * var(--fs)); line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .in span { color: var(--muted); font-size: calc(10px * var(--fs)); line-height: 1.2; max-width: 74px; }
+  .in b { color: var(--text); font-size: var(--t-2xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .in span { color: var(--muted); font-size: var(--t-2xs); line-height: 1.2; max-width: 74px; }
 </style>

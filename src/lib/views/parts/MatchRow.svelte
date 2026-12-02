@@ -34,18 +34,18 @@
 </button>
 
 <style>
-  .row { display: grid; grid-template-columns: 38px minmax(92px, 1fr) minmax(104px, 1fr) auto auto; gap: 7px; align-items: center; width: 100%; text-align: start; padding: 5px 6px;
-    border: var(--bw) solid var(--card-border); border-inline-start: 3px solid var(--c, var(--muted)); border-radius: var(--r-sm); background-color: var(--panel); background-image: linear-gradient(90deg, color-mix(in srgb, var(--c, transparent) 13%, transparent), transparent 60%), var(--panel-image); font-size: calc(11px * var(--fs)); line-height: 1.3; box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
+  .row { display: grid; grid-template-columns: 38px minmax(92px, 1fr) minmax(104px, 1fr) auto auto; gap: 8px; align-items: center; width: 100%; text-align: start; padding: 6px 6px;
+    border: var(--bw) solid var(--card-border); border-inline-start: 3px solid var(--c, var(--muted)); border-radius: var(--r-sm); background-color: var(--panel); background-image: linear-gradient(90deg, color-mix(in srgb, var(--c, transparent) 13%, transparent), transparent 60%), var(--panel-image); font-size: var(--t-xs); line-height: 1.3; box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .row.win { --c: var(--good); }
   .row.loss { --c: var(--bad); }
   .champ { position: relative; height: 38px; }
   .champ img { width: 38px; height: 38px; border-radius: var(--r-icon); }
-  .lvl { position: absolute; bottom: -3px; inset-inline-end: -1px; background: var(--bg); border-radius: var(--r-sm); padding: 0 3px; font-size: calc(9px * var(--fs)); }
+  .lvl { position: absolute; bottom: -3px; inset-inline-end: -1px; background: var(--bg); border-radius: var(--r-sm); padding: 0 4px; font-size: var(--t-2xs); }
   .col { display: grid; min-width: 0; }
   .col > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .col b { font-size: calc(12px * var(--fs)); }
+  .col b { font-size: var(--t-sm); }
   .num b { justify-self: start; }
-  .lp { color: var(--text); font-weight: 400; font-size: calc(11px * var(--fs)); }
+  .lp { color: var(--text); font-weight: 400; font-size: var(--t-xs); }
   .num { font-variant-numeric: tabular-nums; }
   .kit { display: grid; grid-template-columns: repeat(2, 17px); gap: 2px; }
   .kit img, .kit i { width: 17px; height: 17px; border-radius: 3px; display: block; }

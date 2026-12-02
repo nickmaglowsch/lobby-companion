@@ -40,11 +40,11 @@
   label.row { cursor: pointer; }
   .row.sub { padding-inline-start: 30px; }
   .text { flex: 1; min-width: 0; display: grid; gap: 1px; }
-  b { font-size: calc(13px * var(--fs)); font-weight: 600; line-height: 1.3; }
-  .text span { color: var(--muted); font-size: calc(11.5px * var(--fs)); line-height: 1.35; }
+  b { font-size: var(--t-md); font-weight: 600; line-height: 1.3; }
+  .text span { color: var(--muted); font-size: var(--t-sm); line-height: 1.35; }
   .text .bad { color: var(--bad); }
   .control { flex: none; display: flex; align-items: center; gap: 8px; max-width: 55%; }
-  .control :global(select), .control :global(input) { max-width: 100%; font-size: calc(12px * var(--fs)); padding: 5px 8px; background: var(--panel-2); }
+  .control :global(select), .control :global(input) { max-width: 100%; font-size: var(--t-sm); padding: 6px 8px; background: var(--panel-2); }
   .control :global(input[type="number"]) { width: 74px; }
   input[type="checkbox"] { appearance: none; flex: none; position: relative; width: 34px; height: 18px; margin: 0; padding: 0; border: none; border-radius: 9px; background: color-mix(in srgb, var(--muted) 35%, transparent); cursor: pointer; transition: background-color var(--speed); }
   input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: inset-inline-start var(--speed), background-color var(--speed); }

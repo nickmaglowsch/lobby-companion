@@ -50,15 +50,15 @@
 
 <style>
   .wrap { overflow-x: auto; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
-  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: calc(11px * var(--fs)); font-variant-numeric: tabular-nums; }
-  th { background: var(--panel-2); padding: 5px 4px; text-align: center; height: 24px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+  th { background: var(--panel-2); padding: 6px 4px; text-align: center; height: 24px; }
   thead th:first-child { text-align: start; padding-inline-start: 10px; white-space: nowrap; }
   tbody tr:last-child td { padding-bottom: 8px; }
   thead + tbody tr:first-child td { padding-top: 6px; }
   th img { width: 22px; height: 22px; border-radius: 50%; border: 1px solid; vertical-align: middle; }
   th img.ally { border-color: var(--ally); }
   th img.enemy { border-color: var(--enemy); }
-  td { text-align: center; padding: 3px 4px; color: var(--muted); white-space: nowrap; }
+  td { text-align: center; padding: 4px 4px; color: var(--muted); white-space: nowrap; }
   td.nm { text-align: start; padding-inline-start: 10px; color: var(--text); opacity: 0.85; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
   td.first, th.first { border-inline-start: 1px solid var(--line); }
   td.top { color: var(--text); font-weight: 700; }

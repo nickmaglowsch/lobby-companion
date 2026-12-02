@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Objective, Review, ReviewMetric, ReviewTip } from "$lib/api";
+import type { Averages, Objective, Review, ReviewMetric, ReviewTip } from "$lib/api";
 
 const ROMAN = ["", "I", "II", "III", "IV"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
@@ -15,6 +15,20 @@ export function pointsName(p: number): string {
   if (p >= 2800) return tierName("MASTER");
   const tier = Math.max(0, Math.floor(p / 400));
   return `${tierName(TIERS[tier])} ${ROMAN[4 - Math.floor((p % 400) / 100)]}`;
+}
+/** Elo ("EMERALD") em que os pontos caem; do Mestre para cima, "MASTER". */
+export const pointsTier = (p: number) => TIERS[Math.min(7, Math.max(0, Math.floor(p / 400)))];
+/** Nome curto para o eixo, como no Blitz: "E2", "P4"; do Mestre para cima, só a inicial. As iniciais
+ *  são as do inglês em todos os idiomas (em português, Prata e Platina começariam com P). */
+export function pointsShort(p: number): string {
+  const first = pointsTier(p)[0];
+  return p >= 2800 ? first : `${first}${4 - Math.floor((Math.max(0, p) % 400) / 100)}`;
+}
+/** Elo como número, igual ao `profile::points` do Rust: 100 por divisão, 400 por elo. */
+export function rankPoints(r: { tier: string; division: number; lp: number }): number {
+  const tier = TIERS.indexOf(r.tier.toUpperCase());
+  const at = tier < 0 ? 7 : tier;
+  return at * 400 + (at < 7 ? (4 - Math.min(4, Math.max(1, r.division))) * 100 : 0) + r.lp;
 }
 
 /** Largura do maior texto, na fonte do tema (espaço dos nomes no eixo do gráfico). */
@@ -114,4 +128,12 @@ export function against(m: ReviewMetric, base: Base): "good" | "even" | "bad" {
   if (m.id === "deaths" && Math.abs(m.mine - other) < 1.5) return "even";
   const gain = (m.mine / other - 1) * (m.lowerBetter ? -1 : 1);
   return gain >= 0.12 ? "good" : gain <= -0.12 ? "bad" : "even";
+}
+
+/** Quanto cada total cresce com a duração (`Stat::growth` em `lola/averages.rs`): total ∝ minutos^expoente. */
+const GROWTH = { cs: 0.94, gold: 1.11, damage: 1.64, takedowns: 1.18, deaths: 1.18 } as const;
+/** Total médio do elo numa partida de `minutes` minutos (o mesmo que `Averages::expected`). */
+export function expected(a: Averages, stat: keyof typeof GROWTH, minutes: number): number {
+  const total = stat === "takedowns" ? a.kills + a.assists : a[stat];
+  return minutes <= 0 ? 0 : total * (minutes / Math.max(a.minutes, 1)) ** GROWTH[stat];
 }

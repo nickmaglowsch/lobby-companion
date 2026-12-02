@@ -106,12 +106,12 @@
   .search { position: relative; flex: 0 20 auto; min-width: 48px; width: var(--w); transition: width 0.15s ease; font-family: var(--font); }
   .search:focus-within { width: max(var(--w), 190px); }
   :global([data-nav="side"]) .search { width: 100%; max-width: 100%; flex: none; }
-  .glass { position: absolute; inset-inline-start: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .glass { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
   .search:focus-within .glass { color: var(--gold); }
   input {
     width: 100%; box-sizing: border-box; height: 28px; padding: 0 10px; padding-inline-start: 28px;
     background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-pill, 999px);
-    font: inherit; font-size: calc(13px * var(--fs)); letter-spacing: 0.01em; outline: none;
+    font: inherit; font-size: var(--t-md); letter-spacing: 0.01em; outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   input::placeholder { color: var(--muted); opacity: 1; }
@@ -126,12 +126,12 @@
     box-shadow: var(--dialog-shadow);
   }
   :global([data-nav="side"]) .list { inset-inline-end: auto; inset-inline-start: 0; }
-  li { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: var(--r-sm); cursor: pointer; }
+  li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-sm); cursor: pointer; }
   li.on { background: var(--active); }
   img { width: 30px; height: 30px; border-radius: var(--r-icon, 50%); border: 1px solid var(--gold-dim); flex: none; background: var(--panel-2); }
   li.on img { border-color: var(--gold); }
-  .name { flex: 1; min-width: 0; font-size: calc(13.5px * var(--fs)); font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { flex: 1; min-width: 0; font-size: var(--t-md); font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   li.on .name { color: var(--gold); }
-  kbd { font: inherit; font-size: calc(11px * var(--fs)); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
-  .none { cursor: default; color: var(--muted); font-size: calc(12px * var(--fs)); padding: 8px; }
+  kbd { font: inherit; font-size: var(--t-xs); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .none { cursor: default; color: var(--muted); font-size: var(--t-sm); padding: 8px; }
 </style>

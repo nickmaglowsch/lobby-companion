@@ -25,8 +25,6 @@ pub struct Settings {
     pub replace_current_page: bool,
     /// Tecla do Flash quando não dá para deduzir: 1 = D, 2 = F.
     pub flash_slot: u8,
-    /// Fecha a janela quando a partida começa (fica só o ícone na bandeja).
-    pub close_in_game: bool,
     /// Abre a janela na análise quando a partida termina (`review.rs`).
     pub post_game: bool,
     /// Sugere bans pelos campeões do seu time (um build geral por campeão do time).
@@ -143,7 +141,6 @@ impl Default for Settings {
             min_games: 200,
             replace_current_page: false,
             flash_slot: 1,
-            close_in_game: true,
             post_game: true,
             suggest_bans: true,
             suggest_picks: true,

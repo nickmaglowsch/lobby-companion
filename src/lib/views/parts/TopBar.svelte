@@ -39,9 +39,9 @@
   .sub { height: 34px; padding-bottom: 4px; box-sizing: border-box; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); flex: none; }
   .dot.on { background: var(--good); }
-  .phase { color: var(--muted); font-size: calc(12px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .phase { color: var(--muted); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .grow { flex: 1; }
-  .icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; font-size: calc(15px * var(--fs)); flex: none; }
+  .icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; font-size: var(--t-lg); flex: none; }
   /* Menu ao lado: a barra vira uma coluna fixa e a página recua (na janela estreita continua em cima). */
   @media (min-width: 641px) {
     :global(html[data-nav="side"] body) { padding-inline-start: var(--rail); }
@@ -49,6 +49,6 @@
     :global([data-nav="side"]) header:not(:has(.sub)) { border: none; }
     :global([data-nav="side"]) .bar { position: fixed; z-index: 6; inset-block: 0; inset-inline-start: 0; width: var(--rail); height: auto; box-sizing: border-box; flex-direction: column; align-items: flex-start; padding: 16px 10px 12px; gap: 10px; background: var(--topbar-bg); background-image: var(--topbar-image); border-inline-end: 1px solid var(--line); }
     :global([data-nav="side"]) .bar .dot { margin-inline-start: 10px; }
-    :global([data-nav="side"]) .sub { height: 40px; padding-top: 3px; }
+    :global([data-nav="side"]) .sub { height: 40px; padding-top: 4px; }
   }
 </style>

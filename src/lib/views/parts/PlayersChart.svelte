@@ -100,7 +100,7 @@
   .plot { position: relative; min-width: 0; min-height: 250px; overflow: hidden; }
   svg { position: absolute; inset: 0; }
   .grid { stroke: var(--line); }
-  .tick { fill: var(--muted); font-size: calc(10px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .tick { fill: var(--muted); font-size: var(--t-2xs); font-variant-numeric: tabular-nums; }
   .line { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
   .line.ally { stroke: var(--ally); opacity: 0.28; }
   .line.enemy { stroke: var(--enemy); opacity: 0.28; }
@@ -111,15 +111,15 @@
   .end.ally { border-color: var(--ally); }
   .end.enemy { border-color: var(--enemy); }
   .end.on { border-color: var(--gold); opacity: 1; }
-  .tip { position: absolute; z-index: 2; transform: translateX(8px); background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: calc(11px * var(--fs)); white-space: nowrap; pointer-events: none; }
+  .tip { position: absolute; z-index: 2; transform: translateX(8px); background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: var(--t-xs); white-space: nowrap; pointer-events: none; }
   .tip.flip { transform: translateX(calc(-100% - 8px)); }
   .list { display: grid; align-content: start; gap: 2px; }
-  .head { display: flex; justify-content: space-between; font-size: calc(11px * var(--fs)); color: var(--muted); padding: 2px 8px; }
+  .head { display: flex; justify-content: space-between; font-size: var(--t-xs); color: var(--muted); padding: 2px 8px; }
   .head + button { margin-top: 0; }
   button + .head { margin-top: 6px; }
   .head .ally { color: var(--ally); }
   .head .enemy { color: var(--enemy); }
-  .list button { display: flex; justify-content: space-between; align-items: center; border: none; background: var(--panel-2); color: var(--muted); padding: 2px 8px 2px 6px; font-size: calc(11px * var(--fs)); font-variant-numeric: tabular-nums; }
+  .list button { display: flex; justify-content: space-between; align-items: center; border: none; background: var(--panel-2); color: var(--muted); padding: 2px 8px 2px 6px; font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
   .list button.on { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--text); font-weight: 700; }
   .list img { width: 18px; height: 18px; border-radius: 50%; }
   @media (max-width: 640px) { .players { grid-template-columns: minmax(0, 1fr); } .list { grid-template-columns: repeat(5, 1fr); } .head { grid-column: 1 / -1; } .plot { height: 260px; } }

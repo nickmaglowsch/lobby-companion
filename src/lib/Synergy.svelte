@@ -39,10 +39,10 @@
 </div>
 
 <style>
-  .synergy { display: grid; gap: 3px; padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); }
+  .synergy { display: grid; gap: 4px; padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); }
   .title, .line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .mini { width: 18px; height: 18px; border-radius: var(--r-icon); vertical-align: middle; border: var(--ibw) solid var(--gold-dim); }
   .mini.me { border-color: var(--gold); }
-  .small { font-size: calc(12px * var(--fs)); }
+  .small { font-size: var(--t-sm); }
   p { margin: 0; }
 </style>

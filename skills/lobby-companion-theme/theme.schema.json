@@ -330,7 +330,7 @@
      "description": "Text font stack. Installed fonts, generic families or a font asset's name.",
      "type": "string",
      "maxLength": 200,
-     "default": "\"Segoe UI\", system-ui, sans-serif"
+     "default": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, sans-serif"
     },
     "headFamily": {
      "description": "Heading font stack (\"inherit\" = same as text).",
@@ -701,6 +701,7 @@
      "type": "array",
      "items": {
       "enum": [
+       "performance",
        "summary",
        "scoreboard",
        "stats",
@@ -711,6 +712,7 @@
      "uniqueItems": true,
      "minItems": 1,
      "default": [
+      "performance",
       "summary",
       "scoreboard",
       "stats",

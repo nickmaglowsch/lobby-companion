@@ -42,12 +42,12 @@
 
 <style>
   .core { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: start; padding: 6px 0; border-top: 1px solid var(--line); }
-  .label { color: var(--muted); font-size: calc(12px * var(--fs)); padding-top: 6px; }
+  .label { color: var(--muted); font-size: var(--t-sm); padding-top: 6px; }
   .list { display: grid; gap: 4px; }
-  .row { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; font-size: calc(12px * var(--fs)); opacity: 0.8; }
+  .row { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; font-size: var(--t-sm); opacity: 0.8; }
   .row.first { opacity: 1; }
   img { width: 28px; height: 28px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); background: var(--panel-2); }
   .arrow { color: var(--muted); }
   .arrow:dir(rtl) { display: inline-block; transform: scaleX(-1); }
-  .wr { margin-inline-start: 4px; font-size: calc(13px * var(--fs)); }
+  .wr { margin-inline-start: 4px; font-size: var(--t-md); }
 </style>

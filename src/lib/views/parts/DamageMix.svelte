@@ -47,8 +47,8 @@
 <style>
   .mix { display: grid; gap: 6px; }
   .mix.columns { grid-template-columns: 1fr 1fr 1.2fr; gap: 14px; align-items: start; }
-  .team { display: grid; gap: 3px; }
-  .lbl { display: flex; justify-content: space-between; align-items: center; font-size: calc(11px * var(--fs)); color: var(--muted); }
+  .team { display: grid; gap: 4px; }
+  .lbl { display: flex; justify-content: space-between; align-items: center; font-size: var(--t-xs); color: var(--muted); }
   .icons { display: flex; gap: 2px; }
   .icons img { width: 16px; height: 16px; border-radius: var(--r-icon); border: var(--ibw) solid var(--line); }
   .icons img.physical { border-color: var(--physical); }
@@ -59,7 +59,7 @@
   .phys { background: var(--physical); }
   .mag { background: var(--magic); }
   .def { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .d { display: flex; align-items: center; gap: 3px; font-size: calc(11px * var(--fs)); color: var(--good); }
+  .d { display: flex; align-items: center; gap: 4px; font-size: var(--t-xs); color: var(--good); }
   .d img { width: 20px; height: 20px; border-radius: var(--r-icon); border: var(--ibw) solid var(--good); }
-  .small { font-size: calc(11px * var(--fs)); }
+  .small { font-size: var(--t-xs); }
 </style>

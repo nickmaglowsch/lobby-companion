@@ -27,8 +27,8 @@
 <style>
   .imp { display: flex; align-items: center; gap: 8px; }
   .imp.big { display: grid; gap: 4px; }
-  .imp.big button { padding: 8px; font-size: calc(15px * var(--fs)); }
-  .marks { display: flex; gap: 8px; font-size: calc(11px * var(--fs)); white-space: nowrap; }
+  .imp.big button { padding: 8px; font-size: var(--t-lg); }
+  .marks { display: flex; gap: 8px; font-size: var(--t-xs); white-space: nowrap; }
   .ok { color: var(--good); }
   .bad { color: var(--bad); }
 </style>
