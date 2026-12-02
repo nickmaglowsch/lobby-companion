@@ -86,7 +86,7 @@
       <main><Performance {r} /></main>
     {:else if shown === "summary"}
       <main class="summary">
-        <SummaryCards {r} splash={look.splash as boolean} format={look.cards as string} />
+        <SummaryCards {r} splash={look.splash as boolean} format={look.cards as string} art={look.cardArt as string} />
         <div class="cols" class:mirror={look.mirror}>
           <section>
             <h2>{t("review.improve")}</h2>
@@ -162,7 +162,7 @@
 </div>
 
 <style>
-  .match { height: 100vh; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); overflow: hidden; }
+  .match { height: 100vh; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); overflow: hidden; }
   .hero { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 12px 16px; --c: var(--bad); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent), transparent 62%); }
   .hero.win { --c: var(--good); }
   .art { position: absolute; z-index: -1; inset-block: 0; inset-inline-end: 0; width: min(62%, 620px); background: 50% 22% / cover no-repeat; opacity: 0.42; mask-image: linear-gradient(90deg, transparent, #000 55%, rgb(0 0 0 / 0.5)); }
@@ -233,6 +233,8 @@
   .tabs.block .on { background: var(--gold); color: var(--on-accent); box-shadow: none; }
   /* Janela pequena: um destaque no topo (o resto está em "O que foi bem"). */
   @media (max-width: 860px) { .badge + .badge { display: none; } .tabs button { padding-inline: 8px; } }
+  /* Os bans também estão no placar: na janela padrão as abas ficam com a linha toda. */
+  @media (max-width: 800px) { .tabs .bans { display: none; } }
   /* Layout clássico (janela estreita): uma coluna. */
   @media (max-width: 640px) {
     .cols { grid-template-columns: minmax(0, 1fr); }

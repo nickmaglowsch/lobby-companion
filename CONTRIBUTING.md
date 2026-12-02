@@ -11,9 +11,10 @@ As regras do projeto (o que o app pode ler, escrever e mostrar) estão no [CLAUD
    - o site conferido no computador e no celular.
 
    Correção ou mudança interna que o usuário não vê não precisa disso.
-2. **README** atualizado, e o **CLAUDE.md** se mudou alguma regra ou fato verificado. Se mudou o que o app lê ou envia, também a [política de privacidade](CODE_SIGNING_POLICY.md).
-3. **Textos da janela e do Rust nos 22 idiomas** (os testes falham sem).
-4. Tudo limpo:
+2. **Tela nova ou mexida segue os [princípios de interface](docs/ui.md)**: peças prontas (`.lc-card`, `.lc-seg`, `.lc-stats`), tudo alinhado, cabendo em 720 × 636, e a lista de conferência do fim do arquivo.
+3. **README** atualizado, e o **CLAUDE.md** se mudou alguma regra ou fato verificado. Se mudou o que o app lê ou envia, também a [política de privacidade](CODE_SIGNING_POLICY.md).
+4. **Textos da janela e do Rust nos 22 idiomas** (os testes falham sem).
+5. Tudo limpo:
 
    ```bash
    npm run check

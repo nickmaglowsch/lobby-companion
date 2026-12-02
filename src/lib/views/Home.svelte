@@ -143,18 +143,23 @@
         {/each}
       </section>
       <section class="list" data-ui="home-history">
+        <!-- Reserva o mesmo vão da barra de rolagem da lista: o título, o resumo e as partidas terminam na mesma linha. -->
+        <div class="top">
         <div class="head">
           <h2>{t("home.history")}</h2>
-          <div class="filters" role="group">
+          <div class="filters lc-seg" role="group" aria-label={t("home.history")}>
             {#each ["all", ...LADDERS] as f (f)}
               <button class:on={filter === f} aria-pressed={filter === f} onclick={() => (filter = f as typeof filter)}>{f === "all" ? t("home.all") : t(`scout.${f}`)}</button>
             {/each}
           </div>
         </div>
         {#if recent.length && look.summary}
-          <div class="summary" data-ui="home-summary">
-            <div><b>{t("home.record", { wins, losses: recent.length - wins })}</b><span class="muted small">{pct((wins / recent.length) * 100)}</span></div>
-            <div><b>{kda(sum((g) => g.kills), sum((g) => g.deaths), sum((g) => g.assists))}</b><span class="muted small">KDA</span></div>
+          <!-- Faixa de números (`.lc-stats`) das 20 últimas, com os campeões mais jogados à direita. -->
+          <div class="summary lc-card" data-ui="home-summary">
+            <div class="lc-stats">
+              <div><b class:up={wins * 2 > recent.length} class:down={wins * 2 < recent.length}>{pct((wins / recent.length) * 100)}</b><span>{t("home.record", { wins, losses: recent.length - wins })}</span></div>
+              <div><b>{kda(sum((g) => g.kills), sum((g) => g.deaths), sum((g) => g.assists))}</b><span>KDA</span></div>
+            </div>
             <div class="champs">
               {#each champs as [id, c] (id)}
                 <span title="{app.champName(id)}: {t('home.record', { wins: c.wins, losses: c.n - c.wins })}"><img src={championIcon(id)} alt={app.champName(id)} /><span class="small">{Math.round((c.wins / c.n) * 100)}%</span></span>
@@ -162,6 +167,7 @@
             </div>
           </div>
         {/if}
+        </div>
         <div class="scroll">
           {#each groups as d (d.games[0].id)}
             <div class="day"><b>{d.name}</b>{#if d.n}<span>{t("home.record", { wins: d.wins, losses: d.n - d.wins })} <em class:up={d.wins * 2 > d.n} class:down={d.wins * 2 < d.n}>({Math.round((d.wins / d.n) * 100)}%)</em> · {d.kda} KDA</span>{/if}
@@ -182,7 +188,7 @@
   main.right .side { order: 1; }
   section { min-height: 0; min-width: 0; }
   .ladders.stack, .ladders.hero { grid-template-columns: minmax(0, 1fr); }
-  .ladders.hero button { padding: 12px 14px; gap: 2px; }
+  .ladders.hero button { padding: 12px; gap: 2px; }
   .ladders.hero .rank { font-size: var(--t-2xl); line-height: 1.15; }
   .side { display: grid; align-content: start; gap: calc(10px * var(--gap)); overflow-y: auto; }
   .me { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -190,11 +196,11 @@
   .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .refresh { width: 28px; height: 28px; padding: 0; }
   .ladders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .ladders button { display: grid; text-align: start; padding: 6px 8px; border-color: var(--line); align-content: start; }
+  .ladders button { display: grid; gap: 1px; text-align: start; padding: 8px 12px; border-color: var(--card-border); border-radius: var(--r-md); align-content: start; }
   .ladders .on { border-color: var(--gold); background: var(--active); }
-  .card { background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 8px 10px; min-width: 0; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
+  .card { background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 10px 12px; min-width: 0; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
   .card p { margin: 6px 0 0; }
-  h2 { margin: 0 0 6px; font-size: calc(var(--t-sm) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 6px; align-items: baseline; }
+  h2 { margin: 0 0 8px; font-size: calc(var(--t-sm) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 6px; align-items: baseline; }
   h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
   .evo-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .open { border: none; background: none; color: var(--muted); font-size: var(--t-xs); padding: 0 2px; white-space: nowrap; }
@@ -202,18 +208,17 @@
   .go { cursor: pointer; }
   .small { font-size: var(--t-xs); }
   .list { display: flex; flex-direction: column; gap: calc(8px * var(--gap)); }
+  .top { display: grid; gap: calc(8px * var(--gap)); overflow: hidden; scrollbar-gutter: stable; padding-inline-end: 4px; }
   .head { display: flex; justify-content: space-between; align-items: center; }
   .head h2 { margin: 0; }
-  .filters { display: flex; gap: 2px; }
-  .filters button { border: none; background: none; color: var(--muted); font-size: var(--t-sm); padding: 2px 10px; border-radius: var(--r-pill); }
-  .filters .on { color: var(--gold); background: var(--active); }
-  .summary { display: flex; gap: 18px; align-items: center; background: var(--panel); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); padding: 6px 10px; background-image: var(--panel-image); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
-  .summary > div { display: grid; }
-  .summary .champs { display: flex; gap: 10px; margin-inline-start: auto; }
+  .summary { display: flex; gap: 12px; align-items: center; padding: 8px 12px 8px 0; }
+  .summary .lc-stats { flex: none; grid-auto-columns: minmax(72px, auto); }
+  .summary .champs { display: flex; gap: 12px; margin-inline-start: auto; }
   .champs span { display: grid; justify-items: center; }
-  .champs img { width: 24px; height: 24px; border-radius: 50%; }
-  .scroll { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: calc(4px * var(--gap)); align-content: start; padding-inline-end: 4px; scrollbar-gutter: stable; }
-  .day { display: flex; gap: 8px; align-items: baseline; padding: 6px 2px 0; font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .champs span { gap: 2px; }
+  .champs img { width: 26px; height: 26px; border-radius: 50%; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(4px * var(--gap)); align-content: start; padding-inline-end: 4px; scrollbar-gutter: stable; }
+  .day { display: flex; gap: 8px; align-items: baseline; padding: 8px 2px 2px; font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
   .day:first-child { padding-top: 0; }
   .day b { color: var(--text); font-size: var(--t-sm); }
   .day b::first-letter { text-transform: uppercase; }
