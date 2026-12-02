@@ -206,6 +206,7 @@
   "runePage.meta_other": "WR {wr} · {count}场",
   "runePage.none": "没有符文。",
   "search.placeholder": "搜索英雄…",
+  "search.none": "未找到英雄",
   "settings.layout": "窗口布局",
   "settings.language": "语言",
   "settings.languageAuto": "自动 (跟随客户端)",

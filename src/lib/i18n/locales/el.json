@@ -224,6 +224,7 @@
   "runePage.meta_other": "WR {wr} · {count} παιχνίδια",
   "runePage.none": "Χωρίς ρούνους.",
   "search.placeholder": "Αναζήτηση πρωταθλητή…",
+  "search.none": "Δεν βρέθηκε πρωταθλητής",
   "settings.layout": "Διάταξη παραθύρου",
   "settings.language": "Γλώσσα",
   "settings.languageAuto": "Αυτόματα (από το πρόγραμμα)",

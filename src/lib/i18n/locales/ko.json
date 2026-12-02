@@ -206,6 +206,7 @@
   "runePage.meta_other": "WR {wr} · {count}게임",
   "runePage.none": "룬 없음.",
   "search.placeholder": "챔피언 검색…",
+  "search.none": "챔피언을 찾을 수 없습니다",
   "settings.layout": "창 레이아웃",
   "settings.language": "언어",
   "settings.languageAuto": "자동 (클라이언트 기준)",

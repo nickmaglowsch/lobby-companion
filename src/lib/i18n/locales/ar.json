@@ -296,6 +296,7 @@
   "runePage.meta_other": "WR {wr} · {count} مباراة",
   "runePage.none": "لا رونيات.",
   "search.placeholder": "ابحث عن بطل…",
+  "search.none": "لم يُعثر على أي بطل",
   "settings.layout": "تخطيط النافذة",
   "settings.language": "اللغة",
   "settings.languageAuto": "تلقائي (من العميل)",

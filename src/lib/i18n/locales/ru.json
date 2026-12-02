@@ -260,6 +260,7 @@
   "runePage.meta_other": "WR {wr} · {count} игр",
   "runePage.none": "Нет рун.",
   "search.placeholder": "Найти чемпиона…",
+  "search.none": "Чемпион не найден",
   "settings.layout": "Вид окна",
   "settings.language": "Язык",
   "settings.languageAuto": "Автоматически (из клиента)",

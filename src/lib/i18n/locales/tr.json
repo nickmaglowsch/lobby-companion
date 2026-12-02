@@ -224,6 +224,7 @@
   "runePage.meta_other": "WR {wr} · {count} maç",
   "runePage.none": "Rün yok.",
   "search.placeholder": "Şampiyon ara…",
+  "search.none": "Şampiyon bulunamadı",
   "settings.layout": "Pencere düzeni",
   "settings.language": "Dil",
   "settings.languageAuto": "Otomatik (istemciden)",

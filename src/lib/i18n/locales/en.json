@@ -224,6 +224,7 @@
   "runePage.meta_other": "WR {wr} · {count} games",
   "runePage.none": "No runes.",
   "search.placeholder": "Search champion…",
+  "search.none": "No champion found",
   "settings.layout": "Window layout",
   "settings.language": "Language",
   "settings.languageAuto": "Automatic (from client)",

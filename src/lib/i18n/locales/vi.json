@@ -206,6 +206,7 @@
   "runePage.meta_other": "WR {wr} · {count} trận",
   "runePage.none": "Không có ngọc.",
   "search.placeholder": "Tìm tướng…",
+  "search.none": "Không tìm thấy tướng",
   "settings.layout": "Bố cục cửa sổ",
   "settings.language": "Ngôn ngữ",
   "settings.languageAuto": "Tự động (theo client)",

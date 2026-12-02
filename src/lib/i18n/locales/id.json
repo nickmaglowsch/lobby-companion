@@ -206,6 +206,7 @@
   "runePage.meta_other": "WR {wr} · {count} game",
   "runePage.none": "Tidak ada rune.",
   "search.placeholder": "Cari champion…",
+  "search.none": "Champion tidak ditemukan",
   "settings.layout": "Tata letak jendela",
   "settings.language": "Bahasa",
   "settings.languageAuto": "Otomatis (dari klien)",
