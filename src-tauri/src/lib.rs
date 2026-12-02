@@ -88,6 +88,10 @@ pub fn show_main(app: &AppHandle) {
             .title("Lobby Companion")
             .inner_size(width, height)
             .min_inner_size(min_w, min_h)
+            // Sem a moldura do Windows: a barra do topo da janela faz o papel dela (arrasto e
+            // botões, `WindowControls.svelte`). A sombra mantém a borda e os cantos redondos do 11.
+            .decorations(false)
+            .shadow(true)
             .build();
     });
 }

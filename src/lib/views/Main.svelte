@@ -15,6 +15,7 @@
   import SettingsDialog from "./parts/SettingsDialog.svelte";
   import RuneEditor from "./parts/RuneEditor.svelte";
   import AskDialog from "./parts/AskDialog.svelte";
+  import WindowControls from "./parts/WindowControls.svelte";
 
   onMount(() => {
     let un: (() => void) | undefined;
@@ -45,6 +46,7 @@
   <RuneEditor />
   <AskDialog />
 {/if}
+<WindowControls />
 
 <style>
   .classic-banner { padding: 10px 12px 0; }
