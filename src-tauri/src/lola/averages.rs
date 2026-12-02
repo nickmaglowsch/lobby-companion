@@ -130,6 +130,25 @@ pub fn next_tier(tier: &str) -> &'static str {
     }
 }
 
+/// Elos que a janela pode escolher para comparar, como o lolalytics escreve.
+pub const TIERS: [&str; 10] = [
+    "iron",
+    "bronze",
+    "silver",
+    "gold",
+    "platinum",
+    "emerald",
+    "diamond",
+    "master",
+    "grandmaster",
+    "challenger",
+];
+
+/// O elo pedido pela janela, se for um de `TIERS`.
+pub fn known_tier(tier: &str) -> Option<&'static str> {
+    TIERS.iter().copied().find(|t| *t == tier)
+}
+
 /// Referência pronta: as médias e de onde vieram.
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -188,6 +207,13 @@ mod tests {
                 "time": {"time": {"4": 1000, "5": 1000}, "timeWin": {}}
             }
         })
+    }
+
+    #[test]
+    fn only_known_tiers() {
+        assert_eq!(known_tier("diamond"), Some("diamond"));
+        assert_eq!(known_tier("DIAMOND"), None);
+        assert_eq!(known_tier("../x"), None);
     }
 
     #[test]

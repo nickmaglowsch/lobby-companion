@@ -295,8 +295,13 @@ pub async fn compare(shared: &Shared, ladder: Ladder) -> Result<Compare, String>
         .unwrap_or_default())
 }
 
-/// A análise de uma partida sua.
-pub async fn review(app: &AppHandle, shared: &Arc<Shared>, id: i64) -> Result<Review, String> {
+/// A análise de uma partida sua, contra o elo `tier` (sem ele ou desconhecido, o próximo do seu).
+pub async fn review(
+    app: &AppHandle,
+    shared: &Arc<Shared>,
+    id: i64,
+    tier: Option<String>,
+) -> Result<Review, String> {
     let missing = || crate::t!("review.unavailable");
     let (key, line) = {
         let store = shared.career.store.lock().await;
@@ -325,7 +330,10 @@ pub async fn review(app: &AppHandle, shared: &Arc<Shared>, id: i64) -> Result<Re
         let store = shared.career.store.lock().await;
         let a = store.accounts.get(&key).ok_or_else(missing)?;
         let line = a.line(id).cloned().unwrap_or(line);
-        let target = averages::next_tier(a.tier_for(line.queue));
+        let target = tier
+            .as_deref()
+            .and_then(averages::known_tier)
+            .unwrap_or_else(|| averages::next_tier(a.tier_for(line.queue)));
         (line.clone(), a.usual(&line), target)
     };
     let reference = match slug(shared, line.champion).await {

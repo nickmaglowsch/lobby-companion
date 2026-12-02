@@ -59,6 +59,10 @@ class AppState {
   compareError = $state<string | null>(null);
   /** Partida em análise. */
   matchId = $state(0);
+  /** Elo escolhido para comparar na análise (null = o próximo do seu). */
+  reviewTier = $state<string | null>(null);
+  /** A análise está sendo (re)carregada, por exemplo depois de trocar o elo. */
+  reviewLoading = $state(false);
   review = $state<Review | null>(null);
   reviewError = $state<string | null>(null);
   /** Tier list: lane ("aram" = ARAM; "" = ainda não escolhida), elo, busca, ordem e rolagem (ficam ao
@@ -361,15 +365,24 @@ class AppState {
     this.loadReview();
   }
 
+  /** Troca o elo da comparação (vale para as próximas partidas abertas também). */
+  setReviewTier(tier: string | null) {
+    this.reviewTier = tier;
+    this.loadReview();
+  }
+
   private async loadReview() {
     const mine = ++this.reviewSeq;
     this.reviewError = null;
+    this.reviewLoading = true;
     try {
-      const r = await api.review(this.matchId);
+      const r = await api.review(this.matchId, this.reviewTier);
       if (mine === this.reviewSeq) this.review = r;
     } catch (e) {
       // Uma nova tentativa que falha não apaga a análise que já está na tela.
       if (mine === this.reviewSeq && !this.review) this.reviewError = String(e);
+    } finally {
+      if (mine === this.reviewSeq) this.reviewLoading = false;
     }
   }
 

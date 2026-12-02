@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Fim de partida (e qualquer partida do histórico): os seus números em cartões contra o próximo elo,
-  // o oponente ou a sua média, o que dava para melhorar, o placar, as estatísticas e os gráficos dos
-  // dez campeões e a linha do tempo.
+  // Fim de partida (e qualquer partida do histórico): o desempenho contra um elo à escolha, os seus
+  // números em cartões contra o próximo elo, o oponente ou a sua média, o que dava para melhorar, o
+  // placar, as estatísticas e os gráficos dos dez campeões e a linha do tempo.
   import { api, championIcon, championSplash, laneName, type Review, type SeriesId } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { query } from "$lib/env";
@@ -9,13 +9,14 @@
   import { num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
+  import Performance from "./parts/Performance.svelte";
   import PlayersChart from "./parts/PlayersChart.svelte";
   import Scoreboard from "./parts/Scoreboard.svelte";
   import StatsTable from "./parts/StatsTable.svelte";
   import SummaryCards from "./parts/SummaryCards.svelte";
   import { ago, at, clock, kda, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
-  type Tab = "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
+  type Tab = "performance" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
   // No navegador, `?aba=timeline` (ou outra) abre direto nela (prints do site).
   let tab = $state<Tab | null>(query.get("aba") as Tab | null);
   const r = $derived(app.review);
@@ -81,7 +82,9 @@
       {/if}
     </div>
 
-    {#if shown === "summary"}
+    {#if shown === "performance"}
+      <main><Performance {r} /></main>
+    {:else if shown === "summary"}
       <main class="summary">
         <SummaryCards {r} splash={look.splash as boolean} format={look.cards as string} />
         <div class="cols" class:mirror={look.mirror}>
