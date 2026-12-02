@@ -749,7 +749,7 @@
   "store.cssNote": "hat eigenes CSS",
   "store.taken": "Ein anderes Design im Shop verwendet diese ID bereits ({id}). Dupliziere deins unter einem anderen Namen.",
   "store.report": "Dieses Design melden",
-  "store.onlySvg": "Der Shop akzeptiert nur SVG-Zeichnungen: Entferne Bilder und Schriften oder teile per Code.",
+  "store.noPictures": "Der Shop akzeptiert nur SVG-Zeichnungen und woff2-Schriften: Entferne die Bilder oder teile per Code.",
   "review.stats": "Statistiken",
   "review.graphs": "Diagramme",
   "review.bans": "Sperren",

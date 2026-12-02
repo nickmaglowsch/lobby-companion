@@ -721,7 +721,7 @@
   "store.cssNote": "独自CSSあり",
   "store.taken": "ストアの別のテーマがこのID（{id}）を使っています。別の名前で複製してください。",
   "store.report": "このテーマを報告",
-  "store.onlySvg": "ストアで使えるのはSVGの図形だけです。画像とフォントを外すか、コードで共有してください。",
+  "store.noPictures": "ストアで使えるのはSVGの図形とwoff2フォントだけです。画像を外すか、コードで共有してください。",
   "review.stats": "統計",
   "review.graphs": "グラフ",
   "review.bans": "BAN",

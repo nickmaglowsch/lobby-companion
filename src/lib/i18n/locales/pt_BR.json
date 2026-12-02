@@ -749,7 +749,7 @@
   "store.cssNote": "tem CSS próprio",
   "store.taken": "Outro tema da loja já usa este id ({id}). Duplique o seu com outro nome.",
   "store.report": "Denunciar este tema",
-  "store.onlySvg": "A loja só aceita desenhos SVG: tire as fotos e fontes, ou compartilhe por código.",
+  "store.noPictures": "A loja só aceita desenhos SVG e fontes woff2: tire as fotos, ou compartilhe por código.",
   "review.stats": "Estatísticas",
   "review.graphs": "Gráficos",
   "review.bans": "Banimentos",
