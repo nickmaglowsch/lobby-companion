@@ -223,6 +223,8 @@ pub(crate) mod tests {
             kills: 0,
             deaths: 0,
             assists: 0,
+            ward_score: 0.0,
+            dead: false,
             spells: [raw(one), raw(two)],
             hidden: false,
         }

@@ -5,6 +5,7 @@
   import { compare, LOCALES, t } from "$lib/i18n/index.svelte";
   import { theme } from "$lib/theme/theme.svelte";
   import OverlayCard from "./OverlayCard.svelte";
+  import { chime } from "./progress";
   import SettingsRow from "./SettingsRow.svelte";
   import { tierName } from "./profile";
 
@@ -101,6 +102,14 @@
         <div class="gallery">
           <OverlayCard id="nextItem" title={t("settings.t.nextItem")} desc={t("settings.overlayNextItem")} bind:checked={overlay.nextItem} />
           <OverlayCard id="csPerMin" title={t("settings.overlayCs")} desc={t("settings.d.cs")} bind:checked={overlay.csPerMin} />
+          <OverlayCard id="goals" title={t("settings.overlayGoals")} desc={t("settings.overlayGoalsHint")} bind:checked={overlay.goals}>
+            <label class="opt check"><input type="checkbox" bind:checked={overlay.sound} /> {t("settings.overlaySound")}</label>
+            {#if overlay.sound}
+              <label class="opt vol">{t("settings.overlayVolume")}
+                <input type="range" min="5" max="100" step="5" bind:value={overlay.volume} aria-label={t("settings.overlayVolume")} />
+                <button type="button" class="link" onclick={() => chime(overlay.volume, 2)}>{t("settings.overlayTest")}</button></label>
+            {/if}
+          </OverlayCard>
           <OverlayCard id="inhibitors" title={t("settings.t.inhibitors")} desc={t("settings.overlayInhibitors")} bind:checked={overlay.inhibitors} />
           <OverlayCard id="goldDiff" title={t("settings.t.goldDiff")} desc={t("settings.overlayGoldDiff")} bind:checked={overlay.goldDiff} />
           <OverlayCard id="goldGraph" title={t("settings.t.graph")} desc={t("settings.overlayGraph")} bind:checked={overlay.goldGraph} />
@@ -155,6 +164,8 @@
   .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
   .opt { display: grid; gap: 4px; color: var(--muted); }
   .opt.check { display: flex; gap: 8px; align-items: baseline; color: var(--text); cursor: pointer; }
+  .opt.vol { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .opt.vol input { min-width: 0; padding: 0; }
   .warn { color: var(--muted); font-size: var(--t-xs); line-height: 1.35; }
   .own { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--line); }
   .own:first-child { border-top: none; }

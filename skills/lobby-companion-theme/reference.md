@@ -117,7 +117,7 @@ Generated from the app's own validator. Every field is optional: leave out what 
 | --- | --- | --- | --- |
 | `side` | "left" "right" | `"left"` | Side of the profile column. |
 | `sideWidth` | number 230 to 460 (px) | `276` | Width of the profile column. |
-| `sections` | list of "profile" "ranks" "evolution" "versus" | `["profile","ranks","evolution","versus"]` | Profile column blocks, in order. Leave one out to hide it. |
+| `sections` | list of "profile" "ranks" "progress" "evolution" "versus" | `["profile","ranks","progress","evolution","versus"]` | Profile column blocks, in order. Leave one out to hide it. |
 | `ranks` | "columns" "stack" "hero" | `"columns"` | Solo and Flex rank cards: side by side, stacked, or big. |
 | `chart` | "area" "line" | `"area"` | Rank evolution chart. |
 | `rows` | "row" "compact" "tile" | `"row"` | Match history row format. |
@@ -140,7 +140,7 @@ Generated from the app's own validator. Every field is optional: leave out what 
 | `splash` | true / false | `true` | Champion art in the header and in the summary cards. |
 | `cardArt` | "icons" "glow" "plain" "splash" | `"icons"` | Background of the Economy and Map summary cards (Combat shows the champion art when `splash` is on): drawings of coins and a ward with a glow of the topic's color, only the glow, plain, or the champion art too. |
 | `cards` | "ring" "number" "bar" | `"ring"` | Main number of each summary card: inside a ring, big and alone, or over a thick bar. |
-| `tabs` | list of "performance" "summary" "scoreboard" "stats" "graphs" "timeline" | `["performance","summary","scoreboard","stats","graphs","timeline"]` | Post-game tabs, in order. |
+| `tabs` | list of "performance" "progress" "summary" "scoreboard" "stats" "graphs" "timeline" | `["performance","progress","summary","scoreboard","stats","graphs","timeline"]` | Post-game tabs, in order. |
 | `tabStyle` | "underline" "pill" "block" | `"underline"` | How the selected tab is marked. |
 | `tips` | "edge" "card" "plain" | `"edge"` | Format of the "what you could improve" lines. |
 | `mirror` | true / false | `false` | Swap the two columns under the summary cards. |
@@ -192,7 +192,7 @@ Every widget takes these fields:
 | `text` | color | `""` | Text color. Empty = inherit. |
 | `accent` | color | `""` | Highlight color. Empty = inherit. |
 
-Movable widgets (`cs`, `item`, `spells`, `scout`, `cards`, `graph`) also take `pos`: [x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it. The others follow something the game draws.
+Movable widgets (`cs`, `item`, `goal`, `spells`, `scout`, `cards`, `graph`) also take `pos`: [x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it. The others follow something the game draws.
 
 ### `overlay.widgets.cs`
 
@@ -206,6 +206,12 @@ Movable widgets (`cs`, `item`, `spells`, `scout`, `cards`, `graph`) also take `p
 | Field | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `variant` | "row" "stack" "icon" "text" | `"row"` | Next item reminder. |
+
+### `overlay.widgets.goal`
+
+| Field | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `variant` | "bar" "line" | `"bar"` | Focus goal (with a progress bar or one line) and the achievement pop-up under it. |
 
 ### `overlay.widgets.spells`
 
@@ -297,6 +303,15 @@ In `css`, select with `[data-ui="name"]`:
 - `home-ranks`: rank cards
 - `home-evolution`: rank chart card
 - `home-versus`: you vs the next rank
+- `home-progress`: focus goals card
+- `progress`: progress screen
+- `progress-focus`: focus card
+- `progress-goal`: one focus goal
+- `progress-weeks`: goals per week card
+- `progress-pillars`: pillars card
+- `progress-achievement`: one achievement
+- `progress-records`: personal records
+- `match-progress`: post-game progress tab
 - `home-history`: match history column
 - `home-summary`: history summary bar
 - `match-row`: one match of the history
@@ -340,6 +355,7 @@ In `overlayCss`:
 
 - `o-cs`: overlay widget `cs`
 - `o-item`: overlay widget `item`
+- `o-goal`: overlay widget `goal`
 - `o-spells`: overlay widget `spells`
 - `o-scout`: overlay widget `scout`
 - `o-cards`: overlay widget `cards`
