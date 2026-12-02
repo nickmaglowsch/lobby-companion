@@ -777,7 +777,7 @@
   "store.cssNote": "are CSS propriu",
   "store.taken": "Altă temă din magazin folosește deja acest id ({id}). Duplică tema ta cu alt nume.",
   "store.report": "Raportează această temă",
-  "store.onlySvg": "Magazinul acceptă doar desene SVG: elimină imaginile și fonturile sau distribuie prin cod.",
+  "store.noPictures": "Magazinul acceptă doar desene SVG și fonturi woff2: elimină imaginile sau distribuie prin cod.",
   "review.stats": "Statistici",
   "review.graphs": "Grafice",
   "review.bans": "Interziceri",

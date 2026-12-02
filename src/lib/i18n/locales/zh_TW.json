@@ -721,7 +721,7 @@
   "store.cssNote": "含有自訂 CSS",
   "store.taken": "商店中已有其他主題使用此 id（{id}）。請以其他名稱複製你的主題。",
   "store.report": "檢舉此主題",
-  "store.onlySvg": "商店只接受 SVG 圖形：請移除圖片和字型，或以代碼分享。",
+  "store.noPictures": "商店只接受 SVG 圖形和 woff2 字型：請移除圖片，或以代碼分享。",
   "review.stats": "統計",
   "review.graphs": "圖表",
   "review.bans": "禁用",
