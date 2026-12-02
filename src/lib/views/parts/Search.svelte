@@ -32,6 +32,8 @@
   }
 
   function key(e: KeyboardEvent) {
+    // Teclado de composição (japonês, chinês, coreano): o Enter confirma o texto, não a busca.
+    if (e.isComposing) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!results.length) return;
       e.preventDefault();
@@ -121,7 +123,7 @@
     position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-end: 0; width: max(100%, 230px);
     margin: 0; padding: 4px; list-style: none; box-sizing: border-box; max-height: min(380px, 70vh); overflow-y: auto;
     background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-md);
-    box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
+    box-shadow: var(--dialog-shadow);
   }
   :global([data-nav="side"]) .list { inset-inline-end: auto; inset-inline-start: 0; }
   li { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: var(--r-sm); cursor: pointer; }
