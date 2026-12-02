@@ -19,7 +19,7 @@
     <span class="dot" class:on={app.snap?.connected} title={app.snap?.connected ? `${t("topBar.connected")} · ${status}` : t("common.clientClosedLong")}></span>
     <Nav />
     <span class="grow"></span>
-    {#if search}<Search width={118} />{/if}
+    {#if search}<Search width={150} />{/if}
     <button class="icon" title={t("themes.open")} aria-label={t("themes.open")} onclick={() => api.openStudio()}><NavIcon name="themes" size={15} /></button>
     <button class="icon" title={t("parts.settings")} aria-label={t("parts.settings")} onclick={() => (app.settingsOpen = true)}>⚙</button>
   </div>

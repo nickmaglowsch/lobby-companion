@@ -43,7 +43,7 @@ A janela abre sozinha na seleção de campeões e **fecha quando a partida come�
 1. Baixe o instalador em *Releases* (ou compile, abaixo) e abra o app. Prefira o **`.msi`** quando houver versão assinada: é ele que o Smart App Control aceita.
 2. Abra o cliente do League. O ponto verde no topo indica que o app achou o cliente.
 3. Entre numa fila. Na seleção de campeões, trave o campeão: runas, feitiços e itens entram sozinhos.
-4. Fora da seleção, use a busca para ver o build de qualquer campeão/lane.
+4. Fora da seleção, use a busca (no topo, ou Ctrl+K) para ver o build de qualquer campeão/lane: ela mostra a foto de cada um, ignora acentos e pontuação ("kaisa") e aceita iniciais ("mf", "j4").
 5. **Atualizações** (a partir da 0.4.0): quando sai versão nova, aparece um aviso no topo da janela e no menu do ícone da bandeja. **Atualizar agora** baixa o instalador, confere a assinatura do atualizador e instala; o app fecha e abre de novo sozinho. Nada é instalado sem o clique. Da 0.3.x para a 0.4.0 a instalação é manual (as versões antigas não têm o atualizador).
 
 Configurações (na própria janela, ⚙, por seção, com o overlay em cartões): **idioma** (automático, pelo cliente, ou um fixo), **layout** (Por fase, padrão: a janela mostra só a etapa da seleção, bans → escolha → build; Grade: três colunas; Abas; Clássico: a lista completa com rolagem), elo (padrão **Esmeralda+**), região (padrão **global**), período (patch atual / 7 / 30 dias), o que importar, amostra mínima por item, métrica dos bans, picks e itens (WPA ou WR), tecla do Flash, substituir a página atual quando não houver espaço para uma nova.

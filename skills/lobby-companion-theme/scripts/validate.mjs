@@ -230,6 +230,7 @@ export const COLOR_TOKENS = ["text", "muted", "accent", "good", "bad", "ally", "
  *  cada um existe no código. */
 export const HOOKS                         = {
   topbar: "top bar (or side rail) of every screen", nav: "menu", subbar: "second line of the bar in champ select",
+  search: "champion search box and its result list",
   home: "home screen", "home-profile": "player name and icon", "home-ranks": "rank cards", "home-evolution": "rank chart card",
   "home-versus": "you vs the next rank", "home-history": "match history column", "home-summary": "history summary bar", "match-row": "one match of the history",
   tiers: "tier list screen", "tiers-filters": "lane, name and rank filters", "tiers-list": "tier list body", "tier-grade": "grade (S+, A…)",

@@ -224,6 +224,7 @@
   "runePage.meta_other": "WR {wr} · {count} partidas",
   "runePage.none": "Sem runas.",
   "search.placeholder": "Buscar campeão…",
+  "search.none": "Nenhum campeão encontrado",
   "settings.layout": "Layout da janela",
   "settings.language": "Idioma",
   "settings.languageAuto": "Automático (do cliente)",

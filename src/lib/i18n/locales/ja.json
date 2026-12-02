@@ -206,6 +206,7 @@
   "runePage.meta_other": "WR {wr} · {count}試合",
   "runePage.none": "ルーンなし。",
   "search.placeholder": "チャンピオンを検索…",
+  "search.none": "チャンピオンが見つかりません",
   "settings.layout": "ウィンドウのレイアウト",
   "settings.language": "言語",
   "settings.languageAuto": "自動 (クライアントに合わせる)",
