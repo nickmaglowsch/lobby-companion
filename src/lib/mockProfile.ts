@@ -5,13 +5,23 @@ import type { Compare, Home, Ladder, MatchLine, RankPoint, Review, ReviewRow } f
 const DAY = 86_400_000;
 const now = Date.now();
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"];
+const rankOf = (p: number) => ({ tier: TIERS[Math.floor(p / 400)], division: 4 - Math.floor((p % 400) / 100), lp: p % 100 });
+// Registros de elo antes das partidas do histórico (que ficam nos últimos 6 dias).
 const ranks = (start: number, deltas: number[]): RankPoint[] => {
   let p = start;
   return deltas.map((d, i) => {
     p += d;
-    const rank = { tier: TIERS[Math.floor(p / 400)], division: 4 - Math.floor((p % 400) / 100), lp: p % 100, wins: 30 + Math.ceil(i * 0.55), losses: 28 + Math.floor(i * 0.45) };
-    return { t: now - (deltas.length - i) * 0.8 * DAY, rank, points: p };
+    const rank = { ...rankOf(p), wins: 30 + Math.ceil(i * 0.55), losses: 28 + Math.floor(i * 0.45) };
+    return { t: now - (6.5 + (deltas.length - i) * 0.8) * DAY, rank, points: p };
   });
+};
+// Elo depois de cada solo do histórico, da mais nova para a mais velha, continuando os registros.
+let after = 2006 + 22 + 21 - 19 + 22 + 23 - 19 + 22 + 21 - 19;
+const soloLp = (win: boolean) => {
+  const delta = win ? 22 : -19;
+  const lp = { delta, ...rankOf(after) };
+  after -= delta;
+  return lp;
 };
 
 const CHAMPS = [31, 254, 31, 64, 31, 876, 31, 254, 31, 64, 31, 31, 254, 31];
@@ -25,7 +35,7 @@ const games: MatchLine[] = CHAMPS.map((champion, i) => {
     remake: false, win, champion, lane: rift ? "jungle" : "", kills: 3 + ((i * 5) % 9), deaths: 2 + ((i * 3) % 7), assists: 5 + ((i * 7) % 11),
     cs: rift ? 150 + ((i * 37) % 80) : 42, gold: 9800 + ((i * 911) % 5200), damage: 14000 + ((i * 2711) % 15000), taken: 30000, vision: 18 + (i % 14),
     level: 13 + (i % 5), items: ITEMS.map((x, k) => (k > 3 + (i % 3) && k < 6 ? 0 : x)), spells: [4, 11], keystone: 9923, subStyle: 8200,
-    lp: queue === 420 ? { delta: win ? 22 : -19, tier: "GOLD", division: 2, lp: 41 } : null,
+    lp: queue === 420 ? soloLp(win) : null,
     detail: { kp: 0.44 + ((i * 7) % 30) / 100, damageShare: 0.2, opponent: 64, cs10: 62, goldDiff15: 300, csDiff10: 4 },
   };
 });

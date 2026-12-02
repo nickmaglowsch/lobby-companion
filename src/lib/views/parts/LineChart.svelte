@@ -2,7 +2,7 @@
   // Linha ao longo do tempo com uma linha de base opcional e marcas de eventos. O valor aparece ao
   // passar o mouse (ou com as setas do teclado). Uma série só: o título ao lado diz o que é.
   interface Pt { x: number; y: number }
-  interface Tick { y: number; label: string }
+  interface Tick { y: number; label: string; color?: string }
   interface Mark { x: number; label: string; good: boolean | null }
   let {
     points, ticks, label, tip, min, max, base = null, marks = [], xTicks = [], height = 120, step = false, left = 44, area: filled = true, dots = null,
@@ -59,6 +59,12 @@
     hover = Math.min(points.length - 1, Math.max(0, (hover ?? (d > 0 ? -1 : points.length)) + d));
   }
   const at = $derived(hover === null ? undefined : points[hover]);
+  // A dica fica ao lado do ponto (à direita, ou à esquerda na metade direita), sempre dentro do gráfico.
+  let tipWidth = $state(0);
+  const tipLeft = (x: number) => {
+    const want = x > width / 2 ? x - tipWidth - 8 : x + 8;
+    return Math.max(0, Math.min(want, width - tipWidth));
+  };
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -74,7 +80,7 @@
     {/if}
     {#each ticks as tk (tk.y)}
       <line class="grid" x1={LEFT} x2={width - RIGHT} y1={sy(tk.y)} y2={sy(tk.y)} />
-      <text class="tick" x={LEFT - 6} y={sy(tk.y) + 3} text-anchor="end">{tk.label}</text>
+      <text class="tick" x={LEFT - 6} y={sy(tk.y) + 3} text-anchor="end" style:fill={tk.color ?? null}>{tk.label}</text>
     {/each}
     {#each xTicks as tk (tk.x)}<text class="tick" x={sx(tk.x)} y={height - 4} text-anchor={tk.x === x0 ? "start" : tk.x === x1 ? "end" : "middle"}>{tk.label}</text>{/each}
     {#if base === null}
@@ -101,7 +107,7 @@
     {/if}
   </svg>
   {#if at && hover !== null}
-    <div class="tip" class:flip={sx(at.x) > width / 2} style="left: {sx(at.x)}px; top: {Math.max(0, sy(at.y) - 30)}px">{tip(hover)}</div>
+    <div class="tip" bind:clientWidth={tipWidth} style="left: {tipLeft(sx(at.x))}px; top: {Math.max(0, sy(at.y) - 30)}px">{tip(hover)}</div>
   {/if}
 </div>
 
@@ -122,6 +128,5 @@
   .cross { stroke: var(--muted); opacity: 0.6; }
   .dot { fill: var(--gold); stroke: var(--panel); stroke-width: 2; }
   .dot.tier { stroke-width: 1; }
-  .tip { position: absolute; z-index: 2; transform: translateX(8px); background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: calc(11px * var(--fs)); white-space: nowrap; pointer-events: none; }
-  .tip.flip { transform: translateX(calc(-100% - 8px)); }
+  .tip { position: absolute; z-index: 2; width: max-content; max-width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: calc(11px * var(--fs)); pointer-events: none; }
 </style>
