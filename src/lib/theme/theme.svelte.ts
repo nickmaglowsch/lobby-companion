@@ -3,28 +3,29 @@
 import { api } from "$lib/api";
 import { mocked, preview, screen } from "$lib/env";
 import { applyTheme } from "./apply";
-import { builtin, BUILTIN } from "./builtin";
-import { DEFAULT, normalize, type Theme } from "./schema";
+import { official, officialTheme } from "./official.svelte";
+import { normalize, type Theme } from "./schema";
 
 class ThemeState {
-  t = $state.raw<Theme>(DEFAULT);
-  /** Tema com CSS próprio que não veio com o app: ele poderia disfarçar ou esticar um botão, então os
+  t = $state.raw<Theme>(official.main);
+  /** Tema com CSS próprio que não é um dos oficiais: ele poderia disfarçar ou esticar um botão, então os
    *  cliques que agem no cliente (ban e pré-seleção) pedem confirmação. */
-  confirmActions = $derived(!!this.t.css && !BUILTIN.includes(this.t));
+  confirmActions = $derived(!!this.t.css && !official.list.includes(this.t));
 
   set(t: Theme) {
     this.t = t;
     // O estúdio não veste o tema: continua legível com qualquer um.
-    applyTheme(screen === "studio" ? DEFAULT : t, screen === "overlay");
+    applyTheme(screen === "studio" ? official.main : t, screen === "overlay");
   }
 
-  /** Tema escolhido → um dos que vêm com o app ou o arquivo do usuário; inválido ou apagado, o padrão. */
+  /** Tema escolhido → um dos oficiais (da loja) ou o arquivo do usuário; inválido ou apagado, o principal. */
   async load() {
+    await official.load();
     try {
       const { id, theme } = await api.activeTheme();
-      this.set(builtin(id) ?? (theme ? normalize(theme).theme : null) ?? DEFAULT);
+      this.set(officialTheme(id) ?? (theme ? normalize(theme).theme : null) ?? official.main);
     } catch {
-      this.set(DEFAULT);
+      this.set(official.main);
     }
   }
 }
@@ -34,7 +35,7 @@ const BLANK = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w
 
 /** Aplica o tema antes da primeira tela e acompanha as trocas. */
 export async function startTheme() {
-  theme.set(DEFAULT);
+  theme.set(official.main);
   if (preview) {
     const take = (raw: unknown) => {
       const t = normalize(raw).theme;
@@ -50,7 +51,13 @@ export async function startTheme() {
     take((window.parent as unknown as { __lcTheme?: unknown }).__lcTheme);
     return;
   }
-  if (screen === "studio") return;
+  if (screen === "studio") {
+    // O estúdio veste o principal e lista os oficiais: acompanha a loja como as outras janelas.
+    const refresh = () => official.load().then(() => theme.set(official.main));
+    await refresh();
+    if (!mocked) api.onTheme(() => void refresh());
+    return;
+  }
   await theme.load();
   if (!mocked) api.onTheme(() => void theme.load());
 }

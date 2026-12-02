@@ -3,7 +3,7 @@
 //   node scripts/theme-skill.mjs          gera
 //   node scripts/theme-skill.mjs --check  confere (CI): nada desatualizado, temas do app sem avisos,
 //                                         ganchos que existem e o filtro de CSS
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -189,12 +189,14 @@ if (file) {
 }
 `;
 
-const themes = readdirSync(join(ROOT, "themes")).filter((f) => f.endsWith(".json"));
+// Os temas do app (o principal e o Voltagem) moram no repositório lobby-companion-themes; aqui só a cópia
+// que o build baixa (`scripts/official-themes.mjs`, fora do git), conferida se existir.
+const OFFICIAL_DIR = join(ROOT, "src", "lib", "theme", "official");
+const themes = existsSync(OFFICIAL_DIR) ? readdirSync(OFFICIAL_DIR).filter((f) => f.endsWith(".json")) : [];
 const files = {
   "reference.md": reference,
   "theme.schema.json": `${JSON.stringify(schema, null, 1)}\n`,
   "scripts/validate.mjs": validate,
-  ...Object.fromEntries(themes.map((f) => [`examples/${f}`, read("themes", f)])),
 };
 
 if (!process.argv.includes("--check")) {
@@ -212,7 +214,7 @@ if (!process.argv.includes("--check")) {
     expect(now === text, `skills/lobby-companion-theme/${name} está desatualizado: rode "node scripts/theme-skill.mjs"`);
   }
   for (const f of themes) {
-    const raw = JSON.parse(read("themes", f));
+    const raw = JSON.parse(readFileSync(join(OFFICIAL_DIR, f), "utf8"));
     const r = S.normalize(raw);
     expect(r.theme && !r.errors.length && !r.warnings.length, `themes/${f}: ${[...r.errors, ...r.warnings].join("; ")}`);
     expect(f === `${raw.id}.json`, `themes/${f}: o nome do arquivo tem que ser o id`);

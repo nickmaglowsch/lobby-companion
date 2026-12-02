@@ -233,6 +233,7 @@ export const HOOKS                         = {
   search: "champion search box and its result list",
   home: "home screen", "home-profile": "player name and icon", "home-ranks": "rank cards", "home-evolution": "rank chart card",
   "home-versus": "you vs the next rank", "home-history": "match history column", "home-summary": "history summary bar", "match-row": "one match of the history",
+  "team-list": "both teams next to the build (champions; player names in game)",
   tiers: "tier list screen", "tiers-filters": "lane, name and rank filters", "tiers-list": "tier list body", "tier-grade": "grade (S+, A…)",
   match: "post-game screen", "match-hero": "post-game header", "match-tabs": "post-game tabs", "match-performance": "post-game performance tab (you against a rank's average)", "match-tip": "one \"improve\" or \"went well\" line",
   "match-card": "one summary card (ring and bars)", "match-table": "stats table of the ten champions", "match-team": "one team of the scoreboard", "match-graph": "graph card",
