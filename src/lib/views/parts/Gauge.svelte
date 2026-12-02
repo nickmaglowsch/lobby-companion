@@ -23,35 +23,41 @@
     const [x1, y1] = at(f, R);
     return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${f * SWEEP > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
   };
-  const TICKS = Array.from({ length: 46 }, (_, i) => i / 45);
+  // Gradiente do traço: id próprio por anel (há três na tela).
+  const uid = $props.id();
+  const id = `g${uid}`;
+  const [gx0, gy0] = at(0, R);
+  const [gx1, gy1] = at(1, R);
 </script>
 
 <div class="gauge {tone}">
   <svg viewBox="0 0 100 92" aria-hidden="true">
-    {#each TICKS as f (f)}
-      {@const a = at(f, 39.5)}
-      {@const b = at(f, 44.5)}
-      <line class="tick" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
-    {/each}
-    {#if value > 0.004}<path class="arc" d={arc(clamp(value))} />{/if}
+    <defs>
+      <linearGradient {id} gradientUnits="userSpaceOnUse" x1={gx0} y1={gy0} x2={gx1} y2={gy1}>
+        <stop offset="0" stop-color="currentColor" stop-opacity="0.45" />
+        <stop offset="1" stop-color="currentColor" />
+      </linearGradient>
+    </defs>
+    <!-- Trilho translúcido do anel inteiro, o traço com degradê e brilho, e a comparação como um ponto. -->
+    <path class="rail" d={arc(1)} />
+    {#if value > 0.004}<path class="arc" d={arc(clamp(value))} stroke="url(#{id})" />{/if}
     {#if mark !== null}
-      {@const a = at(mark, 36)}
-      {@const b = at(mark, 48)}
-      <line class="mark" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
+      {@const p = at(mark, R)}
+      <circle class="mark" cx={p[0]} cy={p[1]} r="3.6" />
     {/if}
   </svg>
   <div class="in"><b>{text}</b><span>{label}</span></div>
 </div>
 
 <style>
-  .gauge { position: relative; width: 112px; margin-inline: auto; color: var(--text); }
+  .gauge { position: relative; width: 116px; margin-inline: auto; color: color-mix(in srgb, var(--text) 80%, var(--muted)); }
   .good { color: var(--good); }
   .bad { color: var(--bad); }
   svg { display: block; width: 100%; overflow: visible; }
-  .tick { stroke: var(--muted); stroke-width: 1; opacity: 0.35; }
-  .arc { fill: none; stroke: currentColor; stroke-width: 6; }
-  .mark { stroke: var(--gold); stroke-width: 2; }
+  .rail { fill: none; stroke: color-mix(in srgb, var(--text) 10%, transparent); stroke-width: 6; stroke-linecap: round; }
+  .arc { fill: none; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 55%, transparent)); }
+  .mark { fill: var(--gold); stroke: var(--panel); stroke-width: 1.6; }
   .in { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; }
-  .in b { color: var(--text); font-size: var(--t-2xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .in b { color: var(--text); font-size: var(--t-2xl); font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
   .in span { color: var(--muted); font-size: var(--t-2xs); line-height: 1.2; max-width: 74px; }
 </style>

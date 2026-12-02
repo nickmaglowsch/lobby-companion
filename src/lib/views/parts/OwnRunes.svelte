@@ -72,8 +72,15 @@
           </button>
         {/if}
         {#if own}
-          <button class="link" onclick={() => app.openEditor(own.id)} disabled={app.ownBusy} title={t("ownRunes.editTip", { page: own.name })}>{t("ownRunes.editPage")}</button>
-          <button class="link" onclick={() => (confirming = true)} title={t("ownRunes.savedOn", { date: saved })}>{t("parts.delete")}</button>
+          <!-- Editar e apagar viram ícones (com o texto no aria-label): a linha cabe sem quebrar. -->
+          <span class="tools">
+          <button class="link ico" onclick={() => app.openEditor(own.id)} disabled={app.ownBusy} title={t("ownRunes.editTip", { page: own.name })} aria-label={t("ownRunes.editPage")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" /></svg>
+          </button>
+          <button class="link ico" onclick={() => (confirming = true)} title="{t('parts.delete')} · {t('ownRunes.savedOn', { date: saved })}" aria-label={t("parts.delete")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>
+          </button>
+          </span>
         {/if}
       {/if}
     </div>
@@ -91,6 +98,10 @@
   .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .acts button.link { border: none; background: none; color: var(--gold); padding: 0; font-size: var(--t-xs); cursor: pointer; }
   .acts button.link:disabled { opacity: 0.5; cursor: default; }
+  .acts .tools { display: flex; gap: 2px; margin-inline-start: auto; }
+  .acts button.ico { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-sm); color: var(--muted); }
+  .acts button.ico:hover:not(:disabled) { color: var(--gold); background: var(--active); }
+  .acts svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .acts button.bad, .bad { color: var(--bad); }
   .nw { white-space: nowrap; }
 </style>
