@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Fim de partida (e qualquer partida do histórico): o desempenho contra um elo à escolha, os seus
-  // números em cartões contra o próximo elo, o oponente ou a sua média, o que dava para melhorar, o
-  // placar, as estatísticas e os gráficos dos dez campeões e a linha do tempo.
+  // Fim de partida (e qualquer partida do histórico): os seus números em cartões contra um elo à
+  // escolha, o oponente ou a sua média, com o gráfico minuto a minuto do cartão escolhido, o que dava
+  // para melhorar, o placar, as estatísticas e os gráficos dos dez campeões e a linha do tempo.
   import { api, championIcon, championSplash, laneName, type Review, type SeriesId } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { query } from "$lib/env";
@@ -9,7 +9,6 @@
   import { num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
-  import Performance from "./parts/Performance.svelte";
   import PlayersChart from "./parts/PlayersChart.svelte";
   import Scoreboard from "./parts/Scoreboard.svelte";
   import StatsTable from "./parts/StatsTable.svelte";
@@ -17,11 +16,15 @@
   import MatchProgress from "./parts/MatchProgress.svelte";
   import { ago, at, clock, kda, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
-  type Tab = "performance" | "progress" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
+  type Tab = "progress" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
+  /** "performance" era a aba do desempenho, hoje dentro do resumo: temas antigos ainda a listam. */
+  const tabOf = (x: string | null) => (x === "performance" ? "summary" : x) as Tab | null;
   // No navegador, `?aba=timeline` (ou outra) abre direto nela (prints do site).
-  let tab = $state<Tab | null>(query.get("aba") as Tab | null);
+  let tab = $state<Tab | null>(tabOf(query.get("aba")));
   const r = $derived(app.review);
-  const tabs = $derived((theme.t.match.tabs as Tab[]).filter((x) => (x === "timeline" || x === "progress" ? r?.rift : x === "graphs" ? !!r?.points.length : true)));
+  const tabs = $derived(
+    [...new Set((theme.t.match.tabs as string[]).map(tabOf))].filter((x): x is Tab => !!x && (x === "timeline" || x === "progress" ? !!r?.rift : x === "graphs" ? !!r?.points.length : true)),
+  );
   const shown = $derived<Tab>(tab && tabs.includes(tab) ? tab : tabs[0]);
   const look = $derived(theme.t.match);
   const me = $derived(r?.rows.find((x) => x.me));
@@ -83,9 +86,7 @@
       {/if}
     </div>
 
-    {#if shown === "performance"}
-      <main><Performance {r} /></main>
-    {:else if shown === "progress"}
+    {#if shown === "progress"}
       <main><MatchProgress id={app.matchId} /></main>
     {:else if shown === "summary"}
       <main class="summary">

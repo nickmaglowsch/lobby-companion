@@ -140,7 +140,7 @@ Generated from the app's own validator. Every field is optional: leave out what 
 | `splash` | true / false | `true` | Champion art in the header and in the summary cards. |
 | `cardArt` | "icons" "glow" "plain" "splash" | `"icons"` | Background of the Economy and Map summary cards (Combat shows the champion art when `splash` is on): drawings of coins and a ward with a glow of the topic's color, only the glow, plain, or the champion art too. |
 | `cards` | "ring" "number" "bar" | `"ring"` | Main number of each summary card: inside a ring, big and alone, or over a thick bar. |
-| `tabs` | list of "performance" "progress" "summary" "scoreboard" "stats" "graphs" "timeline" | `["performance","progress","summary","scoreboard","stats","graphs","timeline"]` | Post-game tabs, in order. |
+| `tabs` | list of "performance" "progress" "summary" "scoreboard" "stats" "graphs" "timeline" | `["performance","progress","summary","scoreboard","stats","graphs","timeline"]` | Post-game tabs, in order. "performance" is an old name for "summary" (the performance chart is now inside it): either one shows that tab. |
 | `tabStyle` | "underline" "pill" "block" | `"underline"` | How the selected tab is marked. |
 | `tips` | "edge" "card" "plain" | `"edge"` | Format of the "what you could improve" lines. |
 | `mirror` | true / false | `false` | Swap the two columns under the summary cards. |
@@ -326,7 +326,7 @@ In `css`, select with `[data-ui="name"]`:
 - `match`: post-game screen
 - `match-hero`: post-game header
 - `match-tabs`: post-game tabs
-- `match-performance`: post-game performance tab (you against a rank's average)
+- `match-performance`: post-game chart of the chosen summary card (you against the comparison, minute by minute)
 - `match-tip`: one "improve" or "went well" line
 - `match-card`: one summary card (ring and bars)
 - `match-table`: stats table of the ten champions

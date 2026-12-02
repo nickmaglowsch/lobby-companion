@@ -1,16 +1,19 @@
 <script lang="ts">
   // Os seus números em três cartões (combate, economia, mapa), cada um com um anel e barras, contra o
-  // que se escolher em "contra": o próximo elo, o oponente de rota ou a sua média. Nada de nota: o
-  // anel é a própria estatística e a marca é a comparação.
-  import { championIcon, championSplash, type Review, type ReviewMetric } from "$lib/api";
+  // que se escolher em "contra": um elo (lolalytics, à escolha), o oponente de rota ou a sua média.
+  // Clicar na economia ou no combate mostra embaixo o gráfico minuto a minuto (CS ou ouro) contra a
+  // mesma comparação, com um texto montado por regra. Nada de nota: o anel é a própria estatística e
+  // a marca é a comparação.
+  import { championIcon, championSplash, REVIEW_TIERS, type Review, type ReviewMetric } from "$lib/api";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
+  import { i18n, num, pct, t } from "$lib/i18n/index.svelte";
   import Gauge from "./Gauge.svelte";
-  import { against, statName, statValue, tierName, type Base } from "./profile";
-
+  import LineChart from "./LineChart.svelte";
+  import { against, expected, statName, statValue, tierName, type Base } from "./profile";
 
   /** `art` = fundo da economia e do mapa (`match.cardArt` do tema): o combate tem a arte do campeão. */
   let { r, splash, format = "ring", art = "icons" }: { r: Review; splash: boolean; format?: string; art?: string } = $props();
+  type Tone = "good" | "even" | "bad";
 
   const bases = $derived<Base[]>([
     ...(r.reference ? ["reference" as Base] : []),
@@ -21,6 +24,17 @@
   const base = $derived<Base | null>(picked && bases.includes(picked) ? picked : (bases[0] ?? null));
   const baseName = (b: Base) => (b === "reference" ? tierName(r.reference!.tier) : b === "opponent" ? app.champName(r.opponent) : t("review.usual"));
 
+  // O elo na caixa: o pedido; sem pedido, o que veio ("master_plus" quando faltou gente no alvo).
+  const ref = $derived(r.reference);
+  const avg = $derived(ref?.averages);
+  const shownTier = $derived(app.reviewTier ?? (ref ? (REVIEW_TIERS.includes(ref.tier) ? ref.tier : "master") : null));
+  const tierColor = $derived(`var(--rank-${(shownTier ?? "silver").replace("_plus", "")})`);
+  let tierWidth = $state(0);
+  function chooseTier(e: Event) {
+    picked = "reference";
+    app.setReviewTier((e.currentTarget as HTMLSelectElement).value);
+  }
+
   /** Uma barra: a métrica, o nome e como escrever o número. */
   interface Bar { m: ReviewMetric; name: string }
   const metric = (id: string) => r.metrics.find((m) => m.id === id);
@@ -30,16 +44,37 @@
   };
   const me = $derived(r.rows.find((x) => x.me));
   const foe = $derived(r.rows.find((x) => !x.ally && x.lane && x.lane === me?.lane));
-  // CS de cada parte da partida, dos quadros de cada minuto: só o oponente tem com o que comparar.
-  const phases = $derived.by((): Bar[] => {
+
+  // ----- minuto a minuto -----
+  const xs = $derived(r.points.map((p) => p.t / 60000));
+  const end = $derived(xs.at(-1) ?? 0);
+  /** Valor da série em `m` minutos (interpolado entre os quadros de cada minuto). */
+  function at(ys: number[], m: number): number {
+    if (!ys.length) return 0;
+    if (m <= xs[0]) return ys[0];
+    for (let i = 1; i < xs.length && i < ys.length; i++) {
+      if (xs[i] >= m) return ys[i - 1] + ((m - xs[i - 1]) / (xs[i] - xs[i - 1] || 1)) * (ys[i] - ys[i - 1]);
+    }
+    return ys[Math.min(ys.length, xs.length) - 1];
+  }
+
+  // CS de cada fase: a média do elo pela curva de `expected` e o oponente pelos quadros dele.
+  const PHASES = [["lane", 0, 14], ["mid", 14, 25], ["late", 25, Infinity]] as const;
+  type Phase = (typeof PHASES)[number][0];
+  interface PhaseBar extends Bar { phase: Phase; from: number; to: number }
+  const phases = $derived.by((): PhaseBar[] => {
     if (!r.rift || !metric("cs") || !me?.series.cs.length) return [];
-    const at = (list: number[] | undefined, minute: number) => list?.[Math.min(minute, list.length - 1)] ?? 0;
-    const end = me.series.cs.length - 1;
-    const parts = ([[0, 10, "0–10′"], [10, 20, "10–20′"], [20, end, "20′+"]] as const).filter(([a, b]) => end > a && b > a);
-    return parts.map(([a, b, label]) => ({
-      name: `${t("stat.csTotal")} ${label}`,
-      m: { id: `cs${a}`, mine: at(me.series.cs, b) - at(me.series.cs, a), reference: null, opponent: foe ? at(foe.series.cs, b) - at(foe.series.cs, a) : null, usual: null, lowerBetter: false, verdict: null },
-    }));
+    return PHASES.filter(([, a]) => end > a + 1).map(([phase, a, b]) => {
+      const to = Math.min(b, end);
+      return {
+        phase, from: a, to, name: t(`perf.phase.${phase}`),
+        m: {
+          id: `cs${a}`, mine: at(me.series.cs, to) - at(me.series.cs, a), lowerBetter: false, verdict: null, usual: null,
+          reference: avg ? expected(avg, "cs", to) - expected(avg, "cs", a) : null,
+          opponent: foe?.series.cs.length ? at(foe.series.cs, to) - at(foe.series.cs, a) : null,
+        },
+      };
+    });
   });
   // No ARAM não há visão: o dano do time vai para o combate e sobram dois cartões.
   const cards = $derived(
@@ -58,7 +93,7 @@
     const b = used(m);
     return b && m[b];
   };
-  const tone = (m: ReviewMetric) => {
+  const tone = (m: ReviewMetric): Tone => {
     const b = used(m);
     return b ? against(m, b) : "even";
   };
@@ -67,6 +102,94 @@
     return o && o > 0 ? Math.round((m.mine / o - 1) * 100) : null;
   };
   const sign = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}%`;
+
+  // ----- o gráfico do cartão escolhido -----
+  // Só a economia (CS) e o combate (ouro: o cliente não dá o dano minuto a minuto) têm curva.
+  type Cat = "farm" | "combat";
+  const cats = $derived<Cat[]>(xs.length > 1 && me && r.rift ? cards.map((c) => c.id).filter((id): id is Cat => (id === "farm" && !!metric("cs")) || id === "combat") : []);
+  let chosen = $state<Cat>("farm");
+  const cat = $derived<Cat | null>(cats.includes(chosen) ? chosen : (cats[0] ?? null));
+  const stat = $derived(cat === "combat" ? ("gold" as const) : ("cs" as const));
+  // A curva de comparação: a do oponente se ele foi escolhido; senão a média do elo; sem ela, o oponente.
+  const lineBase = $derived<"reference" | "opponent" | null>(
+    base === "opponent" && foe ? "opponent" : avg ? "reference" : foe ? "opponent" : null,
+  );
+  const lineName = $derived(lineBase === "reference" ? t("perf.avg", { tier: tierName(ref!.tier) }) : lineBase === "opponent" ? app.champName(r.opponent) : "");
+  const lineColor = $derived(lineBase === "opponent" ? "var(--enemy)" : tierColor);
+  const mine = $derived(me && cat ? me.series[stat] : []);
+  const theirs = $derived(
+    lineBase === "reference" && avg ? xs.map((m) => expected(avg, stat, m)) : lineBase === "opponent" && foe ? foe.series[stat] : [],
+  );
+  const points = $derived(mine.slice(0, xs.length).map((y, i) => ({ x: xs[i], y })));
+  const refPoints = $derived(theirs.slice(0, points.length).map((y, i) => ({ x: xs[i], y })));
+  const top = $derived(Math.max(1, ...points.map((p) => p.y), ...refPoints.map((p) => p.y)));
+  const step = $derived([25, 50, 100, 250, 500, 1000, 2500, 5000, 10000].find((s) => top / s <= 5) ?? 20000);
+  const ceil = $derived(Math.ceil((top * 1.04) / step) * step);
+  const ticks = $derived(Array.from({ length: Math.round(ceil / step) + 1 }, (_, i) => ({ y: i * step, label: stat === "gold" && i ? `${(i * step) / 1000}k` : num(i * step) })));
+  const xTicks = $derived.by(() => {
+    const out = [{ x: 0, label: "0" }];
+    for (let m = 5; m < end - 1; m += 5) out.push({ x: m, label: `${m}` });
+    return out;
+  });
+  const phaseTone = (p: PhaseBar): Tone => (lineBase ? against(p.m, lineBase) : "even");
+  const bands = $derived(cat === "farm" ? phases.filter((p) => phaseTone(p) !== "even").map((p) => ({ from: p.from, to: p.to, good: phaseTone(p) === "good" })) : []);
+  const tip = (i: number) =>
+    `${Math.round(xs[i])} min · ${t("perf.you")} ${num(Math.round(points[i].y))}${refPoints[i] ? ` · ${lineName} ${num(Math.round(refPoints[i].y))}` : ""}`;
+
+  // ----- o texto (só contra a média do elo: as frases falam da média) -----
+  /** Partes de uma frase traduzida, com os números marcados para destacar. */
+  interface Part { text: string; hl: boolean }
+  function rich(key: string, params: Record<string, string | number> = {}): Part[] {
+    const marked = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, k === "tier" || k === "list" ? String(v) : `\u0002${v}\u0003`]));
+    return t(key, marked).split(/(\u0002[^\u0003]*\u0003)/).filter(Boolean).map((s) => (s.startsWith("\u0002") ? { text: s.slice(1, -1), hl: true } : { text: s, hl: false }));
+  }
+  const list = (ids: Phase[]) => new Intl.ListFormat(i18n.tag, { type: "conjunction" }).format(ids.map((id) => t(`perf.phase.${id}`)));
+  const headline = $derived.by((): Part[][] => {
+    if (!avg || lineBase !== "reference" || !cat) return [];
+    const tier = tierName(ref!.tier);
+    const out: Part[][] = [];
+    if (cat === "farm") {
+      const tones = phases.map((p) => ({ id: p.phase, tone: phaseTone(p) }));
+      const good = tones.filter((p) => p.tone === "good").map((p) => p.id);
+      const bad = tones.filter((p) => p.tone === "bad").map((p) => p.id);
+      const cs = metric("cs");
+      const total = cs ? against(cs, "reference") : "even";
+      if (tones.length && good.length === tones.length) out.push(rich("perf.farm.allGood", { tier }));
+      else if (tones.length && bad.length === tones.length) out.push(rich("perf.farm.allBad", { tier }));
+      else {
+        if (good.length) out.push(rich("perf.farm.above", { list: list(good) }));
+        if (bad.length) out.push(rich("perf.farm.below", { list: list(bad) }));
+        // Nenhuma fase passou do corte, mas o total pode passar (o anel): o texto segue o anel.
+        if (!good.length && !bad.length) out.push(rich(total === "good" ? "perf.farm.totalGood" : total === "bad" ? "perf.farm.totalBad" : "perf.farm.even", { tier }));
+      }
+      // A maior diferença para a média, na direção que mais pesou.
+      const diffs = points.map((p, i) => p.y - (refPoints[i]?.y ?? 0));
+      const hi = diffs.indexOf(Math.max(...diffs));
+      const lo = diffs.indexOf(Math.min(...diffs));
+      const ahead = diffs[hi] ?? 0;
+      const behind = -(diffs[lo] ?? 0);
+      if (ahead >= 8 && ahead >= behind) out.push(rich("perf.farm.ahead", { min: Math.round(xs[hi]), n: Math.round(ahead) }));
+      else if (behind >= 8) out.push(rich("perf.farm.behind", { min: Math.round(xs[lo]), n: Math.round(behind) }));
+      return out;
+    }
+    const dmg = metric("damage");
+    if (dmg?.reference) {
+      const x = against(dmg, "reference");
+      const diff = pct(Math.abs(dmg.mine / dmg.reference - 1) * 100);
+      out.push(rich(x === "good" ? "perf.combat.damageGood" : x === "bad" ? "perf.combat.damageBad" : "perf.combat.damageEven", { pct: diff, tier }));
+    }
+    const d = metric("deaths");
+    if (d?.reference) {
+      const x = against(d, "reference");
+      out.push(rich(x === "good" ? "perf.combat.deathsGood" : x === "bad" ? "perf.combat.deathsBad" : "perf.combat.deathsEven", { n: num(d.mine), avg: statValue("deaths", d.reference) }));
+    }
+    return out;
+  });
+  function key(e: KeyboardEvent, c: Cat) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    chosen = c;
+  }
 </script>
 
 <!-- Pilha de `n` moedas com o centro em `cx` e a base em `bottom` (coordenadas do desenho, 64 × 64). -->
@@ -78,23 +201,39 @@
   <ellipse class="line" cx={cx} cy={top} rx="5.6" ry="1.9" />
 {/snippet}
 
-{#if base}
+{#if base || r.rift}
   <div class="versus">
     <span>{t("review.vs")}</span>
     <div class="seg lc-seg" role="group">
-      {#each bases as b (b)}
+      <!-- O elo é a primeira opção e já escolhe qual (no Rift): trocar busca a média desse elo. -->
+      <!-- O botão é só a cara (pega o estilo do tema); quem recebe o clique é o <select> transparente por cima. -->
+      {#if r.rift}
+        <button class="tier" class:on={base === "reference"} aria-hidden="true" tabindex="-1" bind:offsetWidth={tierWidth} style:--tc={tierColor}>
+          {shownTier ? tierName(shownTier.toUpperCase()) : "—"}<i>▾</i>
+        </button>
+        <select class="pick-tier" aria-label={t("perf.tier")} value={shownTier} style:width="{tierWidth}px" onclick={() => (picked = "reference")} onchange={chooseTier}>
+          {#each REVIEW_TIERS as x (x)}<option value={x}>{tierName(x.toUpperCase())}</option>{/each}
+        </select>
+      {/if}
+      {#each bases.filter((b) => !(r.rift && b === "reference")) as b (b)}
         <button class:on={b === base} aria-pressed={b === base} title={b === "opponent" ? t("review.opponent") : b === "usual" ? t("review.usualTip", { n: r.usualGames }) : undefined} onclick={() => (picked = b)}>
           {#if b === "opponent"}<img src={championIcon(r.opponent)} alt="" />{/if}{baseName(b)}
         </button>
       {/each}
     </div>
+    {#if app.reviewLoading}<span class="small">{t("review.loading")}</span>{/if}
   </div>
 {/if}
 <div class="cards">
   {#each cards as c (c.id)}
     {@const m = c.ring!}
     {@const d = gap(m)}
-    <section class="card {format}" data-ui="match-card">
+    {@const pick = cats.includes(c.id as Cat) ? (c.id as Cat) : null}
+    <!-- A economia e o combate escolhem o gráfico de baixo; o mapa não tem curva. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (com tabindex, o cartão tem role="button") -->
+    <section class="card {format}" class:pick class:on={!!pick && pick === cat} data-ui="match-card"
+      role={pick ? "button" : undefined} tabindex={pick ? 0 : undefined} aria-pressed={pick ? pick === cat : undefined}
+      onclick={pick ? () => (chosen = pick) : undefined} onkeydown={pick ? (e) => key(e, pick) : undefined}>
       {#if c.id === "combat" || art === "splash"}
         {#if splash}<i class="art" style="background-image: url({championSplash(r.champion)})"></i>{/if}
       {:else if art === "icons" || art === "glow"}
@@ -141,7 +280,51 @@
   {/each}
 </div>
 
+{#if cat && points.length > 1}
+  <section class="detail" data-ui="match-performance">
+    <div class="top">
+      <h3>{t(`perf.${cat}Title`)}</h3>
+      <div class="legend">
+        {#if refPoints.length}<span><i style:background={lineColor}></i>{lineName}</span>{/if}
+        <span><i class="you"></i>{t("perf.you")}</span>
+      </div>
+    </div>
+    {#if headline.length}
+      <div class="headline">
+        {#each headline as line, i (i)}<p>{#each line as part, k (k)}{#if part.hl}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</p>{/each}
+      </div>
+    {/if}
+    <LineChart {points} ref={refPoints.length ? refPoints : null} refColor={lineColor} {bands} {ticks} {xTicks} {tip} min={0} max={ceil} height={150} area={false} label={t(`perf.chart.${stat}`)} />
+    <p class="axis">{t(`perf.chart.${stat}`)}{#if stat === "gold"} · {t("perf.goldNote")}{/if}</p>
+  </section>
+{/if}
+
 <style>
+  .small { font-size: var(--t-xs); }
+  /* O elo dentro do seletor: um botão do .lc-seg (na cor do elo quando escolhido) com o <select> por cima. */
+  .seg { position: relative; }
+  .seg .tier.on { color: var(--tc); }
+  .tier i { font-style: normal; font-size: var(--t-2xs); opacity: 0.7; }
+  .pick-tier { position: absolute; inset-block: 2px; inset-inline-start: 2px; opacity: 0; cursor: pointer; font-size: var(--t-xs); }
+  .seg:has(.pick-tier:hover) .tier { color: var(--text); }
+  .seg:has(.pick-tier:hover) .tier.on { color: var(--tc); }
+  .seg:has(.pick-tier:focus-visible) .tier { outline: 2px solid var(--gold); outline-offset: 1px; }
+  option { color: var(--text); background: var(--bg); }
+  /* Cartão que escolhe o gráfico: a borda acende no escolhido. */
+  .card.pick { cursor: pointer; transition: border-color 0.15s; }
+  .card.pick:hover { border-color: color-mix(in srgb, var(--gold) 40%, var(--card-border)); }
+  .card.pick:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .card.on { border-color: var(--gold); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent), 0 0 0 1px var(--gold), var(--shadow); }
+  .detail { display: grid; gap: 6px; min-width: 0; padding: 12px 16px 8px; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); }
+  .detail .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+  .detail h3 { margin: 0; font-size: var(--t-sm); color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .headline p { margin: 0 0 2px; font-size: var(--t-base); font-weight: 600; line-height: 1.4; }
+  mark { background: none; color: var(--gold); }
+  .legend { display: flex; gap: 14px; flex: none; font-size: var(--t-xs); }
+  .legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { width: 9px; height: 9px; border-radius: 50%; }
+  .legend i.you { background: var(--gold); }
+  .axis { margin: 0; text-align: center; color: var(--muted); font-size: var(--t-xs); }
   .versus { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: var(--t-sm); }
   .versus::before, .versus::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line)); }
   .versus::after { background: linear-gradient(90deg, var(--line), transparent); }
