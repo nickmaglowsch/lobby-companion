@@ -631,6 +631,7 @@
       "enum": [
        "profile",
        "ranks",
+       "progress",
        "evolution",
        "versus"
       ]
@@ -640,6 +641,7 @@
      "default": [
       "profile",
       "ranks",
+      "progress",
       "evolution",
       "versus"
      ]
@@ -781,6 +783,7 @@
      "items": {
       "enum": [
        "performance",
+       "progress",
        "summary",
        "scoreboard",
        "stats",
@@ -792,6 +795,7 @@
      "minItems": 1,
      "default": [
       "performance",
+      "progress",
       "summary",
       "scoreboard",
       "stats",
@@ -1103,6 +1107,90 @@
           "text"
          ],
          "default": "row"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "goal": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Focus goal (with a progress bar or one line) and the achievement pop-up under it.",
+         "enum": [
+          "bar",
+          "line"
+         ],
+         "default": "bar"
         },
         "pos": {
          "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",

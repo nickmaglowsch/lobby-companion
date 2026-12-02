@@ -273,6 +273,8 @@ mod tests {
             kills: kda[0],
             deaths: kda[1],
             assists: kda[2],
+            ward_score: 0.0,
+            dead: false,
             spells: Default::default(),
             hidden: false,
         }

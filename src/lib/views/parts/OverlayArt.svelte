@@ -17,6 +17,11 @@
     <rect class="box" x="46" y="32" width="108" height="36" rx="5" />
     <rect class="item" x="53" y="38" width="24" height="24" rx="4" /><path class="sword" d="M58 57L70 45M57 53l5 5" />
     <rect class="bar" x="85" y="41" width="56" height="7" rx="3" /><circle class="coin" cx="89" cy="57" r="4" /><text class="gold" x="113" y="61">1300</text>
+  {:else if id === "goals"}
+    <rect class="box" x="58" y="12" width="84" height="30" rx="5" /><text x="100" y="26">58 <tspan class="dim">/62</tspan></text>
+    <rect class="track" x="66" y="32" width="68" height="4" rx="2" /><rect class="good" x="66" y="32" width="58" height="4" rx="2" />
+    <rect class="box solid" x="58" y="50" width="84" height="34" rx="5" />
+    <path class="gold" d="M76 56l9 5v10l-9 5-9-5V61Z" /><rect class="bar" x="92" y="61" width="42" height="6" rx="3" /><rect class="bar" x="92" y="71" width="30" height="5" rx="2" />
   {:else if id === "csPerMin"}
     <rect class="box" x="58" y="32" width="84" height="36" rx="5" /><text class="big" x="100" y="56">7.2 <tspan class="dim">CS/min</tspan></text>
   {:else if id === "versus"}

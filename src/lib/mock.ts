@@ -218,6 +218,7 @@ export const mockSettings: Settings = {
   overlay: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
+    goals: true, sound: true, volume: 30, goalPos: null,
   },
 };
 
@@ -268,9 +269,13 @@ export const mockOverlay: OverlayFrame = {
     hiddenAllies: 0,
   },
   loading: false,
+  // Foco aos 14:18: a meta de visão (a de CS aos 10 já fechou, batida) e o aviso da conquista.
+  goal: { metric: "visionMin", lowerBetter: false, target: 1.2, value: 1.08, until: null, pace: 1.14, state: "behind" },
+  toast: { kind: "achievement", id: "cs10", medal: 1, value: 66 },
   settings: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
+    goals: true, sound: true, volume: 30, goalPos: null,
   },
 };
 

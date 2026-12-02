@@ -2,9 +2,10 @@
 //! overlay. Só GET, só durante a partida, certificado autoassinado aceito só para `127.0.0.1`.
 //!
 //! A resposta traz nomes e Riot IDs de todos os jogadores (`riotId`, `summonerName`, nas mortes
-//! `KillerName`/`VictimName`/`Assisters`…). Regra do app: **nunca** ler, mostrar ou gravar nomes
-//! de outros jogadores. Por isso tudo aqui passa por listas de campos permitidos: o que não está
-//! na lista é descartado (no diagnóstico só aparece o nome do campo, nunca o valor).
+//! `KillerName`/`VictimName`/`Assisters`…). Tudo aqui passa por listas de campos permitidos: o que
+//! não está na lista é descartado (no diagnóstico só aparece o nome do campo, nunca o valor). Hoje
+//! nenhum nome passa; um recurso que precise do nome de quem o jogo mostra amplia a lista, e quem o
+//! jogo esconde (modo streamer) continua fora (regra da Riot).
 
 use serde_json::{Map, Value};
 use std::time::Duration;
@@ -156,6 +157,9 @@ pub struct Player {
     pub kills: u32,
     pub deaths: u32,
     pub assists: u32,
+    /// Placar de visão (`scores.wardScore`), o mesmo do placar do jogo.
+    pub ward_score: f64,
+    pub dead: bool,
     /// Nomes internos dos dois feitiços (`enemy_spells::spell_id`).
     pub spells: [String; 2],
     /// O jogo esconde este jogador (modo streamer): o scout não mostra nada dele.
@@ -180,6 +184,8 @@ pub struct Game {
     pub mode: String,
     /// Ouro na sua mochila.
     pub gold: f64,
+    /// Sua vida agora (`activePlayer.championStats.currentHealth`).
+    pub health: Option<f64>,
     /// Ids das suas habilidades ("ChogathQ", "ChogathPassive").
     pub ability_ids: Vec<String>,
     pub players: Vec<Player>,
@@ -240,6 +246,11 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
                 kills: u32_of(p.pointer("/scores/kills")),
                 deaths: u32_of(p.pointer("/scores/deaths")),
                 assists: u32_of(p.pointer("/scores/assists")),
+                ward_score: p
+                    .pointer("/scores/wardScore")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0),
+                dead: p.get("isDead").and_then(Value::as_bool) == Some(true),
                 spells: SPELL_SLOTS
                     .map(|slot| str_of(&p["summonerSpells"][slot], "rawDisplayName").to_string()),
                 hidden: p.get("hidden").and_then(Value::as_bool) == Some(true),
@@ -268,6 +279,9 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
             .pointer("/activePlayer/currentGold")
             .and_then(Value::as_f64)
             .unwrap_or(0.0),
+        health: s
+            .pointer("/activePlayer/championStats/currentHealth")
+            .and_then(Value::as_f64),
         ability_ids: s
             .pointer("/activePlayer/abilities")
             .and_then(Value::as_object)

@@ -29,6 +29,7 @@ pub mod own_runes;
 pub mod picks;
 pub mod postgame;
 pub mod profile;
+pub mod progress;
 pub mod replay;
 pub mod review;
 pub mod scout;
@@ -216,6 +217,8 @@ async fn save_settings(
         settings.overlay.cards_pos = cur.overlay.cards_pos;
         settings.overlay.spells_pos = cur.overlay.spells_pos;
         settings.overlay.scout_pos = cur.overlay.scout_pos;
+        settings.overlay.goal_pos = cur.overlay.goal_pos;
+        settings.overlay.volume = settings.overlay.volume.min(100);
         settings
             .save(&shared.settings_path)
             .map_err(|e| e.to_string())?;
@@ -468,7 +471,7 @@ fn overlay_edit(app: AppHandle, on: bool) {
     overlay::set_edit(&app, on);
 }
 
-/// Posição de uma janelinha do overlay ("cs", "item", "cards", "spells" ou "scout"), em fração da tela do jogo.
+/// Posição de uma janelinha do overlay ("cs", "item", "cards", "spells", "scout" ou "goal"), em fração da tela do jogo.
 #[tauri::command]
 async fn save_overlay_pos(
     shared: State<'_, Arc<Shared>>,
@@ -484,6 +487,7 @@ async fn save_overlay_pos(
         "cards" => s.overlay.cards_pos = pos,
         "spells" => s.overlay.spells_pos = pos,
         "scout" => s.overlay.scout_pos = pos,
+        "goal" => s.overlay.goal_pos = pos,
         _ => return Err(format!("janelinha desconhecida: {widget}")),
     }
     s.save(&shared.settings_path).map_err(|e| e.to_string())
@@ -532,6 +536,33 @@ async fn get_review(
     tier: Option<String>,
 ) -> Result<review::Review, String> {
     career::review(&app, shared.inner(), id, tier).await
+}
+
+/// Foco, pilares, conquistas e recordes (`progress.rs`). `None` = nenhuma conta vista ainda.
+#[tauri::command]
+async fn get_progress(
+    shared: State<'_, Arc<Shared>>,
+) -> Result<Option<progress::Progress>, String> {
+    Ok(career::progress(&shared).await)
+}
+
+/// O que uma partida sua trouxe para o progresso (`None` = sem a timeline ou fora do Rift).
+#[tauri::command]
+async fn game_progress(
+    shared: State<'_, Arc<Shared>>,
+    id: i64,
+) -> Result<Option<progress::GameProgress>, String> {
+    Ok(career::game_progress(&shared, id).await)
+}
+
+/// Troca os pilares do foco (1 ou 2); devolve o progresso já com as metas novas.
+#[tauri::command]
+async fn set_focus(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    pillars: Vec<progress::Pillar>,
+) -> Result<Option<progress::Progress>, String> {
+    career::set_focus(&app, &shared, &pillars).await
 }
 
 /// Os jogadores do placar de uma partida sua (`postgame.rs`), só quando o placar abre.
@@ -641,6 +672,9 @@ pub fn run() {
             get_compare,
             get_tier_list,
             get_review,
+            get_progress,
+            game_progress,
+            set_focus,
             get_update,
             check_update,
             install_update
@@ -718,6 +752,10 @@ pub fn cli(args: &[String]) -> bool {
         Some("--partida") => {
             let id = args.get(1).and_then(|s| s.parse().ok());
             tauri::async_runtime::block_on(career::cli(id, false));
+            true
+        }
+        Some("--progresso") => {
+            tauri::async_runtime::block_on(career::progress_cli());
             true
         }
         Some("--scout") => {

@@ -2,7 +2,7 @@
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import {
   api, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems,
-  type Assets, type Build, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
+  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
 import { query } from "./env";
 import { theme } from "./theme/theme.svelte";
@@ -19,7 +19,7 @@ export const layouts = (): [Layout, string][] =>
 export type Stage = "bans" | "picks" | "build" | "cards" | "idle";
 
 /** Tela da janela: inicial, tier list, análise de uma partida ou a da seleção (build, bans, picks). */
-export type Screen = "home" | "rank" | "tiers" | "match" | "live";
+export type Screen = "home" | "rank" | "tiers" | "match" | "live" | "progress";
 /** Coluna que ordena a tier list. */
 export type TierSort = "rank" | "name" | "wr" | "delta" | "pr" | "br" | "pctLane" | "games";
 
@@ -64,6 +64,9 @@ class AppState {
   /** A análise está sendo (re)carregada, por exemplo depois de trocar o elo. */
   reviewLoading = $state(false);
   review = $state<Review | null>(null);
+  /** Foco, pilares, conquistas e recordes (inicial e tela de progresso). */
+  progress = $state<Progress | null>(null);
+  progressError = $state<string | null>(null);
   reviewError = $state<string | null>(null);
   /** Tier list: lane ("aram" = ARAM; "" = ainda não escolhida), elo, busca, ordem e rolagem (ficam ao
    *  ir para um build e voltar). */
@@ -265,6 +268,31 @@ class AppState {
   async loadHome() {
     this.home = await api.home().catch(() => this.home);
     if (this.screen === "home") this.loadCompare();
+    this.loadProgress();
+  }
+
+  async loadProgress() {
+    try {
+      this.progress = await api.progress();
+      this.progressError = null;
+    } catch (e) {
+      this.progressError = String(e);
+    }
+  }
+
+  /** Tela de progresso: foco, pilares, conquistas e recordes. */
+  openProgress() {
+    this.screen = "progress";
+    this.loadProgress();
+  }
+
+  async setFocus(pillars: Pillar[]) {
+    try {
+      this.progress = await api.setFocus(pillars);
+      this.progressError = null;
+    } catch (e) {
+      this.progressError = String(e);
+    }
   }
 
   async loadCompare() {
@@ -401,6 +429,7 @@ class AppState {
   /** Fase nova: a seleção vai para o build; a partida que terminou, para a análise. */
   private followPhase(before: Snapshot | null, now: Snapshot) {
     if (!before && query.get("tela") === "tiers") this.openTiers();
+    if (!before && query.get("tela") === "progresso") this.openProgress();
     if (!before && query.get("tela") === "elo") {
       this.openRank();
       if (query.get("fila") === "flex") this.ladder = "flex";
