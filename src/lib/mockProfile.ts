@@ -1,6 +1,6 @@
 // Perfil, comparação e análise sintéticos para ver as telas no navegador (`npm run dev`,
 // `?tela=inicio|partida`). Números inventados.
-import type { Compare, Home, Ladder, MatchLine, RankPoint, Review, ReviewRow } from "./api";
+import type { Compare, Home, Ladder, MatchLine, MatchPlayer, RankPoint, Review, ReviewRow } from "./api";
 
 const DAY = 86_400_000;
 const now = Date.now();
@@ -167,3 +167,25 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
     theirs: { kills: 27, gold: 63000, towers: 9, dragons: 2, barons: 1, heralds: 0, grubs: 0, bans: [122, 11, 53, 69, 84] },
   };
 };
+
+/** Jogadores do placar: nomes inventados; um perfil fechado (sem nada) e um escondido pelo jogo. */
+export async function mockMatchPlayers(id: number): Promise<MatchPlayer[]> {
+  await new Promise((r) => setTimeout(r, 600));
+  const names = ["Pedra Lunar", "Você Mesmo", "Brisa do Norte", "Chá Gelado", "Raio Laranja", "Um Nome Bem Comprido Aqui", "Folha Seca", "Maré Alta", "Vento Sul"];
+  const tiers = ["GOLD", "PLATINUM", "EMERALD", "SILVER", "PLATINUM", "DIAMOND", "GOLD", "EMERALD", "PLATINUM"];
+  return mockReview(id).rows.map((x, i): MatchPlayer => {
+    const hidden = i === 3 || i === 8;
+    const name = x.me ? "Invocador#BR1" : `${names[i % names.length]}#BR1`;
+    return {
+      champion: x.champion, ally: x.ally, me: x.me,
+      name: hidden ? null : name,
+      opgg: hidden ? null : `https://op.gg/lol/summoners/br/${encodeURIComponent(name.replace("#", "-"))}`,
+      scout: hidden ? null : {
+        championId: x.champion, hidden: false, loading: false,
+        solo: i === 6 ? null : { tier: tiers[i % tiers.length], division: 1 + (i % 4), lp: 10 * i, wins: 40 + i, losses: x.me ? 37 : 0 },
+        flex: null, streak: 0, games: i % 3 === 0 ? 9 : 1, wins: 5, recent: 20, recentWins: 8 + i, mastery: 50_000 * (i + 1),
+        habit: i % 3 === 0 ? "main" : i === 4 ? "new" : null, offRole: i === 2 ? "bottom" : null, season: null,
+      },
+    };
+  });
+}

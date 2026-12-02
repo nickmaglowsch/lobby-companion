@@ -287,6 +287,7 @@ In `css`, select with `[data-ui="name"]`:
 - `home-history`: match history column
 - `home-summary`: history summary bar
 - `match-row`: one match of the history
+- `team-list`: both teams next to the build (champions; player names in game)
 - `tiers`: tier list screen
 - `tiers-filters`: lane, name and rank filters
 - `tiers-list`: tier list body

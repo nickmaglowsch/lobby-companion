@@ -16,6 +16,7 @@ pub mod hud;
 pub mod i18n;
 pub mod import;
 pub mod lcu;
+pub mod lineup;
 pub mod live;
 pub mod lola;
 pub mod mayhem;
@@ -26,6 +27,7 @@ pub mod opgg;
 pub mod overlay;
 pub mod own_runes;
 pub mod picks;
+pub mod postgame;
 pub mod profile;
 pub mod replay;
 pub mod review;
@@ -528,6 +530,15 @@ async fn get_review(
     career::review(&app, shared.inner(), id, tier).await
 }
 
+/// Os jogadores do placar de uma partida sua (`postgame.rs`), só quando o placar abre.
+#[tauri::command]
+async fn match_players(
+    shared: State<'_, Arc<Shared>>,
+    id: i64,
+) -> Result<Vec<postgame::MatchPlayer>, String> {
+    postgame::players(shared.inner(), id).await
+}
+
 #[tauri::command]
 async fn get_update(app: AppHandle) -> Result<Option<update::UpdateInfo>, String> {
     Ok(update::pending(&app).await)
@@ -581,6 +592,7 @@ pub fn run() {
             show_main(app.handle());
             tauri::async_runtime::spawn(app::worker(app.handle().clone()));
             tauri::async_runtime::spawn(update::watcher(app.handle().clone()));
+            tauri::async_runtime::spawn(store::watch_official(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -607,6 +619,8 @@ pub fn run() {
             overlay_edit,
             save_overlay_pos,
             store::store_items,
+            store::official_themes,
+            match_players,
             store::store_theme,
             store::store_image,
             themes::active_theme,
