@@ -242,6 +242,7 @@
   "runePage.meta_other": "WR {wr} · {count} her",
   "runePage.none": "Žádné runy.",
   "search.placeholder": "Hledat šampiona…",
+  "search.none": "Žádný šampion nenalezen",
   "settings.layout": "Rozložení okna",
   "settings.language": "Jazyk",
   "settings.languageAuto": "Automaticky (z klienta)",

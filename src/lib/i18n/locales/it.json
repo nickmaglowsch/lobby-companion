@@ -224,6 +224,7 @@
   "runePage.meta_other": "WR {wr} · {count} partite",
   "runePage.none": "Nessuna runa.",
   "search.placeholder": "Cerca campione…",
+  "search.none": "Nessun campione trovato",
   "settings.layout": "Layout della finestra",
   "settings.language": "Lingua",
   "settings.languageAuto": "Automatica (dal client)",

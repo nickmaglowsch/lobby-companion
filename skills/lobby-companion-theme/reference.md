@@ -278,6 +278,7 @@ In `css`, select with `[data-ui="name"]`:
 - `topbar`: top bar (or side rail) of every screen
 - `nav`: menu
 - `subbar`: second line of the bar in champ select
+- `search`: champion search box and its result list
 - `home`: home screen
 - `home-profile`: player name and icon
 - `home-ranks`: rank cards

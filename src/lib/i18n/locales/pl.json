@@ -260,6 +260,7 @@
   "runePage.meta_other": "WR {wr} · {count} gier",
   "runePage.none": "Brak run.",
   "search.placeholder": "Szukaj bohatera…",
+  "search.none": "Nie znaleziono bohatera",
   "settings.layout": "Układ okna",
   "settings.language": "Język",
   "settings.languageAuto": "Automatycznie (z klienta)",

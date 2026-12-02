@@ -224,6 +224,7 @@
   "runePage.meta_other": "WR {wr} · {count} meccs",
   "runePage.none": "Nincsenek rúnák.",
   "search.placeholder": "Hős keresése…",
+  "search.none": "Nincs ilyen hős",
   "settings.layout": "Ablak elrendezése",
   "settings.language": "Nyelv",
   "settings.languageAuto": "Automatikus (a kliensből)",

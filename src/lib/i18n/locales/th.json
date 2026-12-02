@@ -206,6 +206,7 @@
   "runePage.meta_other": "WR {wr} · {count} เกม",
   "runePage.none": "ไม่มีรูน",
   "search.placeholder": "ค้นหาแชมเปี้ยน…",
+  "search.none": "ไม่พบแชมเปียน",
   "settings.layout": "รูปแบบหน้าต่าง",
   "settings.language": "ภาษา",
   "settings.languageAuto": "อัตโนมัติ (ตามไคลเอนต์)",

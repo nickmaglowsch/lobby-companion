@@ -242,6 +242,7 @@
   "runePage.meta_other": "WR {wr} · {count} de meciuri",
   "runePage.none": "Fără rune.",
   "search.placeholder": "Caută campion…",
+  "search.none": "Niciun campion găsit",
   "settings.layout": "Aspectul ferestrei",
   "settings.language": "Limbă",
   "settings.languageAuto": "Automat (din client)",
