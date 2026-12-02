@@ -257,6 +257,87 @@ pub fn parse_history(v: &Value) -> Vec<Line> {
         .collect()
 }
 
+/// Onde uma temporada acabou (as datas que separam a evolução em temporadas).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SeasonEnd {
+    /// Temporada no OP.GG (31 = 2025); 0 = vista só pelo cliente (o número dele é outro).
+    pub id: i64,
+    /// Milissegundos desde 1970.
+    pub end: i64,
+}
+
+/// O que o cliente diz da temporada (`current-ranked-stats`): sem PDL nem data nos picos.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ClientSeason {
+    /// Número da temporada no cliente e quando ela acaba (0 = não se sabe).
+    pub id: i64,
+    pub end: i64,
+    /// Por fila: o pico desta temporada, e o fim e o pico da passada.
+    pub peak: BTreeMap<Ladder, Rank>,
+    pub last_end: BTreeMap<Ladder, Rank>,
+    pub last_peak: BTreeMap<Ladder, Rank>,
+}
+
+/// Junta a temporada lida do cliente: quando o número dela muda, o fim da anterior vira um limite.
+fn client_season(a: &mut Account, stats: &Value, t: i64) {
+    let season = &stats["seasons"][Ladder::Solo.queue_type()];
+    let id = int(season, "currentSeasonId");
+    let end = int(season, "currentSeasonEnd");
+    if id > 0 {
+        if a.season.id > 0 && a.season.id != id && a.season.end > 0 {
+            let end = a.season.end.min(t);
+            a.import_seasons(&[SeasonEnd { id: 0, end }]);
+        }
+        a.season.id = id;
+        a.season.end = end;
+    }
+    let read = |q: &Value, tier: &str, division: &str| -> Option<Rank> {
+        let tier = text(q, tier);
+        let ranked = crate::opgg::known_tier(tier);
+        let apex = matches!(tier, "MASTER" | "GRANDMASTER" | "CHALLENGER");
+        let division = match text(q, division) {
+            _ if apex => 0,
+            "I" => 1,
+            "II" => 2,
+            "III" => 3,
+            "IV" => 4,
+            _ => return None,
+        };
+        ranked.then(|| Rank {
+            tier: tier.into(),
+            division,
+            ..Default::default()
+        })
+    };
+    for ladder in Ladder::ALL {
+        let q = &stats["queueMap"][ladder.queue_type()];
+        let set = |map: &mut BTreeMap<Ladder, Rank>, r: Option<Rank>| match r {
+            Some(r) => {
+                map.insert(ladder, r);
+            }
+            None => {
+                map.remove(&ladder);
+            }
+        };
+        if q.is_object() {
+            set(
+                &mut a.season.peak,
+                read(q, "highestTier", "highestDivision"),
+            );
+            let last_end = read(q, "previousSeasonEndTier", "previousSeasonEndDivision");
+            set(&mut a.season.last_end, last_end);
+            let last_peak = read(
+                q,
+                "previousSeasonHighestTier",
+                "previousSeasonHighestDivision",
+            );
+            set(&mut a.season.last_peak, last_peak);
+        }
+    }
+}
+
 /// Uma conta.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
@@ -269,9 +350,39 @@ pub struct Account {
     pub ranks: BTreeMap<Ladder, Vec<RankPoint>>,
     /// Da mais nova para a mais velha.
     pub games: Vec<Line>,
+    /// Fins das temporadas passadas (OP.GG e trocas vistas no cliente), do mais velho ao mais novo.
+    pub seasons: Vec<SeasonEnd>,
+    /// Temporada atual no OP.GG (0 = não se sabe).
+    pub current_season: i64,
+    pub season: ClientSeason,
 }
 
+/// Duas datas de fim tão perto uma da outra são da mesma temporada.
+const SAME_SEASON: i64 = 4 * 86_400_000;
+
 impl Account {
+    /// Junta fins de temporada. O do OP.GG (com número) fica no lugar de um do cliente perto dele.
+    pub fn import_seasons(&mut self, found: &[SeasonEnd]) -> bool {
+        let before = self.seasons.clone();
+        for f in found {
+            let near = |s: &SeasonEnd| (s.end - f.end).abs() < SAME_SEASON;
+            if let Some(s) = self
+                .seasons
+                .iter_mut()
+                .find(|s| (f.id > 0 && s.id == f.id) || near(s))
+            {
+                if f.id > 0 {
+                    *s = *f;
+                }
+            } else {
+                self.seasons.push(*f);
+            }
+        }
+        self.seasons.sort_by_key(|s| s.end);
+        self.seasons.dedup_by(|b, a| b.id > 0 && a.id == b.id);
+        self.seasons != before
+    }
+
     /// Guarda o elo lido agora, se mudou desde o último.
     pub fn record_rank(&mut self, ladder: Ladder, r: &Rank, t: i64) -> bool {
         let list = self.ranks.entry(ladder).or_default();
@@ -487,13 +598,15 @@ impl Store {
     }
 }
 
-/// Guarda o elo das duas filas (`/lol-ranked/v1/current-ranked-stats`).
+/// Guarda o elo das duas filas e o que o cliente diz da temporada
+/// (`/lol-ranked/v1/current-ranked-stats`).
 pub fn record_ranks(a: &mut Account, stats: &Value, t: i64) {
     for ladder in Ladder::ALL {
         if let Some(r) = rank(stats, ladder.queue_type()) {
             a.record_rank(ladder, &r, t);
         }
     }
+    client_season(a, stats, t);
 }
 
 /// Aviso de PDL do fim da partida (`/lol-ranked/v1/current-lp-change-notification`), se é o dela.
@@ -526,10 +639,42 @@ pub struct Home {
     pub level: i64,
     pub ranks: BTreeMap<Ladder, Vec<RankPoint>>,
     pub games: Vec<Line>,
+    pub seasons: Vec<SeasonEnd>,
+    pub current_season: i64,
+    pub season: ClientSeason,
+    /// Partidas guardadas com o aviso de PDL, para a tela do elo (todas, não só as `SHOWN`).
+    pub lp_games: Vec<LpGame>,
+}
+
+/// Uma ranqueada com o aviso de PDL: um ponto da evolução.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LpGame {
+    /// Quando acabou (ms).
+    pub t: i64,
+    pub queue: i64,
+    pub champion: i64,
+    pub win: bool,
+    pub lp: LpChange,
 }
 
 impl Home {
     pub fn of(a: &Account) -> Self {
+        let lp_games = a
+            .games
+            .iter()
+            .filter(|g| g.ladder().is_some() && !g.remake)
+            .filter_map(|g| {
+                let lp = g.lp.clone().filter(|lp| !lp.tier.is_empty())?;
+                Some(LpGame {
+                    t: g.created + g.duration * 1000,
+                    queue: g.queue,
+                    champion: g.champion,
+                    win: g.win,
+                    lp,
+                })
+            })
+            .collect();
         Self {
             name: a.name.clone(),
             tag: a.tag.clone(),
@@ -537,6 +682,10 @@ impl Home {
             level: a.level,
             ranks: a.ranks.clone(),
             games: a.games.iter().take(SHOWN).cloned().collect(),
+            seasons: a.seasons.clone(),
+            current_season: a.current_season,
+            season: a.season.clone(),
+            lp_games,
         }
     }
 }
@@ -924,5 +1073,52 @@ mod tests {
         assert!(s.current().unwrap().games.is_empty());
         assert!(s.log_in(&json!({})).is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn season_ends_from_both_sides() {
+        const DAY: i64 = 86_400_000;
+        let mut a = Account::default();
+        // O cliente troca de temporada: o fim da anterior vira um limite (sem número do OP.GG).
+        let stats = |id: i64, end: i64| {
+            json!({"seasons": {"RANKED_SOLO_5x5": {"currentSeasonId": id, "currentSeasonEnd": end}},
+                "queueMap": {"RANKED_SOLO_5x5": {"highestTier": "GOLD", "highestDivision": "II",
+                    "previousSeasonEndTier": "SILVER", "previousSeasonEndDivision": "I",
+                    "previousSeasonHighestTier": "", "previousSeasonHighestDivision": "NA"}}})
+        };
+        record_ranks(&mut a, &stats(22, 100 * DAY), 50 * DAY);
+        assert!(a.seasons.is_empty());
+        record_ranks(&mut a, &stats(23, 400 * DAY), 101 * DAY);
+        assert_eq!(
+            a.seasons,
+            [SeasonEnd {
+                id: 0,
+                end: 100 * DAY
+            }]
+        );
+        assert_eq!(a.season.peak[&Ladder::Solo].tier, "GOLD");
+        assert_eq!(a.season.last_end[&Ladder::Solo].division, 1);
+        assert!(a.season.last_peak.is_empty(), "sem elo na passada");
+        assert!(!a.season.peak.contains_key(&Ladder::Flex));
+        // O do OP.GG perto dele fica no lugar; de novo, nada muda.
+        let found = [
+            SeasonEnd {
+                id: 29,
+                end: 40 * DAY,
+            },
+            SeasonEnd {
+                id: 31,
+                end: 101 * DAY,
+            },
+        ];
+        assert!(a.import_seasons(&found));
+        assert_eq!(a.seasons, found);
+        assert!(!a.import_seasons(&found));
+        // A data do mesmo número pode mudar (registro mais novo).
+        assert!(a.import_seasons(&[SeasonEnd {
+            id: 31,
+            end: 102 * DAY
+        }]));
+        assert_eq!(a.seasons.len(), 2);
     }
 }

@@ -310,10 +310,24 @@ export interface MatchLine {
   lp: LpChange | null;
   detail: { kp: number; damageShare: number; opponent: number; cs10: number | null; goldDiff15: number | null; csDiff10: number | null } | null;
 }
+/** Fim de uma temporada passada: `id` é o número do OP.GG (31 = 2025); 0 = vista só no cliente. */
+export interface SeasonEnd { id: number; end: number }
+/** O que o cliente diz da temporada; os elos vêm sem PdL. */
+export interface ClientSeason {
+  id: number; end: number;
+  peak: Partial<Record<Ladder, Rank>>; lastEnd: Partial<Record<Ladder, Rank>>; lastPeak: Partial<Record<Ladder, Rank>>;
+}
+/** Ranqueada com o aviso de PdL (todas as guardadas): um ponto da evolução. */
+export interface LpGame { t: number; queue: number; champion: number; win: boolean; lp: LpChange }
 export interface Home {
   name: string; tag: string; icon: number; level: number;
   ranks: Partial<Record<Ladder, RankPoint[]>>;
   games: MatchLine[];
+  seasons: SeasonEnd[];
+  /** Temporada atual no OP.GG (0 = não se sabe). */
+  currentSeason: number;
+  season: ClientSeason;
+  lpGames: LpGame[];
 }
 /** Uma métrica sua contra o próximo elo: taxas por minuto, diferença em fração e o erro padrão dela. */
 export interface Gap { id: string; mine: number; reference: number; diff: number; error: number; lowerBetter: boolean; sure: boolean }

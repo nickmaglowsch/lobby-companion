@@ -120,8 +120,9 @@ pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>) {
     });
 }
 
-/// Com a opção do OP.GG ligada, junta à evolução da solo os registros que o OP.GG guardou (de antes
-/// do app, inclusive: o cliente não tem histórico de PDL). Manda só o **seu** Riot ID.
+/// Com a opção do OP.GG ligada, junta à evolução os registros que o OP.GG guardou (de antes do app,
+/// inclusive: o cliente não tem histórico de PDL), o pico da temporada e o fim e o pico das
+/// passadas, com as datas em que cada temporada acabou. Manda só o **seu** Riot ID.
 async fn opgg_evolution(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu, me: &Value) {
     if !shared.settings.lock().await.overlay.opgg || busy(shared).await {
         return;
@@ -146,7 +147,7 @@ async fn opgg_evolution(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu, me: &V
         name: text(me, "gameName").into(),
         tag: text(me, "tagLine").into(),
     };
-    let Some(found) = api.lp_history(id).await else {
+    let Some(found) = api.evolution(id).await else {
         return;
     };
     let mut store = shared.career.store.lock().await;
@@ -155,7 +156,21 @@ async fn opgg_evolution(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu, me: &V
         return;
     }
     let Some(a) = store.current_mut() else { return };
-    if a.import_ranks(Ladder::Solo, &found) {
+    let mut changed_any = false;
+    for (ladder, list) in &found.ranks {
+        changed_any |= a.import_ranks(*ladder, list);
+    }
+    let ends: Vec<_> = found
+        .ends
+        .iter()
+        .map(|&(id, end)| profile::SeasonEnd { id, end })
+        .collect();
+    changed_any |= a.import_seasons(&ends);
+    if found.current > 0 && a.current_season != found.current {
+        a.current_season = found.current;
+        changed_any = true;
+    }
+    if changed_any {
         shared.career.save(&mut store);
         drop(store);
         changed(app);
