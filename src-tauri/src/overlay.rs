@@ -356,6 +356,9 @@ pub struct Frame {
     pub scout: Option<scout::View>,
     /// Tela de carregamento: a API da partida ainda não responde.
     pub loading: bool,
+    /// Meta do foco agora e o aviso da vez (`progress.rs`; só números seus).
+    pub goal: Option<crate::progress::LiveGoal>,
+    pub toast: Option<crate::progress::LiveToast>,
     pub settings: OverlaySettings,
 }
 
@@ -819,6 +822,8 @@ pub fn preview_frame(settings: &OverlaySettings, hud_cfg: &HudConfig, w: f64, h:
             .to_vec(),
         scout: Some(scout::preview()),
         loading: false,
+        goal: Some(crate::progress::preview().0),
+        toast: Some(crate::progress::preview().1),
         settings: settings.clone(),
     }
 }
@@ -1537,6 +1542,8 @@ async fn follow_game(
     let mut versus_asked: Option<(VersusKey, u32)> = None;
     // Scout: já pedido nesta partida; e se a API já respondeu (o carregamento acabou).
     let (mut scout_asked, mut started) = (false, false);
+    // Foco e avisos de conquista: o seu progresso visto no começo da partida.
+    let mut tracker = crate::progress::Live::new(crate::career::live_plan(shared).await);
     loop {
         if !in_game(&shared.snapshot.lock().await.phase) {
             break;
@@ -1707,6 +1714,32 @@ async fn follow_game(
         if !settings.spells {
             lock(&st.spells).clear();
         }
+        // Foco e conquistas: só no Rift contra jogadores, só com números seus. O laço anda mesmo
+        // com a opção desligada (ligar no meio da partida não inventa o que já passou).
+        if game.map == RIFT_MAP && game.mode == RIFT_GAME_MODE {
+            let me = lock(&st.me);
+            if let Some(p) = find_me(&game, me.alias.as_deref()) {
+                let foe = game.players.iter().find(|x| {
+                    x.team != p.team && !p.position.is_empty() && x.position == p.position
+                });
+                let (goal, toast) = tracker.tick(&crate::progress::LiveInput {
+                    time: game.time,
+                    me: p,
+                    team: game.players.iter().filter(|x| x.team == p.team).collect(),
+                    foe,
+                    health: game.health,
+                    first_blood: game.events.iter().any(|e| e.name == "FirstBlood"),
+                });
+                if settings.goals {
+                    frame.goal = goal;
+                    frame.toast = toast;
+                }
+            }
+        }
+        // No ajuste, o aviso de exemplo mostra onde ele aparece.
+        if edit && settings.goals && frame.toast.is_none() {
+            frame.toast = Some(crate::progress::preview().1);
+        }
         note(
             &mut last_state_frame,
             &format!(
@@ -1781,6 +1814,8 @@ mod tests {
             kills: 0,
             deaths: 0,
             assists: 0,
+            ward_score: 0.0,
+            dead: false,
             spells: Default::default(),
             hidden: false,
         }
@@ -1792,6 +1827,7 @@ mod tests {
             map: 11,
             mode: "CLASSIC".into(),
             gold: 1500.0,
+            health: None,
             ability_ids: Vec::new(),
             players,
             events,

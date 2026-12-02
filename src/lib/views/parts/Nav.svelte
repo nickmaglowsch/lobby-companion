@@ -9,11 +9,12 @@
 
   const items = $derived<[Screen, string][]>([
     ["home", "nav.home"],
+    ["progress", "nav.progress"],
     ["tiers", "nav.tiers"],
     ["live", app.snap?.inChampSelect ? "vTabs.draft" : "nav.build"],
     ...(app.matchId ? [["match", "nav.match"] as [Screen, string]] : []),
   ]);
-  const go = (s: Screen) => (s === "home" ? app.goHome() : s === "tiers" ? app.openTiers() : s === "match" ? app.openMatch(app.matchId) : (app.screen = s));
+  const go = (s: Screen) => (s === "home" ? app.goHome() : s === "tiers" ? app.openTiers() : s === "progress" ? app.openProgress() : s === "match" ? app.openMatch(app.matchId) : (app.screen = s));
 </script>
 
 <nav data-ui="nav">

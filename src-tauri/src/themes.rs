@@ -276,6 +276,7 @@ pub async fn reset_overlay_pos(shared: State<'_, Arc<Shared>>) -> Result<(), Str
     s.overlay.cards_pos = None;
     s.overlay.spells_pos = None;
     s.overlay.scout_pos = None;
+    s.overlay.goal_pos = None;
     s.save(&shared.settings_path).map_err(|e| e.to_string())
 }
 

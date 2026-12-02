@@ -294,6 +294,12 @@ export interface OverlaySettings {
   cardsPos: [number, number] | null;
   spellsPos: [number, number] | null;
   scoutPos: [number, number] | null;
+  /** Foco e avisos de conquista na partida (só exemplo por enquanto). */
+  goals: boolean;
+  /** Som dos avisos (ligado baixo por padrão) e o volume, 0 a 100. */
+  sound: boolean;
+  volume: number;
+  goalPos: [number, number] | null;
 }
 
 /** Feitiço inimigo que você marcou (`enemy_spells::View`): hora da volta no relógio do jogo. */
@@ -335,6 +341,81 @@ export interface Home {
   season: ClientSeason;
   lpGames: LpGame[];
 }
+// ----- progresso (gamificação, `progress.rs`; no navegador, `mockProgress.ts`) -----
+/** Pilar que o jogador treina. Skillshots e comunicação ficaram de fora: nenhuma fonte traz (decisão do usuário em 2026-12-02). */
+export type Pillar = "farm" | "lane" | "vision" | "control" | "objectives" | "early" | "mid" | "late" | "ganks" | "map";
+/** Um pilar nas suas partidas: a medida que o representa, agora contra antes. Sempre contra você mesmo. */
+export interface PillarStat {
+  id: Pillar;
+  /** Medida (`progress.metric.<metric>`). */
+  metric: string;
+  lowerBetter: boolean;
+  /** Mediana das últimas 20 partidas e das 20 anteriores (null = poucas partidas ou sem dado). */
+  now: number | null;
+  before: number | null;
+  /** Média do próximo elo, quando há. */
+  reference: number | null;
+  /** Um valor por partida, da mais velha para a mais nova. */
+  series: number[];
+}
+/** Meta do foco: um número concreto, calibrado pela sua mediana. Sobe ao bater 3 das 5 últimas. */
+export interface Goal {
+  pillar: Pillar;
+  metric: string;
+  lowerBetter: boolean;
+  target: number;
+  /** Sua mediana quando a meta começou. */
+  start: number;
+  /** Quantas vezes a meta já subiu (1 = a primeira). */
+  step: number;
+  /** Últimas tentativas, da mais velha para a mais nova. */
+  tries: { game: number; value: number; hit: boolean }[];
+  /** Sugerida pelo app (o pilar seu mais abaixo do próximo elo); senão escolhida por você. */
+  suggested: boolean;
+}
+/** 0 = ainda não; 1 bronze, 2 prata, 3 ouro. */
+export type Medal = 0 | 1 | 2 | 3;
+export interface Achievement {
+  id: string;
+  pillar: Pillar | null;
+  medal: Medal;
+  /** Bronze, prata e ouro. */
+  steps: [number, number, number];
+  /** Onde você está: o melhor numa partida ou o total, conforme a conquista. */
+  value: number;
+  /** Também acende na partida (a API da partida dá o dado). */
+  live: boolean;
+  /** Quando subiu de medalha pela última vez e em qual partida. */
+  unlocked: number | null;
+  game: number | null;
+}
+/** Recorde pessoal (por campeão quando `champion`). */
+export interface PersonalBest { id: string; champion: number | null; value: number; game: number; t: number; before: number | null }
+export interface ProgressWeek { from: number; hit: number; tried: number }
+export interface Progress {
+  focus: Goal[];
+  pillars: PillarStat[];
+  achievements: Achievement[];
+  records: PersonalBest[];
+  /** Metas batidas por semana, da mais velha para a mais nova. */
+  weeks: ProgressWeek[];
+  /** Partidas seguidas batendo ao menos uma meta do foco. */
+  streak: number;
+  bestStreak: number;
+  games: number;
+  /** O pilar que o app sugere para o foco. */
+  suggested: Pillar;
+}
+/** O que uma partida trouxe para o progresso (bloco da análise). */
+export interface GameProgress {
+  goals: { pillar: Pillar; metric: string; lowerBetter: boolean; target: number; value: number; hit: boolean; raised: boolean }[];
+  unlocked: { id: string; medal: Medal }[];
+  records: PersonalBest[];
+  /** Cada pilar nesta partida contra a sua mediana. */
+  pillars: { id: Pillar; metric: string; lowerBetter: boolean; value: number; median: number }[];
+  streak: number;
+}
+
 /** Uma métrica sua contra o próximo elo: taxas por minuto, diferença em fração e o erro padrão dela. */
 export interface Gap { id: string; mine: number; reference: number; diff: number; error: number; lowerBetter: boolean; sure: boolean }
 export interface Compare { tier: string; games: number; used: number; gaps: Gap[] }
@@ -436,10 +517,23 @@ export interface OverlayFrame {
   cards: Cards | null;
   spells: EnemySpell[];
   scout: Scout | null;
+  /** Meta do foco em andamento (dado seu: CS, abates, mortes, visão). */
+  goal: LiveGoal | null;
+  /** Aviso na fila: aparece só em momento calmo (morto ou sem perder vida há uns segundos). */
+  toast: LiveToast | null;
   /** Tela de carregamento: só o scout aparece. */
   loading: boolean;
   settings: OverlaySettings;
 }
+
+/** A meta do foco durante a partida. `until`: segundos em que ela fecha (CS aos 10 = 600); null = no fim. */
+export interface LiveGoal {
+  metric: string; lowerBetter: boolean; target: number; value: number; until: number | null;
+  /** Projeção no ritmo de agora (ou o valor final, quando fechou). */
+  pace: number;
+  state: "ahead" | "behind" | "hit" | "missed";
+}
+export interface LiveToast { kind: "achievement" | "record" | "goal"; id: string; medal: Medal; value: number }
 
 /** Uma carta oferecida reconhecida na tela, em pixels físicos da área do jogo (meio e topo da carta). */
 export interface Offered {
@@ -535,6 +629,11 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     if (cmd === "get_compare") return p.mockCompare(args?.ladder as Ladder) as T;
     return p.mockReview(args?.id as number, (args?.tier as string | null) ?? null) as T;
   }
+  if (cmd === "get_progress" || cmd === "game_progress" || cmd === "set_focus") {
+    const p = await import("./mockProgress");
+    if (cmd === "set_focus") return p.mockSetFocus(args?.pillars as Pillar[]) as T;
+    return (cmd === "get_progress" ? p.mockProgress : p.mockGameProgress(args?.id as number)) as T;
+  }
   if (cmd.startsWith("store_")) return (await import("./mockStore")).mockStore(cmd, args ?? {}) as T;
   if (["active_theme", "list_themes", "save_theme", "delete_theme", "choose_theme", "save_download", "open_themes_folder", "reset_overlay_pos", "official_themes"].includes(cmd)) {
     return m.mockThemes(cmd, args ?? {}) as T;
@@ -553,7 +652,9 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
       ...m.mockOverlay,
       edit: q.get("edit") !== "0",
       preview: q.get("edit") !== "0",
-      settings: { ...m.mockSettings.overlay, spells: q.get("feiticos") === "1" },
+      settings: { ...m.mockSettings.overlay, spells: q.get("feiticos") === "1", goals: q.get("foco") === "1" },
+      // &foco=1: a meta do foco e o aviso de conquista (os prints do site saem sem eles).
+      ...(q.get("foco") === "1" ? {} : { goal: null, toast: null }),
       // ?opgg=1: o scout com a temporada do OP.GG (números inventados).
       ...(q.get("opgg") === "1" ? { scout: m.mockOpgg() } : {}),
       // ?carregando=1: a tela de carregamento (só o scout).
@@ -611,6 +712,12 @@ export const api = {
   /** Lê de novo do cliente o elo e o histórico (chega pelo `onCareer`). */
   refreshHome: () => call<void>("refresh_home"),
   compare: (ladder: Ladder) => call<Compare>("get_compare", { ladder }),
+  /** Foco, pilares, conquistas e recordes (só exemplo por enquanto). */
+  /** `null` = nenhuma conta vista ainda. */
+  progress: () => call<Progress | null>("get_progress"),
+  gameProgress: (id: number) => call<GameProgress | null>("game_progress", { id }),
+  /** Troca os pilares do foco (1 ou 2); devolve o progresso novo. */
+  setFocus: (pillars: Pillar[]) => call<Progress | null>("set_focus", { pillars }),
   /** `tier`: elo da comparação ("diamond"); null = o próximo do seu. */
   review: (id: number, tier: string | null = null) => call<Review>("get_review", { id, tier }),
   /** Nome, elo e hábitos dos jogadores de uma partida sua; só quando o placar abre. */
@@ -621,7 +728,7 @@ export const api = {
   /** Liga/desliga o modo de ajuste do overlay. */
   overlayEdit: (on: boolean) => call<void>("overlay_edit", { on }),
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
-  saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells" | "scout", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
+  saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells" | "scout" | "goal", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
   // ----- temas (`themes.rs`) -----
   /** Tema escolhido: `theme` é o arquivo do usuário (null = um dos oficiais, que vêm da loja). */
   activeTheme: () => call<{ id: string; theme: unknown }>("active_theme"),

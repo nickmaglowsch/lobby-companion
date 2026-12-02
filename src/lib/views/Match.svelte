@@ -13,16 +13,17 @@
   import Scoreboard from "./parts/Scoreboard.svelte";
   import StatsTable from "./parts/StatsTable.svelte";
   import SummaryCards from "./parts/SummaryCards.svelte";
+  import MatchProgress from "./parts/MatchProgress.svelte";
   import { ago, at, clock, kda, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
-  type Tab = "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
+  type Tab = "progress" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
   /** "performance" era a aba do desempenho, hoje dentro do resumo: temas antigos ainda a listam. */
   const tabOf = (x: string | null) => (x === "performance" ? "summary" : x) as Tab | null;
   // No navegador, `?aba=timeline` (ou outra) abre direto nela (prints do site).
   let tab = $state<Tab | null>(tabOf(query.get("aba")));
   const r = $derived(app.review);
   const tabs = $derived(
-    [...new Set((theme.t.match.tabs as string[]).map(tabOf))].filter((x): x is Tab => !!x && (x === "timeline" ? !!r?.rift : x === "graphs" ? !!r?.points.length : true)),
+    [...new Set((theme.t.match.tabs as string[]).map(tabOf))].filter((x): x is Tab => !!x && (x === "timeline" || x === "progress" ? !!r?.rift : x === "graphs" ? !!r?.points.length : true)),
   );
   const shown = $derived<Tab>(tab && tabs.includes(tab) ? tab : tabs[0]);
   const look = $derived(theme.t.match);
@@ -85,7 +86,9 @@
       {/if}
     </div>
 
-    {#if shown === "summary"}
+    {#if shown === "progress"}
+      <main><MatchProgress id={app.matchId} /></main>
+    {:else if shown === "summary"}
       <main class="summary">
         <SummaryCards {r} splash={look.splash as boolean} format={look.cards as string} art={look.cardArt as string} />
         <div class="cols" class:mirror={look.mirror}>

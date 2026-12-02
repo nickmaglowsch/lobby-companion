@@ -387,7 +387,7 @@ fn metrics(
     out
 }
 
-fn deaths(g: &Game, me: usize) -> Vec<Death> {
+pub(crate) fn deaths(g: &Game, me: usize) -> Vec<Death> {
     let team = g.players[me].team;
     g.kills
         .iter()

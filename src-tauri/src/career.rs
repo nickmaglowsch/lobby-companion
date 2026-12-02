@@ -11,10 +11,11 @@ use crate::lola::Lolalytics;
 use crate::lola::averages::{self, Reference};
 use crate::opgg::{OpGg, RiotId};
 use crate::profile::{self, Compare, Home, Ladder, Line, Store};
+use crate::progress::{self, FocusChoice, GameProgress, LivePlan, Pillar, Progress};
 use crate::review::{self, Review};
 use crate::scout::{int, text};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -34,6 +35,10 @@ const MAX_CACHED: usize = 12;
 const GAP: Duration = Duration::from_millis(1500);
 /// A evolução no OP.GG muda a cada poucos dias: no máximo uma consulta a cada 30 min.
 const OPGG_EVERY: i64 = 30 * 60 * 1000;
+/// Partidas do Rift sem os fatos do progresso lidas de novo em segundo plano (as mais novas).
+const MAX_FACTS: usize = 40;
+/// Com tantas partidas com fatos, o app escolhe um foco sozinho (o jogador troca depois).
+const AUTO_FOCUS: usize = 5;
 
 pub struct Career {
     path: PathBuf,
@@ -45,6 +50,8 @@ pub struct Career {
     ended: AtomicI64,
     /// Hora da última consulta da evolução no OP.GG.
     opgg_at: AtomicI64,
+    /// Partidas já lidas nesta sessão do app para os fatos (sem a timeline, não adianta repetir).
+    tried: Mutex<HashSet<i64>>,
 }
 
 impl Career {
@@ -56,6 +63,7 @@ impl Career {
             filling: AtomicBool::new(false),
             ended: AtomicI64::new(0),
             opgg_at: AtomicI64::new(i64::MIN / 2),
+            tried: Mutex::default(),
         }
     }
 
@@ -178,7 +186,8 @@ async fn opgg_evolution(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu, me: &V
 }
 
 /// Lê, uma por vez, as ranqueadas recentes que ainda não têm o detalhe (participação em abates, CS
-/// aos 10, ouro aos 15). Cada partida é lida uma vez só.
+/// aos 10, ouro aos 15) e as partidas do Rift sem os fatos do progresso. Cada partida é lida uma
+/// vez só por sessão do app.
 async fn fill(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu) {
     let career = &shared.career;
     if career.filling.swap(true, Ordering::SeqCst) {
@@ -186,14 +195,30 @@ async fn fill(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu) {
     }
     let (key, todo) = {
         let store = career.store.lock().await;
-        let todo: Vec<Line> = store
+        let mut todo: Vec<Line> = store
             .current()
             .into_iter()
             .flat_map(|a| Ladder::ALL.into_iter().flat_map(|l| a.recent(l)))
             .filter(|g| g.detail.is_none())
             .cloned()
             .collect();
+        let no_facts = store.current().into_iter().flat_map(|a| {
+            a.games
+                .iter()
+                .filter(|g| !g.remake && g.rift())
+                .filter(|g| g.detail.as_ref().is_none_or(|d| d.facts.is_none()))
+                .take(MAX_FACTS)
+        });
+        for g in no_facts {
+            if !todo.iter().any(|t| t.id == g.id) {
+                todo.push(g.clone());
+            }
+        }
         (store.last.clone(), todo)
+    };
+    let todo: Vec<Line> = {
+        let mut tried = career.tried.lock().await;
+        todo.into_iter().filter(|g| tried.insert(g.id)).collect()
     };
     let mut any = false;
     for line in todo {
@@ -383,6 +408,74 @@ pub async fn review(
     Ok(review::review(&game, me, &line, reference, usual.as_ref()))
 }
 
+// ---------------------------------------------------------------- progresso
+
+/// CS por minuto do próximo elo na solo (a mesma comparação da tela inicial; cache de 6 h).
+async fn reference_cs(shared: &Shared) -> Option<f64> {
+    let c = compare(shared, Ladder::Solo).await.ok()?;
+    c.gaps.iter().find(|g| g.id == "cs").map(|g| g.reference)
+}
+
+/// O progresso da conta em uso. Sem foco ainda e com partidas o bastante, o app escolhe um (o
+/// pilar sugerido) e guarda: a meta passa a valer a partir de agora.
+pub async fn progress(shared: &Shared) -> Option<Progress> {
+    let reference = reference_cs(shared).await;
+    let mut store = shared.career.store.lock().await;
+    let t = now();
+    let a = store.current_mut()?;
+    let (mut p, _) = progress::compute(&a.games, &a.focus, reference, t);
+    if !a.focus.is_empty() || p.games < AUTO_FOCUS {
+        return Some(p);
+    }
+    a.focus = vec![FocusChoice {
+        pillar: progress::suggest(&p.pillars),
+        since: t,
+        suggested: true,
+    }];
+    p = progress::compute(&a.games, &a.focus, reference, t).0;
+    shared.career.save(&mut store);
+    Some(p)
+}
+
+/// O que uma partida sua trouxe (metas, medalhas, recordes e cada pilar contra a sua mediana).
+pub async fn game_progress(shared: &Shared, id: i64) -> Option<GameProgress> {
+    let store = shared.career.store.lock().await;
+    let a = store.current()?;
+    progress::compute(&a.games, &a.focus, None, now())
+        .1
+        .remove(&id)
+}
+
+/// Troca o foco (1 ou 2 pilares). Os que continuam guardam a meta; os novos começam agora.
+pub async fn set_focus(
+    app: &AppHandle,
+    shared: &Shared,
+    pillars: &[Pillar],
+) -> Result<Option<Progress>, String> {
+    if pillars.is_empty() || pillars.len() > progress::MAX_FOCUS {
+        return Err(format!("1 a {} pilares", progress::MAX_FOCUS));
+    }
+    {
+        let mut store = shared.career.store.lock().await;
+        let a = store
+            .current_mut()
+            .ok_or_else(|| crate::t!("err.clientClosed"))?;
+        a.focus = progress::choose(&a.focus, pillars, now());
+        shared.career.save(&mut store);
+    }
+    changed(app);
+    Ok(progress(shared).await)
+}
+
+/// O que o overlay precisa do seu progresso na partida (metas do foco, conquistas que acendem ao
+/// vivo e o recorde de CS aos 10).
+pub async fn live_plan(shared: &Shared) -> LivePlan {
+    let store = shared.career.store.lock().await;
+    store.current().map_or_else(LivePlan::default, |a| {
+        LivePlan::of(&progress::compute(&a.games, &a.focus, None, now()).0)
+    })
+}
+
 /// Partida que interessa: contra jogadores (fila), no Rift ou no ARAM.
 fn worth(session: &Value) -> bool {
     let data = &session["gameData"];
@@ -476,6 +569,56 @@ async fn wait_for_game(lcu: &Lcu, shared: &Shared, id: i64) -> Option<Line> {
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
     None
+}
+
+/// `--progresso`: os fatos das suas 20 últimas partidas do Rift e o progresso que sairia deles,
+/// com o foco que o app sugeriria. Só GET; nada é gravado.
+pub async fn progress_cli() {
+    let Some(lcu) = crate::lcu::discover().and_then(|c| Lcu::new(&c).ok()) else {
+        println!("cliente: fechado (lockfile não encontrado)");
+        return;
+    };
+    let mut store = Store::default();
+    let me = lcu
+        .get("/lol-summoner/v1/current-summoner")
+        .await
+        .unwrap_or_default();
+    let Some(a) = store.log_in(&me) else {
+        return println!("conta: não lida");
+    };
+    let lines = profile::parse_history(&lcu.get(HISTORY).await.unwrap_or_default());
+    for line in lines.into_iter().filter(|l| !l.remake && l.rift()) {
+        let Some(game) = fetch(&lcu, line.id).await else {
+            println!("{}: o cliente não respondeu", line.id);
+            continue;
+        };
+        let Some(i) = game.find(line.pid, line.team, line.champion) else {
+            continue;
+        };
+        let full = Line::from_game(&game, i);
+        println!(
+            "{} {} {}: {:?}",
+            line.id,
+            line.lane,
+            if line.win { "vitória" } else { "derrota" },
+            full.detail.as_ref().and_then(|d| d.facts.as_ref())
+        );
+        a.merge(full);
+    }
+    let (mut p, _) = progress::compute(&a.games, &a.focus, None, now());
+    if p.games >= AUTO_FOCUS {
+        a.focus = vec![FocusChoice {
+            pillar: p.suggested,
+            since: now() - 7 * 86_400_000,
+            suggested: true,
+        }];
+        p = progress::compute(&a.games, &a.focus, None, now()).0;
+        println!(
+            "(foco de exemplo: {:?} valendo desde 7 dias atrás)",
+            p.suggested
+        );
+    }
+    println!("{p:#?}");
 }
 
 /// `--perfil`: o seu elo, o histórico e a comparação com o próximo elo. `--partida [id]`: a análise

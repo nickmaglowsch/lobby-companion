@@ -9,6 +9,8 @@
   import GapBars from "./parts/GapBars.svelte";
   import MatchRow from "./parts/MatchRow.svelte";
   import TeamList from "./parts/TeamList.svelte";
+  import Medal from "./parts/Medal.svelte";
+  import { achName, goalText, medalName, pillarName } from "./parts/progress";
   import { date, day, dayName, kda, rankName, textWidth, tierName } from "./parts/profile";
   import { QUEUES, gaps, rankAxis, seasonList, seasonPoints, tierColor } from "./parts/seasons";
 
@@ -51,6 +53,9 @@
     return [...by].sort((a, b) => b[1].n - a[1].n).slice(0, 4);
   });
   const look = $derived(theme.t.home);
+  // Foco: as metas e a última medalha (a tela de progresso tem o resto).
+  const progress = $derived(app.progress);
+  const lastMedal = $derived(progress?.achievements.filter((a) => a.unlocked).toSorted((a, b) => b.unlocked! - a.unlocked!)[0]);
   let shown = $state(30);
   // Partidas por dia, com o saldo de cada um (as refeitas aparecem mas não contam).
   const groups = $derived.by(() => {
@@ -112,6 +117,27 @@
             </button>
           {/each}
         </div>
+        {:else if part === "progress"}
+        {#if progress?.games}
+        <div class="card focus" data-ui="home-progress">
+          <div class="evo-head">
+            <h2>{t("progress.focus")} <span class="muted small streak" title={t("progress.streakTip")}><i class="up">▲</i> {progress.streak} {t("progress.streakShort")}</span></h2>
+            <button class="open" onclick={() => app.openProgress()}>{t("progress.open")} ›</button>
+          </div>
+          {#each progress.focus as g (g.pillar)}
+            {@const last = g.tries.slice(-5)}
+            <div class="goal" title={pillarName(g.pillar)}>
+              <span class="gt">{goalText(g.metric, g.target, g.lowerBetter)}</span>
+              <span class="dots" aria-label={t("progress.tries", { hit: last.filter((x) => x.hit).length, n: last.length })}>
+                {#each Array.from({ length: 5 }, (_, i) => last[i]) as x, i (i)}<i class:hit={x?.hit} class:miss={x && !x.hit}></i>{/each}
+              </span>
+            </div>
+          {:else}<p class="muted small">{t("progress.noFocus")}</p>{/each}
+          {#if lastMedal}
+            <div class="medal muted small"><Medal medal={lastMedal.medal} size={18} /><span>{achName(lastMedal.id)} · {medalName(lastMedal.medal)}</span></div>
+          {/if}
+        </div>
+        {/if}
         {:else if part === "evolution"}
         <div class="card" data-ui="home-evolution">
           <div class="evo-head">
@@ -206,6 +232,18 @@
   .open { border: none; background: none; color: var(--muted); font-size: var(--t-xs); padding: 0 2px; white-space: nowrap; }
   .open:hover { color: var(--gold); }
   .go { cursor: pointer; }
+  .focus { display: grid; gap: 6px; }
+  .focus h2 { margin: 0; }
+  .streak { white-space: nowrap; }
+  .streak i { font-style: normal; font-size: var(--t-2xs); }
+  .goal { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: var(--t-sm); }
+  .gt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .dots { display: flex; gap: 3px; flex: none; }
+  .dots i { width: 10px; height: 10px; border-radius: 3px; border: 1px dashed var(--line); box-sizing: border-box; }
+  .dots i.hit { background: var(--good); border: none; box-shadow: 0 0 5px color-mix(in srgb, var(--good) 45%, transparent); }
+  .dots i.miss { background: color-mix(in srgb, var(--bad) 55%, transparent); border: none; }
+  .medal { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .medal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font-size: var(--t-xs); }
   .list { display: flex; flex-direction: column; gap: calc(8px * var(--gap)); }
   .top { display: grid; gap: calc(8px * var(--gap)); overflow: hidden; scrollbar-gutter: stable; padding-inline-end: 4px; }

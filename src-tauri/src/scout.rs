@@ -1052,6 +1052,8 @@ mod tests {
             kills: 0,
             deaths: 0,
             assists: 0,
+            ward_score: 0.0,
+            dead: false,
             spells: [String::new(), String::new()],
             hidden,
         }
@@ -1082,6 +1084,7 @@ mod tests {
             map: 11,
             mode: "CLASSIC".into(),
             gold: 0.0,
+            health: None,
             ability_ids: Vec::new(),
             players: vec![
                 player("Lux", "MIDDLE", Team::Chaos, false),
