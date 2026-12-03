@@ -376,6 +376,28 @@ impl Assets {
             .collect()
     }
 
+    /// Ícones que a janela mostra e vale ter no disco: runas e árvores, campeões, feitiços e itens
+    /// compráveis (as variantes de Arena/ARAM sem preço repetem o ícone de um deles). Sem repetidos.
+    pub fn window_icons(&self) -> Vec<String> {
+        let champions = self
+            .champions
+            .keys()
+            .map(|id| format!("/lol-game-data/assets/v1/champion-icons/{id}.png"));
+        let named = self
+            .spells
+            .values()
+            .chain(self.items.values().filter(|i| i.price > 0))
+            .map(|n| n.icon.clone())
+            .filter(|i| !i.is_empty());
+        let mut seen = HashSet::new();
+        self.rune_icons()
+            .into_iter()
+            .chain(champions)
+            .chain(named)
+            .filter(|i| seen.insert(i.clone()))
+            .collect()
+    }
+
     pub fn champion(&self, id: i64) -> Option<&Champion> {
         self.champions.get(&id)
     }
@@ -498,6 +520,34 @@ mod tests {
             &styles,
             &json!([{"id": 4, "name": "Flash"}]),
         )
+    }
+
+    #[test]
+    fn window_icons_cover_champions_spells_and_buyable_items_once() {
+        let named = |icon: &str, price: u32| Named {
+            name: String::new(),
+            icon: icon.into(),
+            categories: Vec::new(),
+            price,
+            from: Vec::new(),
+            special: 0,
+            cooldown: 0,
+        };
+        let mut a = sample();
+        a.items = HashMap::from([
+            (3078, named("/i/trinity.png", 3333)),
+            (223078, named("/i/trinity.png", 3333)), // variante com o mesmo ícone
+            (663078, named("/i/arena.png", 0)),      // não se compra
+            (1, named("", 300)),
+        ]);
+        a.spells = HashMap::from([(4, named("/s/flash.png", 0))]);
+        let icons = a.window_icons();
+        let has = |p: &str| icons.iter().filter(|i| *i == p).count();
+        assert_eq!(has("/i/trinity.png"), 1);
+        assert_eq!(has("/i/arena.png"), 0);
+        assert_eq!(has("/s/flash.png"), 1);
+        assert_eq!(has("/lol-game-data/assets/v1/champion-icons/31.png"), 1);
+        assert!(icons.iter().all(|i| !i.is_empty()));
     }
 
     #[test]

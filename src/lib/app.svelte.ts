@@ -1,10 +1,11 @@
 // Estado da janela e ações, compartilhados pelos layouts (Clássico, Grade, Abas, Por fase).
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
+import { warmIcons } from "$lib/warm";
 import {
   api, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems,
   type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
-import { query } from "./env";
+import { mocked, query } from "./env";
 import { theme } from "./theme/theme.svelte";
 import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
@@ -238,7 +239,10 @@ class AppState {
   refreshAssets() {
     if (this.assets || this.assetsLoad) return;
     this.assetsLoad = api.assets()
-      .then((a) => void (this.assets = a), () => {})
+      .then((a) => {
+        this.assets = a;
+        if (a && !mocked) warmIcons(a);
+      }, () => {})
       .finally(() => (this.assetsLoad = null));
   }
 

@@ -3,6 +3,7 @@
   // O estado e as ações ficam em `$lib/app.svelte.ts`, compartilhados pelos layouts.
   import { onMount } from "svelte";
   import { app } from "$lib/app.svelte";
+  import { api } from "$lib/api";
   import UpdateBanner from "$lib/UpdateBanner.svelte";
   import Classic from "./Classic.svelte";
   import Grid from "./Grid.svelte";
@@ -22,7 +23,9 @@
     let un: (() => void) | undefined;
     let gone = false;
     // Desmontada antes de o `init` terminar: para de ouvir assim que ele devolver.
-    app.init().then((u) => (gone ? u() : (un = u)));
+    const init = app.init().then((u) => (gone ? u() : (un = u)));
+    // A janela nasce escondida: aparece depois do primeiro desenho com os dados (ou do erro).
+    init.catch(() => {}).then(() => requestAnimationFrame(() => setTimeout(() => void api.mainReady().catch(() => {}))));
     return () => {
       gone = true;
       un?.();

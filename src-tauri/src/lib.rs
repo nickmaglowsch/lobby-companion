@@ -19,6 +19,7 @@ pub mod lcu;
 pub mod lineup;
 pub mod live;
 pub mod lola;
+pub mod main_window;
 pub mod mayhem;
 pub mod metric;
 pub mod mode;
@@ -47,9 +48,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, State};
 
-const MAIN: &str = "main";
+use main_window::MAIN;
 const STUDIO: &str = "themes";
 
 /// Tamanho da janela pelo layout escolhido. Lê a cópia atômica do layout: com `try_lock` nas
@@ -74,27 +75,9 @@ fn apply_window_size(app: &AppHandle, size: (f64, f64, f64, f64)) {
     });
 }
 
-/// Abre (ou traz para frente) a janela. Cria o WebView só quando precisa.
+/// Abre (ou traz para frente) a janela (`main_window.rs`: cria só na primeira vez, depois só mostra).
 pub fn show_main(app: &AppHandle) {
-    let handle = app.clone();
-    let (width, height, min_w, min_h) = window_size(app);
-    let _ = app.run_on_main_thread(move || {
-        if let Some(w) = handle.get_webview_window(MAIN) {
-            let _ = w.unminimize();
-            let _ = w.show();
-            let _ = w.set_focus();
-            return;
-        }
-        let _ = WebviewWindowBuilder::new(&handle, MAIN, WebviewUrl::App("index.html".into()))
-            .title("Lobby Companion")
-            .inner_size(width, height)
-            .min_inner_size(min_w, min_h)
-            // Sem a moldura do Windows: a barra do topo da janela faz o papel dela (arrasto e
-            // botões, `WindowControls.svelte`). A sombra mantém a borda e os cantos redondos do 11.
-            .decorations(false)
-            .shadow(true)
-            .build();
-    });
+    main_window::show(app, window_size(app));
 }
 
 /// Menu da bandeja; com versão nova, o primeiro item avisa (e abre a janela, onde fica o botão).
@@ -181,6 +164,12 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.build(app)?;
     Ok(())
+}
+
+/// A janela principal desenhou: aparece (ela nasce escondida para não piscar vazia).
+#[tauri::command]
+fn main_ready(app: AppHandle) {
+    main_window::reveal(&app);
 }
 
 #[tauri::command]
@@ -622,6 +611,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Pending::default())
+        .on_window_event(main_window::hide_on_close)
         .register_asynchronous_uri_scheme_protocol("lcu", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
             let path = request.uri().path().to_string();
@@ -658,6 +648,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            main_ready,
             get_snapshot,
             get_assets,
             get_settings,
