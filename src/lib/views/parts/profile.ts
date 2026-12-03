@@ -26,11 +26,13 @@ export function pointsShort(p: number): string {
   if (p >= 2800) return p > 2800 ? `${first}${p - 2800}` : first;
   return `${first}${4 - Math.floor((Math.max(0, p) % 400) / 100)}`;
 }
-/** Elo como número, igual ao `profile::points` do Rust: 100 por divisão, 400 por elo. */
+/** Elo como número, igual ao `profile::points` do Rust: 100 por divisão, 400 por elo. A V (até 2018)
+ *  fica 100 abaixo da IV; no Ferro, que nunca a teve, vale a IV. */
 export function rankPoints(r: { tier: string; division: number; lp: number }): number {
   const tier = TIERS.indexOf(r.tier.toUpperCase());
   const at = tier < 0 ? 7 : tier;
-  return at * 400 + (at < 7 ? (4 - Math.min(4, Math.max(1, r.division))) * 100 : 0) + r.lp;
+  const lowest = at === 0 ? 4 : 5;
+  return at * 400 + (at < 7 ? (4 - Math.min(lowest, Math.max(1, r.division))) * 100 : 0) + r.lp;
 }
 
 /** Largura do maior texto, na fonte do tema (espaço dos nomes no eixo do gráfico). */
