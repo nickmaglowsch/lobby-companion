@@ -3,6 +3,7 @@
 Valem para toda tela nova e para toda tela que um PR mexer. A referência é a de apps de estatística de
 jogo, como o Blitz: só a **estrutura e as formas**, nunca nome, logo, arte ou texto de ninguém. Cores,
 fontes e cantos são do tema (`src/lib/theme/`); estas regras são do app e valem em qualquer tema.
+Tokens, peças e telas para quem desenha estão no [design system](design-system.md).
 
 ## Peças prontas
 
