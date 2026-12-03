@@ -221,6 +221,9 @@ pub struct Point {
     pub team_gold: i64,
     /// Seu ouro menos o do oponente de rota.
     pub lane_gold: Option<i64>,
+    /// CS da média do elo neste ponto (só no Summoner's Rift, com a média): o total da partida
+    /// pela forma da curva da rota (`versus::cs_along`); sem rota, a regra por duração.
+    pub reference_cs: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -678,9 +681,7 @@ fn price(g: &Game, me: usize, deaths: &[Death], tip: &mut Tip) {
             let lane = g.players[me].lane.unwrap_or(2);
             let end = g.minutes();
             let total = tip.target * end;
-            let full = versus::cs_share(lane, end).max(1e-9);
-            let (gold, chance) =
-                farm_cost(g, me, |m| Some(total * versus::cs_share(lane, m) / full));
+            let (gold, chance) = farm_cost(g, me, |m| Some(versus::cs_along(total, lane, end, m)));
             (tip.gold, tip.chance) = (Some(gold), Some(chance));
         }
         "deaths" => (tip.gold, tip.chance) = deaths_cost(deaths, |_| true),
@@ -914,10 +915,20 @@ fn top(mut list: Vec<Tip>, max: usize) -> Vec<Tip> {
     list
 }
 
-fn points(g: &Game, me: usize) -> Vec<Point> {
+fn points(g: &Game, me: usize, reference: Option<&Reference>) -> Vec<Point> {
     let team = g.players[me].team;
     let side = if team == 100 { 1 } else { -1 };
     let foe = g.opponent(me);
+    let end = g.minutes();
+    let averages = reference.filter(|_| g.map == RIFT_MAP).map(|r| &r.averages);
+    let reference_cs = |t: i64| {
+        let a = averages?;
+        let m = t as f64 / 60_000.0;
+        match g.players[me].lane {
+            Some(lane) => Some(versus::cs_along(a.expected(Stat::Cs, end)?, lane, end, m)),
+            None => a.expected(Stat::Cs, m),
+        }
+    };
     g.frames
         .iter()
         .map(|f| Point {
@@ -930,6 +941,7 @@ fn points(g: &Game, me: usize) -> Vec<Point> {
                 .map(|(s, p)| s.gold * if p.team == 100 { side } else { -side })
                 .sum(),
             lane_gold: foe.map(|i| f.spots[me].gold - f.spots[i].gold),
+            reference_cs: reference_cs(f.t),
         })
         .collect()
 }
@@ -970,7 +982,7 @@ pub fn review(
     let p = &g.players[me];
     let rift = g.map == RIFT_MAP;
     let metrics = metrics(g, me, reference.as_ref(), usual);
-    let points = points(g, me);
+    let points = points(g, me, reference.as_ref());
     let deaths = if rift { deaths(g, me) } else { Vec::new() };
     let (mut tips, mut highlights) = (Vec::new(), Vec::new());
     for m in &metrics {
@@ -1300,6 +1312,98 @@ mod tests {
     }
 
     #[test]
+    fn average_cs_follows_the_lane_curve() {
+        use crate::live::{Player as Live, Team};
+        let reference = reference();
+        // O CS que a comparação ao vivo dá à média no minuto `m` (antes dos 5, a reta desde o zero).
+        let live = |position: &str, m: f64| {
+            let me = Live {
+                alias: "Chogath".into(),
+                team: Team::Order,
+                position: position.into(),
+                items: Vec::new(),
+                cs: 0,
+                kills: 0,
+                deaths: 0,
+                assists: 0,
+                ward_score: 0.0,
+                dead: false,
+                spells: Default::default(),
+                hidden: false,
+            };
+            let at = |m: f64| {
+                let v = versus::view(&me, m * 60.0, &reference).unwrap();
+                v.lines.iter().find(|l| l.id == "cs").unwrap().reference
+            };
+            if m < versus::START {
+                at(versus::START) * m / versus::START
+            } else {
+                at(m)
+            }
+        };
+        let positions = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
+        for (lane, position) in positions.into_iter().enumerate() {
+            let mut g = Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap();
+            g.players[1].lane = Some(lane);
+            for f in &mut g.frames {
+                f.spots[1].cs = live(position, f.t as f64 / 60_000.0).round() as i64;
+            }
+            let r = review(
+                &g,
+                1,
+                &Line::from_game(&g, 1),
+                Some(reference.clone()),
+                None,
+            );
+            let at = |i: usize| {
+                (
+                    g.frames[i].spots[1].cs as f64,
+                    r.points[i].reference_cs.unwrap(),
+                )
+            };
+            // Quem está na média não fica "atrás" nem "à frente" (a tela pede 8 de CS)...
+            for i in 0..r.points.len() {
+                let (mine, avg) = at(i);
+                assert!(
+                    (mine - avg).abs() < 8.0,
+                    "{position} aos {i} min: {mine} contra {avg:.1}"
+                );
+            }
+            // ... nem acima ou abaixo em fase nenhuma (rotas até 14, meio até 25, fim; corte de 12%).
+            for (a, b) in [(0, 14), (14, 25), (25, 30)] {
+                let (mine, avg) = (at(b).0 - at(a).0, at(b).1 - at(a).1);
+                assert!(
+                    (mine / avg - 1.0).abs() < 0.12,
+                    "{position} de {a} a {b}: {mine} contra {avg:.1}"
+                );
+            }
+            // A regra por duração (partidas inteiras) dava de 9 a 11 de CS a mais aos 5 min.
+            if matches!(position, "TOP" | "BOTTOM") {
+                let whole = reference.averages.expected(Stat::Cs, 5.0).unwrap();
+                assert!(
+                    whole - at(5).0 >= 8.0,
+                    "{position}: {whole:.1} contra {}",
+                    at(5).0
+                );
+            }
+        }
+        // Sem rota, fica a regra por duração (a de antes).
+        let mut g = Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap();
+        g.players[1].lane = None;
+        let r = review(
+            &g,
+            1,
+            &Line::from_game(&g, 1),
+            Some(reference.clone()),
+            None,
+        );
+        assert_eq!(
+            r.points[10].reference_cs,
+            reference.averages.expected(Stat::Cs, 10.0)
+        );
+    }
+
+    #[test]
     fn aram_has_no_lanes_nor_win_chance() {
         let mut d = details();
         d["mapId"] = json!(12);
@@ -1308,6 +1412,8 @@ mod tests {
         let r = review(&g, 1, &Line::from_game(&g, 1), None, None);
         assert!(!r.rift && r.deaths.is_empty() && r.swings.is_empty());
         assert!(r.points.iter().all(|p| p.win.is_none()));
+        let with = review(&g, 1, &Line::from_game(&g, 1), Some(reference()), None);
+        assert!(with.points.iter().all(|p| p.reference_cs.is_none()));
         assert!(r.metrics.iter().all(|m| m.id != "cs" && m.id != "vision"));
         assert!(r.tips.is_empty());
     }
