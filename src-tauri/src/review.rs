@@ -8,10 +8,11 @@
 //! Ficaram de fora, de propósito, sinais que não anteciparam resultado pior na calibração do
 //! lol-review (2.918 decisões): ouro parado na mochila e vida baixa, por exemplo.
 
-use crate::game::{Game, Objective, Player, RIFT_MAP, Spot, Zone, lane_name, zone};
+use crate::game::{Game, Kill, Objective, Player, RIFT_MAP, Spot, Zone, lane_name, zone};
 use crate::lola::averages::{Reference, Stat};
 use crate::profile::{Line, LpChange, Usual};
-use crate::winprob;
+use crate::versus;
+use crate::winprob::{self, Shift};
 use serde::Serialize;
 
 /// Melhor ou pior que a comparação por esta fração já conta como diferença.
@@ -25,6 +26,98 @@ const SWING: i64 = 90_000;
 const MIN_SWING: f64 = 0.08;
 const MAX_TIPS: usize = 5;
 const MAX_HIGHLIGHTS: usize = 3;
+/// Pontos que falam das mesmas mortes (no máximo `MAX_DEATH_TIPS` deles na lista).
+const DEATH_TIPS: [&str; 5] = [
+    "deaths",
+    "costlyDeath",
+    "earlyDeaths",
+    "objectiveDeaths",
+    "caught",
+];
+const MAX_DEATH_TIPS: usize = 3;
+
+// ----- O custo de cada morte (estimado: a timeline do cliente não traz o ouro dos eventos) -----
+
+/// Outro abate até este tempo (ms) e distância de uma morte = briga, não uma pega.
+const FIGHT_TIME: i64 = 15_000;
+const FIGHT_NEAR: f64 = 3000.0;
+/// Torre sua que cai até `AFTER_DEATH` depois de uma morte e até esta distância dela.
+const TOWER_NEAR: f64 = 4500.0;
+/// Fim da fase de rotas: antes, dois ou mais inimigos sem briga em volta é emboscada; depois, pega.
+const LANING: i64 = 14 * 60_000;
+/// Ouro de uma torre para quem derruba (a externa: 250 a quem bate + 50 para cada um, wiki em
+/// 2026-12; as outras ficam perto).
+const TOWER_GOLD: i64 = 500;
+/// Volta da base até onde morreu: velocidade média (unidades/s, com botas) e o máximo que se conta.
+const WALK: f64 = 400.0;
+const MAX_WALK: f64 = 40.0;
+/// Tempo de morte (s) por nível, antes do acréscimo pelo tempo de partida (wiki, 2026-12).
+const BRW: [f64; 18] = [
+    10.0, 10.0, 12.0, 12.0, 14.0, 16.0, 20.0, 25.0, 28.0, 32.5, 35.0, 37.5, 40.0, 42.5, 45.0, 47.5,
+    50.0, 52.5,
+];
+/// A partir deste custo na chance de vitória a morte vira o ponto "a que mais custou".
+const COSTLY: f64 = 0.03;
+/// Um ponto de custo vale `CHANCE_WEIGHT` × a chance perdida na hora de escolher o que mostrar
+/// (5% ≈ o peso de uma métrica bem abaixo da comparação).
+const CHANCE_WEIGHT: f64 = 8.0;
+
+/// Valor de um abate (regra desde o 14.21, sem sequências): 300 até o nível 6 e 10 a mais por nível
+/// depois; +100 no primeiro da partida; com assistência, mais a metade (dividida entre quem ajudou).
+/// Sem o acúmulo pelo ouro ganho, que a timeline do cliente não traz.
+fn bounty(level: i64, first: bool, assisted: bool) -> i64 {
+    let base = 300 + 10 * (level - 6).clamp(0, 12);
+    base + if first { 100 } else { 0 } + if assisted { base / 2 } else { 0 }
+}
+
+/// Tempo morto (s) no nível `level` aos `t` ms (wiki, 2026-12: o acréscimo começa aos 15 min, sobe a
+/// cada meio minuto e para em 50%).
+fn death_timer(level: i64, t: i64) -> f64 {
+    let m = t as f64 / 60_000.0;
+    let halves = |from: f64| (2.0 * (m - from)).ceil();
+    let extra = if m < 15.0 {
+        0.0
+    } else if m < 30.0 {
+        halves(15.0) * 0.425
+    } else if m < 45.0 {
+        12.75 + halves(30.0) * 0.3
+    } else {
+        21.75 + halves(45.0) * 1.45
+    };
+    BRW[(level.clamp(1, 18) - 1) as usize] * (1.0 + extra.min(50.0) / 100.0)
+}
+
+/// Ouro médio de uma tropa aos `t` ms (a onda com a bala de canhão a cada 3 ondas, depois a cada 2 e,
+/// dos 25 min em diante, em todas; wiki, 2026-12).
+fn minion_gold(t: i64) -> f64 {
+    match t / 60_000 {
+        ..14 => 20.0,
+        14..25 => 21.0,
+        _ => 24.0,
+    }
+}
+
+/// Fonte do time (onde se renasce).
+fn fountain(team: i64) -> (f64, f64) {
+    if team == 100 {
+        (400.0, 400.0)
+    } else {
+        (14_400.0, 14_400.0)
+    }
+}
+
+/// CS por minuto do jogador nos 5 minutos antes de `t`.
+fn cs_rate(g: &Game, i: usize, t: i64) -> f64 {
+    let at = |t: i64| g.frames.partition_point(|f| f.t <= t).checked_sub(1);
+    let (Some(b), Some(a)) = (at(t), at(t - 300_000).or(Some(0))) else {
+        return 0.0;
+    };
+    let (a, b) = (&g.frames[a], &g.frames[b]);
+    if b.t - a.t < 60_000 {
+        return 0.0;
+    }
+    (b.spots[i].cs - a.spots[i].cs).max(0) as f64 / ((b.t - a.t) as f64 / 60_000.0)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -62,6 +155,10 @@ pub struct Tip {
     pub against: &'static str,
     /// Momentos da partida (ms).
     pub times: Vec<i64>,
+    /// Ouro que isto rendeu (+) ou custou (−), estimado.
+    pub gold: Option<f64>,
+    /// Quanto mexeu na chance de vitória (0–1; negativo = custou), pelo modelo do `winprob`.
+    pub chance: Option<f64>,
     #[serde(skip)]
     weight: f64,
 }
@@ -134,19 +231,64 @@ pub struct Mark {
     pub ally: bool,
 }
 
+/// Que tipo de morte foi, pelo que aconteceu em volta (`FIGHT_TIME`, `FIGHT_NEAR`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DeathKind {
+    /// Um inimigo só, sem outra morte em volta.
+    Solo,
+    /// Dois ou mais, sem briga em volta, na fase de rotas.
+    Ganked,
+    /// Dois ou mais, sem briga em volta, depois da fase de rotas.
+    Caught,
+    /// Briga pequena: outras mortes em volta.
+    Skirmish,
+    /// Três ou mais inimigos numa briga, ou quatro mortes ou mais em volta.
+    Teamfight,
+    /// Torre, tropa ou monstro.
+    Executed,
+}
+
+/// O ouro que uma morte entregou ou fez perder (estimado).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Loss {
+    /// Valor do abate, com a metade da assistência.
+    pub kill: i64,
+    /// Tropas que ficaram sem você (morto e voltando, pelo seu ritmo antes) e o ouro delas.
+    pub cs: f64,
+    pub cs_gold: i64,
+    /// Torres suas que caíram perto até 60 s depois.
+    pub towers: usize,
+    pub tower_gold: i64,
+    /// Aliados mortos perto logo depois (até 15 s) e o valor dos abates deles.
+    pub allies: usize,
+    pub allies_gold: i64,
+    pub total: i64,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Death {
     pub t: i64,
     pub zone: Zone,
+    /// Onde (unidades do mapa, 0–14870, o azul embaixo à esquerda).
+    pub x: f64,
+    pub y: f64,
+    pub kind: DeathKind,
+    pub level: i64,
     /// Campeões que participaram (quem matou primeiro); vazio = torre, tropa ou monstro.
     pub killers: Vec<i64>,
     /// Aliados por perto (estimado pelas posições de cada minuto).
     pub allies: usize,
-    /// Dois ou mais inimigos e nenhum aliado por perto.
+    /// Emboscada ou pega: dois ou mais inimigos e nenhuma briga em volta.
     pub caught: bool,
     /// Monstro épico que o inimigo pegou logo depois.
     pub lost: Option<Objective>,
+    pub loss: Loss,
+    /// Quanto a morte mexeu na chance de vitória, 60 s depois: a do jeito que foi menos a sem ela
+    /// (sem o ouro de `loss`, os abates e o que o inimigo pegou). Negativo = custou.
+    pub chance: f64,
 }
 
 /// Uma virada: a chance de vitória do seu time antes e depois, e o que aconteceu no meio.
@@ -190,6 +332,8 @@ pub struct Review {
     pub duration: i64,
     pub patch: String,
     pub win: bool,
+    /// Você no time azul (a base embaixo à esquerda no mapa das mortes).
+    pub blue: bool,
     pub champion: i64,
     pub lane: &'static str,
     pub opponent: i64,
@@ -280,8 +424,8 @@ impl Metric {
             value: self.mine,
             target,
             against,
-            times: Vec::new(),
             weight: off.min(1.0) * weight(self.id),
+            ..Default::default()
         })
     }
 }
@@ -389,6 +533,13 @@ fn metrics(
 
 pub(crate) fn deaths(g: &Game, me: usize) -> Vec<Death> {
     let team = g.players[me].team;
+    let end = g.frames.last().map_or(0, |f| f.t);
+    let near = |a: &Kill, x: f64, y: f64, d: f64| (a.x - x).hypot(a.y - y) <= d;
+    let first = g.kills.first().map(|k| k.t);
+    let value = |k: &Kill| {
+        let level = g.spot_before(k.victim, k.t).map_or(1, |s| s.level);
+        bounty(level, Some(k.t) == first, !k.assists.is_empty())
+    };
     g.kills
         .iter()
         .filter(|k| k.victim == me)
@@ -406,22 +557,135 @@ pub(crate) fn deaths(g: &Game, me: usize) -> Vec<Death> {
                         .is_some_and(|(x, y)| (x - k.x).hypot(y - k.y) <= NEAR)
                 })
                 .count();
+            let around = g
+                .kills
+                .iter()
+                .filter(|o| !std::ptr::eq(*o, k) && (o.t - k.t).abs() <= FIGHT_TIME)
+                .filter(|o| near(o, k.x, k.y, FIGHT_NEAR))
+                .count();
+            let kind = match involved.len() {
+                0 => DeathKind::Executed,
+                n if around + 1 >= 4 || (n >= 3 && around > 0) => DeathKind::Teamfight,
+                _ if around > 0 => DeathKind::Skirmish,
+                1 => DeathKind::Solo,
+                _ if k.t < LANING => DeathKind::Ganked,
+                _ => DeathKind::Caught,
+            };
+            let after = |t: i64| (0..=AFTER_DEATH).contains(&(t - k.t));
+            let lost = g
+                .objectives
+                .iter()
+                .find(|o| o.kind.epic() && o.team != team && after(o.t));
+            // Torres e inibidores: os dois entram na chance; só as torres no ouro.
+            let buildings: Vec<_> = g
+                .objectives
+                .iter()
+                .filter(|o| !o.kind.epic() && o.team != team && after(o.t))
+                .filter(|o| (o.x - k.x).hypot(o.y - k.y) <= TOWER_NEAR)
+                .collect();
+            let towers = buildings
+                .iter()
+                .filter(|o| o.kind == Objective::Tower)
+                .count();
+            let fallen: Vec<&Kill> = g
+                .kills
+                .iter()
+                .filter(|o| o.victim != me && ally(g, me, o.victim))
+                .filter(|o| o.t > k.t && o.t - k.t <= FIGHT_TIME && near(o, k.x, k.y, FIGHT_NEAR))
+                .collect();
+            let level = g.spot_before(me, k.t).map_or(1, |s| s.level.max(1));
+            let (fx, fy) = fountain(team);
+            let away = death_timer(level, k.t) + ((k.x - fx).hypot(k.y - fy) / WALK).min(MAX_WALK);
+            let cs = cs_rate(g, me, k.t) * away / 60.0;
+            let mut loss = Loss {
+                kill: if involved.is_empty() { 0 } else { value(k) },
+                cs,
+                cs_gold: (cs * minion_gold(k.t)).round() as i64,
+                towers,
+                tower_gold: towers as i64 * TOWER_GOLD,
+                allies: fallen.len(),
+                allies_gold: fallen.iter().map(|o| value(o)).sum(),
+                total: 0,
+            };
+            loss.total = loss.kill + loss.cs_gold + loss.tower_gold + loss.allies_gold;
+            let shift = Shift {
+                gold: loss.total as f64,
+                kills: (1 + fallen.len()) as f64,
+                lost: lost
+                    .into_iter()
+                    .chain(buildings.iter().copied())
+                    .map(|o| (o.kind, o.t))
+                    .collect(),
+            };
+            let at = (k.t + AFTER_DEATH).min(end).max(k.t);
             Death {
                 t: k.t,
                 zone: zone(k.x, k.y, team),
-                caught: involved.len() >= 2 && allies == 0,
+                x: k.x,
+                y: k.y,
+                kind,
+                level,
+                caught: matches!(kind, DeathKind::Ganked | DeathKind::Caught),
                 killers: involved.iter().map(|i| g.players[*i].champion).collect(),
                 allies,
-                lost: g
-                    .objectives
-                    .iter()
-                    .find(|o| {
-                        o.kind.epic() && o.team != team && (0..=AFTER_DEATH).contains(&(o.t - k.t))
-                    })
-                    .map(|o| o.kind),
+                lost: lost.map(|o| o.kind),
+                chance: winprob::cost(g, team, at, &shift),
+                loss,
             }
         })
         .collect()
+}
+
+/// Ouro e chance de vitória de um CS abaixo (ou acima) de `target` ao longo da partida: o ouro das
+/// tropas a mais ou a menos (efeito em você: negativo = faltou) e quanto ele mexia na chance no
+/// minuto em que mais pesou. `target` `None` = nada a comparar naquele minuto.
+fn farm_cost(g: &Game, me: usize, target: impl Fn(f64) -> Option<f64>) -> (f64, f64) {
+    let team = g.players[me].team;
+    let (mut gold, mut prev, mut worst) = (0.0, 0.0, 0.0_f64);
+    for f in g.frames.iter().filter(|f| f.t > 0) {
+        let short = target(f.t as f64 / 60_000.0).map_or(0.0, |x| x - f.spots[me].cs as f64);
+        gold += (short - prev) * minion_gold(f.t);
+        prev = short;
+        let shift = Shift {
+            gold,
+            ..Default::default()
+        };
+        let c = winprob::cost(g, team, f.t, &shift);
+        if c.abs() > worst.abs() {
+            worst = c;
+        }
+    }
+    (-gold, worst)
+}
+
+/// Soma do ouro e da chance das mortes que passam em `f`.
+fn deaths_cost(deaths: &[Death], f: impl Fn(&Death) -> bool) -> (Option<f64>, Option<f64>) {
+    let list: Vec<_> = deaths.iter().filter(|d| f(d)).collect();
+    if list.is_empty() {
+        return (None, None);
+    }
+    (
+        Some(-list.iter().map(|d| d.loss.total as f64).sum::<f64>()),
+        Some(list.iter().map(|d| d.chance).sum()),
+    )
+}
+
+/// Ouro e chance de um ponto que vem de uma métrica (CS e mortes; o resto fica sem custo).
+fn price(g: &Game, me: usize, deaths: &[Death], tip: &mut Tip) {
+    match tip.id {
+        "cs" => {
+            // O total da comparação espalhado pela partida com a forma da curva da rota.
+            let lane = g.players[me].lane.unwrap_or(2);
+            let end = g.minutes();
+            let total = tip.target * end;
+            let full = versus::cs_share(lane, end).max(1e-9);
+            let (gold, chance) =
+                farm_cost(g, me, |m| Some(total * versus::cs_share(lane, m) / full));
+            (tip.gold, tip.chance) = (Some(gold), Some(chance));
+        }
+        "deaths" => (tip.gold, tip.chance) = deaths_cost(deaths, |_| true),
+        _ => {}
+    }
 }
 
 /// As maiores variações da chance de vitória, sem sobreposição, em ordem de tempo.
@@ -480,42 +744,65 @@ fn swings(g: &Game, me: usize) -> Vec<Swing> {
 
 /// Pontos que vêm da linha do tempo, com a direção (verdadeiro = a melhorar).
 fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -> Vec<(bool, Tip)> {
+    let team = g.players[me].team;
     let mut out = Vec::new();
-    let mut bad = |id, value: f64, target: f64, times: Vec<i64>, weight: f64| {
-        out.push((
-            true,
-            Tip {
-                id,
-                value,
-                target,
-                times,
-                weight,
-                ..Default::default()
-            },
-        ));
-    };
+    let bad = |out: &mut Vec<(bool, Tip)>, tip: Tip| out.push((true, tip));
     let times = |f: &dyn Fn(&Death) -> bool| -> Vec<i64> {
         deaths.iter().filter(|d| f(d)).map(|d| d.t).collect()
     };
+    let death_tip = |id, value: f64, target: f64, f: &dyn Fn(&Death) -> bool, weight: f64| {
+        let (gold, chance) = deaths_cost(deaths, f);
+        Tip {
+            id,
+            value,
+            target,
+            times: times(f),
+            gold,
+            chance,
+            weight,
+            ..Default::default()
+        }
+    };
     // Cortes no quarto de cima de 1.440 jogadores em 144 ranqueadas (2026-12-01).
     let lane = g.players[me].lane;
-    let early = times(&|d| d.t < 900_000);
-    if early.len() >= if lane == Some(1) { 3 } else { 4 } {
-        bad("earlyDeaths", early.len() as f64, 0.0, early, 0.7);
-    }
-    let lost = times(&|d| d.lost.is_some());
-    if !lost.is_empty() {
-        let n = lost.len() as f64;
-        bad("objectiveDeaths", n, 0.0, lost, 0.3 + 0.2 * n);
-    }
-    let caught = times(&|d| d.caught);
-    if caught.len() >= 2 {
+    let early = |d: &Death| d.t < 900_000;
+    let n = times(&early).len();
+    if n >= if lane == Some(1) { 3 } else { 4 } {
         bad(
-            "caught",
-            caught.len() as f64,
-            deaths.len() as f64,
-            caught.clone(),
-            0.2 + 0.15 * caught.len() as f64,
+            &mut out,
+            death_tip("earlyDeaths", n as f64, 0.0, &early, 0.7),
+        );
+    }
+    let lost = |d: &Death| d.lost.is_some();
+    let n = times(&lost).len() as f64;
+    if n > 0.0 {
+        bad(
+            &mut out,
+            death_tip("objectiveDeaths", n, 0.0, &lost, 0.3 + 0.2 * n),
+        );
+    }
+    let caught = |d: &Death| d.caught;
+    let n = times(&caught).len() as f64;
+    if n >= 2.0 {
+        let total = deaths.len() as f64;
+        bad(
+            &mut out,
+            death_tip("caught", n, total, &caught, 0.2 + 0.15 * n),
+        );
+    }
+    // A morte que mais custou, com o detalhe dela na janela (achada pelo tempo), se ela já não é o
+    // único momento de outro ponto.
+    let alone = |t: i64| !out.iter().any(|(_, x): &(bool, Tip)| x.times == [t]);
+    if let Some(d) = deaths
+        .iter()
+        .filter(|d| d.chance <= -COSTLY)
+        .min_by(|a, b| a.chance.total_cmp(&b.chance))
+        .filter(|d| alone(d.t))
+    {
+        let one = |x: &Death| x.t == d.t;
+        bad(
+            &mut out,
+            death_tip("costlyDeath", d.loss.total as f64, 0.0, &one, 0.5),
         );
     }
     // Vantagem jogada fora.
@@ -526,9 +813,19 @@ fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -> Vec<(bool
     if let Some((t, win)) = best.filter(|b| b.1 >= 0.75)
         && !g.players[me].win
     {
-        bad("thrown", win, 0.0, vec![t], 0.5);
+        bad(
+            &mut out,
+            Tip {
+                id: "thrown",
+                value: win,
+                times: vec![t],
+                weight: 0.5,
+                ..Default::default()
+            },
+        );
     }
-    // Farm que cai depois da fase de rotas (só quem vive de tropas).
+    // Farm que cai depois da fase de rotas (só quem vive de tropas): o custo é o das tropas que o
+    // ritmo de antes teria dado.
     if matches!(lane, Some(0 | 2 | 3))
         && let (Some(a), Some(b)) = (g.frame_at(15), g.frames.last())
         && b.t >= 24 * 60_000
@@ -536,44 +833,83 @@ fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -> Vec<(bool
         let before = a.spots[me].cs as f64 / 15.0;
         let after = (b.spots[me].cs - a.spots[me].cs) as f64 / ((b.t - a.t) as f64 / 60_000.0);
         if before >= 5.0 && after < before * 0.7 {
-            bad("farmDrop", after, before, Vec::new(), 0.45);
+            let (base, at) = (a.spots[me].cs as f64, a.t as f64 / 60_000.0);
+            let (gold, chance) = farm_cost(g, me, |m| (m > at).then_some(base + before * (m - at)));
+            bad(
+                &mut out,
+                Tip {
+                    id: "farmDrop",
+                    value: after,
+                    target: before,
+                    gold: Some(gold),
+                    chance: Some(chance),
+                    weight: 0.45,
+                    ..Default::default()
+                },
+            );
         }
     }
     if g.map == RIFT_MAP && lane != Some(4) && g.minutes() >= 20.0 {
         let mine = g.players[me].control_wards;
         let foe = g.opponent(me).map_or(0, |i| g.players[i].control_wards);
         if mine == 0 && foe >= 1 {
-            bad("controlWards", 0.0, foe as f64, Vec::new(), 0.25);
+            bad(
+                &mut out,
+                Tip {
+                    id: "controlWards",
+                    target: foe as f64,
+                    weight: 0.25,
+                    ..Default::default()
+                },
+            );
         }
     }
-    // Fase de rotas contra o oponente direto.
+    // Fase de rotas contra o oponente direto: o custo é o da diferença, se não existisse.
     if let Some(foe) = g.opponent(me) {
         let diff = |minute, f: fn(&crate::game::Spot) -> i64| {
             let s = &g.frame_at(minute)?.spots;
             Some(f(&s[me]) - f(&s[foe]))
         };
-        let mut lane_tip = |id, d: Option<i64>, cut: i64| {
+        let mut lane_tip = |id, d: Option<i64>, cut: i64, minute: i64, gold_each: f64| {
             if let Some(d) = d.filter(|d| d.abs() >= cut) {
+                let gold = d as f64 * gold_each;
+                let shift = Shift {
+                    gold: -gold,
+                    ..Default::default()
+                };
                 let tip = Tip {
                     id,
                     value: d as f64,
+                    gold: Some(gold),
+                    chance: Some(winprob::cost(g, team, minute * 60_000, &shift)),
                     weight: 0.35 + 0.15 * (d.abs() as f64 / cut as f64).min(3.0),
                     ..Default::default()
                 };
                 out.push((d < 0, tip));
             }
         };
-        lane_tip("laneGold", diff(15, |s| s.gold), 1400);
+        lane_tip("laneGold", diff(15, |s| s.gold), 1400, 15, 1.0);
         if lane != Some(4) {
-            lane_tip("laneCs", diff(10, |s| s.cs), 20);
+            lane_tip("laneCs", diff(10, |s| s.cs), 20, 10, minion_gold(0));
         }
     }
     out
 }
 
-/// Os mais pesados primeiro, até `max`.
+/// O que mostrar primeiro: o peso da métrica ou, se maior, o da chance de vitória que mexeu; no
+/// máximo `MAX_DEATH_TIPS` pontos sobre as mortes; até `max`.
 fn top(mut list: Vec<Tip>, max: usize) -> Vec<Tip> {
-    list.sort_by(|a, b| b.weight.total_cmp(&a.weight));
+    let key = |t: &Tip| {
+        t.chance
+            .map_or(t.weight, |c| t.weight.max(c.abs() * CHANCE_WEIGHT))
+    };
+    list.sort_by(|a, b| key(b).total_cmp(&key(a)));
+    let mut deaths = 0;
+    list.retain(|t| {
+        let death = DEATH_TIPS.contains(&t.id);
+        deaths += usize::from(death);
+        !death || deaths <= MAX_DEATH_TIPS
+    });
     list.truncate(max);
     list
 }
@@ -645,9 +981,14 @@ pub fn review(
         ) {
             continue;
         }
-        match (m.verdict, m.tip()) {
-            (Some(Verdict::Bad), Some(t)) => tips.push(t),
-            (Some(Verdict::Good), Some(t)) => highlights.push(t),
+        let Some(mut t) = m.tip() else { continue };
+        // As mortes só têm custo como ponto a melhorar.
+        if rift && (m.verdict == Some(Verdict::Bad) || m.id == "cs") {
+            price(g, me, &deaths, &mut t);
+        }
+        match m.verdict {
+            Some(Verdict::Bad) => tips.push(t),
+            Some(Verdict::Good) => highlights.push(t),
             _ => {}
         }
     }
@@ -709,6 +1050,7 @@ pub fn review(
         duration: g.duration,
         patch: g.patch.clone(),
         win: p.win,
+        blue: p.team == 100,
         champion: p.champion,
         lane: lane_name(p.lane),
         opponent: g.opponent(me).map_or(0, |i| g.players[i].champion),
@@ -835,15 +1177,82 @@ mod tests {
         assert_eq!(r.deaths.len(), 3);
         assert_eq!(r.deaths[0].killers, vec![107, 108]);
         assert_eq!(r.deaths[0].zone, Zone::AllyJungle);
-        // O aliado 3 fica em (3000, 7000), a menos de 2500: não foi pego sozinho.
-        assert!(r.deaths[0].allies >= 1 && !r.deaths[0].caught);
+        // O aliado 3 está perto (pelas posições), mas ninguém mais morreu em volta: foi emboscada.
+        assert!(r.deaths[0].allies >= 1);
+        let kinds: Vec<_> = r.deaths.iter().map(|d| d.kind).collect();
+        assert_eq!(
+            kinds,
+            [DeathKind::Ganked, DeathKind::Ganked, DeathKind::Solo]
+        );
+        assert!(r.deaths[0].caught && !r.deaths[2].caught);
         assert_eq!(r.deaths[1].lost, Some(Objective::Dragon));
         assert_eq!(r.deaths[2].lost, None);
+        // Primeiro abate da partida, com assistência, até o nível 6: 300 + 100 + 150.
+        assert_eq!(r.deaths[0].loss.kill, 550);
+        assert!(r.deaths[2].loss.kill >= 300);
+        for d in &r.deaths {
+            let l = &d.loss;
+            assert_eq!(l.total, l.kill + l.cs_gold + l.tower_gold + l.allies_gold);
+            assert!(d.chance < 0.0, "{d:?}");
+        }
+        // O dragão entregue pesa na chance.
+        assert!(r.deaths[1].chance < r.deaths[2].chance);
         let tips = ids(&r.tips);
         assert!(tips.contains(&"earlyDeaths") && tips.contains(&"objectiveDeaths"));
-        assert!(!tips.contains(&"caught"));
+        assert!(tips.iter().filter(|t| DEATH_TIPS.contains(t)).count() <= MAX_DEATH_TIPS);
         let early = r.tips.iter().find(|t| t.id == "earlyDeaths").unwrap();
         assert_eq!(early.times, vec![300_000, 500_000, 700_000]);
+        let total: i64 = r.deaths.iter().map(|d| d.loss.total).sum();
+        assert_eq!(early.gold, Some(-total as f64));
+        assert!(early.chance.unwrap() < 0.0);
+    }
+
+    #[test]
+    fn kill_value_and_death_timer() {
+        assert_eq!(bounty(3, false, false), 300);
+        assert_eq!(bounty(9, false, true), 495);
+        assert_eq!(bounty(18, true, false), 520);
+        assert_eq!(death_timer(1, 60_000), 10.0);
+        // Aos 20 min, 10 meios minutos depois dos 15: +4,25%.
+        assert!((death_timer(10, 20 * 60_000) - 32.5 * 1.0425).abs() < 1e-9);
+        // Com o acréscimo travado em 50%.
+        assert_eq!(death_timer(18, 90 * 60_000), 52.5 * 1.5);
+    }
+
+    #[test]
+    fn missing_farm_costs_gold_and_chance() {
+        let g = Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap();
+        // 10 CS acima do que se fez em cada minuto: falta ouro e a chance cai.
+        let (gold, chance) = farm_cost(&g, 1, |m| {
+            Some(g.spot_before(1, (m * 60_000.0) as i64).unwrap().cs as f64 + 10.0)
+        });
+        assert!((gold + 10.0 * minion_gold(0)).abs() < 1e-9, "{gold}");
+        assert!(chance < 0.0);
+        // Acima da comparação: o contrário.
+        let (gold, chance) = farm_cost(&g, 1, |_| Some(0.0));
+        assert!(gold > 0.0 && chance > 0.0);
+    }
+
+    #[test]
+    fn cost_ranks_tips_and_death_tips_are_capped() {
+        let tip = |id, weight, chance: Option<f64>| Tip {
+            id,
+            weight,
+            chance,
+            ..Default::default()
+        };
+        let list = vec![
+            tip("vision", 0.4, None),
+            tip("deaths", 0.3, Some(-0.2)),
+            tip("caught", 0.3, Some(-0.01)),
+            tip("earlyDeaths", 0.7, Some(-0.05)),
+            tip("objectiveDeaths", 0.5, Some(-0.08)),
+            tip("costlyDeath", 0.5, Some(-0.1)),
+        ];
+        assert_eq!(
+            ids(&top(list, 5)),
+            ["deaths", "costlyDeath", "earlyDeaths", "vision"]
+        );
     }
 
     #[test]
