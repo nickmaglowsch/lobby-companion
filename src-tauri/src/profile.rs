@@ -49,14 +49,17 @@ impl Ladder {
     }
 }
 
-/// Elo como número: 100 por divisão, 400 por elo; do Mestre para cima, só o PDL continua.
+/// Elo como número: 100 por divisão, 400 por elo; do Mestre para cima, só o PDL continua. A
+/// divisão V (até 2018, vem do OP.GG) fica 100 abaixo da IV, na altura da I do elo de baixo; no
+/// Ferro, que nunca a teve, vale a IV (a escada não tem nada abaixo).
 pub fn points(r: &Rank) -> i64 {
     const TIERS: [&str; 8] = [
         "IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER",
     ];
     let tier = TIERS.iter().position(|t| *t == r.tier).unwrap_or(7) as i64;
     let division = if tier < 7 {
-        i64::from(4 - r.division.clamp(1, 4))
+        let lowest = if tier == 0 { 4 } else { 5 };
+        4 - i64::from(r.division).clamp(1, lowest)
     } else {
         0
     };
@@ -570,7 +573,15 @@ impl Store {
             return Self::default();
         };
         match serde_json::from_slice::<Self>(&bytes) {
-            Ok(s) if s.version <= VERSION => s,
+            Ok(mut s) if s.version <= VERSION => {
+                // O número vem do elo: refeito para o que foi guardado com a conta antiga.
+                for a in s.accounts.values_mut() {
+                    for p in a.ranks.values_mut().flatten() {
+                        p.points = points(&p.rank);
+                    }
+                }
+                s
+            }
             _ => {
                 // Estragado ou de uma versão mais nova do app: a próxima gravação não apaga a
                 // evolução guardada, que não dá para buscar de novo.
@@ -870,6 +881,11 @@ mod tests {
             })
         };
         assert_eq!(of("PLATINUM", 4, 0), 1600);
+        // A V das temporadas até 2018: 100 abaixo da IV.
+        assert_eq!(of("SILVER", 4, 0), 800);
+        assert_eq!(of("SILVER", 5, 0), 700);
+        assert_eq!(of("SILVER", 5, 40), 740);
+        assert_eq!(of("IRON", 5, 0), of("IRON", 4, 0));
         assert_eq!(of("DIAMOND", 1, 100), of("MASTER", 0, 0));
         assert_eq!(of("CHALLENGER", 0, 900), 3700);
     }
@@ -1083,6 +1099,26 @@ mod tests {
         s.log_in(&json!({"puuid": "outra"})).unwrap();
         assert!(s.current().unwrap().games.is_empty());
         assert!(s.log_in(&json!({})).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn loading_redoes_the_points() {
+        let mut s = Store::default();
+        let a = s.log_in(&json!({"puuid": "eu"})).unwrap();
+        let rank = Rank {
+            tier: "SILVER".into(),
+            division: 5,
+            ..Default::default()
+        };
+        a.record_rank(Ladder::Solo, &rank, 1);
+        // Gravado antes de a divisão V ter a sua altura.
+        a.ranks.get_mut(&Ladder::Solo).unwrap()[0].points = 800;
+        let dir = std::env::temp_dir().join(format!("lc-points-{}", std::process::id()));
+        let path = dir.join("profile.json");
+        s.save(&path).unwrap();
+        let back = Store::load(&path);
+        assert_eq!(back.current().unwrap().ranks[&Ladder::Solo][0].points, 700);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
