@@ -252,6 +252,17 @@ if (!process.argv.includes("--check")) {
   expect(!Object.keys(S.normalize({ ...base, assets }).theme.assets).length, "asset perigoso aceito");
   for (const id of ["", "../x", "A", "x y", "-x", "a".repeat(41)]) expect(!S.normalize({ ...base, id }).theme, `id aceito: ${id}`);
   expect(S.normalize({ ...base, css: "a{b:url(x)}" }).theme === null, "CSS recusado não invalida o tema");
+  // Pilha de fontes: só famílias bem formadas.
+  for (const f of ["Inter", "inherit", "my-font", "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, sans-serif", "'Fira Code',monospace", " A  B , serif "]) expect(S.isFontStack(f), `pilha de fonte recusada: ${f}`);
+  for (const f of ["", "Inter\"", "\"Inter", "'Inter\"", "a,,b", "\"a\"b", "a,", "\"\"", "a;b", "a{b}", "a".repeat(201)]) expect(!S.isFontStack(f), `pilha de fonte aceita: ${f}`);
+  expect(S.normalize({ ...base, type: { family: "Inter\"" } }).theme.type.family !== "Inter\"", "pilha de fonte malformada aceita no tema");
+  // Aviso de `:root`/`html`: certo e em tempo linear.
+  const warns = (css) => S.normalize({ ...base, css }).warnings.some((w) => w.startsWith("css:"));
+  for (const c of ["html{a:b}", ":root{a:b}", "a, html b{a:b}", "x{}html{a:b}"]) expect(warns(c), `sem aviso de :root/html: ${c}`);
+  for (const c of ["a{b:c}", ":rootx{a:b}", "a{content:\"html\"}", ".html{a:b}", "html-x{a:b}"]) expect(!warns(c), `aviso de :root/html à toa: ${c}`);
+  const t0 = performance.now();
+  S.normalize({ ...base, css: " html".repeat(12799), overlayCss: " html".repeat(12799) });
+  expect(performance.now() - t0 < 100, `normalize lento com muitos seletores: ${Math.round(performance.now() - t0)} ms`);
   expect(!S.contrastNotes(S.DEFAULT).length, `padrão: ${S.contrastNotes(S.DEFAULT).join("; ")}`);
   expect(S.contrastNotes(S.normalize({ ...base, colors: { text: "#333" } }).theme).length, "contraste ruim sem aviso");
   // Um tema nunca traz dado novo para o overlay.
