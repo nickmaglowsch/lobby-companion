@@ -132,6 +132,17 @@ fn fraction(curve: &Curve, lane: usize, stat: Stat, m: f64) -> f64 {
     row[i] + (row[i + 1] - row[i]) * ((m - a) / (b - a)).clamp(0.0, 1.0)
 }
 
+/// Parte do CS de uma partida de `BASE` minutos já feita no minuto `m`, pela rota (índice de
+/// `scout::LANES`): a forma da curva, para espalhar um total pela partida. Antes do primeiro ponto
+/// medido, a reta desde o zero.
+pub fn cs_share(lane: usize, m: f64) -> f64 {
+    let lane = lane.min(CS.len() - 1);
+    if m < MINUTES[0] {
+        return CS[lane][0] * (m / MINUTES[0]).max(0.0);
+    }
+    fraction(&CS, lane, Stat::Cs, m)
+}
+
 /// O que a média tem no minuto `m`.
 fn expected(a: &Averages, lane: usize, stat: Stat, m: f64) -> Option<f64> {
     let curve = match stat {

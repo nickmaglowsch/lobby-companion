@@ -33,8 +33,53 @@ const BARON_BUFF: i64 = 180_000;
 const ELDER_BUFF: i64 = 150_000;
 const INHIB_RESPAWN: i64 = 300_000;
 
+/// O que muda no estado da partida, do ponto de vista de um time, para a conta "e se não tivesse
+/// acontecido": ouro a mais, abates do inimigo a menos e objetivos que o inimigo não teria pegado.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Shift {
+    pub gold: f64,
+    pub kills: f64,
+    /// Objetivo e quando o inimigo pegou (ms).
+    pub lost: Vec<(Objective, i64)>,
+}
+
+/// Quanto um objetivo pegado em `taken` ainda pesa em `t` (ms), em log-odds a favor de quem pegou.
+/// Alma fica de fora (depende dos outros dragões): a conta é por objetivo, sem interação.
+fn objective(kind: Objective, taken: i64, t: i64) -> f64 {
+    let m = t as f64 / 60_000.0 / 30.0;
+    let age = t - taken;
+    let active = |buff: i64| if age <= buff { 1.0 } else { 0.0 };
+    match kind {
+        Objective::Tower => TOWERS + TOWERS_M * m,
+        Objective::Inhibitor => INHIBS + INHIBS_DOWN * active(INHIB_RESPAWN),
+        Objective::Dragon => DRAGONS,
+        Objective::Elder => ELDER_ACTIVE * active(ELDER_BUFF),
+        Objective::Baron => BARONS + BARON_ACTIVE * active(BARON_BUFF),
+        Objective::Herald => HERALDS,
+        Objective::Grubs => GRUBS,
+        Objective::Atakhan => ATAKHAN,
+    }
+}
+
+/// O mesmo `Shift` em log-odds a favor do time, em `t` (ms).
+fn shift_z(s: &Shift, t: i64) -> f64 {
+    let m = t as f64 / 60_000.0 / 30.0;
+    (GOLD + GOLD_M * m) * s.gold / 1000.0
+        + KILLS * s.kills / 5.0
+        + s.lost
+            .iter()
+            .filter(|(_, at)| *at <= t)
+            .map(|(kind, at)| objective(*kind, *at, t))
+            .sum::<f64>()
+}
+
 /// Chance de vitória do time azul (100) em `t` (ms), com ouro, XP e CS interpolados entre os quadros.
 fn blue(game: &Game, t: i64) -> f64 {
+    1.0 / (1.0 + (-blue_z(game, t)).exp())
+}
+
+/// Log-odds do time azul em `t` (ms).
+fn blue_z(game: &Game, t: i64) -> f64 {
     let (gold, xp, cs) = game.team_diff(t);
     let m = t as f64 / 60_000.0 / 30.0;
     let side = |team: i64| if team == 100 { 1.0 } else { -1.0 };
@@ -66,8 +111,7 @@ fn blue(game: &Game, t: i64) -> f64 {
     // Um buff por time, não um por abate: em dois barões seguidos o segundo só renova.
     let active = |kind: Objective, since: i64| sum(kind, since).clamp(-1.0, 1.0);
     let towers = sum(Objective::Tower, all);
-    let z = BIAS
-        + MINUTE * m
+    BIAS + MINUTE * m
         + (GOLD + GOLD_M * m) * gold / 1000.0
         + (XP + XP_M * m) * xp / 1000.0
         + CS * cs / 10.0
@@ -82,12 +126,46 @@ fn blue(game: &Game, t: i64) -> f64 {
         + BARONS * sum(Objective::Baron, all)
         + HERALDS * sum(Objective::Herald, all)
         + GRUBS * sum(Objective::Grubs, all)
-        + ATAKHAN * sum(Objective::Atakhan, all);
-    1.0 / (1.0 + (-z).exp())
+        + ATAKHAN * sum(Objective::Atakhan, all)
 }
 
 /// Chance de vitória do `team` em `t` (ms).
 pub fn at(game: &Game, team: i64, t: i64) -> f64 {
     let p = blue(game, t);
     if team == 100 { p } else { 1.0 - p }
+}
+
+/// Chance de vitória do `team` em `t` (ms) se o estado fosse o de agora mais `s`.
+pub fn shifted(game: &Game, team: i64, t: i64, s: &Shift) -> f64 {
+    let z = blue_z(game, t) * if team == 100 { 1.0 } else { -1.0 } + shift_z(s, t);
+    1.0 / (1.0 + (-z).exp())
+}
+
+/// Quanto `s` mexe na chance do `team` em `t`: a de agora menos a com `s` (negativo = custou).
+pub fn cost(game: &Game, team: i64, t: i64, s: &Shift) -> f64 {
+    at(game, team, t) - shifted(game, team, t, s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn objective_weights_fade() {
+        // O barão pesa mais com o buff ativo; a torre pesa mais tarde na partida.
+        let t = 25 * 60_000;
+        assert!(
+            objective(Objective::Baron, t - 60_000, t)
+                > objective(Objective::Baron, t - 400_000, t)
+        );
+        assert!(
+            objective(Objective::Tower, 0, 30 * 60_000)
+                > objective(Objective::Tower, 0, 10 * 60_000)
+        );
+        let s = Shift {
+            gold: 1000.0,
+            ..Default::default()
+        };
+        assert!(shift_z(&s, 10 * 60_000) > shift_z(&s, 30 * 60_000));
+    }
 }
