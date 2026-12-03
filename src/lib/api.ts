@@ -300,6 +300,8 @@ export interface OverlaySettings {
   sound: boolean;
   volume: number;
   goalPos: [number, number] | null;
+  /** Tamanho que você deu a cada janelinha no modo de ajuste (multiplica o do tema; sem a chave = 1). */
+  sizes: Partial<Record<"cs" | "item" | "cards" | "spells" | "scout" | "goal", number>>;
 }
 
 /** Feitiço inimigo que você marcou (`enemy_spells::View`): hora da volta no relógio do jogo. */
@@ -737,6 +739,7 @@ export const api = {
   overlayEdit: (on: boolean) => call<void>("overlay_edit", { on }),
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
   saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells" | "scout" | "goal", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
+  saveOverlaySize: (widget: "cs" | "item" | "cards" | "spells" | "scout" | "goal", scale: number) => call<void>("save_overlay_size", { widget, scale }),
   // ----- temas (`themes.rs`) -----
   /** Tema escolhido: `theme` é o arquivo do usuário (null = um dos oficiais, que vêm da loja). */
   activeTheme: () => call<{ id: string; theme: unknown }>("active_theme"),

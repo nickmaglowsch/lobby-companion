@@ -276,7 +276,7 @@
   "settings.overlayAdjust": "Ajustează pozițiile",
   "settings.jungleTimers": "Cronometre pentru junglă pe minihartă (opțiunea jocului)",
   "settings.jungleTimersHint": "Arată mereu valoarea folosită de joc. Ca să o schimbi, clientul trebuie să fie deschis și fără meci în desfășurare.",
-  "overlay.editHint": "Trage CS/min și următorul obiect. Marcajele de pe minihartă și din tabela de scor sunt calculate din aspectul jocului.",
+  "overlay.editHint": "Trage ferestrele ca să le muți și colțul (sau rotița mouse-ului) ca să le redimensionezi (dublu clic pe colț revine la normal). Marcajele de pe minihartă și din tabela de scor sunt calculate din aspectul jocului.",
   "overlay.done": "Gata",
   "overlay.csPerMin": "CS/min",
   "overlay.buy": "Cumpără",
