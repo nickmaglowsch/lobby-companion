@@ -227,6 +227,7 @@ pub(crate) mod tests {
             dead: false,
             spells: [raw(one), raw(two)],
             hidden: false,
+            level: 1,
         }
     }
 

@@ -1090,6 +1090,7 @@ mod tests {
             dead: false,
             spells: [String::new(), String::new()],
             hidden,
+            level: 1,
         }
     }
 
@@ -1120,6 +1121,7 @@ mod tests {
             gold: 0.0,
             health: None,
             ability_ids: Vec::new(),
+            level: None,
             players: vec![
                 player("Lux", "MIDDLE", Team::Chaos, false),
                 player("Leesin", "JUNGLE", Team::Chaos, false),
