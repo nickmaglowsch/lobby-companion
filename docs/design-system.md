@@ -1,7 +1,7 @@
 # Design system
 
 O design system do Lobby Companion fica no Claude:
-**https://claude.ai/artifact/9iDRx74LCCTR1uF2usvXb3**
+**https://claude.ai/artifact/9iDRx74LCCTR1uF2usvXb3#components**
 
 É a referência visual para quem desenha o app (designer, ou alguém pedindo uma tela ao Claude "usando o
 design system Lobby Companion"). Qualquer pessoa com o link vê; **só os mantenedores do Lobby Companion

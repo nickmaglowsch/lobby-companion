@@ -65,6 +65,8 @@ npm run tauri build      # instalador NSIS em src-tauri/target/release/bundle/
 
 **Versões:** cada merge na `main` gera e publica uma versão nova sozinho (`.github/workflows/auto-release.yml`): sobe o último número (label `minor` ou `major` no PR sobe os outros), cria a tag (a versão nova fica só na tag; a `main` exige o CI verde e os PRs entram por auto-merge), roda os testes, gera o instalador e publica a release com o SHA-256; o app avisa os usuários. Mudanças só no site, na documentação ou nos workflows não geram versão.
 
+**Design:** o [design system do app](https://claude.ai/artifact/9iDRx74LCCTR1uF2usvXb3#components) (tokens dos temas Hextec e Voltagem, componentes e telas) fica no Claude, aberto para leitura e editado pelos mantenedores; veja [docs/design-system.md](docs/design-system.md). Regras de interface para telas novas: [docs/ui.md](docs/ui.md).
+
 Diagnóstico pelo terminal (sem abrir janela):
 
 ```bash
