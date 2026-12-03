@@ -101,7 +101,8 @@ export const tierColor = (tier: string) => `var(--rank-${tier.toLowerCase()}, va
 
 /** Eixo em divisões inteiras com folga dos dois lados; o nome curto na cor do elo (E2, P4…). */
 export function rankAxis(values: number[], most = 4) {
-  const low = Math.floor((Math.min(...values) - 15) / 100) * 100;
+  // A folga não passa do fundo da escada (Ferro IV, 0 PdL).
+  const low = Math.max(0, Math.floor((Math.min(...values) - 15) / 100) * 100);
   const high = Math.ceil((Math.max(...values) + 15) / 100) * 100;
   const step = Math.max(100, Math.ceil((high - low) / (most * 100)) * 100);
   const ticks = [];
