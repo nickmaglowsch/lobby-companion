@@ -417,7 +417,15 @@ impl Row {
         for lane in games.iter().filter_map(|p| p.lane) {
             self.roles[lane] += 1;
         }
-        self.habit = habit(self.games, len_u32(games), self.mastery);
+        self.set_habit();
+    }
+    /// A maestria e o histórico chegam em qualquer ordem: os dois refazem o selo.
+    fn set_mastery(&mut self, mastery: Option<u64>) {
+        self.mastery = mastery;
+        self.set_habit();
+    }
+    fn set_habit(&mut self) {
+        self.habit = habit(self.games, self.recent, self.mastery);
     }
     /// Fecha a linha: a lane que mais joga, se estiver fora da rota.
     pub(crate) fn finish(&mut self) {
@@ -587,7 +595,7 @@ pub(crate) async fn fetch_player(
             Box::new(move |r| {
                 r.solo = solo;
                 r.flex = flex;
-                r.mastery = points;
+                r.set_mastery(points);
             }),
         );
     };
@@ -1022,6 +1030,32 @@ mod tests {
             champion_id,
             lane,
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn habit_does_not_depend_on_what_arrives_first() {
+        let games = |mine: usize| -> Vec<Past> {
+            (0..20)
+                .map(|i| past(420, if i < mine { 64 } else { 99 }, true, 1))
+                .collect()
+        };
+        for (mine, mastery, expected) in [
+            (1, Some(4_000), Some(Habit::New)),
+            (1, Some(90_000), None),
+            (1, None, None),
+            (6, Some(4_000), Some(Habit::Main)),
+            (6, None, Some(Habit::Main)),
+        ] {
+            let mut first = row(64, None);
+            first.set_mastery(mastery);
+            // Sem histórico ainda não há selo.
+            assert_eq!(first.habit, None);
+            first.set_history(&games(mine));
+            let mut last = row(64, None);
+            last.set_history(&games(mine));
+            last.set_mastery(mastery);
+            assert_eq!((first.habit, last.habit), (expected, expected));
         }
     }
 
