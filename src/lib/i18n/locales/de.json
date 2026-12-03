@@ -258,7 +258,7 @@
   "settings.overlayAdjust": "Positionen anpassen",
   "settings.jungleTimers": "Dschungel-Timer auf der Minikarte (Option des Spiels)",
   "settings.jungleTimersHint": "Zeigt immer den Wert, den das Spiel verwendet. Zum Ändern muss der Client offen sein und es darf kein Spiel laufen.",
-  "overlay.editHint": "Ziehe CS/min und den nächsten Gegenstand. Markierungen auf Minikarte und Punktetafel werden aus dem Spiellayout berechnet.",
+  "overlay.editHint": "Ziehe die Fenster, um sie zu verschieben, und die Ecke oder das Mausrad, um die Größe zu ändern (Doppelklick auf die Ecke setzt sie zurück). Markierungen auf Minikarte und Punktetafel werden aus dem Spiellayout berechnet.",
   "overlay.done": "Fertig",
   "overlay.csPerMin": "CS/min",
   "overlay.buy": "Kaufen",

@@ -258,7 +258,7 @@
   "settings.overlayAdjust": "Pozíciók beállítása",
   "settings.jungleTimers": "Dzsungelidőzítők a minitérképen (a játék saját beállítása)",
   "settings.jungleTimersHint": "Mindig a játék által használt értéket mutatja. A módosításhoz nyitott kliens kell, és nem futhat játék.",
-  "overlay.editHint": "Húzd a CS/perc és a következő tárgy dobozát. A minitérkép és az eredményjelző jelölései a játék elrendezéséből számolódnak.",
+  "overlay.editHint": "Húzd az ablakokat az áthelyezéshez, a sarkukat (vagy görgess) az átméretezéshez (dupla kattintás a sarokra visszaállítja). A minitérkép és az eredményjelző jelölései a játék elrendezéséből számolódnak.",
   "overlay.done": "Kész",
   "overlay.csPerMin": "CS/perc",
   "overlay.buy": "Vétel",

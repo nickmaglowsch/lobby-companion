@@ -1,8 +1,8 @@
 <script lang="ts">
   // Janela do overlay na partida (transparente, por cima do jogo, deixa o clique passar).
   // Só desenha o `OverlayFrame` que o Rust calcula (`overlay.rs`): posições em pixels físicos da
-  // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, o CS/min e o próximo item
-  // se arrastam e a posição é salva em fração da tela.
+  // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, as janelinhas se arrastam
+  // (posição salva em fração da tela) e mudam de tamanho pela alça do canto (escala salva por janelinha).
   import { onMount } from "svelte";
   import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type Offered, type OverlayFrame, type Rank, type ScoutRow } from "$lib/api";
   import { fixed, num, setLocale, t } from "$lib/i18n/index.svelte";
@@ -35,6 +35,9 @@
   /** Posições arrastadas nesta sessão (antes de o próximo quadro trazer as salvas). */
   let moved = $state<Record<string, [number, number]>>({});
   let drag: { widget: Place; dx: number; dy: number } | null = null;
+  /** Tamanhos mudados nesta sessão (no estúdio, até o tema voltar com o `scale` novo). */
+  let sized = $state<Record<string, number>>({});
+  let sizing: { widget: Place; x: number; y: number; w: number; h: number; f: number } | null = null;
 
   onMount(() => {
     document.documentElement.classList.add("overlay");
@@ -109,8 +112,12 @@
   /** Um tema novo na prévia traz as próprias posições. */
   $effect(() => {
     void theme.t;
-    if (preview) moved = {};
+    if (preview) (moved = {}), (sized = {});
   });
+  /** Tamanho que o jogador deu à janelinha (multiplica o do tema). No estúdio vale o `scale` do tema. */
+  function size(p: Place): number {
+    return sized[p] ?? (!preview && p in DEFAULT_POS ? s?.sizes?.[p as Widget] : undefined) ?? 1;
+  }
 
   const skin = (v: Values) => `skin-${v.skin || look.style.skin}`;
   const at = (p: Place, fallback: [number, number] = [0.45, 0.45]) => {
@@ -118,8 +125,8 @@
     return `left:${x * 100}%;top:${y * 100}%;`;
   };
   /** Tamanho, opacidade e cores de uma janelinha (as vazias herdam do overlay). */
-  const vars = (v: Values) =>
-    [`--k:${(k * (look.style.scale as number) * (v.scale as number)).toFixed(4)}`, `--wo:${v.opacity}`,
+  const vars = (v: Values, p?: Place) =>
+    [`--k:${(k * (look.style.scale as number) * (v.scale as number) * (p ? size(p) : 1)).toFixed(4)}`, `--wo:${v.opacity}`,
       ...(["bg", "border", "text", "accent"] as const).filter((c) => v[c]).map((c) => `--w-${c}:${v[c]}`)].join(";");
 
   /** Dados das janelinhas próprias: só o que o quadro traz e o jogador deixou ligado. */
@@ -202,13 +209,53 @@
     drag = { widget: w, dx: e.clientX - box.left, dy: e.clientY - box.top };
     el.setPointerCapture(e.pointerId);
   }
+  /** Alça do canto: o tamanho acompanha o quanto o canto se afastou (a largura e a altura juntas). */
+  function grab(e: PointerEvent, p: Place) {
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    const box = el.parentElement!.getBoundingClientRect();
+    sizing = { widget: p, x: e.clientX, y: e.clientY, w: box.width, h: box.height, f: size(p) };
+    el.setPointerCapture(e.pointerId);
+  }
+  /** Escala do próprio tema para a janelinha (no estúdio, é ela que muda). */
+  const themeScale = (p: Place) =>
+    ((p.startsWith("custom:") ? look.custom.find((c) => `custom:${c.id}` === p)?.style.scale : w[p]?.scale) as number | undefined) ?? 1;
+  function saveSize(p: Place, f: number) {
+    if (preview) window.parent.postMessage({ kind: "lc-scale", place: p, scale: clampSize(Math.round(themeScale(p) * f * 20) / 20) }, location.origin);
+    else if (p in DEFAULT_POS) api.saveOverlaySize(p as Widget, Math.round(f * 100) / 100);
+  }
+  /** Duplo clique na alça: o tamanho normal (no estúdio, o `scale` 1 do tema). */
+  function resetSize(p: Place) {
+    sized = { ...sized, [p]: preview ? 1 / themeScale(p) : 1 };
+    saveSize(p, sized[p]);
+  }
+  /** Rodinha em cima da janelinha: 5% por passo (a alça fica pequena na prévia do estúdio). */
+  let wheelSave = 0;
+  function wheel(e: WheelEvent, p: Place) {
+    if (!movable(p) || !e.deltaY) return;
+    e.preventDefault();
+    sized = { ...sized, [p]: clampSize(size(p) * (e.deltaY < 0 ? 1.05 : 1 / 1.05)) };
+    clearTimeout(wheelSave);
+    wheelSave = window.setTimeout(() => saveSize(p, sized[p]), 300);
+  }
   function move(e: PointerEvent) {
+    if (sizing) {
+      const { widget, x, y, w: bw, h: bh, f } = sizing;
+      const grow = (bw + bh + (e.clientX - x) + (e.clientY - y)) / Math.max(1, bw + bh);
+      sized = { ...sized, [widget]: clampSize(f * grow) };
+      return;
+    }
     if (!drag) return;
     const x = (e.clientX - drag.dx) / window.innerWidth;
     const y = (e.clientY - drag.dy) / window.innerHeight;
     moved = { ...moved, [drag.widget]: [clamp(x), clamp(y)] };
   }
   function up() {
+    if (sizing) {
+      saveSize(sizing.widget, sized[sizing.widget] ?? sizing.f);
+      sizing = null;
+      return;
+    }
     if (!drag) return;
     const p = moved[drag.widget];
     if (p && preview) window.parent.postMessage({ kind: "lc-pos", place: drag.widget, pos: p.map((v) => Math.round(v * 10000) / 10000) }, location.origin);
@@ -216,6 +263,8 @@
     drag = null;
   }
   const clamp = (v: number) => Math.min(0.98, Math.max(0, v));
+  /** O mesmo intervalo do `scale` do tema (e do `settings::widget_scale`). */
+  const clampSize = (v: number) => Math.min(2.5, Math.max(0.5, v));
 
   /** Caminho do gráfico: x pelo tempo (0 → agora), y simétrico pelo maior valor. */
   function graphPaths(points: [number, number][], w: number, h: number) {
@@ -266,6 +315,10 @@
   {/if}
 {/snippet}
 
+{#snippet grip(p: Place)}
+  {#if movable(p)}<span class="grip" role="presentation" onpointerdown={(e) => grab(e, p)} ondblclick={() => resetSize(p)}></span>{/if}
+{/snippet}
+
 <svelte:window onpointermove={move} onpointerup={up} />
 
 {#if frame && frame.visible && s && (s.enabled || editing)}
@@ -292,7 +345,7 @@
     {/if}
 
     {#if s.spells && f.spells.length && w.spells.show}
-      <div class="widget spells {w.spells.variant} {skin(w.spells)}" class:movable={movable("spells")} data-ui="o-spells" style="{at('spells')}{vars(w.spells)}" use:inside={at('spells') + vars(w.spells)} role="presentation" onpointerdown={(e) => down(e, "spells")}>
+      <div class="widget spells {w.spells.variant} {skin(w.spells)}" class:movable={movable("spells")} data-ui="o-spells" style="{at('spells')}{vars(w.spells, "spells")}" use:inside={at('spells') + vars(w.spells, "spells")} role="presentation" onpointerdown={(e) => down(e, "spells")} onwheel={(e) => wheel(e, "spells")}>
         {#each f.spells as sp (`${sp.championId}:${sp.spell}`)}
           {@const it = assets?.spells[String(sp.spell)]}
           <img class="champ" src={championIcon(sp.championId)} alt="" />
@@ -304,6 +357,7 @@
             <span class="muted">~{mmss(sp.ready)}</span>
           {/if}
         {/each}
+        {@render grip("spells")}
       </div>
       {#if showTab}
         {#each f.spells as sp (`${sp.championId}:${sp.spell}`)}
@@ -313,7 +367,7 @@
     {/if}
 
     {#if ((s.csPerMin && f.cs) || (s.versus && f.versus)) && w.cs.show}
-      <div class="widget cs {skin(w.cs)}" class:movable={movable("cs")} data-ui="o-cs" style="{at('cs')}{vars(w.cs)}" use:inside={at('cs') + vars(w.cs)} role="presentation" onpointerdown={(e) => down(e, "cs")}>
+      <div class="widget cs {skin(w.cs)}" class:movable={movable("cs")} data-ui="o-cs" style="{at('cs')}{vars(w.cs, "cs")}" use:inside={at('cs') + vars(w.cs, "cs")} role="presentation" onpointerdown={(e) => down(e, "cs")} onwheel={(e) => wheel(e, "cs")}>
         {#if s.csPerMin && f.cs}
           {@const total = !(s.versus && f.versus)}
           {#if w.cs.variant === "stack"}
@@ -346,12 +400,13 @@
             {/each}
           </div>
         {/if}
+        {@render grip("cs")}
       </div>
     {/if}
 
     {#if s.goals && (f.goal || toast) && w.goal.show}
       {@const g = f.goal}
-      <div class="widget goal {w.goal.variant} {skin(w.goal)}" class:movable={movable("goal")} data-ui="o-goal" style="{at('goal')}{vars(w.goal)}" use:inside={at('goal') + vars(w.goal)} role="presentation" onpointerdown={(e) => down(e, "goal")}>
+      <div class="widget goal {w.goal.variant} {skin(w.goal)}" class:movable={movable("goal")} data-ui="o-goal" style="{at('goal')}{vars(w.goal, "goal")}" use:inside={at('goal') + vars(w.goal, "goal")} role="presentation" onpointerdown={(e) => down(e, "goal")} onwheel={(e) => wheel(e, "goal")}>
         {#if g}
           {@const tone = g.state === "ahead" || g.state === "hit" ? "good" : "bad"}
           <span class="h">{t("overlay.focus")} · {metricName(g.metric)}</span>
@@ -374,12 +429,13 @@
             </span>
           </div>
         {/if}
+        {@render grip("goal")}
       </div>
     {/if}
 
     {#if s.nextItem && f.nextItem && w.item.show}
       {@const it = assets?.items[String(f.nextItem.id)]}
-      <div class="widget item {w.item.variant} {skin(w.item)}" class:movable={movable("item")} data-ui="o-item" style="{at('item')}{vars(w.item)}" use:inside={at('item') + vars(w.item)} role="presentation" onpointerdown={(e) => down(e, "item")}>
+      <div class="widget item {w.item.variant} {skin(w.item)}" class:movable={movable("item")} data-ui="o-item" style="{at('item')}{vars(w.item, "item")}" use:inside={at('item') + vars(w.item, "item")} role="presentation" onpointerdown={(e) => down(e, "item")} onwheel={(e) => wheel(e, "item")}>
         {#if it?.icon && w.item.variant !== "text"}<img src={icon(it.icon)} alt="" />{/if}
         {#if w.item.variant !== "icon"}
           <span class="txt">
@@ -388,14 +444,16 @@
           </span>
         {/if}
         <span class="amount">{num(f.nextItem.cost)}</span>
+        {@render grip("item")}
       </div>
     {/if}
 
     <!-- Janelinhas próprias do tema. -->
     {#each look.custom as c (c.id)}
       {#if customShown(c)}
-        <div class="widget custom {skin(c.style)}" class:movable={movable(`custom:${c.id}`)} data-ui="o-custom" data-id={c.id} style="{at(`custom:${c.id}`)}{vars(c.style)}" use:inside={at(`custom:${c.id}`) + vars(c.style)} role="presentation" onpointerdown={(e) => down(e, `custom:${c.id}`)}>
+        <div class="widget custom {skin(c.style)}" class:movable={movable(`custom:${c.id}`)} data-ui="o-custom" data-id={c.id} style="{at(`custom:${c.id}`)}{vars(c.style, `custom:${c.id}`)}" use:inside={at(`custom:${c.id}`) + vars(c.style, `custom:${c.id}`)} role="presentation" onpointerdown={(e) => down(e, `custom:${c.id}`)} onwheel={(e) => wheel(e, `custom:${c.id}`)}>
           <NodeView n={c.node} {data} {numbers} itemIcon={f.nextItem ? icon(assets?.items[String(f.nextItem.id)]?.icon) : ""} points={f.graph?.points ?? []} />
+          {@render grip(`custom:${c.id}`)}
         </div>
       {/if}
     {/each}
@@ -404,7 +462,7 @@
     {#if s.scout && f.scout && (f.loading || showTab) && w.scout.show}
       {@const opgg = [...f.scout.enemies, ...f.scout.allies].some((e) => e.season)}
       {@const mode = w.scout.variant as string}
-      <div class="widget scout {mode} {skin(w.scout)}" class:movable={movable("scout")} data-ui="o-scout" style="{at('scout')}{vars(w.scout)}" use:inside={at('scout') + vars(w.scout)} role="presentation" onpointerdown={(e) => down(e, "scout")}>
+      <div class="widget scout {mode} {skin(w.scout)}" class:movable={movable("scout")} data-ui="o-scout" style="{at('scout')}{vars(w.scout, "scout")}" use:inside={at('scout') + vars(w.scout, "scout")} role="presentation" onpointerdown={(e) => down(e, "scout")} onwheel={(e) => wheel(e, "scout")}>
         {#each [{ ally: false, rows: f.scout.enemies, hidden: f.scout.hiddenEnemies }, { ally: true, rows: f.scout.allies, hidden: f.scout.hiddenAllies }] as side (side.ally)}
           {#if side.rows.length || side.hidden}
             <span class="h team" class:ally={side.ally}>{t(side.ally ? "damageMix.allies" : "damageMix.enemy")}</span>
@@ -420,6 +478,7 @@
           {#if side.hidden}<span class="muted foot">{t("scout.hidden", { n: side.hidden })}</span>{/if}
         {/each}
         {#if opgg}<span class="muted foot credit" data-lc-safe>{t("scout.opgg")}</span>{/if}
+        {@render grip("scout")}
       </div>
     {/if}
 
@@ -437,7 +496,7 @@
     <!-- Cartas do ARAM: Desordem: a lista fixa do campeão (sem WR), com a tecla do placar. -->
     {#if showTab && s.cards && f.cards && w.cards.show}
       {@const mode = w.cards.variant as string}
-      <div class="widget cards {mode} {skin(w.cards)}" class:movable={movable("cards")} data-ui="o-cards" style="{at('cards')}{vars(w.cards)}" use:inside={at('cards') + vars(w.cards)} role="presentation" onpointerdown={(e) => down(e, "cards")}>
+      <div class="widget cards {mode} {skin(w.cards)}" class:movable={movable("cards")} data-ui="o-cards" style="{at('cards')}{vars(w.cards, "cards")}" use:inside={at('cards') + vars(w.cards, "cards")} role="presentation" onpointerdown={(e) => down(e, "cards")} onwheel={(e) => wheel(e, "cards")}>
         {#each rarities(f.cards) as [rarity, list] (rarity)}
           <div class="rar {rarity}">
             <span class="r-name">{t(`cards.${rarity}`)}</span>
@@ -450,6 +509,7 @@
           <div class="rar avoid"><span class="r-name">{t("cards.avoid")}</span><span class="c-name">{f.cards.avoid.map((c) => c.name).join(", ")}</span></div>
         {/if}
         <span class="src credit" data-lc-safe>{f.cards.style ? `${t("cards.build")} ${t(`cards.style.${f.cards.style}`)} · ` : ""}arammayhem.com</span>
+        {@render grip("cards")}
       </div>
     {/if}
 
@@ -466,12 +526,12 @@
 
     {#if showTab && s.goldGraph && f.graph && w.graph.show}
       {@const g = f.graph}
-      {@const gw = g.rect.w * r * (w.graph.scale as number)}
-      {@const gh = g.rect.h * r * (w.graph.scale as number)}
+      {@const gw = g.rect.w * r * (w.graph.scale as number) * size("graph")}
+      {@const gh = g.rect.h * r * (w.graph.scale as number) * size("graph")}
       {@const p = graphPaths(g.points, gw, gh)}
       {@const place = pos("graph")}
-      <div class="graph {skin(w.graph)}" class:movable={movable("graph")} data-ui="o-graph" style="left:{place ? `${place[0] * 100}%` : `${g.rect.x * r}px`};top:{place ? `${place[1] * 100}%` : `${g.rect.y * r}px`};width:{gw}px;height:{gh}px;{vars(w.graph)}"
-        use:inside={`${place}${gw}`} role="presentation" onpointerdown={(e) => down(e, "graph")}>
+      <div class="graph {skin(w.graph)}" class:movable={movable("graph")} data-ui="o-graph" style="left:{place ? `${place[0] * 100}%` : `${g.rect.x * r}px`};top:{place ? `${place[1] * 100}%` : `${g.rect.y * r}px`};width:{gw}px;height:{gh}px;{vars(w.graph, "graph")}"
+        use:inside={`${place}${gw}`} role="presentation" onpointerdown={(e) => down(e, "graph")} onwheel={(e) => wheel(e, "graph")}>
         <svg width={gw} height={gh} viewBox="0 0 {gw} {gh}" aria-hidden="true">
           <defs>
             <clipPath id="above"><rect x="0" y="0" width={gw} height={p.mid} /></clipPath>
@@ -491,6 +551,7 @@
         <span class="g-title">{t("overlay.graph")}</span>
         <span class="g-top">+{num(Math.round(p.top))}</span>
         <span class="g-bottom">−{num(Math.round(p.top))}</span>
+        {@render grip("graph")}
       </div>
     {/if}
   </div>
@@ -527,6 +588,12 @@
     padding: calc(3px * var(--k)) calc(7px * var(--k)); text-shadow: 0 0 2px #000;
   }
   .movable { pointer-events: auto; cursor: grab; outline: 1px dashed #c8aa6e; }
+  /* Alça de tamanho (só no modo de ajuste): fica dentro da caixa, que o gráfico corta o que passa dela. */
+  .grip {
+    position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; pointer-events: auto; touch-action: none;
+    background: linear-gradient(135deg, transparent 50%, #c8aa6e 50%); border-bottom-right-radius: inherit;
+  }
+  .grip:hover { background: linear-gradient(135deg, transparent 50%, #f0e6d2 50%); }
   .muted { color: var(--o-muted); font-weight: 400; }
   .good { color: var(--o-good); }
   .bad { color: var(--o-bad); }

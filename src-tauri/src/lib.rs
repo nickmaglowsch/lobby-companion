@@ -211,7 +211,7 @@ async fn save_settings(
         // O tema é escolhido no estúdio (`choose_theme`).
         settings.theme.clone_from(&cur.theme);
         settings.theme_size = cur.theme_size;
-        // Posições do overlay são salvas pela janela do overlay (`save_overlay_pos`).
+        // Posições e tamanhos do overlay são salvos pela janela do overlay (`save_overlay_pos`/`_size`).
         settings.overlay.cs_pos = cur.overlay.cs_pos;
         settings.overlay.item_pos = cur.overlay.item_pos;
         settings.overlay.cards_pos = cur.overlay.cards_pos;
@@ -219,6 +219,7 @@ async fn save_settings(
         settings.overlay.scout_pos = cur.overlay.scout_pos;
         settings.overlay.goal_pos = cur.overlay.goal_pos;
         settings.overlay.volume = settings.overlay.volume.min(100);
+        settings.overlay.sizes.clone_from(&cur.overlay.sizes);
         settings
             .save(&shared.settings_path)
             .map_err(|e| e.to_string())?;
@@ -493,6 +494,32 @@ async fn save_overlay_pos(
     s.save(&shared.settings_path).map_err(|e| e.to_string())
 }
 
+/// Tamanho de uma janelinha do overlay (as mesmas de `save_overlay_pos`), multiplicando o do tema.
+#[tauri::command]
+async fn save_overlay_size(
+    shared: State<'_, Arc<Shared>>,
+    widget: String,
+    scale: f64,
+) -> Result<(), String> {
+    if !matches!(
+        widget.as_str(),
+        "cs" | "item" | "cards" | "spells" | "scout" | "goal"
+    ) {
+        return Err(format!("janelinha desconhecida: {widget}"));
+    }
+    if !scale.is_finite() {
+        return Err("tamanho inválido".into());
+    }
+    let scale = settings::widget_scale(scale);
+    let mut s = shared.settings.lock().await;
+    if (scale - 1.0).abs() < 1e-3 {
+        s.overlay.sizes.remove(&widget);
+    } else {
+        s.overlay.sizes.insert(widget, scale);
+    }
+    s.save(&shared.settings_path).map_err(|e| e.to_string())
+}
+
 /// Tela inicial: elo, histórico e a evolução guardada. `None` = nenhuma conta vista ainda.
 #[tauri::command]
 async fn get_home(shared: State<'_, Arc<Shared>>) -> Result<Option<profile::Home>, String> {
@@ -653,6 +680,7 @@ pub fn run() {
             overlay_frame,
             overlay_edit,
             save_overlay_pos,
+            save_overlay_size,
             store::store_items,
             store::official_themes,
             match_players,

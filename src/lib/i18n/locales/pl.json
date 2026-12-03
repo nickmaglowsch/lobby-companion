@@ -294,7 +294,7 @@
   "settings.overlayAdjust": "Dostosuj pozycje",
   "settings.jungleTimers": "Liczniki dżungli na minimapie (opcja gry)",
   "settings.jungleTimersHint": "Zawsze pokazuje wartość używaną przez grę. Aby ją zmienić, klient musi być otwarty i nie może trwać gra.",
-  "overlay.editHint": "Przeciągnij CS/min i następny przedmiot. Znaczniki na minimapie i tabeli wyników są liczone z układu gry.",
+  "overlay.editHint": "Przeciągnij okienka, aby je przesunąć, a róg (lub użyj kółka myszy), aby zmienić rozmiar (dwuklik na rogu przywraca domyślny). Znaczniki na minimapie i tabeli wyników są liczone z układu gry.",
   "overlay.done": "Gotowe",
   "overlay.csPerMin": "CS/min",
   "overlay.buy": "Kup",

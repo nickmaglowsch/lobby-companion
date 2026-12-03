@@ -240,7 +240,7 @@
   "settings.overlayAdjust": "調整位置",
   "settings.jungleTimers": "小地圖野區計時器（遊戲內建選項）",
   "settings.jungleTimersHint": "一律顯示遊戲正在使用的值。要變更，需開啟用戶端且沒有進行中的對戰。",
-  "overlay.editHint": "拖曳每分鐘補兵和下一件道具。小地圖和記分板上的標記依遊戲介面配置計算。",
+  "overlay.editHint": "拖曳小視窗可移動，拖曳角落或滾動滑鼠滾輪可調整大小（按兩下角落恢復預設）。小地圖和記分板上的標記依遊戲介面配置計算。",
   "overlay.done": "完成",
   "overlay.csPerMin": "補兵/分",
   "overlay.buy": "購買",
