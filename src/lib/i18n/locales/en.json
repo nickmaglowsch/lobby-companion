@@ -258,7 +258,7 @@
   "settings.overlayAdjust": "Adjust positions",
   "settings.jungleTimers": "Jungle timers on the minimap (the game's own option)",
   "settings.jungleTimersHint": "Always shows the value the game is using. To change it, the client must be open and no game running.",
-  "overlay.editHint": "Drag CS/min and the next item. Minimap and scoreboard marks are calculated from the game's layout.",
+  "overlay.editHint": "Drag the widgets to move them and the corner (or use the mouse wheel) to resize (double-click the corner to reset). Minimap and scoreboard marks are calculated from the game's layout.",
   "overlay.done": "Done",
   "overlay.csPerMin": "CS/min",
   "overlay.buy": "Buy",

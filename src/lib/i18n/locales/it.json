@@ -258,7 +258,7 @@
   "settings.overlayAdjust": "Regola posizioni",
   "settings.jungleTimers": "Timer della giungla sulla minimappa (opzione del gioco)",
   "settings.jungleTimersHint": "Mostra sempre il valore usato dal gioco. Per cambiarlo, il client deve essere aperto e senza partite in corso.",
-  "overlay.editHint": "Trascina CS/min e il prossimo oggetto. I segni su minimappa e punteggio sono calcolati dal layout del gioco.",
+  "overlay.editHint": "Trascina le finestrelle per spostarle e l'angolo (o usa la rotellina) per ridimensionarle (doppio clic sull'angolo per ripristinare). I segni su minimappa e punteggio sono calcolati dal layout del gioco.",
   "overlay.done": "Fatto",
   "overlay.csPerMin": "CS/min",
   "overlay.buy": "Compra",

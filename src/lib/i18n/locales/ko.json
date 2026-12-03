@@ -240,7 +240,7 @@
   "settings.overlayAdjust": "위치 조정",
   "settings.jungleTimers": "미니맵 정글 타이머 (게임 자체 설정)",
   "settings.jungleTimersHint": "항상 게임이 사용 중인 값을 보여 줍니다. 바꾸려면 클라이언트가 열려 있고 진행 중인 게임이 없어야 합니다.",
-  "overlay.editHint": "분당 CS와 다음 아이템을 드래그하세요. 미니맵과 점수판 표시는 게임 레이아웃으로 계산됩니다.",
+  "overlay.editHint": "위젯을 드래그해 옮기고 모서리를 드래그하거나 마우스 휠로 크기를 바꾸세요(모서리를 두 번 클릭하면 원래 크기). 미니맵과 점수판 표시는 게임 레이아웃으로 계산됩니다.",
   "overlay.done": "완료",
   "overlay.csPerMin": "분당 CS",
   "overlay.buy": "구매",

@@ -240,7 +240,7 @@
   "settings.overlayAdjust": "位置を調整",
   "settings.jungleTimers": "ミニマップのジャングルタイマー（ゲーム本体の設定）",
   "settings.jungleTimersHint": "常にゲームが使用している値を表示します。変更するには、クライアントを開き、試合中でない必要があります。",
-  "overlay.editHint": "分間CSと次のアイテムをドラッグできます。ミニマップとスコアボードの目印はゲームのレイアウトから計算しています。",
+  "overlay.editHint": "ウィジェットはドラッグで移動、角のドラッグかマウスホイールでサイズ変更できます（角をダブルクリックで元のサイズ）。ミニマップとスコアボードの目印はゲームのレイアウトから計算しています。",
   "overlay.done": "完了",
   "overlay.csPerMin": "分間CS",
   "overlay.buy": "購入",

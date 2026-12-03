@@ -267,7 +267,7 @@ pub async fn save_download(app: AppHandle, name: String, base64: String) -> Resu
     Ok(path.display().to_string())
 }
 
-/// Volta as janelinhas do overlay às posições do tema (esquece as arrastadas).
+/// Volta as janelinhas do overlay às posições e tamanhos do tema (esquece os ajustados).
 #[tauri::command]
 pub async fn reset_overlay_pos(shared: State<'_, Arc<Shared>>) -> Result<(), String> {
     let mut s = shared.settings.lock().await;
@@ -277,6 +277,7 @@ pub async fn reset_overlay_pos(shared: State<'_, Arc<Shared>>) -> Result<(), Str
     s.overlay.spells_pos = None;
     s.overlay.scout_pos = None;
     s.overlay.goal_pos = None;
+    s.overlay.sizes.clear();
     s.save(&shared.settings_path).map_err(|e| e.to_string())
 }
 

@@ -240,7 +240,7 @@
   "settings.overlayAdjust": "调整位置",
   "settings.jungleTimers": "小地图野区计时器（游戏自带选项）",
   "settings.jungleTimersHint": "始终显示游戏正在使用的值。要更改，需打开客户端且没有进行中的对局。",
-  "overlay.editHint": "拖动每分钟补刀和下一件装备。小地图和记分板上的标记按游戏界面布局计算。",
+  "overlay.editHint": "拖动小窗口可移动，拖动角落或滚动鼠标滚轮可调整大小（双击角落恢复默认）。小地图和记分板上的标记按游戏界面布局计算。",
   "overlay.done": "完成",
   "overlay.csPerMin": "补刀/分",
   "overlay.buy": "购买",

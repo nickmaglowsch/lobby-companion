@@ -35,12 +35,15 @@
     // Uma IA pode estar salvando na pasta: olha de novo enquanto a janela está à vista.
     const poll = setInterval(() => document.visibilityState === "visible" && studio.ready && void studio.refresh(), 1500);
     const onMessage = (e: MessageEvent) => {
-      if (e.origin !== location.origin || e.data?.kind !== "lc-pos" || studio.trial) return;
-      const { place, pos } = e.data as { place: string; pos: [number, number] };
-      if (place.startsWith("custom:")) {
-        const c = studio.draft.overlay.custom.find((x) => `custom:${x.id}` === place);
-        if (c) c.pos = pos;
-      } else if (Object.hasOwn(WIDGETS, place)) studio.draft.overlay.widgets[place].pos = pos;
+      // A prévia do overlay manda a posição arrastada ("lc-pos") e o tamanho da alça do canto ("lc-scale").
+      const kind = e.data?.kind;
+      if (e.origin !== location.origin || (kind !== "lc-pos" && kind !== "lc-scale") || studio.trial) return;
+      const { place, pos, scale } = e.data as { place: string; pos?: [number, number]; scale?: number };
+      const custom = place.startsWith("custom:") ? studio.draft.overlay.custom.find((x) => `custom:${x.id}` === place) : undefined;
+      const target = custom ?? (Object.hasOwn(WIDGETS, place) ? studio.draft.overlay.widgets[place] : undefined);
+      if (!target) return;
+      if (kind === "lc-pos" && pos) target.pos = pos;
+      else if (kind === "lc-scale" && typeof scale === "number" && Number.isFinite(scale)) (custom ? custom.style : (target as Values)).scale =Math.min(2.5, Math.max(0.5, scale));
     };
     window.addEventListener("message", onMessage);
     const key = (e: KeyboardEvent) => {

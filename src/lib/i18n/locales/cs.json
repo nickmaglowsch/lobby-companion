@@ -276,7 +276,7 @@
   "settings.overlayAdjust": "Upravit pozice",
   "settings.jungleTimers": "Časovače džungle na minimapě (volba samotné hry)",
   "settings.jungleTimersHint": "Vždy ukazuje hodnotu, kterou hra používá. Ke změně musí být klient otevřený a nesmí běžet hra.",
-  "overlay.editHint": "Přetáhni CS/min a další předmět. Značky na minimapě a v tabulce skóre se počítají z rozložení hry.",
+  "overlay.editHint": "Přetažením okénka přesuneš, tažením za roh nebo kolečkem myši změníš velikost (dvojklik na roh vrátí původní). Značky na minimapě a v tabulce skóre se počítají z rozložení hry.",
   "overlay.done": "Hotovo",
   "overlay.csPerMin": "CS/min",
   "overlay.buy": "Koupit",
