@@ -127,6 +127,18 @@ const death = (t: number, zone: string, x: number, y: number, kind: DeathKind, l
   return { t, zone, x, y, kind, level, killers, allies, caught: kind === "ganked" || kind === "caught", lost, loss, chance };
 };
 
+/** Forma do CS da selva (`CS` de `versus.rs`): [minuto, parte de uma partida de 30 min]. */
+const JUNGLE_CS = [[0, 0], [5, 0.167], [8, 0.268], [10, 0.338], [12, 0.407], [15, 0.516], [20, 0.691], [25, 0.856], [30, 1.003]];
+/** CS da média no minuto `m` de uma partida de `end` minutos com `total` (o `versus::cs_along` do mock). */
+const jungleCs = (total: number, m: number, end: number) => {
+  const share = (x: number) => {
+    const i = Math.max(0, JUNGLE_CS.findLastIndex(([t]) => t <= x));
+    const [[a, ya], [b, yb]] = [JUNGLE_CS[Math.min(i, JUNGLE_CS.length - 2)], JUNGLE_CS[Math.min(i + 1, JUNGLE_CS.length - 1)]];
+    return ya + ((yb - ya) * (x - a)) / (b - a);
+  };
+  return (total * share(Math.min(m, end))) / share(end);
+};
+
 export const mockReview = (id: number, tier: string | null = null): Review => {
   const k = TIER_SCALE[tier ?? "platinum"] ?? 1;
   const g = games.find((x) => x.id === id) ?? games[0];
@@ -170,7 +182,10 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
           { id: "kp", value: 0.58, target: 0.51, against: "usual", times: [], gold: null, chance: null },
         ]
       : [],
-    points: gold.map((x, i) => ({ t: i * 60000, win: rift ? 1 / (1 + Math.exp(-x / 2400)) : null, teamGold: x, laneGold: rift ? Math.round(x * 0.35 + ((i * 97) % 300)) : null })),
+    points: gold.map((x, i) => ({
+      t: i * 60000, win: rift ? 1 / (1 + Math.exp(-x / 2400)) : null, teamGold: x, laneGold: rift ? Math.round(x * 0.35 + ((i * 97) % 300)) : null,
+      referenceCs: rift ? jungleCs(213 * k * (26.4 / 29.6) ** 0.94, i, 26.4) : null,
+    })),
     marks: rift
       ? [
           { t: 420000, kind: "grubs", ally: true }, { t: 520000, kind: "dragon", ally: true }, { t: 860000, kind: "herald", ally: true },

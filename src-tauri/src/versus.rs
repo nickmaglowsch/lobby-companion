@@ -143,6 +143,12 @@ pub fn cs_share(lane: usize, m: f64) -> f64 {
     fraction(&CS, lane, Stat::Cs, m)
 }
 
+/// CS no minuto `m` de quem fechou uma partida de `end` minutos com `total`, seguindo a forma da
+/// curva da rota (`cs_share`). A regra por duração do `averages.rs` daria CS demais no começo.
+pub fn cs_along(total: f64, lane: usize, end: f64, m: f64) -> f64 {
+    total * cs_share(lane, m) / cs_share(lane, end).max(1e-9)
+}
+
 /// O que a média tem no minuto `m`.
 fn expected(a: &Averages, lane: usize, stat: Stat, m: f64) -> Option<f64> {
     let curve = match stat {
