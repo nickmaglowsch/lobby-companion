@@ -216,16 +216,16 @@ async fn fill(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu) {
         }
         (store.last.clone(), todo)
     };
-    let todo: Vec<Line> = {
-        let mut tried = career.tried.lock().await;
-        todo.into_iter().filter(|g| tried.insert(g.id)).collect()
-    };
+    let todo = untried(&*career.tried.lock().await, todo);
     let mut any = false;
     for line in todo {
         tokio::time::sleep(GAP).await;
         if busy(shared).await {
+            // As que sobraram continuam fora de `tried`: a próxima chamada lê.
             break;
         }
+        // Só conta como tentada quando é lida de fato.
+        career.tried.lock().await.insert(line.id);
         // Partida velha que o cliente não acha mais: fica sem o detalhe.
         let Some(game) = load(career, lcu, line.id).await else {
             continue;
@@ -239,6 +239,15 @@ async fn fill(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu) {
         changed(app);
     }
     career.filling.store(false, Ordering::SeqCst);
+}
+
+/// As partidas de `todo` que ainda não foram tentadas nesta sessão do app. Uma partida entra em
+/// `tried` só quando o `fill` chega a ela (mesmo que o cliente não a ache): se o laço para no meio
+/// (seleção ou partida), as que sobraram ficam para a próxima vez.
+fn untried(tried: &HashSet<i64>, todo: Vec<Line>) -> Vec<Line> {
+    todo.into_iter()
+        .filter(|g| !tried.contains(&g.id))
+        .collect()
 }
 
 /// Completa a linha com o detalhe da partida, na conta de onde ela veio.
@@ -720,4 +729,37 @@ pub async fn cli(id: Option<i64>, home: bool) {
     };
     let r = review::review(&game, i, &line, reference, a.usual(&line).as_ref());
     println!("{r:#?}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(ids: &[i64]) -> Vec<Line> {
+        ids.iter()
+            .map(|&id| Line {
+                id,
+                ..Line::default()
+            })
+            .collect()
+    }
+
+    fn ids(todo: &[Line]) -> Vec<i64> {
+        todo.iter().map(|g| g.id).collect()
+    }
+
+    #[test]
+    fn fill_interrompido_deixa_as_restantes_para_depois() {
+        let mut tried = HashSet::new();
+        let todo = untried(&tried, lines(&[1, 2, 3, 4]));
+        assert_eq!(ids(&todo), [1, 2, 3, 4]);
+        // O laço leu a 1 (o cliente não achou a 2, que conta como tentada) e parou na seleção.
+        tried.insert(1);
+        tried.insert(2);
+        let todo = untried(&tried, lines(&[1, 2, 3, 4]));
+        assert_eq!(ids(&todo), [3, 4]);
+        // Depois de ler tudo, nada volta na mesma sessão do app.
+        tried.extend([3, 4]);
+        assert!(untried(&tried, lines(&[1, 2, 3, 4])).is_empty());
+    }
 }
