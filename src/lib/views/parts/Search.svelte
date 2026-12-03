@@ -103,8 +103,11 @@
 </div>
 
 <style>
-  .search { position: relative; flex: 0 20 auto; min-width: 48px; width: var(--w); transition: width 0.15s ease; font-family: var(--font); }
-  .search:focus-within { width: max(var(--w), 190px); }
+  /* A transição só ao crescer com o foco: a barra do topo mede a largura logo depois de trocar de etapa. */
+  .search { position: relative; flex: 0 20 auto; min-width: 48px; width: var(--w); font-family: var(--font); }
+  .search:focus-within { width: max(var(--w), 190px); transition: width 0.15s ease; }
+  /* Na barra do topo em linha (`TopBar`, `data-fit`) a busca é a primeira a ceder, até 100 px. */
+  :global([data-fit]) .search { flex: 0 1 auto; min-width: 100px; }
   :global([data-nav="side"]) .search { width: 100%; max-width: 100%; flex: none; }
   .glass { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
   .search:focus-within .glass { color: var(--gold); }
@@ -119,6 +122,15 @@
   input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent); }
   input:disabled { opacity: 0.5; }
   input::-webkit-search-cancel-button { display: none; }
+  /* Barra do topo sem espaço (`data-fit` 1 ou mais, `TopBar`): só a lupa, do tamanho dos outros
+     botões; ao focar (clique ou Ctrl+K) o campo abre por cima do menu, para dentro da barra. */
+  :global([data-fit]:not([data-fit="0"])) .search { flex: none; width: 28px; height: 28px; min-width: 0; }
+  :global([data-fit]:not([data-fit="0"])) .glass { inset-inline-start: 7px; }
+  :global([data-fit]:not([data-fit="0"])) input { padding: 0; color: transparent; cursor: pointer; }
+  :global([data-fit]:not([data-fit="0"])) input::placeholder { color: transparent; }
+  :global([data-fit]:not([data-fit="0"])) .search:focus-within input { position: absolute; z-index: 31; inset-block-start: 0; inset-inline-end: 0; width: 230px; padding: 0 10px; padding-inline-start: 28px; color: var(--text); cursor: text; }
+  :global([data-fit]:not([data-fit="0"])) .search:focus-within input::placeholder { color: var(--muted); }
+  :global([data-fit]:not([data-fit="0"])) .search:focus-within .glass { z-index: 32; inset-inline-start: calc(28px - 230px + 10px); }
   .list {
     position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-end: 0; width: max(100%, 230px);
     margin: 0; padding: 4px; list-style: none; box-sizing: border-box; max-height: min(380px, 70vh); overflow-y: auto;

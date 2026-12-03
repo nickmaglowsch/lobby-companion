@@ -3,7 +3,7 @@
   // da seleção têm uma segunda linha, com o que é do layout (`children`) e o modo de jogo.
   // A janela não tem a moldura do Windows: a barra arrasta a janela (clique duplo maximiza; botões,
   // campos e itens de lista não arrastam) e guarda o canto dos botões da janela (`WindowControls`).
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { api, phaseName } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import logo from "$lib/assets/logo.png";
@@ -17,15 +17,76 @@
   let { children, sub = false, search = true }: { children?: Snippet; sub?: boolean; search?: boolean } = $props();
   const status = $derived(app.snap?.connected ? phaseName(app.snap.phase) : t("common.clientClosed"));
   const conn = $derived(app.snap?.connected ? `${t("topBar.connected")} · ${status}` : t("common.clientClosedLong"));
+
+  // Quando o menu não cabe (janela estreita, botões da janela, idioma de palavras longas, tema de
+  // letra maior), a barra se aperta por etapas até ele caber, sem cortar aba nenhuma:
+  // 1 = a busca vira só a lupa (abre por cima do menu ao focar), 2 = abas mais justas,
+  // 3 = as abas fora da atual ficam só com o ícone (nome na dica), 4 = reticências na atual.
+  // Antes disso (0) a busca encolhe até 100 px. Sempre medido de novo a partir do 0: a janela pode
+  // ter crescido. Com o menu ao lado (barra em coluna) não há etapa (`data-fit` some).
+  let bar = $state<HTMLDivElement>();
+  let fit = $state(0);
+  const MAX_FIT = 4;
+  // Cabe: o menu não rola e nada passa da área da barra (o fim dela é o vão dos botões da janela).
+  function fits(el: HTMLElement, nav: HTMLElement) {
+    if (nav.scrollWidth > nav.clientWidth) return false;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    const start = r.left + parseFloat(cs.paddingLeft) - 0.5;
+    const end = r.right - parseFloat(cs.paddingRight) + 0.5;
+    return [...el.children].every((k) => {
+      const b = k.getBoundingClientRect();
+      return b.left >= start && b.right <= end;
+    });
+  }
+  function measure() {
+    const el = bar;
+    const nav = el?.querySelector<HTMLElement>("[data-ui=nav]");
+    if (!el || !nav) return;
+    let level = -1;
+    // Sem transição enquanto mede (um tema pode animar o tamanho das abas): a medida é a final.
+    el.dataset.measuring = "";
+    if (getComputedStyle(el).flexDirection !== "column") {
+      for (level = 0; level < MAX_FIT; level++) {
+        el.dataset.fit = String(level);
+        if (fits(el, nav)) break;
+      }
+      el.dataset.fit = String(level);
+    } else delete el.dataset.fit;
+    delete el.dataset.measuring;
+    fit = level;
+  }
+  onMount(() => {
+    const el = bar;
+    const nav = el?.querySelector<HTMLElement>("[data-ui=nav]");
+    if (!el || !nav) return;
+    // A barra muda com a janela; cada aba, com o idioma, o tema e as fontes; a lista, com a aba Partida.
+    // Mede no próprio aviso do ResizeObserver (depois do layout, antes de desenhar): sem um quadro com
+    // a etapa errada. A medida é estável, então trocar de etapa ali não gera outro aviso.
+    const size = new ResizeObserver(measure);
+    const watch = () => {
+      size.disconnect();
+      size.observe(el);
+      for (const b of nav.children) size.observe(b);
+    };
+    const list = new MutationObserver(watch);
+    list.observe(nav, { childList: true, subtree: true, characterData: true });
+    watch();
+    document.fonts?.ready.then(measure);
+    return () => {
+      size.disconnect();
+      list.disconnect();
+    };
+  });
 </script>
 
 <header>
-  <div class="bar" data-ui="topbar" data-tauri-drag-region="deep">
+  <div class="bar" bind:this={bar} data-fit={fit < 0 ? undefined : fit} data-ui="topbar" data-tauri-drag-region="deep">
     <!-- Marca do app (o tema pode trocar, `effects.logo`); cinza com o cliente fechado. -->
     <span class="logo" data-ui="logo" data-off={app.snap?.connected ? undefined : ""} role="img" aria-label={conn} title={conn}>
       {#if theme.t.effects.logo === "none"}<img src={logo} alt="" draggable="false" />{/if}
     </span>
-    <Nav />
+    <Nav compact={fit >= 3} />
     <span class="grow"></span>
     {#if search}<Search width={150} />{/if}
     <button class="icon" title={t("themes.open")} aria-label={t("themes.open")} onclick={() => api.openStudio()}><NavIcon name="themes" size={15} /></button>
@@ -51,6 +112,7 @@
   .logo[data-off] { filter: grayscale(1); opacity: 0.5; }
   .phase { color: var(--muted); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .grow { flex: 1; }
+  :global([data-ui="topbar"][data-measuring]), :global([data-ui="topbar"][data-measuring] *) { transition: none !important; }
   .icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; font-size: var(--t-lg); flex: none; }
   /* Menu ao lado: a barra vira uma coluna fixa e a página recua (na janela estreita continua em cima). */
   @media (min-width: 641px) {

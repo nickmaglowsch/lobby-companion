@@ -51,6 +51,10 @@ Ficam em `src/routes/+page.svelte` (camada `app`, o tema pode mudar). Use-as ant
   hidden; text-overflow: ellipsis` e o texto inteiro no `title`. Botões não quebram.
 - Uma fileira de botões que não cabe vira outra coisa (segmentado em duas linhas cheias, ícones com
   `aria-label`), e não uma fileira que quebra com um botão sozinho embaixo.
+- A barra do topo se aperta sozinha (`TopBar`, `data-fit`): a busca encolhe até 100 px e depois vira só
+  a lupa (o campo abre por cima do menu), as abas ficam mais justas e, por fim, as que não são a atual
+  ficam só com o ícone (nome na dica). Aba ou peça nova na barra entra na conta sem mais nada; confira
+  com os botões da janela (`?janela=1`).
 
 ## Controles
 
