@@ -66,6 +66,17 @@
   :global(.lc-stats b.up) { color: var(--good); }
   :global(.lc-stats b.down) { color: var(--bad); }
   :global(.lc-stats > * > span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-2xs); color: var(--muted); letter-spacing: 0.04em; }
+  /* Peças que o tema não alcança (`data-lc-safe`: botões da janela, confirmação, créditos). O `@scope`
+     do CSS do tema só barra seletores; o que se herda e as variáveis passam. Por isso a raiz de cada uma
+     fixa aqui o que se herda e poderia esconder ou trocar o texto, e cada peça fixa cor, fonte e
+     `pointer-events` com valores próprios, sem `var()` do tema. A direção vem do atributo `dir` da
+     página (o idioma), que CSS nenhum muda. */
+  :global([data-lc-safe]) {
+    visibility: visible; opacity: 1; direction: ltr; writing-mode: horizontal-tb; cursor: default;
+    -webkit-text-fill-color: currentColor; -webkit-text-stroke: 0; -webkit-text-security: none; text-shadow: none;
+    letter-spacing: normal; word-spacing: normal; text-indent: 0; text-transform: none; font-feature-settings: normal; font-variation-settings: normal;
+  }
+  :global(:root[dir="rtl"] [data-lc-safe]) { direction: rtl; }
   /* Cores de texto usadas em quase todo componente (antes repetidas em cada um). */
   :global(.muted) { color: var(--muted); }
   :global(.up) { color: var(--good); }

@@ -57,19 +57,23 @@
 {/if}
 
 <style>
-  /* Do tamanho da barra do topo (44 px), colado no canto como os botões do Windows. */
-  .caption { position: fixed; z-index: 20; inset-block-start: 0; inset-inline-end: 0; display: flex; height: var(--caption-h); }
+  /* Do tamanho da barra do topo (44 px), colado no canto como os botões do Windows. Tamanho, cores e
+     tempos fixos, sem `var()` do tema: um tema que zerasse `--caption-h` ou deixasse `--muted`
+     transparente sumiria com o fechar (o resto do que se herda é fixado em `+page.svelte`). O cinza
+     dos ícones serve em tema escuro e claro. */
+  .caption { position: fixed; z-index: 20; inset-block-start: 0; inset-inline-end: 0; display: flex; height: 44px; color: #898d94; pointer-events: auto; }
   .drag { display: none; }
-  button { width: 46px; height: 100%; padding: 0; border: none; border-radius: 0; background: transparent; color: var(--muted); display: grid; place-items: center; transition: background-color var(--speed), color var(--speed); }
-  button:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
-  button:active:not(:disabled) { background: color-mix(in srgb, var(--text) 6%, transparent); }
+  button { width: 46px; height: 100%; padding: 0; border: none; border-radius: 0; background: transparent; color: inherit; display: grid; place-items: center; transition: background-color 0.15s, color 0.15s; }
+  button:hover:not(:disabled) { background: rgb(137 141 148 / 0.2); color: inherit; }
+  button:active:not(:disabled) { background: rgb(137 141 148 / 0.12); }
   /* O vermelho do fechar do Windows (igual em qualquer tema). */
   .close:hover:not(:disabled) { background: #c42b1c; color: #fff; }
   .close:active:not(:disabled) { background: #b22a1b; color: #fff; }
   svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: geometricPrecision; }
   /* Menu ao lado: não há barra em cima, então uma faixa fina no topo arrasta a janela e segura os botões. */
   @media (min-width: 641px) {
-    :global([data-nav="side"]) .caption { inset-inline-start: var(--rail); }
+    /* O trilho do tema não empurra os botões para fora da janela. */
+    :global([data-nav="side"]) .caption { inset-inline-start: clamp(0px, var(--rail, 0px), calc(100vw - 138px)); height: 32px; }
     :global([data-nav="side"]) .drag { display: block; flex: 1; }
   }
   :global(html[data-caption]) { --caption-h: 44px; --caption-w: 138px; }

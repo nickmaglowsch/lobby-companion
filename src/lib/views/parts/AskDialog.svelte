@@ -25,11 +25,13 @@
 {/if}
 
 <style>
-  dialog { border: 1px solid #c8aa6e; border-radius: 8px; padding: 16px 18px; width: min(380px, 90vw); background: #0a1428; color: #f0e6d2; font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; opacity: 1; }
+  /* Tudo fixo, sem `var()` do tema (o que se herda é fixado em `+page.svelte`). */
+  dialog { border: 1px solid #c8aa6e; border-radius: 8px; padding: 16px 18px; width: min(380px, 90vw); background: #0a1428; color: #f0e6d2; font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; white-space: normal; text-align: start; pointer-events: auto; }
   dialog::backdrop { background: rgb(0 0 0 / 0.6); }
   p { margin: 0 0 8px; }
   .why { color: #a09b8c; font-size: 12px; }
   div { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
-  button { background: #0a1428; color: #f0e6d2; border: 1px solid #785a28; border-radius: 4px; }
+  button { background: #0a1428; color: #f0e6d2; border: 1px solid #785a28; border-radius: 4px; padding: 4px 10px; font: inherit; cursor: pointer; transition: none; }
+  button:hover { border-color: #c8aa6e; }
   .yes { background: #1e282d; color: #c8aa6e; border-color: #c8aa6e; }
 </style>
