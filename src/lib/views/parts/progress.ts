@@ -20,7 +20,11 @@ export function value(id: string, x: number): string {
     case "int": return num(Math.round(x));
     case "dec2": return fixed(x, 2);
     case "pct": return pct(x * 100);
-    case "signed": return `${x > 0 ? "+" : x < 0 ? "−" : ""}${num(Math.abs(Math.round(x)))}`;
+    case "signed": {
+      // O sinal sai do número já arredondado: nada de "−0" nem "+0".
+      const n = Math.round(x);
+      return `${n > 0 ? "+" : n < 0 ? "−" : ""}${num(Math.abs(n))}`;
+    }
     default: return fixed(x, 1);
   }
 }
