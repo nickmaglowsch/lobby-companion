@@ -770,6 +770,8 @@ export const api = {
   onOverlayTab: (cb: (down: boolean) => void) => on("overlay-tab", cb),
   /** Versão instalada ("dev" no navegador); o comando do `getVersion` de `@tauri-apps/api/app`. */
   version: () => (mocked ? Promise.resolve("dev") : invoke<string>("plugin:app|version")),
+  /** A janela principal já desenhou: o backend mostra ela (nasce escondida para não piscar em branco). */
+  mainReady: () => (mocked ? Promise.resolve() : invoke<void>("main_ready")),
   /** Abre o link no navegador do sistema; o comando do `openUrl` de `@tauri-apps/plugin-opener`. */
   openUrl: (url: string) => (mocked ? void open(url, "_blank") : void invoke("plugin:opener|open_url", { url })),
 };

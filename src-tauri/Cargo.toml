@@ -22,7 +22,7 @@ serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 sys-locale = "0.3"
 base64 = "0.22"
-tokio = { version = "1", features = ["rt", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "rt", "sync", "time"] }
 # native-tls = SChannel no Windows: sem dependência C extra e aceita o certificado autoassinado do LCU
 reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "gzip"] }
 tokio-tungstenite = { version = "0.27", features = ["native-tls"] }
@@ -35,6 +35,8 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["n
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 # Leitor de texto do próprio Windows (cartas oferecidas no ARAM: Desordem); a mesma versão do Tauri.
 windows = { version = "0.62", features = ["Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams"] }
+# Dica de memória baixa para o WebView2 da janela escondida na bandeja (`main_window.rs`); a mesma do Tauri.
+webview2-com = "0.39"
 
 [profile.release]
 codegen-units = 1
