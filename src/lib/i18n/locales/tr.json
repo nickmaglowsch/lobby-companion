@@ -258,7 +258,7 @@
   "settings.overlayAdjust": "Konumları ayarla",
   "settings.jungleTimers": "Mini haritada orman sayaçları (oyunun kendi seçeneği)",
   "settings.jungleTimersHint": "Her zaman oyunun kullandığı değeri gösterir. Değiştirmek için istemci açık olmalı ve oyun sürmemeli.",
-  "overlay.editHint": "CS/dk ve sonraki eşyayı sürükle. Mini harita ve skor tablosu işaretleri oyunun yerleşiminden hesaplanır.",
+  "overlay.editHint": "Pencereleri taşımak için sürükle, boyutlandırmak için köşesini sürükle ya da fare tekerleğini kullan (köşeye çift tıklamak sıfırlar). Mini harita ve skor tablosu işaretleri oyunun yerleşiminden hesaplanır.",
   "overlay.done": "Tamam",
   "overlay.csPerMin": "CS/dk",
   "overlay.buy": "Satın al",

@@ -240,7 +240,7 @@
   "settings.overlayAdjust": "Điều chỉnh vị trí",
   "settings.jungleTimers": "Bộ đếm giờ rừng trên bản đồ nhỏ (tùy chọn của trò chơi)",
   "settings.jungleTimersHint": "Luôn hiện giá trị trò chơi đang dùng. Để đổi, máy khách phải mở và không có trận đang diễn ra.",
-  "overlay.editHint": "Kéo CS/phút và trang bị tiếp theo. Các dấu trên bản đồ nhỏ và bảng điểm được tính theo bố cục của game.",
+  "overlay.editHint": "Kéo các ô để di chuyển và kéo góc (hoặc lăn chuột) để đổi kích thước (nhấp đúp vào góc để về mặc định). Các dấu trên bản đồ nhỏ và bảng điểm được tính theo bố cục của game.",
   "overlay.done": "Xong",
   "overlay.csPerMin": "CS/phút",
   "overlay.buy": "Mua",

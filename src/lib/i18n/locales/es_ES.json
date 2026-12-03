@@ -258,7 +258,7 @@
   "settings.overlayAdjust": "Ajustar posiciones",
   "settings.jungleTimers": "Temporizadores de la jungla en el minimapa (opción del propio juego)",
   "settings.jungleTimersHint": "Muestra siempre el valor que usa el juego. Para cambiarlo, el cliente debe estar abierto y sin partida en curso.",
-  "overlay.editHint": "Arrastra el CS/min y el siguiente objeto. Las marcas del minimapa y del marcador se calculan con el diseño del juego.",
+  "overlay.editHint": "Arrastra las ventanitas para moverlas y la esquina (o usa la rueda del ratón) para cambiar el tamaño (doble clic en la esquina lo restablece). Las marcas del minimapa y del marcador se calculan con el diseño del juego.",
   "overlay.done": "Listo",
   "overlay.csPerMin": "CS/min",
   "overlay.buy": "Comprar",

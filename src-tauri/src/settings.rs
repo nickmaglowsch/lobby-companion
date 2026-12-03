@@ -1,6 +1,7 @@
 //! Configurações do usuário (JSON na pasta de configuração do app).
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -105,6 +106,9 @@ pub struct OverlaySettings {
     pub volume: u8,
     /// Posição da meta do foco.
     pub goal_pos: Option<(f64, f64)>,
+    /// Tamanho que o jogador deu a cada janelinha ("cs", "item", "cards", "spells", "scout", "goal") no
+    /// modo de ajuste: multiplica o do tema. Sem a chave = 1.
+    pub sizes: BTreeMap<String, f64>,
 }
 
 impl Default for OverlaySettings {
@@ -134,6 +138,7 @@ impl Default for OverlaySettings {
             sound: true,
             volume: 30,
             goal_pos: None,
+            sizes: BTreeMap::new(),
         }
     }
 }
@@ -166,6 +171,11 @@ impl Default for Settings {
             overlay: OverlaySettings::default(),
         }
     }
+}
+
+/// Tamanho que o jogador pode dar a uma janelinha do overlay (o mesmo intervalo do `scale` do tema).
+pub fn widget_scale(v: f64) -> f64 {
+    (v.clamp(0.5, 2.5) * 100.0).round() / 100.0
 }
 
 impl Settings {
@@ -255,6 +265,14 @@ mod tests {
                 .unwrap();
         assert!(!s.overlay.gold_diff && s.overlay.next_item);
         assert_eq!(s.overlay.cs_pos, Some((0.5, 0.25)));
+        assert!(s.overlay.sizes.is_empty());
+        let s: Settings =
+            serde_json::from_str(r#"{"overlay": {"sizes": {"cs": 1.4, "scout": 0.8}}}"#).unwrap();
+        assert_eq!(s.overlay.sizes.get("cs"), Some(&1.4));
+        assert_eq!(s.overlay.sizes.len(), 2);
+        assert_eq!(widget_scale(9.0), 2.5);
+        assert_eq!(widget_scale(0.1), 0.5);
+        assert_eq!(widget_scale(1.234), 1.23);
     }
 
     #[test]

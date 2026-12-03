@@ -240,7 +240,7 @@
   "settings.overlayAdjust": "Atur posisi",
   "settings.jungleTimers": "Timer jungle di minimap (opsi dari game)",
   "settings.jungleTimersHint": "Selalu menampilkan nilai yang dipakai game. Untuk mengubahnya, klien harus terbuka dan tidak ada game yang berjalan.",
-  "overlay.editHint": "Seret CS/menit dan item berikutnya. Tanda di minimap dan papan skor dihitung dari tata letak game.",
+  "overlay.editHint": "Seret jendela untuk memindahkannya dan sudutnya (atau roda mouse) untuk mengubah ukuran (klik dua kali sudut untuk mengembalikan). Tanda di minimap dan papan skor dihitung dari tata letak game.",
   "overlay.done": "Selesai",
   "overlay.csPerMin": "CS/menit",
   "overlay.buy": "Beli",

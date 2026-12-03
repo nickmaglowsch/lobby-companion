@@ -258,7 +258,7 @@
   "settings.overlayAdjust": "Ajuster les positions",
   "settings.jungleTimers": "Minuteurs de la jungle sur la mini-carte (option du jeu)",
   "settings.jungleTimersHint": "Affiche toujours la valeur utilisée par le jeu. Pour la changer, le client doit être ouvert et aucune partie en cours.",
-  "overlay.editHint": "Faites glisser CS/min et le prochain objet. Les repères de la mini-carte et du tableau des scores sont calculés d'après l'interface du jeu.",
+  "overlay.editHint": "Faites glisser les fenêtres pour les déplacer et le coin (ou la molette) pour les redimensionner (double-clic sur le coin pour revenir à la taille normale). Les repères de la mini-carte et du tableau des scores sont calculés d'après l'interface du jeu.",
   "overlay.done": "Terminé",
   "overlay.csPerMin": "CS/min",
   "overlay.buy": "Acheter",
