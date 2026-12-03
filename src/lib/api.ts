@@ -425,8 +425,9 @@ export interface ReviewMetric {
   id: string; mine: number; reference: number | null; opponent: number | null; usual: number | null;
   lowerBetter: boolean; verdict: Verdict | null;
 }
-/** Ponto a melhorar ou destaque; `against`: com o que `target` se compara ("" = não é comparação). */
-export interface ReviewTip { id: string; value: number; target: number; against: "" | "reference" | "usual" | "opponent"; times: number[] }
+/** Ponto a melhorar ou destaque; `against`: com o que `target` se compara ("" = não é comparação).
+ * `gold`: ouro que rendeu (+) ou custou (−); `chance`: quanto mexeu na chance de vitória (0–1), pelo modelo do app. */
+export interface ReviewTip { id: string; value: number; target: number; against: "" | "reference" | "usual" | "opponent"; times: number[]; gold: number | null; chance: number | null }
 export interface ReviewRow {
   champion: number; lane: string; ally: boolean; me: boolean; level: number;
   kills: number; deaths: number; assists: number; cs: number; gold: number; damage: number; vision: number; items: number[];
@@ -442,7 +443,14 @@ export interface ReviewRow {
 export type SeriesId = "gold" | "cs" | "level";
 export type Objective = "dragon" | "elder" | "baron" | "herald" | "grubs" | "atakhan" | "tower" | "inhibitor";
 export interface ReviewSide { kills: number; gold: number; towers: number; dragons: number; barons: number; heralds: number; grubs: number; bans: number[] }
-export interface ReviewDeath { t: number; zone: string; killers: number[]; allies: number; caught: boolean; lost: Objective | null }
+export type DeathKind = "solo" | "ganked" | "caught" | "skirmish" | "teamfight" | "executed";
+/** Ouro que uma morte entregou ou fez perder (`review::Loss`, estimado). */
+export interface DeathLoss { kill: number; cs: number; csGold: number; towers: number; towerGold: number; allies: number; alliesGold: number; total: number }
+/** Uma morte sua: onde (0–14870, o azul embaixo à esquerda), o tipo, o custo e quanto mexeu na chance de vitória (negativo = custou). */
+export interface ReviewDeath {
+  t: number; zone: string; x: number; y: number; kind: DeathKind; level: number;
+  killers: number[]; allies: number; caught: boolean; lost: Objective | null; loss: DeathLoss; chance: number;
+}
 export interface ReviewSwing {
   from: number; to: number; before: number; after: number; kills: number; deaths: number; died: boolean;
   taken: Objective[]; lost: Objective[];
@@ -454,7 +462,7 @@ export const REVIEW_TIERS = ["iron", "bronze", "silver", "gold", "platinum", "em
 /** Análise de uma partida (`review.rs`). Tempos em ms. */
 export interface Review {
   id: number; queue: number; rift: boolean; created: number; duration: number; patch: string;
-  win: boolean; champion: number; lane: string; opponent: number;
+  win: boolean; blue: boolean; champion: number; lane: string; opponent: number;
   lp: LpChange | null;
   reference: { tier: string; averages: Averages; pageUrl: string } | null;
   usualGames: number;

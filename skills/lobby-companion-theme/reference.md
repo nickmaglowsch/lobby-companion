@@ -328,6 +328,7 @@ In `css`, select with `[data-ui="name"]`:
 - `match-tabs`: post-game tabs
 - `match-performance`: post-game chart of the chosen summary card (you against the comparison, minute by minute)
 - `match-tip`: one "improve" or "went well" line
+- `match-death-map`: map of your deaths (timeline tab)
 - `match-card`: one summary card (ring and bars)
 - `match-table`: stats table of the ten champions
 - `match-team`: one team of the scoreboard

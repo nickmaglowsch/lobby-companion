@@ -2,7 +2,7 @@
   // Fim de partida (e qualquer partida do histórico): os seus números em cartões contra um elo à
   // escolha, o oponente ou a sua média, com o gráfico minuto a minuto do cartão escolhido, o que dava
   // para melhorar, o placar, as estatísticas e os gráficos dos dez campeões e a linha do tempo.
-  import { api, championIcon, championSplash, laneName, type Review, type SeriesId } from "$lib/api";
+  import { api, championIcon, championSplash, laneName, type Review, type ReviewDeath, type ReviewTip, type SeriesId } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { query } from "$lib/env";
   import { theme } from "$lib/theme/theme.svelte";
@@ -14,7 +14,8 @@
   import StatsTable from "./parts/StatsTable.svelte";
   import SummaryCards from "./parts/SummaryCards.svelte";
   import MatchProgress from "./parts/MatchProgress.svelte";
-  import { ago, at, clock, kda, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
+  import DeathMap from "./parts/DeathMap.svelte";
+  import { ago, at, chanceText, clock, DEATH_TIPS, deathKindName, goldText, kda, lossParts, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
   type Tab = "progress" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
   /** "performance" era a aba do desempenho, hoje dentro do resumo: temas antigos ainda a listam. */
@@ -31,6 +32,21 @@
   // Destaques curtos no topo: só o que é um número seu ("58% Part. em abates").
   const badges = $derived((r?.highlights ?? []).filter((x) => ["cs", "damage", "kp", "vision"].includes(x.id)).slice(0, 2));
   const bans = $derived(r ? [r.mine.bans, r.theirs.bans] : []);
+
+  // ----- mortes: o custo de cada uma e o mapa -----
+  /** A morte escolhida no mapa ou na lista; sem escolha, a que mais mexeu na chance de vitória. */
+  let chosenDeath = $state<number | null>(null);
+  const deaths = $derived(r?.deaths ?? []);
+  const shownDeath = $derived(
+    deaths.find((d) => d.t === chosenDeath) ?? deaths.reduce<ReviewDeath | null>((a, b) => (!a || b.chance < a.chance ? b : a), null),
+  );
+  const deathsGold = $derived(deaths.reduce((n, d) => n + d.loss.total, 0));
+  /** A morte de um ponto que fala de uma só (para o detalhe embaixo dele). */
+  const tipDeath = (x: ReviewTip) => (DEATH_TIPS.includes(x.id) && x.times.length === 1 ? deaths.find((d) => d.t === x.times[0]) : undefined);
+  function openDeath(x: ReviewTip) {
+    chosenDeath = x.times[0] ?? null;
+    tab = "timeline";
+  }
 
   // ----- gráficos dos dez campeões -----
   let series = $state<SeriesId>("gold");
@@ -59,6 +75,16 @@
   const marks = $derived((r?.marks ?? []).map((m) => ({ x: m.t, good: m.ally, label: `${at(m.t)} ${objectiveName(m.kind)} · ${t(m.ally ? "review.ally" : "review.enemy")}` })));
   const tip = (i: number) => `${at(points[i].x)} · ${pick === "win" ? pct(points[i].y) : pts(Math.round(points[i].y), 0)}`;
 </script>
+
+{#snippet cost(x: ReviewTip)}
+  {#if x.gold !== null || x.chance !== null}
+    <span class="cost" class:up={(x.chance ?? x.gold ?? 0) > 0} title={t("review.costNote")}>
+      <!-- A diferença de ouro na rota já é o título. -->
+      {#if x.gold !== null && x.id !== "laneGold"}<b>{goldText(x.gold)}</b>{/if}
+      {#if x.chance !== null}<small>{chanceText(x.chance)}</small>{/if}
+    </span>
+  {/if}
+{/snippet}
 
 <div class="match" data-ui="match">
   <TopBar />
@@ -96,7 +122,11 @@
             <h2>{t("review.improve")}</h2>
             {#each r.tips as x (x.id)}
               {@const [title, hint] = tipText(r, x, false)}
-              <div class="tip bad {look.tips}" data-ui="match-tip"><i>▼</i><div><b>{title}</b>{#if hint}<span class="muted">{hint}</span>{/if}</div></div>
+              {@const d = tipDeath(x)}
+              <div class="tip bad {look.tips}" data-ui="match-tip"><i>▼</i><div><b>{title}</b>{#if hint}<span class="muted">{hint}</span>{/if}
+                {#if d}<span class="loss">{[d.kind !== "executed" && x.id !== "costlyDeath" ? deathKindName(d.kind) : "", ...lossParts(d)].filter(Boolean).join(" · ")}</span>{/if}
+                {#if r.rift && DEATH_TIPS.includes(x.id) && x.times.length}<button class="link more" onclick={() => openDeath(x)}>{t("review.onMap")}</button>{/if}
+              </div>{@render cost(x)}</div>
             {:else}<p class="muted small">{t(r.metrics.some((m) => m.verdict) ? "review.nothing" : "review.noBase")}</p>{/each}
           </section>
           <section>
@@ -104,7 +134,7 @@
               <h2>{t("review.good")}</h2>
               {#each r.highlights as x (x.id)}
                 {@const [title] = tipText(r, x, true)}
-                <div class="tip good {look.tips}" data-ui="match-tip"><i>▲</i><div><b>{title}</b></div></div>
+                <div class="tip good {look.tips}" data-ui="match-tip"><i>▲</i><div><b>{title}</b></div>{@render cost(x)}</div>
               {/each}
             {/if}
             <p class="muted small note">
@@ -145,16 +175,28 @@
           </section>
           <section>
             <h2>{t("review.deaths")}</h2>
-            {#each r.deaths as d (d.t)}
-              <div class="death">
-                <b>{at(d.t)}</b>
-                <span>{zoneName(d.zone)}
-                  {#if d.killers.length}{#each d.killers as c, i (i)}<img src={championIcon(c)} alt={app.champName(c)} title={app.champName(c)} />{/each}{:else}<span class="muted">· {t("review.executed")}</span>{/if}
-                  <span class="muted">· {t("review.allies", { n: d.allies })}</span>
-                  {#if d.caught}<em class="down">{t("review.caught")}</em>{/if}
-                  {#if d.lost}<em class="down">→ {objectiveName(d.lost)}</em>{/if}</span>
+            {#if deaths.length}
+              <p class="muted small sum" title={t("review.costNote")}>{t("review.deathsCost", { n: deaths.length, gold: num(deathsGold) })}</p>
+              <div class="deaths">
+                <DeathMap {deaths} blue={r.blue} selected={shownDeath?.t ?? null} onpick={(x) => (chosenDeath = x)} />
+                <div class="list">
+                  {#each deaths as d (d.t)}
+                    {@const on = shownDeath?.t === d.t}
+                    <button class="death" class:on aria-pressed={on} onclick={() => (chosenDeath = d.t)}>
+                      <b>{at(d.t)}</b>
+                      <span class="what" title={deathKindName(d.kind)}>{deathKindName(d.kind)}</span>
+                      <span class="cost" title="{goldText(-d.loss.total)} · {chanceText(d.chance)}"><b>{pts(-d.loss.total, 0)}</b><small>{pts(d.chance * 100, 1)}%</small></span>
+                      {#if on}
+                        <span class="loss">
+                          {#each d.killers as c, i (i)}<img src={championIcon(c)} alt={app.champName(c)} title={app.champName(c)} />{/each}
+                          {[zoneName(d.zone), ...lossParts(d), t("review.allies", { n: d.allies })].join(" · ")}
+                        </span>
+                      {/if}
+                    </button>
+                  {/each}
+                </div>
               </div>
-            {:else}<p class="muted small">{t("review.noDeaths")}</p>{/each}
+            {:else}<p class="muted small">{t("review.noDeaths")}</p>{/if}
           </section>
         </div>
         <p class="muted small note">{t("review.estimate")}</p>
@@ -211,7 +253,7 @@
   .panel { min-width: 0; padding: 6px 8px; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
   .cols.mirror section:first-child { order: 1; }
-  .tip { --c: var(--muted); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 6px 10px; margin-bottom: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, transparent), transparent 60%), var(--panel); border-radius: var(--r-sm); border-inline-start: 3px solid var(--c); font-size: var(--t-sm); line-height: 1.35; }
+  .tip { --c: var(--muted); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 6px 10px; margin-bottom: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, transparent), transparent 60%), var(--panel); border-radius: var(--r-sm); border-inline-start: 3px solid var(--c); font-size: var(--t-sm); line-height: 1.35; }
   .tip > div { display: grid; min-width: 0; }
   .tip > i { color: var(--c); font-size: var(--t-2xs); line-height: 2; font-style: normal; }
   .tip b { font-weight: 600; }
@@ -222,9 +264,23 @@
   .tip.card.good b { color: var(--good); }
   .tip.plain { background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; padding-inline: 0; margin: 0; }
   .note { margin: 8px 0 0; }
-  .death { display: grid; grid-template-columns: 38px 1fr; gap: 4px; padding: 4px 0; font-size: var(--t-sm); border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-  .death img { width: 16px; height: 16px; border-radius: var(--r-icon); vertical-align: -3px; margin-inline-start: 2px; }
-  .death em { font-style: normal; margin-inline-start: 4px; }
+  /* Custo (ouro e chance): coluna à direita, números alinhados. */
+  .cost { display: grid; justify-items: end; align-content: start; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--bad); }
+  .cost.up { color: var(--good); }
+  .cost b { font-weight: 600; }
+  .cost small { font-size: var(--t-xs); color: var(--muted); }
+  .loss { font-size: var(--t-xs); color: var(--muted); }
+  .tip .more { justify-self: start; font-size: var(--t-xs); padding: 0; margin-top: 2px; }
+  .sum { margin: 0 0 6px; }
+  .deaths { display: grid; grid-template-columns: minmax(0, 112px) minmax(0, 1fr); gap: 10px; align-items: start; }
+  .list { display: grid; min-width: 0; }
+  .death { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 6px; align-items: center; padding: 4px 6px; font: inherit; font-size: var(--t-sm); text-align: start; color: var(--text); background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .death:hover { background: var(--hover, color-mix(in srgb, var(--text) 5%, transparent)); }
+  .death.on { background: var(--active); }
+  .death .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .death .cost small { font-size: var(--t-2xs); }
+  .death .loss { grid-column: 2 / -1; white-space: normal; }
+  .death img { width: 16px; height: 16px; border-radius: var(--r-icon); vertical-align: -3px; margin-inline-end: 2px; }
   .empty { padding: 60px 24px; text-align: center; }
   .hero.banner { padding: 22px 20px; }
   .hero.banner .champ img { width: 72px; height: 72px; }

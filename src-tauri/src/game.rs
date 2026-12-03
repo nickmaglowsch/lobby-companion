@@ -114,6 +114,9 @@ pub struct Taken {
     pub kind: Objective,
     /// Time que pegou.
     pub team: i64,
+    /// Onde (unidades do mapa; 0 quando o evento não traz).
+    pub x: f64,
+    pub y: f64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -279,6 +282,10 @@ impl Game {
     fn read_event(&mut self, e: &Value) {
         let t = int(e, "timestamp");
         let killer = self.index(int(e, "killerId"));
+        let (x, y) = (
+            e["position"]["x"].as_f64().unwrap_or(0.0),
+            e["position"]["y"].as_f64().unwrap_or(0.0),
+        );
         match text(e, "type") {
             "CHAMPION_KILL" => {
                 let Some(victim) = self.index(int(e, "victimId")) else {
@@ -290,14 +297,13 @@ impl Game {
                     .flatten()
                     .filter_map(|v| self.index(v.as_i64()?))
                     .collect();
-                let at = |k: &str| e["position"][k].as_f64().unwrap_or(0.0);
                 self.kills.push(Kill {
                     t,
                     killer,
                     victim,
                     assists,
-                    x: at("x"),
-                    y: at("y"),
+                    x,
+                    y,
                 });
             }
             "ELITE_MONSTER_KILL" => {
@@ -313,7 +319,13 @@ impl Game {
                     ("ATAKHAN", _) => Objective::Atakhan,
                     _ => return,
                 };
-                self.objectives.push(Taken { t, kind, team });
+                self.objectives.push(Taken {
+                    t,
+                    kind,
+                    team,
+                    x,
+                    y,
+                });
             }
             "BUILDING_KILL" => {
                 let owner = int(e, "teamId");
@@ -329,6 +341,8 @@ impl Game {
                     t,
                     kind,
                     team: 300 - owner,
+                    x,
+                    y,
                 });
             }
             _ => {}
@@ -356,6 +370,12 @@ impl Game {
 
     pub fn minutes(&self) -> f64 {
         (self.duration as f64 / 60.0).max(1.0)
+    }
+
+    /// O jogador no último quadro até `t` (ms).
+    pub fn spot_before(&self, i: usize, t: i64) -> Option<Spot> {
+        let n = self.frames.partition_point(|f| f.t <= t);
+        Some(self.frames.get(n.checked_sub(1)?)?.spots[i])
     }
 
     /// Quadro de `minute` minutos, se a partida chegou lá.
