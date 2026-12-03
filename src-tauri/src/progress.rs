@@ -1549,6 +1549,7 @@ mod tests {
             dead: false,
             spells: [String::new(), String::new()],
             hidden: false,
+            level: 1,
         }
     }
 

@@ -164,6 +164,8 @@ pub struct Player {
     pub spells: [String; 2],
     /// O jogo esconde este jogador (modo streamer): o scout não mostra nada dele.
     pub hidden: bool,
+    /// Nível do campeão (`level`): desempata você quando os dois times têm o mesmo campeão.
+    pub level: u32,
 }
 
 #[derive(Debug)]
@@ -188,6 +190,8 @@ pub struct Game {
     pub health: Option<f64>,
     /// Ids das suas habilidades ("ChogathQ", "ChogathPassive").
     pub ability_ids: Vec<String>,
+    /// Seu nível (`activePlayer.level`).
+    pub level: Option<u32>,
     pub players: Vec<Player>,
     pub events: Vec<Event>,
 }
@@ -254,6 +258,7 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
                 spells: SPELL_SLOTS
                     .map(|slot| str_of(&p["summonerSpells"][slot], "rawDisplayName").to_string()),
                 hidden: p.get("hidden").and_then(Value::as_bool) == Some(true),
+                level: u32_of(p.get("level")),
             })
         })
         .collect();
@@ -282,6 +287,10 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
         health: s
             .pointer("/activePlayer/championStats/currentHealth")
             .and_then(Value::as_f64),
+        level: s
+            .pointer("/activePlayer/level")
+            .and_then(Value::as_u64)
+            .and_then(|x| u32::try_from(x).ok()),
         ability_ids: s
             .pointer("/activePlayer/abilities")
             .and_then(Value::as_object)

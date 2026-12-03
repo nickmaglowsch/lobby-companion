@@ -1330,6 +1330,7 @@ mod tests {
                 dead: false,
                 spells: Default::default(),
                 hidden: false,
+                level: 1,
             };
             let at = |m: f64| {
                 let v = versus::view(&me, m * 60.0, &reference).unwrap();

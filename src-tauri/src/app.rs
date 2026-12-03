@@ -700,6 +700,8 @@ async fn start_lineup(app: &AppHandle, shared: &Arc<Shared>) {
         });
         next_gen(&shared.lineup_gen)
     };
+    // O lado era da partida anterior: o overlay só desempata pelo desta (`overlay::find_me`).
+    shared.overlay.set_side(None);
     let Some(lcu) = shared.lcu.read().await.clone() else {
         return;
     };
@@ -716,6 +718,9 @@ async fn start_lineup(app: &AppHandle, shared: &Arc<Shared>) {
         );
         let showing = async {
             while let Some(l) = rx.recv().await {
+                if gen_.load(Ordering::SeqCst) == mine {
+                    shared.overlay.set_side(l.side);
+                }
                 update_if(&app, &shared, gen_, mine, |s| s.lineup = Some(l)).await;
             }
         };

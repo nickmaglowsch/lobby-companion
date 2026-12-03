@@ -13,6 +13,7 @@
 //!   log nem arquivo. Nada vai para fora do PC: quem abre o OP.GG é o jogador, com o clique.
 
 use crate::lcu::Lcu;
+use crate::live::Team;
 use crate::scout::{LANES, int, lane_index, text, usable_puuid, visible};
 use serde::Serialize;
 use serde_json::Value;
@@ -54,6 +55,10 @@ pub struct Lineup {
     /// A partida (`gameData.gameId`), para o placar do fim saber quem o jogo escondia.
     #[serde(skip)]
     pub game_id: i64,
+    /// O seu lado (`teamOne` = azul), para o overlay achar você quando os dois times têm o mesmo
+    /// campeão (às cegas).
+    #[serde(skip)]
+    pub side: Option<Team>,
     /// Os nomes ainda estão chegando.
     pub loading: bool,
     /// O seu time, com você.
@@ -129,10 +134,10 @@ fn teams(session: &Value, my_puuid: &str) -> Option<(Lineup, Vec<Seen>)> {
     let one = data.get("teamOne")?.as_array()?;
     let two = data.get("teamTwo")?.as_array()?;
     let me = |p: &Value| !my_puuid.is_empty() && text(p, "puuid") == my_puuid;
-    let (allies, others) = if one.iter().any(me) {
-        (one, two)
+    let (allies, others, my_side) = if one.iter().any(me) {
+        (one, two, Team::Order)
     } else if two.iter().any(me) {
-        (two, one)
+        (two, one, Team::Chaos)
     } else {
         return None;
     };
@@ -165,6 +170,7 @@ fn teams(session: &Value, my_puuid: &str) -> Option<(Lineup, Vec<Seen>)> {
     };
     let mut lineup = Lineup {
         game_id: int(data, "gameId"),
+        side: Some(my_side),
         loading: true,
         allies: side(allies, true),
         enemies: side(others, false),
@@ -306,6 +312,7 @@ mod tests {
         );
         assert_eq!(l.allies[0].lane, Some("top"));
         assert!(l.allies[0].me);
+        assert_eq!(l.side, Some(Team::Order));
         assert_eq!(
             l.enemies.iter().map(|m| m.champion_id).collect::<Vec<_>>(),
             [3, 4, 5]

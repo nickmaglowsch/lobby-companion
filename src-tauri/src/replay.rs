@@ -219,7 +219,7 @@ pub fn replay(file: &Path, alias: Option<&str>, path: &[i64]) {
             }
         }
         seen = game.events.len();
-        let me = overlay::find_me(&game, alias);
+        let me = overlay::find_me(&game, alias, None);
         let team = me.map_or(Team::Order, |p| p.team);
         let timers = if game.map == 11 {
             overlay::inhib_timers(&game, team, &minimap)
