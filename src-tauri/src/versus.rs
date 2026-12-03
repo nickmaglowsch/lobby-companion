@@ -294,6 +294,7 @@ mod tests {
             dead: false,
             spells: Default::default(),
             hidden: false,
+            level: 1,
         }
     }
 

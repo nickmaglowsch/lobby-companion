@@ -120,9 +120,17 @@ pub struct Me {
     pub style: Option<Style>,
     /// Ordem de compra do build em tela, para as cartas quando ele não foi importado.
     pub shown_path: Vec<i64>,
+    /// Seu lado na partida (do `lineup.rs`, pelo seu PUUID na sessão do gameflow): desempata
+    /// quando os dois times têm o seu campeão.
+    pub side: Option<Team>,
 }
 
 impl Me {
+    /// Você na partida (`find_me`).
+    fn find<'a>(&self, game: &'a Game) -> Option<&'a Player> {
+        find_me(game, self.alias.as_deref(), self.side)
+    }
+
     /// A build planejada: o estilo escolhido na janela, senão a importada.
     fn plan(&self, assets: &Assets) -> Option<Profile> {
         match self.style {
@@ -162,6 +170,10 @@ impl OverlayState {
             me.cards_build = None;
             me.style = None;
         }
+    }
+    /// Seu lado na partida (`None` = partida nova, ainda sem a sessão lida).
+    pub fn set_side(&self, side: Option<Team>) {
+        lock(&self.me).side = side;
     }
     /// Estilo de build escolhido na janela (só vale para o seu campeão).
     pub fn set_style(&self, alias: &str, style: Option<Style>) {
@@ -613,15 +625,22 @@ pub fn graph_rect(w: f64, h: f64) -> Rect {
 
 /// Você na lista de jogadores: pelo campeão travado na seleção (o app não lê nomes). Sem ele (app
 /// aberto no meio da partida), pelos ids das suas habilidades: "ChogathQ" começa com o alias do
-/// campeão. Vale o alias mais comprido ("ViegoQ" também começa com "Vi"); empate = ninguém.
-pub(crate) fn find_me<'a>(game: &'a Game, alias: Option<&str>) -> Option<&'a Player> {
-    if let Some(alias) = alias
-        && let Some(p) = game
+/// campeão. Vale o alias mais comprido ("ViegoQ" também começa com "Vi"). Às cegas os dois times
+/// podem ter o mesmo campeão: aí desempata pelo seu lado (`side`) e pelo seu nível (`untie`).
+pub(crate) fn find_me<'a>(
+    game: &'a Game,
+    alias: Option<&str>,
+    side: Option<Team>,
+) -> Option<&'a Player> {
+    if let Some(alias) = alias {
+        let locked: Vec<&Player> = game
             .players
             .iter()
-            .find(|p| p.alias.eq_ignore_ascii_case(alias))
-    {
-        return Some(p);
+            .filter(|p| p.alias.eq_ignore_ascii_case(alias))
+            .collect();
+        if !locked.is_empty() {
+            return untie(game, locked, side);
+        }
     }
     // "chogathq" começa com "Chogath", sem diferença de maiúsculas (e sem alocar).
     let starts = |id: &str, alias: &str| {
@@ -629,22 +648,43 @@ pub(crate) fn find_me<'a>(game: &'a Game, alias: Option<&str>) -> Option<&'a Pla
             .get(..alias.len())
             .is_some_and(|head| head.eq_ignore_ascii_case(alias.as_bytes()))
     };
-    let mut best: Option<&Player> = None;
-    let mut tie = false;
-    for p in &game.players {
-        if p.alias.is_empty() || !game.ability_ids.iter().any(|i| starts(i, &p.alias)) {
-            continue;
-        }
-        match best {
-            Some(b) if b.alias.len() > p.alias.len() => {}
-            Some(b) if b.alias.len() == p.alias.len() => tie = true,
-            _ => {
-                best = Some(p);
-                tie = false;
-            }
-        }
+    let matches =
+        |p: &&Player| !p.alias.is_empty() && game.ability_ids.iter().any(|i| starts(i, &p.alias));
+    let longest = game
+        .players
+        .iter()
+        .filter(matches)
+        .map(|p| p.alias.len())
+        .max()?;
+    // Dois aliases do mesmo tamanho que começam o mesmo id são o mesmo campeão.
+    let found = game
+        .players
+        .iter()
+        .filter(matches)
+        .filter(|p| p.alias.len() == longest)
+        .collect();
+    untie(game, found, side)
+}
+
+/// Um só candidato: é você. Mais de um (o mesmo campeão nos dois times): fica o do seu lado, depois
+/// o do seu nível; o desempate que tiraria todos é ignorado. Continuando empatado, ninguém.
+fn untie<'a>(game: &Game, mut found: Vec<&'a Player>, side: Option<Team>) -> Option<&'a Player> {
+    if found.len() > 1
+        && let Some(side) = side
+        && found.iter().any(|p| p.team == side)
+    {
+        found.retain(|p| p.team == side);
     }
-    if tie { None } else { best }
+    if found.len() > 1
+        && let Some(level) = game.level
+        && found.iter().any(|p| p.level == level)
+    {
+        found.retain(|p| p.level == level);
+    }
+    match found.as_slice() {
+        [p] => Some(p),
+        _ => None,
+    }
 }
 
 pub struct Inputs<'a> {
@@ -660,7 +700,7 @@ pub struct Inputs<'a> {
 /// Monta o quadro da janela. `history` recebe o ponto de agora.
 pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
     let (w, h, s) = (i.w, i.h, i.settings);
-    let me = find_me(i.game, i.me.alias.as_deref());
+    let me = i.me.find(i.game);
     let my_team = me.map_or(Team::Order, |p| p.team);
     let minimap = hud::minimap(w, h, &i.hud);
     let mut f = Frame {
@@ -1303,7 +1343,7 @@ fn scan_offers(_app: &AppHandle, _st: &OverlayState, _session: u32, _locale: &st
 /// Seu campeão na partida e o perfil da sua build agora, se faltam as cartas dele ou se a build
 /// mudou desde a última ordem.
 fn cards_wanted(me: &Me, game: &Game, assets: &Assets) -> Option<(String, Option<Profile>)> {
-    let p = find_me(game, me.alias.as_deref())?;
+    let p = me.find(game)?;
     let owned: Vec<i64> = p.items.iter().map(|(id, _)| *id).collect();
     // A build planejada é do campeão da seleção: se ele mudou, só vale o que está na mochila.
     let plan = me
@@ -1331,7 +1371,7 @@ fn board(
     if !settings.enabled || !settings.spells || edit || game.map != RIFT_MAP {
         return None;
     }
-    let my_team = find_me(game, me.alias.as_deref())?.team;
+    let my_team = me.find(game)?.team;
     let (_, enemies) = teams(game, my_team);
     Some(Board {
         rect,
@@ -1397,7 +1437,7 @@ fn versus_wanted(me: &Me, game: &Game, settings: &OverlaySettings) -> Option<Ver
     if !settings.versus || game.map != RIFT_MAP || game.mode != RIFT_GAME_MODE {
         return None;
     }
-    let p = find_me(game, me.alias.as_deref())?;
+    let p = me.find(game)?;
     Some(VersusKey {
         alias: p.alias.clone(),
         lane: versus::lane(&p.position)?,
@@ -1641,7 +1681,8 @@ async fn follow_game(
         let mut frame = {
             let me = lock(&st.me);
             let mayhem = settings.offered && rect.foreground && game.mode == MAYHEM_GAME_MODE;
-            *lock(&st.scan) = find_me(&game, me.alias.as_deref())
+            *lock(&st.scan) = me
+                .find(&game)
                 .filter(|_| mayhem)
                 .and_then(|p| me.cards_of(&p.alias))
                 .map(|cards| Scan {
@@ -1657,7 +1698,7 @@ async fn follow_game(
                     rect.x,
                     rect.y,
                     rect.foreground,
-                    match find_me(&game, me.alias.as_deref()) {
+                    match me.find(&game) {
                         Some(p) => p.alias.clone(),
                         None => format!(
                             "NÃO achado (campeão da seleção: {}; {} jogadores; habilidades: {:?})",
@@ -1690,7 +1731,7 @@ async fn follow_game(
             None => st.clear_board(),
         }
         if settings.scout && game.map == RIFT_MAP {
-            let mine = find_me(&game, lock(&st.me).alias.as_deref()).map(|p| p.team);
+            let mine = lock(&st.me).find(&game).map(|p| p.team);
             frame.scout = scout_view(st, mine.map(|t| (&game, t)), assets.as_deref());
         }
         let wanted = versus_wanted(&lock(&st.me), &game, &settings);
@@ -1698,7 +1739,8 @@ async fn follow_game(
             let ready = lock(&st.versus).clone().filter(|(k, _)| *k == key);
             if let Some((_, reference)) = ready {
                 let me = lock(&st.me);
-                frame.versus = find_me(&game, me.alias.as_deref())
+                frame.versus = me
+                    .find(&game)
                     .and_then(|p| versus::view(p, game.time, &reference));
             } else if versus_asked
                 .as_ref()
@@ -1718,7 +1760,7 @@ async fn follow_game(
         // com a opção desligada (ligar no meio da partida não inventa o que já passou).
         if game.map == RIFT_MAP && game.mode == RIFT_GAME_MODE {
             let me = lock(&st.me);
-            if let Some(p) = find_me(&game, me.alias.as_deref()) {
+            if let Some(p) = me.find(&game) {
                 let foe = game.players.iter().find(|x| {
                     x.team != p.team && !p.position.is_empty() && x.position == p.position
                 });
@@ -1818,6 +1860,7 @@ mod tests {
             dead: false,
             spells: Default::default(),
             hidden: false,
+            level: 1,
         }
     }
 
@@ -1829,6 +1872,7 @@ mod tests {
             gold: 1500.0,
             health: None,
             ability_ids: Vec::new(),
+            level: None,
             players,
             events,
         }
@@ -1846,19 +1890,51 @@ mod tests {
             300.0,
         );
         // Campeão da seleção vence.
-        assert_eq!(find_me(&g, Some("chogath")).unwrap().alias, "Chogath");
+        assert_eq!(find_me(&g, Some("chogath"), None).unwrap().alias, "Chogath");
         // Sem seleção e sem habilidades: ninguém.
-        assert!(find_me(&g, None).is_none());
+        assert!(find_me(&g, None, None).is_none());
         // "ViegoQ" começa com "Vi" e com "Viego": vale o mais comprido.
         g.ability_ids = vec!["ViegoQ".into(), "ViegoPassive".into()];
-        assert_eq!(find_me(&g, None).unwrap().alias, "Viego");
+        assert_eq!(find_me(&g, None, None).unwrap().alias, "Viego");
         // Campeão da seleção que não está na partida: cai nas habilidades.
-        assert_eq!(find_me(&g, Some("Lux")).unwrap().alias, "Viego");
+        assert_eq!(find_me(&g, Some("Lux"), None).unwrap().alias, "Viego");
         g.ability_ids = vec!["ViQ".into()];
-        assert_eq!(find_me(&g, None).unwrap().alias, "Vi");
+        assert_eq!(find_me(&g, None, None).unwrap().alias, "Vi");
         // Id que não começa com nenhum alias: ninguém.
         g.ability_ids = vec!["PowerBall".into()];
-        assert!(find_me(&g, None).is_none());
+        assert!(find_me(&g, None, None).is_none());
+    }
+
+    #[test]
+    fn same_champion_on_both_sides_breaks_the_tie_by_side_then_level() {
+        let mut g = game(
+            vec![
+                player("Ahri", Team::Order, "MIDDLE", &[], 50),
+                player("Lux", Team::Order, "UTILITY", &[], 10),
+                player("Ahri", Team::Chaos, "MIDDLE", &[], 120),
+            ],
+            vec![],
+            600.0,
+        );
+        let cs = |g: &Game, alias, side| find_me(g, alias, side).map(|p| p.cs);
+        // Pelo seu lado (sessão do gameflow), pelo campeão travado ou pelas habilidades.
+        assert_eq!(cs(&g, Some("Ahri"), Some(Team::Chaos)), Some(120));
+        assert_eq!(cs(&g, Some("ahri"), Some(Team::Order)), Some(50));
+        g.ability_ids = vec!["AhriQ".into()];
+        assert_eq!(cs(&g, None, Some(Team::Chaos)), Some(120));
+        // Sem o lado e com o mesmo nível: ninguém (nunca o primeiro da lista).
+        assert_eq!(cs(&g, Some("Ahri"), None), None);
+        assert_eq!(cs(&g, None, None), None);
+        // O nível desempata quando o lado não veio.
+        g.players[2].level = 3;
+        g.level = Some(3);
+        assert_eq!(cs(&g, Some("Ahri"), None), Some(120));
+        // Lado que não tem o campeão não tira o único candidato.
+        assert_eq!(cs(&g, Some("Lux"), Some(Team::Chaos)), Some(10));
+        // Nível que ninguém tem é ignorado; lado e nível juntos.
+        g.level = Some(9);
+        assert_eq!(cs(&g, Some("Ahri"), None), None);
+        assert_eq!(cs(&g, Some("Ahri"), Some(Team::Order)), Some(50));
     }
 
     #[test]
