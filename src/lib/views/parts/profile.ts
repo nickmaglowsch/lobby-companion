@@ -172,7 +172,8 @@ const PLACING: [number, (x: ReviewRow, r: Review, team: number) => number][] = [
   [0.08, (x, r) => x.gold / Math.max(1, r.duration / 60)],
   [0.08, (x, r) => x.cs / Math.max(1, r.duration / 60)],
   [0.08, (x, r) => x.vision / Math.max(1, r.duration / 60)],
-  [0.08, (x) => x.objectives + x.turrets * 2000],
+  // `turrets` é dano a torres, que o dano a objetivos já inclui: somar contaria duas vezes.
+  [0.08, (x) => x.objectives],
   [0.05, (x) => x.taken + x.mitigated],
   [0.05, (x) => -x.deaths],
 ];
