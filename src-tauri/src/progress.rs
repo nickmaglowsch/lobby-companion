@@ -1024,7 +1024,8 @@ pub struct Live {
     first_blood: bool,
     cs10: Option<f64>,
     cs_diff10: Option<f64>,
-    kp14: Option<f64>,
+    /// Já passou dos 14 min (a participação só se olha uma vez, com ou sem dado).
+    seen14: bool,
     clean15: bool,
     deaths25: Option<u32>,
     /// Quando cada meta fechou e como.
@@ -1133,11 +1134,14 @@ impl Live {
                 self.close(Metric::CsDiff10, t, d);
             }
         }
+        // Sem abates do time não há participação (como no pós-jogo, `Facts::kp14`).
         let team_kills: u32 = i.team.iter().map(|p| p.kills).sum();
-        let kp = f64::from(me.kills + me.assists) / f64::from(team_kills.max(1));
-        if t >= 840.0 && start < 840.0 && self.kp14.is_none() {
-            self.kp14 = Some(kp);
-            self.close(Metric::Kp14, t, kp);
+        let kp = (team_kills > 0).then(|| f64::from(me.kills + me.assists) / f64::from(team_kills));
+        if t >= 840.0 && start < 840.0 && !self.seen14 {
+            self.seen14 = true;
+            if let Some(kp) = kp {
+                self.close(Metric::Kp14, t, kp);
+            }
         }
         if t >= 900.0 && start < 900.0 && !self.clean15 {
             self.clean15 = true;
@@ -1173,7 +1177,7 @@ impl Live {
 
     /// A meta da vez: a primeira do foco que dá para acompanhar ao vivo e não fechou há mais de
     /// um minuto.
-    fn goal(&self, i: &LiveInput, kp: f64) -> Option<LiveGoal> {
+    fn goal(&self, i: &LiveInput, kp: Option<f64>) -> Option<LiveGoal> {
         let t = i.time;
         let minutes = (t / 60.0).max(1.0);
         let me = i.me;
@@ -1197,7 +1201,11 @@ impl Live {
                     let v = me.ward_score / minutes;
                     (v, v, None)
                 }
-                Metric::Kp14 => (kp, kp, Some(840.0)),
+                Metric::Kp14 => {
+                    // Fechada, o valor vem de `closed`; antes disso, sem abates não há o que mostrar.
+                    let Some(kp) = kp else { continue };
+                    (kp, kp, Some(840.0))
+                }
                 Metric::DeathsLate => {
                     let Some(at25) = self.deaths25 else { continue };
                     let v = f64::from(me.deaths - at25);
@@ -1601,6 +1609,32 @@ mod tests {
         // A meta fechada some da tela depois de um minuto.
         let (g, _) = l.tick(&input(700.0, &p, 900.0));
         assert!(g.is_none());
+    }
+
+    #[test]
+    fn kill_participation_without_team_kills_has_no_data() {
+        let plan = || LivePlan {
+            goals: vec![(Metric::Kp14, 0.5)],
+            ..Default::default()
+        };
+        let mut l = Live::new(plan());
+        let p = me(50, 0, 0);
+        assert!(l.tick(&input(800.0, &p, 500.0)).0.is_none());
+        assert!(l.tick(&input(840.0, &p, 500.0)).0.is_none());
+        // O primeiro abate do time depois dos 14 não fecha a meta atrasada.
+        let p = me(52, 1, 0);
+        assert!(l.tick(&input(850.0, &p, 500.0)).0.is_none());
+        assert!(l.closed.is_empty() && l.queue.is_empty());
+        // Time com abates e você fora deles: aí sim é meta errada.
+        let mut l = Live::new(plan());
+        let (p, ally) = (me(50, 0, 0), me(40, 2, 0));
+        let team = |time| LiveInput {
+            team: vec![&p, &ally],
+            ..input(time, &p, 500.0)
+        };
+        assert_eq!(l.tick(&team(800.0)).0.map(|g| g.state), Some("behind"));
+        let g = l.tick(&team(840.0)).0.unwrap();
+        assert_eq!((g.state, g.value), ("missed", 0.0));
     }
 
     #[test]
