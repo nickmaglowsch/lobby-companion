@@ -1394,14 +1394,9 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
     }
 
     // Candidatos: o seu pool (maestria) ou a tier list da lane. O seu próprio campeão continua
-    // valendo (dá para ver como ele se compara); o resto do que está indisponível sai.
-    let my_champ = me.as_ref().map(|m| m.champion_id).unwrap_or(0);
-    let exclude: Vec<i64> = draft
-        .unavailable
-        .iter()
-        .copied()
-        .filter(|id| *id != my_champ)
-        .collect();
+    // valendo (dá para ver como ele se compara), menos se foi banido ou pego por outro; o resto do
+    // que está indisponível sai.
+    let exclude = draft.taken.clone();
     let mut notes: Vec<String> = Vec::new();
     let mut pool_kind = settings.pick_pool.clone();
     let mut owned: Vec<(i64, u64)> = Vec::new();

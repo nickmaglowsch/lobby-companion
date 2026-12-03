@@ -122,6 +122,9 @@ pub struct Draft {
     pub enemies: Vec<i64>,
     /// Banidos, escolhidos ou declarados por alguém: não faz sentido sugerir ban.
     pub unavailable: Vec<i64>,
+    /// `unavailable` sem o que é só seu (o seu escolhido ou declarado): banidos, do outro time e dos
+    /// aliados. A pré-seleção e as sugestões de pick recusam estes, até o seu próprio declarado.
+    pub taken: Vec<i64>,
     /// Ainda há ban por fazer (ou a fase de declarar, antes dos bans): a janela mostra os bans.
     pub banning: bool,
     /// ARAM: campeões do banco (a faixa de cima da tela), na ordem do cliente.
@@ -140,7 +143,9 @@ pub fn champion_ids(v: &Value) -> Vec<i64> {
 
 pub fn parse_draft(session: &Value) -> Option<Draft> {
     let cell = session.get("localPlayerCellId")?.as_i64()?;
-    let mut unavailable: Vec<i64> = Vec::new();
+    // `taken`: indisponível por outro motivo que não ser o seu; `unavailable` = isso + o seu.
+    let mut taken: Vec<i64> = Vec::new();
+    let mut mine: Vec<i64> = Vec::new();
     let mut allies = Vec::new();
     for m in list(session, "myTeam") {
         let champ = i(m.get("championId"));
@@ -152,7 +157,8 @@ pub fn parse_draft(session: &Value) -> Option<Draft> {
         if shown <= 0 {
             continue;
         }
-        unavailable.push(shown);
+        let me = i(m.get("cellId")) == cell;
+        if me { &mut mine } else { &mut taken }.push(shown);
         allies.push(Ally {
             champion_id: shown,
             lane: m
@@ -162,7 +168,7 @@ pub fn parse_draft(session: &Value) -> Option<Draft> {
                 .as_deref()
                 .and_then(lolalytics_lane)
                 .map(String::from),
-            me: i(m.get("cellId")) == cell,
+            me,
         });
     }
     let enemies: Vec<i64> = list(session, "theirTeam")
@@ -170,27 +176,36 @@ pub fn parse_draft(session: &Value) -> Option<Draft> {
         .map(|m| i(m.get("championId")))
         .filter(|c| *c > 0)
         .collect();
-    unavailable.extend(&enemies);
+    taken.extend(&enemies);
     if let Some(bans) = session.get("bans") {
         for k in ["myTeamBans", "theirTeamBans"] {
-            unavailable.extend(list(bans, k).iter().filter_map(Value::as_i64));
+            taken.extend(list(bans, k).iter().filter_map(Value::as_i64));
         }
     }
     let mut banning = false;
     for a in actions(session) {
         if completed(a) {
-            unavailable.push(i(a.get("championId")));
+            // A sua escolha travada é sua; o seu ban, não.
+            let own_pick = i(a.get("actorCellId")) == cell && is(a, "type", "pick");
+            if own_pick { &mut mine } else { &mut taken }.push(i(a.get("championId")));
         } else if is(a, "type", "ban") {
             banning = true;
         }
     }
-    unavailable.retain(|c| *c > 0);
-    unavailable.sort_unstable();
-    unavailable.dedup();
+    let clean = |v: &mut Vec<i64>| {
+        v.retain(|c| *c > 0);
+        v.sort_unstable();
+        v.dedup();
+    };
+    clean(&mut taken);
+    let mut unavailable = taken.clone();
+    unavailable.extend(mine);
+    clean(&mut unavailable);
     Some(Draft {
         allies,
         enemies,
         unavailable,
+        taken,
         banning,
         bench: session
             .get("benchChampions")
@@ -334,6 +349,8 @@ mod tests {
         assert_eq!(d.enemies, vec![64]);
         // ban da ação (1), ban do outro time (238), escolhidos e declarados
         assert_eq!(d.unavailable, vec![1, 31, 64, 99, 238]);
+        // sem o seu (31, travado e declarado), que a pré-seleção ainda pode marcar
+        assert_eq!(d.taken, vec![1, 64, 99, 238]);
         assert!(!format!("{d:?}").contains("não deve"));
         // o único ban já foi feito
         assert!(!d.banning);
