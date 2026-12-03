@@ -16,10 +16,10 @@ pub fn pick_request(session: &Value, champion_id: i64) -> Result<(String, Value)
         return Err(crate::t!("ban.invalid"));
     }
     let action = champselect::my_pick_action(session).ok_or_else(|| crate::t!("pick.notNow"))?;
-    let mine = champselect::parse(session).map_or(0, |m| m.current_champion());
     let draft = champselect::parse_draft(session).unwrap_or_default();
-    // O seu próprio campeão declarado também conta como indisponível para os bans.
-    if champion_id != mine && draft.unavailable.contains(&champion_id) {
+    // `taken` não traz o seu próprio declarado (marcar de novo pode), mas traz banido, do inimigo e
+    // de aliado, mesmo que seja o que você declarou.
+    if draft.taken.contains(&champion_id) {
         return Err(crate::t!("ban.unavailable"));
     }
     Ok((
@@ -100,5 +100,29 @@ mod tests {
         assert!(pick_request(&session(), 64).is_err(), "do inimigo");
         assert!(pick_request(&session(), 0).is_err());
         assert!(pick_request(&session(), 31).is_ok(), "o que você já marcou");
+    }
+
+    #[test]
+    fn my_declared_champion_once_taken() {
+        // o inimigo pegou o seu declarado
+        let mut s = session();
+        s["theirTeam"] = json!([{"cellId": 6, "championId": 31}]);
+        assert!(pick_request(&s, 31).is_err(), "escolhido pelo inimigo");
+        // alguém baniu o seu declarado
+        let mut s = session();
+        s["bans"]["theirTeamBans"] = json!([31]);
+        assert!(pick_request(&s, 31).is_err(), "banido");
+        let mut s = session();
+        s["bans"]["myTeamBans"] = json!([31]);
+        assert!(pick_request(&s, 31).is_err(), "banido pelo seu time");
+        // ban concluído nas ações (antes de aparecer em `bans`)
+        let mut s = session();
+        s["actions"][0][0]["completed"] = json!(true);
+        s["actions"][0][0]["championId"] = json!(31);
+        assert!(pick_request(&s, 31).is_err(), "o seu próprio ban");
+        // livre: continua valendo
+        let (path, body) = pick_request(&session(), 31).unwrap();
+        assert_eq!(path, "/lol-champ-select/v1/session/actions/12");
+        assert_eq!(body, json!({"championId": 31}));
     }
 }
