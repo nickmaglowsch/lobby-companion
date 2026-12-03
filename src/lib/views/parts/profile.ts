@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Averages, Objective, Review, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
+import type { Averages, DeathKind, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
@@ -100,6 +100,26 @@ export const againstName = (r: Review, against: ReviewTip["against"]) =>
 /** Métricas comparadas (o resto são momentos da partida, cada um com o seu texto). */
 const COMPARED = ["cs", "damage", "deaths", "kp", "vision"];
 /** [título, explicação] de um ponto. */
+/** Pontos que falam das suas mortes (`review::DEATH_TIPS`): levam ao mapa das mortes. */
+export const DEATH_TIPS = ["deaths", "costlyDeath", "earlyDeaths", "objectiveDeaths", "caught"];
+export const deathKindName = (k: DeathKind) => t(`review.kind.${k}`);
+/** Ouro com sinal ("−1.259 de ouro") e a chance em pontos ("−11,1% de chance"). */
+export const goldText = (n: number) => t("review.gold", { n: pts(n, 0) });
+export const chanceText = (n: number) => t("review.chance", { n: `${pts(n * 100, 1)}%` });
+
+/** O que uma morte entregou, item por item ("abate 495", "~7 tropas 139"…). */
+export function lossParts(d: ReviewDeath): string[] {
+  const l = d.loss;
+  const g = (n: number) => num(Math.round(n));
+  return [
+    l.kill ? t("review.loss.kill", { n: g(l.kill) }) : "",
+    l.csGold ? t("review.loss.cs", { n: fixed(l.cs, 0), gold: g(l.csGold) }) : "",
+    l.towers ? t("review.loss.towers", { n: l.towers, gold: g(l.towerGold) }) : "",
+    l.allies ? t("review.loss.allies", { n: l.allies, gold: g(l.alliesGold) }) : "",
+    d.lost ? `→ ${objectiveName(d.lost)}` : "",
+  ].filter(Boolean);
+}
+
 export function tipText(r: Review, tip: ReviewTip, good: boolean): [string, string] {
   if (COMPARED.includes(tip.id)) {
     const title = t("review.compare", {
@@ -111,6 +131,10 @@ export function tipText(r: Review, tip: ReviewTip, good: boolean): [string, stri
   const times = tip.times.map(at).join(", ");
   switch (tip.id) {
     case "thrown": return [t("review.tip.thrown", { win: pct(tip.value * 100), time: times }), t("review.hint.thrown")];
+    case "costlyDeath": {
+      const d = r.deaths.find((x) => x.t === tip.times[0]);
+      return [t("review.tip.costlyDeath", { time: times, kind: d ? deathKindName(d.kind) : "" }), ""];
+    }
     case "farmDrop": return [t("review.tip.farmDrop", { before: fixed(tip.target, 1), after: fixed(tip.value, 1) }), t("review.hint.farmDrop")];
     case "controlWards": return [t("review.tip.controlWards", { n: tip.target }), t("review.hint.controlWards")];
     case "laneGold": return [t("review.tip.laneGold", { diff: pts(tip.value, 0) }), good ? "" : t("review.hint.laneGold")];

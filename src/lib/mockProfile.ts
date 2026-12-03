@@ -1,6 +1,6 @@
 // Perfil, comparação e análise sintéticos para ver as telas no navegador (`npm run dev`,
 // `?tela=inicio|partida`). Números inventados.
-import type { Compare, Home, Ladder, MatchLine, MatchPlayer, RankPoint, Review, ReviewRow } from "./api";
+import type { Compare, DeathKind, Home, Ladder, MatchLine, MatchPlayer, Objective, RankPoint, Review, ReviewDeath, ReviewRow } from "./api";
 
 const DAY = 86_400_000;
 const now = Date.now();
@@ -120,6 +120,13 @@ const MATE = [266, 31, 245, 901, 887];
 
 /** Quanto o elo pesa nas médias do mock (Platina = 1). */
 const TIER_SCALE: Record<string, number> = { iron: 0.72, bronze: 0.78, silver: 0.85, gold: 0.92, platinum: 1, emerald: 1.05, diamond: 1.1, master: 1.16, grandmaster: 1.2, challenger: 1.24 };
+/** Uma morte do mock: `l` = [abate, CS, ouro do CS, torres, ouro das torres, aliados, ouro dos aliados]. */
+const death = (t: number, zone: string, x: number, y: number, kind: DeathKind, level: number, killers: number[], allies: number, lost: Objective | null, l: number[], chance: number): ReviewDeath => {
+  const [kill, cs, csGold, towers, towerGold, fallen, alliesGold] = l;
+  const loss = { kill, cs, csGold, towers, towerGold, allies: fallen, alliesGold, total: kill + csGold + towerGold + alliesGold };
+  return { t, zone, x, y, kind, level, killers, allies, caught: kind === "ganked" || kind === "caught", lost, loss, chance };
+};
+
 export const mockReview = (id: number, tier: string | null = null): Review => {
   const k = TIER_SCALE[tier ?? "platinum"] ?? 1;
   const g = games.find((x) => x.id === id) ?? games[0];
@@ -133,7 +140,7 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
     return { id, mine, reference, opponent, usual, lowerBetter, verdict: v };
   };
   return {
-    id: g.id, queue: g.queue, rift, created: g.created, duration: 1584, patch: "16.23", win: id === 1 ? false : g.win, champion: 31, lane: rift ? "jungle" : "", opponent: rift ? 14 : 0,
+    id: g.id, queue: g.queue, rift, created: g.created, duration: 1584, patch: "16.23", win: id === 1 ? false : g.win, blue: true, champion: 31, lane: rift ? "jungle" : "", opponent: rift ? 14 : 0,
     lp: g.lp ? { ...g.lp, delta: -19 } : null,
     reference: rift
       ? {
@@ -150,15 +157,18 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
     ].filter((x) => rift || !["cs", "vision", "objectives", "turrets"].includes(x.id)),
     tips: rift
       ? [
-          { id: "thrown", value: 0.78, target: 0, against: "", times: [960000] },
-          { id: "objectiveDeaths", value: 2, target: 0, against: "", times: [1238000, 1421000] },
-          { id: "deaths", value: 7, target: 4.9, against: "reference", times: [] },
-          { id: "caught", value: 3, target: 7, against: "", times: [702000, 1238000, 1421000] },
-          { id: "cs", value: 6.2, target: 7.2, against: "reference", times: [] },
+          { id: "objectiveDeaths", value: 2, target: 0, against: "", times: [1238000, 1421000], gold: -3530, chance: -0.162 },
+          { id: "deaths", value: 7, target: 4.9, against: "reference", times: [], gold: -6120, chance: -0.231 },
+          { id: "thrown", value: 0.78, target: 0, against: "", times: [960000], gold: null, chance: null },
+          { id: "costlyDeath", value: 1210, target: 0, against: "", times: [702000], gold: -1210, chance: -0.064 },
+          { id: "cs", value: 6.2, target: 7.2, against: "reference", times: [], gold: -580, chance: -0.028 },
         ]
       : [],
     highlights: rift
-      ? [{ id: "kp", value: 0.58, target: 0.51, against: "usual", times: [] }, { id: "laneGold", value: 1520, target: 0, against: "", times: [] }]
+      ? [
+          { id: "laneGold", value: 1520, target: 0, against: "", times: [], gold: 1520, chance: 0.071 },
+          { id: "kp", value: 0.58, target: 0.51, against: "usual", times: [], gold: null, chance: null },
+        ]
       : [],
     points: gold.map((x, i) => ({ t: i * 60000, win: rift ? 1 / (1 + Math.exp(-x / 2400)) : null, teamGold: x, laneGold: rift ? Math.round(x * 0.35 + ((i * 97) % 300)) : null })),
     marks: rift
@@ -170,11 +180,11 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
     kills: [310000, 455000, 880000],
     deaths: rift
       ? [
-          { t: 342000, zone: "river", killers: [64, 14], allies: 1, caught: false, lost: null },
-          { t: 702000, zone: "enemyJungle", killers: [14, 99], allies: 0, caught: true, lost: null },
-          { t: 1238000, zone: "middle", killers: [99, 222, 412], allies: 0, caught: true, lost: "dragon" },
-          { t: 1421000, zone: "allyJungle", killers: [222, 412], allies: 0, caught: true, lost: "baron" },
-          { t: 1556000, zone: "allyBase", killers: [], allies: 2, caught: false, lost: null },
+          death(342000, "river", 4700, 10100, "skirmish", 6, [64, 14], 1, null, [450, 3.1, 62, 0, 0, 1, 450], -0.021),
+          death(702000, "enemyJungle", 10400, 6300, "ganked", 9, [14, 99], 0, null, [495, 6.4, 128, 1, 500, 0, 0], -0.064),
+          death(1238000, "middle", 7600, 7300, "teamfight", 13, [99, 222, 412], 2, "dragon", [555, 7.9, 166, 0, 0, 2, 1110], -0.092),
+          death(1421000, "allyJungle", 3900, 8000, "caught", 14, [222, 412], 0, "baron", [570, 8.6, 206, 0, 0, 0, 0], -0.070),
+          death(1556000, "allyBase", 2300, 2600, "executed", 15, [], 2, null, [0, 9.1, 218, 1, 500, 0, 0], -0.011),
         ]
       : [],
     swings: rift

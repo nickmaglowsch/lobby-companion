@@ -1395,6 +1395,8 @@ mod tests {
                 t: 16 * MINUTE,
                 kind: Objective::Dragon,
                 team: 100,
+                x: 9900.0,
+                y: 4400.0,
             }],
             ..Default::default()
         }
