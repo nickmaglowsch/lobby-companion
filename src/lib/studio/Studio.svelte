@@ -13,7 +13,8 @@
   import { MIN_DESCRIPTION, store } from "./store.svelte";
   import StoreGrid from "./StoreGrid.svelte";
 
-  let current = $state(SCREENS[0]);
+  // `raw`: os botões comparam pela identidade com os objetos de `SCREENS`, e um proxy nunca é igual.
+  let current = $state.raw(SCREENS[0]);
   let gallery = $state(false);
   let move = $state(false);
   let scene = $state(0);
