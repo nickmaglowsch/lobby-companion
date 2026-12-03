@@ -256,7 +256,7 @@
   .lbl { font-size: var(--t-xs); color: var(--muted); }
   .icons { display: flex; gap: 6px; }
   .icons img { width: 38px; height: 38px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
-  .table { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
+  .table { display: grid; grid-template-columns: minmax(60px, min-content) 1fr; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
   .table .icons { gap: 10px; }
   .foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .team { padding-top: 8px; border-top: 1px solid var(--line); }
