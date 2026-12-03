@@ -301,7 +301,10 @@ const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const COLOR_FN = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([0-9a-z%.,/ +-]{1,60}\)$/i;
 export const isColor = (s: string) => HEX.test(s) || COLOR_FN.test(s) || s === "transparent";
 export const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
-const FONT = /^[\p{L}\p{N} ,"'_-]{1,200}$/u;
+// Pilha de fontes: famílias separadas por vírgula, cada uma entre aspas (sem aspas dentro) ou um nome sem aspas.
+const FAMILY = String.raw`(?:"[\p{L}\p{N} _-]+"|'[\p{L}\p{N} _-]+'|[\p{L}\p{N}_-]+(?: +[\p{L}\p{N}_-]+)*)`;
+const FONT = new RegExp(`^ *${FAMILY}(?: *, *${FAMILY})* *$`, "u");
+export const isFontStack = (s: string) => s.length <= 200 && FONT.test(s) && !cssProblem(s, true);
 
 /**
  * Por que este CSS não pode entrar num tema (null = pode). Temas vêm de outras pessoas: nada que
@@ -388,7 +391,7 @@ function check(f: Field, v: unknown, path: string, report: Report): Value {
     case "bool":
       return typeof v === "boolean" ? v : fail(`${show} is not true or false`);
     case "font":
-      return typeof v === "string" && FONT.test(v) ? v : fail(`${show} is not a font stack`);
+      return typeof v === "string" && isFontStack(v) ? v : fail(`${show} is not a font stack (comma-separated families, each "quoted" or a plain name)`);
     case "css": {
       if (typeof v !== "string" || v.length > 4000 || !v.trim()) return fail("must be a non-empty CSS value of up to 4000 characters");
       const p = cssProblem(v, true);
@@ -486,6 +489,25 @@ function node(raw: unknown, path: string, depth: number, count: { n: number }, a
   return n;
 }
 
+/** Se o CSS usa `:root` ou `html` num seletor (antes de um `{`, sem `}` no meio). Uma passada só: a
+ *  próxima chave é guardada e só procurada de novo depois de passar dela. */
+function rootSelector(css: string): boolean {
+  const word = /(?:^|[},\s])(?::root|html)(?![\w-])/g;
+  const brace = /[{}]/g;
+  let next = -1;
+  for (let m = word.exec(css); m; m = word.exec(css)) {
+    const from = m.index + m[0].length;
+    if (next < from) {
+      brace.lastIndex = from;
+      const b = brace.exec(css);
+      if (!b) return false;
+      next = b.index;
+    }
+    if (css[next] === "{") return true;
+  }
+  return false;
+}
+
 /** Confere um tema qualquer e completa o que falta com o padrão. Erro fatal (`theme` null) só quando
  *  não há o que aproveitar; o resto vira aviso com o caminho do campo. */
 export function normalize(raw: unknown): Result {
@@ -528,7 +550,7 @@ export function normalize(raw: unknown): Result {
     const p = cssProblem(v);
     if (p) errors.push(`${k}: ${p}`);
     // Dentro de `@scope` um seletor sem `:scope` vale só para o que está dentro da raiz.
-    if (!p && /(?:^|[},\s])(?::root|html)(?![\w-])[^{}]*\{/.test(v)) report(k, "\":root\" and \"html\" do not match here; write \":scope\" for the page root");
+    if (!p && rootSelector(v)) report(k, "\":root\" and \"html\" do not match here; write \":scope\" for the page root");
     return p ? "" : v;
   };
   const style = sheet("css");

@@ -78,7 +78,7 @@
     {/if}
   </div>
   <p class="muted small foot">{t("cards.explain")}
-    <button class="link" onclick={() => api.openUrl("https://arammayhem.com/")}>{t("cards.source", { patch: cards.patch, date: cards.date })} ↗</button>
+    <button class="link credit" data-lc-safe onclick={() => api.openUrl("https://arammayhem.com/")}>{t("cards.source", { patch: cards.patch, date: cards.date })} ↗</button>
   </p>
 {/if}
 
@@ -112,6 +112,9 @@
   .piece img, .piece .noimg { width: 20px; height: 20px; }
   .foot { margin-top: 8px; }
   .link { font-size: var(--t-xs); padding: 0 2px; }
+  /* Crédito obrigatório (CC BY, `data-lc-safe`; o que se herda é fixado em `+page.svelte`): cor e fonte
+     fixas, sem `var()` do tema. O cinza serve em tema escuro e claro. */
+  .link.credit { font: 400 max(11px, var(--t-xs)) / 1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #898d94; pointer-events: auto; }
   .strip { display: flex; flex-wrap: wrap; gap: 0 10px; padding-inline-start: 6px; margin-bottom: 4px; border-inline-start: 2px solid var(--r); font-size: var(--t-sm); line-height: 1.4; }
   .s i { margin-inline-end: 4px; font-size: var(--t-2xs); }
 </style>
