@@ -114,7 +114,7 @@
   input {
     width: 100%; box-sizing: border-box; height: 28px; padding: 0 10px; padding-inline-start: 28px;
     background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-pill, 999px);
-    font: inherit; font-size: var(--t-md); letter-spacing: 0.01em; outline: none;
+    font: inherit; font-size: var(--t-md); letter-spacing: 0.01em; outline: none; text-overflow: ellipsis;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   input::placeholder { color: var(--muted); opacity: 1; }
