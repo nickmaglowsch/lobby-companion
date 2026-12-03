@@ -20,9 +20,12 @@ class ThemeState {
 
   /** Tema escolhido → um dos oficiais (da loja) ou o arquivo do usuário; inválido ou apagado, o principal. */
   async load() {
+    // Os dois pedidos juntos: a primeira tela espera por eles.
+    const active = api.activeTheme();
+    active.catch(() => {});
     await official.load();
     try {
-      const { id, theme } = await api.activeTheme();
+      const { id, theme } = await active;
       this.set(officialTheme(id) ?? (theme ? normalize(theme).theme : null) ?? official.main);
     } catch {
       this.set(official.main);

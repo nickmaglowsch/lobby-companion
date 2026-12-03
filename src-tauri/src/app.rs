@@ -27,7 +27,7 @@ use crate::settings::Settings;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
@@ -278,10 +278,11 @@ pub struct Shared {
     mayhem: Mayhem,
     /// Loja de temas (GitHub Pages do lobby-companion-themes).
     pub store: crate::store::Store,
+    /// Ícones já servidos à janela (`fetch_icon`), até `ICON_MEMORY`.
     icons: Mutex<HashMap<String, (Vec<u8>, String)>>,
     /// `assets.json` e `icons/` (cópia do cliente para usar sem ele aberto).
     data_dir: PathBuf,
-    /// Download dos ícones das runas da conexão atual (trava síncrona: nunca atravessa `.await`).
+    /// Download dos ícones da janela na conexão atual (trava síncrona: nunca atravessa `.await`).
     prefetch: std::sync::Mutex<Option<AbortHandle>>,
     select: Mutex<Selection>,
     /// Geração do build em tela (`load_build`): respostas atrasadas são descartadas.
@@ -464,14 +465,14 @@ pub async fn worker(app: AppHandle) {
             Ok(a) => {
                 let a = Arc::new(a);
                 *shared.assets.write().await = Some(a.clone());
-                // Cópia para usar sem o cliente e os ícones das runas, em segundo plano (o laço
+                // Cópia para usar sem o cliente e os ícones da janela, em segundo plano (o laço
                 // segue para a fase e a sessão). Reconectou no meio da anterior: a velha para
                 // (as duas baixariam os mesmos ícones).
                 let task = {
                     let shared = shared.clone();
                     tokio::spawn(async move {
                         let _ = a.save_cached(&shared.data_dir.join("assets.json"));
-                        prefetch_rune_icons(&shared, &a).await
+                        prefetch_icons(&shared, &a).await
                     })
                 };
                 let old = shared
@@ -2019,17 +2020,28 @@ fn content_type(path: &str) -> &'static str {
     }
 }
 
-/// Baixa do cliente os ícones de runas e árvores que ainda não estão no disco (um por vez).
-async fn prefetch_rune_icons(shared: &Shared, assets: &Assets) {
-    for icon in assets.rune_icons() {
+/// Ícone no disco há mais que isto é baixado de novo em segundo plano (o cliente pode ter trocado
+/// a arte num patch; o caminho continua o mesmo).
+const ICON_STALE: Duration = Duration::from_secs(7 * 24 * 3600);
+
+/// Ícones guardados na memória (os de campeões, itens, feitiços e runas cabem com folga).
+const ICON_MEMORY: usize = 2000;
+
+/// Baixa do cliente, um por vez, os ícones que a janela usa e ainda não estão no disco: runas e
+/// árvores (o editor sem o cliente), campeões, feitiços e itens compráveis. Com eles no disco a
+/// janela mostra tudo na hora, mesmo com o cliente ocupado ou fechado.
+async fn prefetch_icons(shared: &Shared, assets: &Assets) {
+    for icon in assets.window_icons() {
         if !icon_file(shared, &icon).exists() && fetch_icon(shared, &icon).await.is_err() {
             return; // cliente fechou no meio: o resto fica para a próxima conexão
         }
     }
 }
 
-/// Ícones do cliente para a janela (`http://lcu.localhost/lol-game-data/assets/...`).
-/// Cada ícone baixado fica também no disco, para a janela sem o cliente aberto.
+/// Ícones do cliente para a janela (`http://lcu.localhost/lol-game-data/assets/...`): da memória,
+/// senão do disco (a cópia que o app guardou), senão do cliente, que também vai para o disco. Ler o
+/// disco primeiro deixa a janela rápida com o cliente aberto (antes cada ícone fora da memória era
+/// pedido ao cliente, que na seleção demora).
 pub async fn fetch_icon(shared: &Shared, path: &str) -> Result<(Vec<u8>, String), String> {
     if let Some(id) = path.strip_prefix("/splash/") {
         return fetch_splash(shared, id.parse().map_err(|_| "campeão inválido")?).await;
@@ -2041,24 +2053,54 @@ pub async fn fetch_icon(shared: &Shared, path: &str) -> Result<(Vec<u8>, String)
         return Ok(hit.clone());
     }
     let file = icon_file(shared, path);
-    let lcu = shared.lcu.read().await.clone();
-    let got = match lcu {
-        Some(lcu) => {
+    let got = match tokio::fs::read(&file).await {
+        Ok(bytes) if !bytes.is_empty() => {
+            if is_stale(&file).await {
+                refresh_icon(shared, path, file);
+            }
+            (bytes, content_type(path).to_string())
+        }
+        _ => {
+            let lcu = shared.lcu.read().await.clone().ok_or("cliente fechado")?;
             let got = lcu.get_bytes(path).await.map_err(|e| e.to_string())?;
             let _ = crate::assets::write_atomic(&file, &got.0);
             got
         }
-        None => {
-            let bytes = std::fs::read(&file).map_err(|_| "cliente fechado".to_string())?;
-            (bytes, content_type(path).to_string())
-        }
     };
+    remember_icon(shared, path, got.clone()).await;
+    Ok(got)
+}
+
+async fn remember_icon(shared: &Shared, path: &str, got: (Vec<u8>, String)) {
     let mut cache = shared.icons.lock().await;
-    if cache.len() > 600 {
+    if cache.len() >= ICON_MEMORY {
         cache.clear();
     }
-    cache.insert(path.to_string(), got.clone());
-    Ok(got)
+    cache.insert(path.to_string(), got);
+}
+
+async fn is_stale(file: &Path) -> bool {
+    tokio::fs::metadata(file)
+        .await
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age > ICON_STALE)
+}
+
+/// Baixa de novo um ícone velho do disco, sem fazer a janela esperar (só com o cliente aberto).
+fn refresh_icon(shared: &Shared, path: &str, file: PathBuf) {
+    let Some(lcu) = shared.lcu.try_read().ok().and_then(|l| l.clone()) else {
+        return;
+    };
+    let path = path.to_string();
+    tokio::spawn(async move {
+        if let Ok((bytes, _)) = lcu.get_bytes(&path).await
+            && !bytes.is_empty()
+        {
+            let _ = crate::assets::write_atomic(&file, &bytes);
+        }
+    });
 }
 
 /// Arte do campeão (`http://lcu.localhost/splash/31`): o caminho dela só está no arquivo do campeão,
@@ -2071,7 +2113,7 @@ async fn fetch_splash(shared: &Shared, id: i64) -> Result<(Vec<u8>, String), Str
         .data_dir
         .join("icons")
         .join(format!("splash_{id}.jpg"));
-    if let Ok(bytes) = std::fs::read(&file) {
+    if let Ok(bytes) = tokio::fs::read(&file).await {
         return Ok((bytes, "image/jpeg".into()));
     }
     let lcu = shared.lcu.read().await.clone().ok_or("cliente fechado")?;
