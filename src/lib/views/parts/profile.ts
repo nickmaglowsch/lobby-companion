@@ -18,11 +18,13 @@ export function pointsName(p: number): string {
 }
 /** Elo ("EMERALD") em que os pontos caem; do Mestre para cima, "MASTER". */
 export const pointsTier = (p: number) => TIERS[Math.min(7, Math.max(0, Math.floor(p / 400)))];
-/** Nome curto para o eixo, como no Blitz: "E2", "P4"; do Mestre para cima, só a inicial. As iniciais
- *  são as do inglês em todos os idiomas (em português, Prata e Platina começariam com P). */
+/** Nome curto para o eixo, como no Blitz: "E2", "P4"; no Mestre, só a inicial, e acima dele (não há
+ *  divisões) com o PdL: "M300". As iniciais são as do inglês em todos os idiomas (em português,
+ *  Prata e Platina começariam com P). */
 export function pointsShort(p: number): string {
   const first = pointsTier(p)[0];
-  return p >= 2800 ? first : `${first}${4 - Math.floor((Math.max(0, p) % 400) / 100)}`;
+  if (p >= 2800) return p > 2800 ? `${first}${p - 2800}` : first;
+  return `${first}${4 - Math.floor((Math.max(0, p) % 400) / 100)}`;
 }
 /** Elo como número, igual ao `profile::points` do Rust: 100 por divisão, 400 por elo. */
 export function rankPoints(r: { tier: string; division: number; lp: number }): number {
