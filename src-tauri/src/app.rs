@@ -612,7 +612,7 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
     }
     match phase {
         "ChampSelect" => {
-            shared.overlay.clear_cards();
+            shared.overlay.new_selection();
             *shared.select.lock().await = Selection::default();
             // Overlay: em tela cheia exclusiva ele não aparece. O jogo ainda está fechado aqui.
             let overlay_on = shared.settings.lock().await.overlay.enabled;

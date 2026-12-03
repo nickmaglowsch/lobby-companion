@@ -192,9 +192,12 @@ impl OverlayState {
         me.cards = Some((alias.to_string(), cards));
         me.cards_build = build;
     }
-    /// Seleção nova: as cartas eram da partida anterior (o modo pode ser outro).
-    pub fn clear_cards(&self) {
+    /// Seleção nova: as cartas e as ordens de compra eram da partida anterior (o modo pode ser
+    /// outro), mesmo que o campeão se repita. A importação e a busca desta seleção preenchem de novo.
+    pub fn new_selection(&self) {
         let mut me = lock(&self.me);
+        me.path.clear();
+        me.shown_path.clear();
         me.cards = None;
         me.cards_build = None;
         me.style = None;
@@ -1876,6 +1879,29 @@ mod tests {
         assert!(me.path.is_empty());
     }
 
+    /// Seleção nova com o mesmo campeão: o lembrete não usa o build da partida anterior.
+    #[test]
+    fn new_selection_forgets_the_previous_build() {
+        let st = OverlayState::default();
+        st.set_champion(Some("Chogath".into()));
+        st.set_path(Some("Chogath".into()), vec![3068]);
+        st.set_shown_path("Chogath", vec![3089]);
+        st.new_selection();
+        st.set_champion(Some("Chogath".into()));
+        {
+            let me = lock(&st.me);
+            assert!(me.path.is_empty());
+            assert!(me.shown_path.is_empty());
+        }
+        // Importar (e a busca) nesta seleção preenche de novo.
+        st.set_path(Some("Chogath".into()), vec![3071]);
+        st.set_shown_path("Chogath", vec![3153]);
+        st.set_champion(Some("Chogath".into()));
+        let me = lock(&st.me);
+        assert_eq!(me.path, vec![3071]);
+        assert_eq!(me.shown_path, vec![3153]);
+    }
+
     #[test]
     fn remaining_cost_discounts_owned_components() {
         let a = assets();
@@ -2169,7 +2195,7 @@ mod tests {
         assert!(frame(&g, &settings).cards.is_none());
         st.set_cards("Viego", Arc::new(crate::mayhem::tests::rank(8)));
         assert!(frame(&g, &settings).cards.is_some());
-        st.clear_cards();
+        st.new_selection();
         assert!(frame(&g, &settings).cards.is_none());
         // o app não viu a troca: as cartas são do campeão que a partida mostra
         st.set_game_cards("Viego", Arc::new(crate::mayhem::tests::rank(8)), None);
@@ -2265,8 +2291,10 @@ mod tests {
         // a janela refez a ordem: na partida ela é refeita com a mochila
         st.set_cards("KogMaw", cards());
         assert!(wanted(&[]).is_some());
-        // seleção nova: esquece
-        st.clear_cards();
+        // seleção nova: esquece o estilo e a build da anterior, até importar de novo
+        st.new_selection();
+        assert_eq!(take(&[]), None);
+        st.set_path(Some("KogMaw".into()), vec![3153]);
         assert_eq!(take(&[]), Some(Style::Attack));
         // build não importado: vale o que a janela mostra (só para o seu campeão)
         st.set_champion(Some("Lux".into()));
