@@ -58,7 +58,12 @@
     return ys[Math.min(ys.length, xs.length) - 1];
   }
 
-  // CS de cada fase: a média do elo pela curva de `expected` e o oponente pelos quadros dele.
+  // CS da média do elo em `m` minutos: a curva da rota que vem pronta do Rust (a regra por duração
+  // de `expected` só vale para a partida inteira e dava CS demais no começo); sem ela, a regra.
+  const refCs = $derived(r.points.every((p) => p.referenceCs !== null) ? r.points.map((p) => p.referenceCs!) : null);
+  const avgCs = (m: number) => (refCs ? at(refCs, m) : avg ? expected(avg, "cs", m) : 0);
+
+  // CS de cada fase: a média do elo pela curva da rota e o oponente pelos quadros dele.
   const PHASES = [["lane", 0, 14], ["mid", 14, 25], ["late", 25, Infinity]] as const;
   type Phase = (typeof PHASES)[number][0];
   interface PhaseBar extends Bar { phase: Phase; from: number; to: number }
@@ -70,7 +75,7 @@
         phase, from: a, to, name: t(`perf.phase.${phase}`),
         m: {
           id: `cs${a}`, mine: at(me.series.cs, to) - at(me.series.cs, a), lowerBetter: false, verdict: null, usual: null,
-          reference: avg ? expected(avg, "cs", to) - expected(avg, "cs", a) : null,
+          reference: avg ? avgCs(to) - avgCs(a) : null,
           opponent: foe?.series.cs.length ? at(foe.series.cs, to) - at(foe.series.cs, a) : null,
         },
       };
@@ -118,7 +123,7 @@
   const lineColor = $derived(lineBase === "opponent" ? "var(--enemy)" : tierColor);
   const mine = $derived(me && cat ? me.series[stat] : []);
   const theirs = $derived(
-    lineBase === "reference" && avg ? xs.map((m) => expected(avg, stat, m)) : lineBase === "opponent" && foe ? foe.series[stat] : [],
+    lineBase === "reference" && avg ? xs.map((m) => (stat === "cs" ? avgCs(m) : expected(avg, stat, m))) : lineBase === "opponent" && foe ? foe.series[stat] : [],
   );
   const points = $derived(mine.slice(0, xs.length).map((y, i) => ({ x: xs[i], y })));
   const refPoints = $derived(theirs.slice(0, points.length).map((y, i) => ({ x: xs[i], y })));

@@ -469,7 +469,8 @@ export interface Review {
   reference: { tier: string; averages: Averages; pageUrl: string } | null;
   usualGames: number;
   metrics: ReviewMetric[]; tips: ReviewTip[]; highlights: ReviewTip[];
-  points: { t: number; win: number | null; teamGold: number; laneGold: number | null }[];
+  /** `referenceCs`: CS da média do elo no ponto, pela forma da curva da rota (`versus::cs_along`). */
+  points: { t: number; win: number | null; teamGold: number; laneGold: number | null; referenceCs: number | null }[];
   marks: { t: number; kind: Objective; ally: boolean }[];
   kills: number[]; deaths: ReviewDeath[]; swings: ReviewSwing[]; rows: ReviewRow[];
   mine: ReviewSide; theirs: ReviewSide;
