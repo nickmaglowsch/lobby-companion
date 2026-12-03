@@ -105,7 +105,8 @@ class Studio {
   }
 
   private freeId(base: string): string {
-    const clean = base.normalize("NFD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 34) || "tema";
+    // O NFD separa o acento da letra; sem tirar as marcas, cada acento viraria um "-" ("co-pia").
+    const clean = base.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 34) || "tema";
     let id = clean;
     for (let n = 2; this.rows.some((r) => r.id === id); n++) id = `${clean}-${n}`;
     return id;
