@@ -91,40 +91,46 @@
     <section class:focus={app.stage === "build"}>
       {#if b}
         <h2>{t("common.items")} <MetricToggle /></h2>
-        {#if b.startSets[0]}
-          <div class="irow">
-            <span class="lbl">{t("common.start")}</span>
-            <div class="icons">{#each b.startSets[0].ids as id, i (i)}<img src={icon(item(id)?.icon)} alt="" title={item(id)?.name} />{/each}</div>
-            <span class="small">{app.startText(0)}</span>
-          </div>
-        {/if}
-        {#if app.firstBackItems.length}
-          <div class="irow">
-            <span class="lbl">{t("common.firstBack")}</span>
-            <div class="icons">{#each app.firstBackItems.slice(0, 3) as it (it.id)}<img src={icon(item(it.id)?.icon)} alt="" title="{item(it.id)?.name} · {pct(it.wr)}" />{/each}</div>
-          </div>
-        {/if}
-        {#if core}
-          <div class="irow">
-            <span class="lbl">{t("common.core")}</span>
-            <div class="icons">{#each core.ids as id (id)}<img src={icon(item(id)?.icon)} alt="" title={item(id)?.name} />{/each}</div>
-            <span class="small">{app.coreText(core.combo)}</span>
-          </div>
-        {/if}
-        {#each [[t("common.boots"), b.boots], [t("common.itemN", { n: 4 }), b.slots[3] ?? []], [t("common.itemN", { n: 5 }), b.slots[4] ?? []]] as const as [label, list] (label)}
-          {#if list.length}
+        <div class="items">
+          {#if b.startSets[0]}
             <div class="irow">
-              <span class="lbl">{label}</span>
-              <div class="icons">{#each list.filter((i) => item(i.id)).slice(0, 3) as it (it.id)}<Item {it} from={list} size={28} />{/each}</div>
+              <span class="lbl">{t("common.start")}</span>
+              <div class="rest">
+                <div class="icons">{#each b.startSets[0].ids as id, i (i)}<img src={icon(item(id)?.icon)} alt="" title={item(id)?.name} />{/each}</div>
+                <span class="small">{app.startText(0)}</span>
+              </div>
             </div>
           {/if}
-        {/each}
-        {#if app.situational.length}
-          <div class="irow">
-            <span class="lbl">{t("common.situationalShort")}</span>
-            <div class="icons">{#each app.situational.slice(0, 3) as it (it.id)}<Item {it} from={b.winningItems ?? []} slot={false} size={28} />{/each}</div>
-          </div>
-        {/if}
+          {#if app.firstBackItems.length}
+            <div class="irow">
+              <span class="lbl">{t("common.firstBack")}</span>
+              <div class="icons">{#each app.firstBackItems.slice(0, 3) as it (it.id)}<img src={icon(item(it.id)?.icon)} alt="" title="{item(it.id)?.name} · {pct(it.wr)}" />{/each}</div>
+            </div>
+          {/if}
+          {#if core}
+            <div class="irow">
+              <span class="lbl">{t("common.core")}</span>
+              <div class="rest">
+                <div class="icons">{#each core.ids as id (id)}<img src={icon(item(id)?.icon)} alt="" title={item(id)?.name} />{/each}</div>
+                <span class="small">{app.coreText(core.combo)}</span>
+              </div>
+            </div>
+          {/if}
+          {#each [[t("common.boots"), b.boots], [t("common.itemN", { n: 4 }), b.slots[3] ?? []], [t("common.itemN", { n: 5 }), b.slots[4] ?? []]] as const as [label, list] (label)}
+            {#if list.length}
+              <div class="irow">
+                <span class="lbl">{label}</span>
+                <div class="icons">{#each list.filter((i) => item(i.id)).slice(0, 3) as it (it.id)}<Item {it} from={list} size={28} />{/each}</div>
+              </div>
+            {/if}
+          {/each}
+          {#if app.situational.length}
+            <div class="irow">
+              <span class="lbl">{t("common.situationalShort")}</span>
+              <div class="icons">{#each app.situational.slice(0, 3) as it (it.id)}<Item {it} from={b.winningItems ?? []} slot={false} size={28} />{/each}</div>
+            </div>
+          {/if}
+        </div>
       {/if}
     </section>
   </div>
@@ -149,7 +155,11 @@
   .spells { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
   .spells img { width: 28px; height: 28px; border-radius: var(--r-icon); }
   .spells.alt img { width: 20px; height: 20px; }
-  .irow { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid var(--line); }
+  /* Uma coluna de rótulos só para todas as linhas: cresce com a palavra mais longa do idioma e os
+     ícones continuam alinhados. */
+  .items { display: grid; grid-template-columns: minmax(52px, min-content) minmax(0, 1fr); column-gap: 6px; }
+  .irow { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); }
+  .rest { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; }
   .lbl { font-size: var(--t-xs); color: var(--muted); }
   .icons { display: flex; gap: 4px; }
   .icons img { width: 28px; height: 28px; border-radius: var(--r-icon); border: var(--ibw) solid var(--gold-dim); }
