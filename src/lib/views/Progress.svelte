@@ -39,13 +39,18 @@
 
   // ----- conquistas -----
   let filter = $state<Pillar | "all">("all");
+  const recent = (ms: number | null) => ms !== null && Date.now() - ms < 86_400_000;
   const shownAch = $derived(
     (p?.achievements ?? [])
       .filter((a) => filter === "all" || a.pillar === filter)
       // As que acabaram de subir primeiro; depois as mais perto do próximo degrau; completas no fim.
-      .toSorted((a, b) => (b.unlocked ?? 0) - (a.unlocked ?? 0) || (nextStep(b)?.part ?? -1) - (nextStep(a)?.part ?? -1)),
+      .toSorted(
+        (a, b) =>
+          Number(!nextStep(a)) - Number(!nextStep(b)) ||
+          Number(recent(b.unlocked)) - Number(recent(a.unlocked)) ||
+          (nextStep(b)?.part ?? 0) - (nextStep(a)?.part ?? 0),
+      ),
   );
-  const recent = (ms: number | null) => ms !== null && Date.now() - ms < 86_400_000;
 
   // ----- recordes: o mais novo em destaque -----
   const records = $derived((p?.records ?? []).toSorted((a, b) => b.t - a.t));
@@ -90,7 +95,7 @@
                   {#each PILLARS as x (x)}
                     {@const s = p.pillars.find((y) => y.id === x)}
                     <button class:on={picked.includes(x)} aria-pressed={picked.includes(x)} disabled={!s} onclick={() => toggle(x)}>
-                      {pillarName(x)}{#if x === suggested}<small> · {t("progress.suggested")}</small>{/if}
+                      {pillarName(x)}{#if x === suggested}<small>{" · "}{t("progress.suggested")}</small>{/if}
                     </button>
                   {/each}
                 </div>
