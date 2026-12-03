@@ -46,7 +46,7 @@
       <circle class="mark" cx={p[0]} cy={p[1]} r="3.6" />
     {/if}
   </svg>
-  <div class="in"><b>{text}</b><span>{label}</span></div>
+  <div class="in"><b>{text}</b><span title={label}>{label}</span></div>
 </div>
 
 <style>
@@ -59,5 +59,7 @@
   .mark { fill: var(--gold); stroke: var(--panel); stroke-width: 1.6; }
   .in { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; }
   .in b { color: var(--text); font-size: var(--t-2xl); font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
-  .in span { color: var(--muted); font-size: var(--t-2xs); line-height: 1.2; max-width: 74px; }
+  /* Cabe dentro do arco: várias palavras quebram em linhas; uma palavra maior que a largura termina em
+     reticências (o nome inteiro fica na dica). Só o eixo x é cortado, para não comer acentos. */
+  .in span { color: var(--muted); font-size: var(--t-2xs); line-height: 1.2; max-width: 74px; overflow-x: clip; text-overflow: ellipsis; }
 </style>
