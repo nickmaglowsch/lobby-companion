@@ -597,7 +597,10 @@
   .muted { color: var(--o-muted); font-weight: 400; }
   .good { color: var(--o-good); }
   .bad { color: var(--o-bad); }
-  .credit { font-size: calc(9px * var(--k)); opacity: 1; visibility: visible; }
+  /* Créditos (`data-lc-safe`, o que se herda é fixado em `+page.svelte`): cor, fonte e tamanho mínimo
+     fixos, sem `var()` do tema; o `--k` (tamanho da janelinha) só aumenta. `span.` vence `.src`/`.foot`. */
+  span.credit { font: 400 max(9px, calc(9px * var(--k))) / 1.2 "Segoe UI", system-ui, sans-serif; color: #a09b8c; text-shadow: 0 0 2px #000; pointer-events: none; }
+  .scout span.credit { font-size: max(10px, calc(10px * var(--k))); }
 
   .inhib, .lane, .spell { --fill: color-mix(in srgb, var(--w-bg, #000) min(100%, calc(var(--a) * var(--wo, 1) * 100%)), transparent); background: var(--fill); }
   .inhib {

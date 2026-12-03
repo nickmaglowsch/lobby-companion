@@ -179,7 +179,7 @@
               {points.length > 1 && gaps(points).some(Boolean) ? t("elo.dashed") : ""}
             </p>
           {/if}
-          {#if opgg}<p class="credit small muted">OP.GG</p>{/if}
+          {#if opgg}<p class="credit small muted" data-lc-safe>OP.GG</p>{/if}
         </section>
       {/if}
     </main>
@@ -222,7 +222,8 @@
   .axis button { border: none; background: none; color: var(--muted); font-size: var(--t-xs); padding: 1px 8px; border-radius: var(--r-pill); }
   .axis .on { color: var(--gold); background: var(--active); }
   .note { margin: 0; line-height: 1.45; }
-  .credit { margin: 0; text-align: end; }
+  /* Crédito (`data-lc-safe`; o que se herda é fixado em `+page.svelte`): cor e fonte fixas, sem `var()` do tema. */
+  p.credit { margin: 0; text-align: end; font: 400 max(11px, var(--t-xs)) / 1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #898d94; }
   .small { font-size: var(--t-xs); }
   .empty { padding: 60px 24px; text-align: center; }
   @media (max-width: 640px) {
