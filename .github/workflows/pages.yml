@@ -3,14 +3,16 @@ name: pages
 # Landing page (pasta site/) no GitHub Pages.
 # O botão de download é fixo (releases/latest/download/LobbyCompanion-setup.exe, cópia que o
 # release.yml sobe em cada versão). Aqui só se atualizam os textos de versão, data e SHA-256
-# (elementos com data-release=...) a partir da última release publicada.
+# (elementos com data-release=...) a partir da última release publicada, e gera o JS dos temas
+# (.github/scripts/site-theme.mjs). Os prints da janela (site/img/s/) são do
+# .github/scripts/site-shots.mjs, à mão.
 # Sem o gatilho "release published": ele roda na tag, e o ambiente github-pages só aceita a main
 # (o deploy da v0.6.0 foi rejeitado por isso). O auto-release.yml dispara este workflow na main
 # depois de publicar; release publicada à mão: rode à mão (Actions → pages → Run workflow).
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", ".github/workflows/pages.yml", ".github/scripts/site-theme.mjs", "src/lib/theme/schema.ts", "src/lib/theme/apply.ts"]
   workflow_dispatch:
 
 permissions:
@@ -43,6 +45,14 @@ jobs:
             sed -i -E "s|(data-release=\"sha256\">)[^<]*|\1${sha}|" site/index.html
           fi
           grep -oE 'data-release="[a-z0-9]+">[^<]*' site/index.html
+
+      # O seletor de temas do site (assets/themes.js) usa o validador e o CSS do app: schema.ts e
+      # apply.ts sem os tipos, em site/assets/theme/ (fora do git).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Temas no site
+        run: node .github/scripts/site-theme.mjs
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
