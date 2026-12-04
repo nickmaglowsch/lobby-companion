@@ -15,6 +15,8 @@
 <link rel="canonical" href="https://nickmaglowsch.github.io/lobby-companion/">
 <link rel="preload" href="assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/lc.css">
+<!-- O tema da loja escolhido no site (assets/themes.js), antes de desenhar: a folha já gerada e conferida. -->
+<script>try{const s=JSON.parse(localStorage.getItem("lc-site-theme"));if(s&&typeof s.css==="string"&&typeof s.id==="string"){const e=document.createElement("style");e.id="lc-theme";e.textContent=s.css;document.head.append(e);document.documentElement.dataset.theme=s.id}}catch{}</script>
 </head>
 <body>
 <!-- Visual: o design system do app (docs/design-system.md), tema Hextec, em assets/lc.css. -->
@@ -27,6 +29,7 @@
       <a href="#partida">Partida</a>
       <a href="#overlay">Overlay</a>
       <a href="#modos">Modos</a>
+      <a href="#loja">Temas</a>
       <a href="#perguntas">Perguntas</a>
     </nav>
     <a class="btn primary small" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">Baixar</a>
@@ -183,8 +186,34 @@
         <article class="lc-card feature" id="temas">
           <h3>Muda o visual com temas</h3>
           <p>Monte no estúdio com prévia de 22 telas, peça para uma IA ou baixe um tema da loja.</p>
-          <div class="art"><img src="img/s/estudio-1440.jpg" srcset="img/s/estudio-800.jpg 800w, img/s/estudio-1440.jpg 1440w" sizes="(max-width: 899px) 100vw, 360px" width="1440" height="895" alt="Estúdio de temas com a prévia da tela inicial no tema Voltagem" loading="lazy"></div>
+          <div class="art"><img src="img/s/estudio-1440.jpg" srcset="img/s/estudio-800.jpg 800w, img/s/estudio-1440.jpg 1440w" sizes="(max-width: 899px) 100vw, 360px" width="1440" height="895" alt="Estúdio de temas com a prévia da tela inicial no tema Hextec" loading="lazy"></div>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="loja" aria-labelledby="loja-h">
+    <div class="wrap">
+      <div class="head">
+        <span class="lc-label">Temas</span>
+        <h2 id="loja-h">Experimente um tema da loja</h2>
+        <p class="lead">Escolha um tema e este site muda inteiro, como a janela do app mudaria. São os temas da loja do app, feitos por quem usa; no app, um clique põe o tema na janela e no overlay.</p>
+      </div>
+      <div class="store">
+        <div class="store__list" id="loja-lista" role="group" aria-label="Temas da loja"><p class="store__note">Carregando os temas…</p></div>
+        <div class="store__view" aria-live="polite">
+          <div class="lc-card store__about">
+            <span class="lc-label">Tema escolhido</span>
+            <h3 id="loja-nome">Hextec</h3>
+            <p id="loja-sobre">O visual padrão do app, como o cliente e o HUD do jogo: azul hextec, molduras douradas e títulos gravados.</p>
+          </div>
+          <div class="store__shots" id="loja-prints">
+            <div class="shot"><img src="img/s/inicio-800.jpg" width="800" height="707" alt="Hextec: tela inicial" loading="lazy"></div>
+            <div class="shot"><img src="img/s/fase-build-800.jpg" width="800" height="707" alt="Hextec: build na seleção" loading="lazy"></div>
+            <div class="shot"><img src="img/s/fim-800.jpg" width="800" height="707" alt="Hextec: fim de partida" loading="lazy"></div>
+          </div>
+          <p class="store__note">No site entram as cores, as fontes, os cantos e os degradês do tema; o CSS próprio de cada tema só vale no app. <a class="link" href="https://nickmaglowsch.github.io/lobby-companion-themes/">Ver a galeria da loja ›</a></p>
+        </div>
       </div>
     </div>
   </section>
@@ -220,7 +249,7 @@
         <a class="brand" href="#top"><img src="img/icon.png" alt="" width="28" height="28"><span>Lobby Companion</span></a>
         <p>Builds do lolalytics na seleção de campeões e um overlay leve na partida.</p>
       </div>
-      <div><span class="lc-label">App</span><ul><li><a href="#fases">Seleção</a></li><li><a href="#partida">Partida</a></li><li><a href="#overlay">Overlay</a></li><li><a href="#modos">Modos</a></li></ul></div>
+      <div><span class="lc-label">App</span><ul><li><a href="#fases">Seleção</a></li><li><a href="#partida">Partida</a></li><li><a href="#overlay">Overlay</a></li><li><a href="#modos">Modos</a></li><li><a href="#loja">Temas</a></li></ul></div>
       <div><span class="lc-label">Projeto</span><ul><li><a href="https://github.com/nickmaglowsch/lobby-companion">Código</a></li><li><a href="https://github.com/nickmaglowsch/lobby-companion/releases">Versões</a></li><li><a href="https://nickmaglowsch.github.io/lobby-companion-themes/">Galeria de temas</a></li></ul></div>
       <div><span class="lc-label">Dados</span><ul><li><a href="https://lolalytics.com">lolalytics.com</a></li><li><a href="https://arammayhem.com/data/">arammayhem.com</a></li><li><a href="https://op.gg">OP.GG</a></li></ul></div>
       <div><span class="lc-label">Ajuda</span><ul><li><a href="#perguntas">Perguntas</a></li><li><a href="privacidade.html">Privacidade</a></li><li><a href="https://github.com/nickmaglowsch/lobby-companion/issues">Relatar um problema</a></li></ul></div>
@@ -232,6 +261,7 @@
   </div>
 </footer>
 
+<script type="module" src="assets/themes.js"></script>
 <script>
   // Abas das fases (.lc-seg): mostram o texto e o print da fase escolhida.
   for (const list of document.querySelectorAll('[role="tablist"]')) {

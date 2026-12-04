@@ -41,4 +41,5 @@ os arquivos que mudaram e publicar uma versão nova do artefato (slug
 `468a43a3-b3c2-4e13-89e6-c77602977b16`, tipo Design System).
 
 O **site** (`site/`) também segue o design system: `site/assets/lc.css` tem os tokens do Hextec e a
-cópia das peças comuns. Mudou o Hextec ou uma peça comum, mude o `lc.css` junto.
+cópia das peças comuns. Mudou o Hextec ou uma peça comum, mude o `lc.css` junto. Os prints das telas saem do `node .github/scripts/site-shots.mjs`, e a seção
+"Experimente um tema da loja" do site veste os temas da loja com as mesmas variáveis do app.

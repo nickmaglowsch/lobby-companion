@@ -14,6 +14,8 @@
 <meta name="theme-color" content="#010a13">
 <link rel="preload" href="assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/lc.css">
+<!-- O tema da loja escolhido no site (assets/themes.js), antes de desenhar: a folha já gerada e conferida. -->
+<script>try{const s=JSON.parse(localStorage.getItem("lc-site-theme"));if(s&&typeof s.css==="string"&&typeof s.id==="string"){const e=document.createElement("style");e.id="lc-theme";e.textContent=s.css;document.head.append(e);document.documentElement.dataset.theme=s.id}}catch{}</script>
 </head>
 <body>
 <a class="skip" href="#top">Pular para o conteúdo</a>
@@ -25,6 +27,7 @@
       <a href="index.html#partida">Partida</a>
       <a href="index.html#overlay">Overlay</a>
       <a href="index.html#modos">Modos</a>
+      <a href="index.html#loja">Temas</a>
       <a href="index.html#perguntas">Perguntas</a>
     </nav>
     <a class="btn primary small" href="https://github.com/nickmaglowsch/lobby-companion/releases/latest/download/LobbyCompanion-setup.exe">Baixar</a>

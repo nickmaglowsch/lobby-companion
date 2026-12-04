@@ -7,6 +7,11 @@
   .lc-stats, .lc-label, button/.btn, .primary, .link) são cópia das de src/routes/+page.svelte, com o
   CSS próprio do Hextec. Mudou o Hextec ou uma peça comum: mudar aqui também.
 
+  Temas da loja (seção #loja, assets/themes.js): o tema escolhido entra numa folha no fim do <head> com
+  as mesmas variáveis que o app usa (cssFor de src/lib/theme/apply.ts, sem o CSS livre do tema) e põe
+  data-theme no <html>. Por isso nenhuma regra daqui usa cor fixa, e o que é CSS próprio do Hextec
+  fica em :root:not([data-theme]) (no fim do arquivo).
+
   Exceções do site (a janela tem 720 × 636, a página não): o h1 da capa usa o tamanho da Cover do design
   system (--t-display) e os títulos de seção vão até --t-3xl × 1,5; o resto do texto é a escala --t-*.
 */
@@ -55,7 +60,7 @@
   --topbar-image: linear-gradient(180deg, #091428, #010a13);
   --primary-image: linear-gradient(180deg, #0a323c, #091428);
 
-  --font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-head: cinzel, "Palatino Linotype", Georgia, serif;
   --font-numbers: Bahnschrift, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --h-case: uppercase;
@@ -74,6 +79,9 @@
   --bw: 1px;
   --shadow: none;
   --speed: 0.15s;
+  --backdrop: none;
+  --scheme: dark;
+  --control-accent: var(--gold);
 
   /* página */
   --page: 1120px;
@@ -83,14 +91,14 @@
 
 /* ---------------------------------------------------------------- base */
 *, *::before, *::after { box-sizing: border-box; }
-html { color-scheme: dark; accent-color: var(--gold); scroll-behavior: smooth; scroll-padding-top: 72px; }
+html { color-scheme: var(--scheme, dark); accent-color: var(--control-accent); scroll-behavior: smooth; scroll-padding-top: 72px; }
 body {
   margin: 0;
   background: var(--bg);
   background-image: var(--bg-image);
   background-repeat: no-repeat;
   color: var(--text);
-  font: var(--t-base)/1.4 var(--font-text);
+  font: var(--t-base)/1.4 var(--font);
   font-variant-numeric: tabular-nums;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -124,23 +132,19 @@ p { margin: 0; }
 .lead { font-size: var(--t-lg); line-height: 1.55; color: var(--muted); max-width: 58ch; }
 
 /* ---------------------------------------------------------------- peças comuns (+page.svelte + Hextec) */
-.lc-card { background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); }
+.lc-card { background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); backdrop-filter: var(--backdrop); }
 .lc-label { font-size: var(--t-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.lc-num { font-family: var(--font-numbers); font-weight: 600; }
+.lc-num { font-weight: 600; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   background: var(--btn-bg); color: var(--text); border: 1px solid var(--btn-border); border-radius: var(--r-sm);
-  padding: 10px 18px; font: 600 var(--t-base)/1.2 var(--font-text); text-decoration: none; white-space: nowrap; cursor: pointer;
+  padding: 10px 18px; font: 600 var(--t-base)/1.2 var(--font); text-decoration: none; white-space: nowrap; cursor: pointer;
   transition: border-color var(--speed), background-color var(--speed), filter var(--speed);
 }
 .btn:hover { border-color: var(--gold); }
-.btn.primary {
-  background: var(--primary-bg); background-image: var(--primary-image); color: var(--primary-text);
-  border-color: var(--focus); font-family: var(--font-head); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
-  box-shadow: inset 0 0 0 1px var(--bg), inset 0 0 14px rgb(10 200 185 / 0.2);
-}
-.btn.primary:hover { filter: brightness(1.12); border-color: var(--focus); }
+.btn.primary { background: var(--primary-bg); background-image: var(--primary-image); color: var(--primary-text); border-color: var(--primary-text); }
+.btn.primary:hover { filter: brightness(1.12); border-color: var(--primary-text); }
 .btn.big { padding: 14px 28px; font-size: var(--t-lg); }
 .btn.small { padding: 6px 12px; font-size: var(--t-sm); }
 .link { color: var(--gold); text-decoration: none; font-weight: 600; }
@@ -148,30 +152,30 @@ p { margin: 0; }
 
 .lc-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; background: var(--panel-2); border: var(--bw) solid var(--card-border); border-radius: var(--r-sm); }
 .lc-seg > button {
-  flex: 1 1 auto; font: 700 var(--t-xs)/1.4 var(--font-head); text-transform: uppercase; letter-spacing: 0.05em;
+  flex: 1 1 auto; font: 600 var(--t-xs)/1.4 var(--font);
   padding: 8px 14px; border: none; border-radius: max(0px, calc(var(--r-sm) - 2px)); background: none; color: var(--muted); white-space: nowrap; cursor: pointer;
   transition: color var(--speed), background-color var(--speed);
 }
 .lc-seg > button:hover { color: var(--text); }
-.lc-seg > button[aria-selected="true"] { background: var(--active); color: var(--text); box-shadow: inset 0 -2px 0 var(--gold); }
+.lc-seg > button[aria-selected="true"], .lc-seg > button[aria-pressed="true"] { background: var(--active); color: var(--gold); box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); }
 
 .lc-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; padding: 14px 4px; }
 .lc-stats > * { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 0 8px; text-align: center; }
 .lc-stats > * + * { border-inline-start: 1px solid var(--line); }
-.lc-stats b { font: 600 var(--t-2xl)/1.15 var(--font-numbers); color: var(--text); white-space: nowrap; }
+.lc-stats b { font: 700 var(--t-2xl)/1.15 var(--font); color: var(--text); white-space: nowrap; }
 .lc-stats span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-xs); color: var(--muted); letter-spacing: 0.04em; }
 
 /* um print da janela do app: a moldura dourada do Hextec */
-.shot { border: 1px solid var(--gold-dim); background: var(--bg); box-shadow: var(--dialog-shadow); overflow: hidden; }
+.shot { border: 1px solid var(--gold-dim); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--dialog-shadow); overflow: hidden; }
 .shot img { width: 100%; }
 
 /* ---------------------------------------------------------------- barra do topo */
 .top { position: sticky; top: 0; z-index: 10; background: var(--topbar-bg); background-image: var(--topbar-image); border-bottom: 1px solid var(--card-border); }
 .top .wrap { display: flex; align-items: center; gap: 24px; min-height: 60px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 700 var(--t-base)/1 var(--font-head); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: var(--h-weight) var(--t-base)/1 var(--font-head); text-transform: var(--h-case); letter-spacing: 0.06em; white-space: nowrap; }
 .brand img { width: 28px; height: 28px; }
 .menu { display: flex; gap: 4px; margin-inline: auto; }
-.menu a { padding: 8px 12px; color: var(--muted); text-decoration: none; font: 700 var(--t-sm)/1 var(--font-head); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; transition: color var(--speed), box-shadow var(--speed); }
+.menu a { padding: 8px 12px; color: var(--muted); text-decoration: none; font: var(--h-weight) var(--t-sm)/1 var(--font-head); text-transform: var(--h-case); letter-spacing: 0.06em; white-space: nowrap; border-radius: var(--r-pill); transition: color var(--speed), box-shadow var(--speed); }
 .menu a:hover { color: var(--text); box-shadow: inset 0 -2px 0 var(--gold); }
 @media (max-width: 899px) { .menu { display: none; } .top .wrap { justify-content: space-between; } }
 @media (max-width: 479px) { .brand span { display: none; } }
@@ -191,7 +195,7 @@ p { margin: 0; }
 .hero__text { display: grid; gap: 24px; justify-items: start; }
 .hero__motif { position: absolute; inset: 0 0 auto auto; width: min(60vw, 720px); height: 100%; pointer-events: none; opacity: 0.5; }
 .hero__motif .hex { fill: none; stroke: var(--gold-dim); stroke-width: 1; }
-.version { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 6px 12px; border: 1px solid var(--card-border); background: var(--panel-2); color: var(--text); font-size: var(--t-sm); text-decoration: none; transition: border-color var(--speed); }
+.version { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 6px 12px; border: 1px solid var(--card-border); border-radius: var(--r-pill); background: var(--panel-2); color: var(--text); font-size: var(--t-sm); text-decoration: none; transition: border-color var(--speed); }
 .version:hover { border-color: var(--gold); }
 .version .muted::before { content: "· "; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -211,7 +215,7 @@ p { margin: 0; }
 @media (max-width: 479px) { .lc-seg { display: flex; width: 100%; } }
 
 /* cartões com print */
-.feature { display: grid; grid-template-rows: auto auto 1fr; gap: 8px; padding: 12px; }
+.feature { display: grid; grid-template-rows: auto auto 1fr; gap: 8px; padding: 12px; overflow: hidden; }
 .feature .art { order: -1; margin: -12px -12px 8px; border-bottom: 1px solid var(--card-border); background: var(--bg); overflow: hidden; }
 .feature .art img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; }
 .feature .art.piece img { object-fit: scale-down; padding: 20px; }
@@ -256,3 +260,31 @@ p { margin: 0; }
 .doc p + p, .doc ul + p { margin-top: 16px; }
 .doc h2 + p { margin-top: 16px; }
 .doc strong { color: var(--text); font-weight: 600; }
+
+/* temas da loja (index.html#loja, assets/themes.js) */
+.store { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 40px; align-items: start; }
+.store__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 560px; overflow-y: auto; scrollbar-gutter: stable; padding: 2px; }
+.swatch { display: grid; gap: 8px; padding: 10px; text-align: start; background: var(--btn-bg); color: var(--text); border: 1px solid var(--btn-border); border-radius: var(--r-sm); font: 600 var(--t-sm)/1.3 var(--font); cursor: pointer; transition: border-color var(--speed); min-width: 0; }
+.swatch:hover { border-color: var(--gold); }
+.swatch[aria-pressed="true"] { border-color: var(--gold); background: var(--active); box-shadow: inset 0 -2px 0 var(--gold); }
+.swatch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swatch i { display: flex; height: 14px; border-radius: var(--r-icon); overflow: hidden; outline: 1px solid rgb(128 128 128 / 0.3); }
+.swatch i b { flex: 1; }
+.store__view { display: grid; gap: 16px; }
+.store__view .lc-label + h3 { margin-top: -8px; }
+.store__about { display: grid; gap: 8px; padding: 16px; }
+.store__about p { color: var(--muted); line-height: 1.55; }
+.store__shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.store__shots .shot { box-shadow: none; }
+.store__shots img { aspect-ratio: 720 / 636; object-fit: cover; object-position: top center; }
+.store__note { color: var(--muted); font-size: var(--t-sm); line-height: 1.5; }
+@media (max-width: 899px) { .store { grid-template-columns: minmax(0, 1fr); } .store__list { max-height: 300px; } }
+@media (max-width: 479px) { .store__shots { grid-template-columns: minmax(0, 1fr); } .store__shots > :not(:first-child) { display: none; } }
+
+/* ---------------------------------------------------------------- CSS próprio do Hextec
+   (themes/hextec.json: css). Só sem tema da loja escolhido: com um, valem só as variáveis dele. */
+:root:not([data-theme]) .btn.primary { border-color: var(--focus); font-family: var(--font-head); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; box-shadow: inset 0 0 0 1px var(--bg), inset 0 0 14px rgb(10 200 185 / 0.2); }
+:root:not([data-theme]) .btn.primary:hover { border-color: var(--focus); }
+:root:not([data-theme]) .lc-seg > button { font: 700 var(--t-xs)/1.4 var(--font-head); text-transform: uppercase; letter-spacing: 0.05em; }
+:root:not([data-theme]) .lc-seg > button[aria-selected="true"], :root:not([data-theme]) .lc-seg > button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--gold); }
+:root:not([data-theme]) .lc-stats b, :root:not([data-theme]) .lc-num { font-family: var(--font-numbers); font-weight: 600; }
