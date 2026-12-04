@@ -39,3 +39,6 @@ O design system **não se atualiza sozinho**. Foi montado de `main@4aba807` e do
 (`src/routes/+page.svelte`, `Gauge.svelte`, `GapBars.svelte`) ou uma tela, peça ao Claude para refazer
 os arquivos que mudaram e publicar uma versão nova do artefato (slug
 `468a43a3-b3c2-4e13-89e6-c77602977b16`, tipo Design System).
+
+O **site** (`site/`) também segue o design system: `site/assets/lc.css` tem os tokens do Hextec e a
+cópia das peças comuns. Mudou o Hextec ou uma peça comum, mude o `lc.css` junto.
