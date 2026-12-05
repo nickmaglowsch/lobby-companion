@@ -10,6 +10,7 @@
   import BanList from "./parts/BanList.svelte";
   import PickList from "./parts/PickList.svelte";
   import MetricToggle from "./parts/MetricToggle.svelte";
+  import CorePicker from "./parts/CorePicker.svelte";
   import RunePage from "./parts/RunePage.svelte";
   import Item from "./parts/Item.svelte";
   import ImportButton from "./parts/ImportButton.svelte";
@@ -38,7 +39,7 @@
   const step = $derived<Stage>(chosen && STEPS.some(([s]) => s === chosen) ? chosen : app.stage);
   const stageIndex = $derived(STEPS.findIndex(([s]) => s === app.stage));
   const b = $derived(app.build);
-  const core = $derived(app.cores[0]);
+  const core = $derived(app.core);
   const bans = $derived(app.snap?.bans ?? null);
   const item = (id: number | string) => app.assets?.items[String(id)];
   const me = $derived(bans?.laneFor ?? null);
@@ -160,6 +161,7 @@
       <section class="right">
         <div class="box lc-card">
         <h2>{t("vPhase.path")} <MetricToggle /></h2>
+        <CorePicker />
         <div class="path">
           {#if b.startSets[0]}
             <div class="pstep"><span class="lbl">{t("common.start")} · {app.startText(0)}</span>
@@ -180,7 +182,7 @@
         <div class="box lc-card">
         <h2>{t("vPhase.later")}</h2>
         <div class="table">
-          {#each [[t("common.boots"), b.boots, b.boots, true], [t("common.itemN", { n: 4 }), b.slots[3] ?? [], b.slots[3] ?? [], true], [t("common.itemN", { n: 5 }), b.slots[4] ?? [], b.slots[4] ?? [], true], [t("common.situationalShort"), app.situational, b.winningItems ?? [], false]] as const as [label, list, from, slot] (label)}
+          {#each [[t("common.boots"), b.boots, b.boots, true], [t("common.itemN", { n: 4 }), app.slotItems(b.slots[3] ?? []), b.slots[3] ?? [], true], [t("common.itemN", { n: 5 }), app.slotItems(b.slots[4] ?? []), b.slots[4] ?? [], true], [t("common.situationalShort"), app.situational, b.winningItems ?? [], false]] as const as [label, list, from, slot] (label)}
             {#if list.length}
               <span class="lbl">{label}</span>
               <div class="icons">{#each list.filter((i) => item(i.id)).slice(0, 3) as it (it.id)}<Item {it} {from} {slot} size={32} />{/each}</div>

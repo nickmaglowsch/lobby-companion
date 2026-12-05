@@ -18,6 +18,8 @@
 //! - `graph`: `{dates, wr: {all, <elo>…}, wrs: {…}, pr, n, br}` (~30 dias, por dia);
 //! - `header.damage`: `{physical, magic, true}` (dano médio por partida).
 
+use crate::assets::Assets;
+use crate::fit::{self, CoreFit};
 use serde::Serialize;
 use serde_json::Value;
 use std::borrow::Cow;
@@ -177,9 +179,31 @@ pub struct Build {
     pub rune_stats: Option<RuneStats>,
     pub trend: Option<Trend>,
     pub damage: Option<Damage>,
+    /// Cada núcleo de `core` como build (estilo, o que combina e o que não): preenchido pelo app
+    /// com os dados do cliente (`Build::fit_cores`); vazio no parser.
+    pub core_fit: Vec<CoreFit>,
 }
 
 impl Build {
+    /// Preenche `core_fit`: cada núcleo contra os itens das posições e os situacionais.
+    pub fn fit_cores(&mut self, assets: &Assets) {
+        let mut items: Vec<i64> = self
+            .slots
+            .iter()
+            .flatten()
+            .chain(&self.winning_items)
+            .map(|i| i.id)
+            .collect();
+        items.sort_unstable();
+        items.dedup();
+        let cores: Vec<Vec<i64>> = self
+            .core
+            .iter()
+            .map(|c| c.ids.iter().filter_map(|s| s.parse().ok()).collect())
+            .collect();
+        self.core_fit = fit::core_fit(&cores, &items, assets);
+    }
+
     /// Amostra mínima para um item contar. Num confronto há bem menos partidas,
     /// então o corte acompanha o tamanho da amostra (mesma regra na janela, `minGamesFor`).
     pub fn min_games(&self, configured: u64) -> u64 {
@@ -541,6 +565,7 @@ pub fn parse_build_full(v: &Value) -> Result<Build, String> {
         rune_stats: rune_stats(v.pointer("/runes/stats")),
         trend: trend(v.get("graph")),
         damage: damage(header.get("damage")),
+        core_fit: Vec::new(),
     })
 }
 

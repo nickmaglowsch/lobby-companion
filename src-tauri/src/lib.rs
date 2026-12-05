@@ -343,6 +343,18 @@ async fn set_card_style(
     Ok(())
 }
 
+/// Núcleo escolhido na janela (ids do `builtBootSet3`; vazio = o mais jogado).
+#[tauri::command]
+async fn set_core(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    ids: Option<Vec<String>>,
+) -> Result<(), String> {
+    let shared = shared.inner().clone();
+    tauri::async_runtime::spawn(async move { app::set_core(&app, &shared, ids).await });
+    Ok(())
+}
+
 #[tauri::command]
 async fn reimport(app: AppHandle, shared: State<'_, Arc<Shared>>) -> Result<ImportReport, String> {
     app::reimport(&app, &shared).await
@@ -674,6 +686,7 @@ pub fn run() {
             set_vs,
             set_mode,
             set_card_style,
+            set_core,
             reimport,
             get_composition,
             ban_champion,
@@ -1007,7 +1020,9 @@ async fn lola_cli(slug: String, lane: Option<String>, vs: Option<String>) {
         .and_then(|f| lola::model::parse_build_full(&f.data))
     {
         Err(e) => println!("erro: {e}"),
-        Ok(b) => {
+        Ok(mut b) => {
+            let assets = cli_assets().await;
+            b.fit_cores(&assets);
             println!(
                 "{} {} patch {}: WR {:.2}% PR {:.2}% ({} partidas)",
                 q.slug, b.lane, b.patch, b.wr, b.pr, b.n
@@ -1028,6 +1043,18 @@ async fn lola_cli(slug: String, lane: Option<String>, vs: Option<String>) {
                     .map(|x| format!("{} {:.1}% ({})", x.id, x.wr, x.n))
                     .collect();
                 println!("{}º item: {}", i + 1, top.join(" | "));
+            }
+            // Núcleos como builds (a escolha da janela): estilo, o que combina e o que sai.
+            for (c, f) in b.core.iter().zip(&b.core_fit).take(5) {
+                println!(
+                    "núcleo {} ({:?}) WR {:.1}% ({}): combina {:?}, de outra build {:?}",
+                    c.ids.join(" › "),
+                    f.style,
+                    c.wr,
+                    c.n,
+                    f.fit,
+                    f.off
+                );
             }
             if let Some(v) = &b.vs {
                 println!(
@@ -1186,8 +1213,8 @@ async fn offer_cli(_alias: String, _file: Option<String>) {
     println!("só no Windows");
 }
 
-/// Campeão pelo alias e os dados do cliente (aberto, ou a cópia da última conexão).
-async fn cli_champion(alias: String) -> (assets::Champion, assets::Assets) {
+/// Dados do cliente (aberto, ou a cópia da última conexão) para os comandos de terminal.
+async fn cli_assets() -> assets::Assets {
     let dir = std::env::var_os("LOCALAPPDATA")
         .map(|d| std::path::PathBuf::from(d).join("dev.nickmaglowsch.lobbycompanion"))
         .unwrap_or_default();
@@ -1198,6 +1225,12 @@ async fn cli_champion(alias: String) -> (assets::Champion, assets::Assets) {
     {
         assets = a;
     }
+    assets
+}
+
+/// Campeão pelo alias e os dados do cliente (aberto, ou a cópia da última conexão).
+async fn cli_champion(alias: String) -> (assets::Champion, assets::Assets) {
+    let assets = cli_assets().await;
     let champ = assets
         .champions
         .values()

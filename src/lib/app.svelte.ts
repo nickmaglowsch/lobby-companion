@@ -2,8 +2,8 @@
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import { warmIcons } from "$lib/warm";
 import {
-  api, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems,
-  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
+  api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot,
+  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
 import { mocked, query } from "./env";
 import { theme } from "./theme/theme.svelte";
@@ -132,8 +132,14 @@ class AppState {
   lanes = $derived(this.build?.lanes.filter(([, p]) => p >= 1) ?? []);
   /** Núcleos, primeira volta e situacionais do build em tela (mesmas regras do conjunto de itens). */
   cores = $derived(this.build ? coreSets(this.build, this.assets, this.minGames) : []);
+  /** O núcleo escolhido na janela (ou o mais jogado): o conjunto de itens e o overlay seguem ele. */
+  core = $derived(chosenCore(this.cores, this.snap?.coreChoice));
+  /** Builds para escolher (uma por estilo primeiro); com menos de 2, não há escolha. */
+  coreOptions = $derived(coreChoices(this.cores));
   firstBackItems = $derived(this.build ? firstBack(this.build, this.assets, this.minGames) : []);
-  situational = $derived(this.build ? situationalItems(this.build, this.assets, this.minGames, this.metric) : []);
+  situational = $derived(this.build ? situationalItems(this.build, this.assets, this.minGames, this.metric, this.core) : []);
+  /** Itens de uma posição como vão para o conjunto: os que combinam com a build na frente, sem os de outra. */
+  slotItems = (list: ItemStat[]) => orderSlot(list, this.assets, this.core?.fit);
   vsLane = $derived(this.vsLaneChoice ?? this.snap?.vsLane ?? this.build?.vs?.lane ?? this.build?.lane ?? null);
   /** Itens de defesa do build contra o dano do time inimigo (destacados nas listas de itens). */
   defHighlight = $derived(this.composition?.items.map((i) => i.id) ?? []);
@@ -158,6 +164,21 @@ class AppState {
     const k = list.findIndex((x) => x.ids.join() === c.ids.join());
     return scoreText(this.metric, c.wr, k >= 0 ? comboWpa(list, b.wr)[k] : undefined);
   };
+
+  /** Nome de uma build na escolha: o estilo do núcleo (repetido ganha número) ou "Mista". */
+  coreName = (c: CoreSet) => {
+    const opts = this.coreOptions;
+    const name = (x: CoreSet) => (x.fit?.style ? t(`cards.style.${x.fit.style}`) : t("coreChoice.mixed"));
+    const same = opts.filter((x) => name(x) === name(c));
+    return same.length > 1 ? `${name(c)} ${same.indexOf(c) + 1}` : name(c);
+  };
+
+  /** Escolhe a build pelo núcleo (o mais jogado volta a ser "nenhuma escolha"). */
+  chooseCore(c: CoreSet) {
+    const ids = c === this.cores[0] ? null : c.combo.ids;
+    if (this.snap) this.snap.coreChoice = ids;
+    return api.setCore(ids);
+  }
 
   /** Onde o build vale: a lane ou, no ARAM, o modo. */
   place = (b: Build) => (b.aram ? t("mode.aram") : laneName(b.lane));

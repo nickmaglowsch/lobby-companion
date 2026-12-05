@@ -97,6 +97,11 @@ impl Scope {
         items: false,
         spells: false,
     };
+    pub const ITEMS: Self = Self {
+        runes: false,
+        items: true,
+        spells: false,
+    };
 }
 
 /// Tudo o que a janela mostra. Vai inteiro no evento "snapshot".
@@ -121,6 +126,9 @@ pub struct Snapshot {
     pub loading: bool,
     /// `Arc`: importar e a composição leem o build sem copiar.
     pub build: Option<Arc<Build>>,
+    /// Núcleo (`build.core[].ids`) escolhido na janela; `None` = o mais jogado. Vale para o
+    /// campeão em tela e some quando ele muda.
+    pub core_choice: Option<Vec<String>>,
     pub page_url: Option<String>,
     pub warning: Option<String>,
     pub error: Option<String>,
@@ -898,6 +906,9 @@ pub async fn load_build(
         if s.champion_id != champion_id || s.build.as_ref().is_some_and(stale) {
             s.build = None;
         }
+        if s.champion_id != champion_id {
+            s.core_choice = None;
+        }
         s.champion_id = champion_id;
         s.lane.clone_from(&lane);
         s.loading = true;
@@ -998,6 +1009,9 @@ pub async fn load_build(
         }
         Ok((mut build, warning)) => {
             build.slug.clone_from(&q.slug);
+            if let Some(a) = assets.as_ref() {
+                build.fit_cores(a);
+            }
             if !build.lane.is_empty() {
                 q.lane = Some(build.lane.clone());
             }
@@ -1678,16 +1692,47 @@ async fn refresh_cards(
     .await;
 }
 
-/// Ordem de compra do build em tela, para as cartas.
+/// Ordem de compra do build em tela (com o núcleo escolhido), para as cartas.
 async fn shown_path(shared: &Shared, champion_id: i64) -> Vec<i64> {
-    let build = {
+    let (build, choice) = {
         let s = shared.snapshot.lock().await;
-        s.build.clone().filter(|_| s.champion_id == champion_id)
+        (
+            s.build.clone().filter(|_| s.champion_id == champion_id),
+            s.core_choice.clone(),
+        )
     };
     let min = shared.settings.lock().await.min_games;
     match (build, shared.assets.read().await.as_ref()) {
-        (Some(b), Some(a)) => itemset::build_path(&b, a, b.min_games(min)),
+        (Some(b), Some(a)) => {
+            let min = b.min_games(min);
+            let plan = itemset::Plan::new(&b, a, min, choice.as_deref());
+            itemset::build_path(&b, a, min, &plan)
+        }
         _ => Vec::new(),
+    }
+}
+
+/// Núcleo escolhido na janela (`None` = o mais jogado): o conjunto de itens (se a importação
+/// automática vale agora), o lembrete do overlay e as cartas passam a seguir essa build.
+pub async fn set_core(app: &AppHandle, shared: &Arc<Shared>, ids: Option<Vec<String>>) {
+    let (mode, champion_id) = update(app, shared, |s| {
+        s.core_choice = ids;
+        (s.mode, s.champion_id)
+    })
+    .await;
+    apply_change(app, shared, Scope::ITEMS).await;
+    if mode == Mode::Mayhem {
+        let champ = shared
+            .assets
+            .read()
+            .await
+            .as_ref()
+            .and_then(|a| a.champion(champion_id).cloned());
+        if let Some(champ) = champ {
+            let generation = next_gen(&shared.cards_gen);
+            let path = shown_path(shared, champion_id).await;
+            refresh_cards(app, shared, mode, champ, generation, Some(&path)).await;
+        }
     }
 }
 
@@ -1837,12 +1882,20 @@ fn may_import(room: Option<Mode>, aram_build: bool) -> Result<(), &'static str> 
 }
 
 /// Guarda para o overlay a ordem de compra do build importado (lembrete do próximo item).
-fn overlay_path(shared: &Shared, build: &Build, champion_id: i64, assets: &Assets, min: u64) {
+fn overlay_path(
+    shared: &Shared,
+    build: &Build,
+    champion_id: i64,
+    assets: &Assets,
+    min: u64,
+    choice: Option<&[String]>,
+) {
     let alias = assets.champion(champion_id).map(|c| c.alias.clone());
-    shared.overlay.set_path(
-        alias,
-        itemset::build_path(build, assets, build.min_games(min)),
-    );
+    let min = build.min_games(min);
+    let plan = itemset::Plan::new(build, assets, min, choice);
+    shared
+        .overlay
+        .set_path(alias, itemset::build_path(build, assets, min, &plan));
 }
 
 /// Importa o build em tela. `still` confere, com o snapshot travado e já na vez desta importação,
@@ -1855,7 +1908,7 @@ async fn run_import_scoped(
 ) -> Result<Option<ImportReport>, String> {
     let _one_at_a_time = shared.import_lock.lock().await;
     let lang = Lang::current();
-    let (build, champion_id) = {
+    let (build, champion_id, choice) = {
         let s = shared.snapshot.lock().await;
         if s.loading || !still(&s) {
             return Ok(None);
@@ -1863,6 +1916,7 @@ async fn run_import_scoped(
         (
             s.build.clone().ok_or_else(|| lang.t("import.noBuild"))?,
             s.champion_id,
+            s.core_choice.clone(),
         )
     };
     let lcu = shared
@@ -1955,9 +2009,17 @@ async fn run_import_scoped(
             build.min_games(settings.min_games),
             lang,
             Metric::from_setting(&settings.metric),
+            choice.as_deref(),
         );
         rep.items = Some(Outcome::from(itemset::apply(&lcu, set).await));
-        overlay_path(shared, &build, champion_id, &assets, settings.min_games);
+        overlay_path(
+            shared,
+            &build,
+            champion_id,
+            &assets,
+            settings.min_games,
+            choice.as_deref(),
+        );
     }
     if scope.spells && settings.import_spells {
         let rec: Vec<i64> = build

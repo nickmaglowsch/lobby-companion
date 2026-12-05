@@ -8,6 +8,7 @@
   import BanList from "./parts/BanList.svelte";
   import PickList from "./parts/PickList.svelte";
   import MetricToggle from "./parts/MetricToggle.svelte";
+  import CorePicker from "./parts/CorePicker.svelte";
   import { banShort } from "$lib/metric";
   import RunePage from "./parts/RunePage.svelte";
   import SkillGrid from "./parts/SkillGrid.svelte";
@@ -44,7 +45,7 @@
   });
   const tab = $derived<Tab>(chosen && TABS.some(([id]) => id === chosen) ? chosen : (app.stage === "bans" || app.stage === "picks" ? "draft" : "build"));
   const b = $derived(app.build);
-  const core = $derived(app.cores[0]);
+  const core = $derived(app.core);
   const bans = $derived(app.snap?.bans ?? null);
   const item = (id: number | string) => app.assets?.items[String(id)];
 </script>
@@ -157,6 +158,7 @@
             <div class="irow"><span class="lbl">{t("common.firstBack")}</span>
               <div class="icons">{#each app.firstBackItems.slice(0, 4) as it (it.id)}<img src={icon(item(it.id)?.icon)} alt="" title="{item(it.id)?.name} · {pct(it.wr)}" />{/each}</div></div>
           {/if}
+          <CorePicker />
           {#if core}
             <div class="irow"><span class="lbl">{t("common.core")}</span>
               <div class="icons">{#each core.ids as id (id)}<img src={icon(item(id)?.icon)} alt="" title={item(id)?.name} />{/each}</div>
@@ -166,7 +168,7 @@
             {#each [[t("common.boots"), b.boots], [t("common.itemN", { n: 4 }), b.slots[3] ?? []], [t("common.itemN", { n: 5 }), b.slots[4] ?? []]] as const as [label, list] (label)}
               <div class="slot">
                 <span class="lbl">{label}</span>
-                <div class="icons">{#each list.filter((i) => item(i.id)).slice(0, 3) as it (it.id)}<Item {it} from={list} size={26} />{/each}</div>
+                <div class="icons">{#each app.slotItems(list).slice(0, 3) as it (it.id)}<Item {it} from={list} size={26} />{/each}</div>
               </div>
             {/each}
           </div>

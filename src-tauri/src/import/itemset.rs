@@ -4,6 +4,7 @@
 //! lemos, trocamos só os nossos (uid `lc-`/título `LC:`) e regravamos o resto intacto.
 
 use crate::assets::Assets;
+use crate::fit::Style;
 use crate::i18n::Lang;
 use crate::lcu::Lcu;
 use crate::lola::model::{Build, Combo, ItemStat};
@@ -73,14 +74,85 @@ fn block(title: String, items: Vec<Value>) -> Value {
     })
 }
 
-/// Até 3 itens mais jogados com amostra mínima (se nenhum alcança, o mais jogado).
-fn pick_items<'a>(list: &'a [ItemStat], assets: &Assets, min_games: u64) -> Vec<&'a ItemStat> {
-    let known = || list.iter().filter(|i| assets.items.contains_key(&i.id));
-    let mut out: Vec<&ItemStat> = known().filter(|i| i.n >= min_games).take(3).collect();
-    if out.is_empty() {
-        out.extend(known().next());
+/// A build escolhida: o núcleo (o mais jogado, ou o que o jogador escolheu na janela) e o que
+/// combina com ele (`Build::core_fit`).
+pub struct Plan<'a> {
+    pub core: Option<(&'a Combo, Vec<i64>)>,
+    fit: &'a [i64],
+    off: &'a [i64],
+}
+
+impl<'a> Plan<'a> {
+    /// `choice` = ids do núcleo escolhido na janela; fora da lista (outro build, amostra
+    /// pequena), vale o mais jogado.
+    pub fn new(
+        build: &'a Build,
+        assets: &Assets,
+        min_games: u64,
+        choice: Option<&[String]>,
+    ) -> Self {
+        let sets = core_sets(build, assets, min_games);
+        let chosen = choice
+            .and_then(|ids| sets.iter().position(|(_, c, _)| c.ids == ids))
+            .unwrap_or(0);
+        match sets.into_iter().nth(chosen) {
+            None => Self {
+                core: None,
+                fit: &[],
+                off: &[],
+            },
+            Some((k, combo, ids)) => {
+                let f = build.core_fit.get(k);
+                Self {
+                    core: Some((combo, ids)),
+                    fit: f.map_or(&[], |f| &f.fit),
+                    off: f.map_or(&[], |f| &f.off),
+                }
+            }
+        }
     }
-    out
+
+    /// 0 = combina com o núcleo, 1 = neutro, 2 = de outra build.
+    fn rank(&self, id: i64) -> u8 {
+        if self.fit.contains(&id) {
+            0
+        } else if self.off.contains(&id) {
+            2
+        } else {
+            1
+        }
+    }
+
+    fn is_off(&self, id: i64) -> bool {
+        self.rank(id) == 2
+    }
+}
+
+/// Até 3 itens com amostra mínima, os que combinam com o núcleo na frente e sem os de outra build
+/// (se só sobram esses, o mais jogado; se nenhum alcança a amostra, o mais jogado).
+fn pick_items<'a>(
+    list: &'a [ItemStat],
+    assets: &Assets,
+    min_games: u64,
+    plan: &Plan,
+) -> Vec<&'a ItemStat> {
+    let known = || list.iter().filter(|i| assets.items.contains_key(&i.id));
+    let mut pool: Vec<&ItemStat> = known().filter(|i| i.n >= min_games).collect();
+    if pool.is_empty() {
+        return known().take(1).collect();
+    }
+    pool.sort_by_key(|i| plan.rank(i.id));
+    let out: Vec<&ItemStat> = pool
+        .iter()
+        .copied()
+        .filter(|i| !plan.is_off(i.id))
+        .take(3)
+        .collect();
+    if out.is_empty() {
+        known().filter(|i| i.n >= min_games).take(1).collect()
+    } else {
+        out
+    }
 }
 
 /// Item conhecido do cliente que faz parte de uma build (nada de poção, sentinela, berloque).
@@ -88,41 +160,46 @@ fn is_build_item(assets: &Assets, id: i64) -> bool {
     assets.items.contains_key(&id) && !NOT_BUILD.iter().any(|c| assets.item_has(id, c))
 }
 
-/// Núcleo (3 itens com botas, ordem de compra) mais jogado com amostra mínima, só com itens conhecidos.
-/// Mesma regra na janela (`coreSets` em `api.ts`).
-pub fn core_set<'a>(
+/// Núcleos (3 itens com botas, ordem de compra) com amostra mínima, só com itens conhecidos, com
+/// a posição em `build.core`. Mesma regra na janela (`coreSets` em `api.ts`).
+fn core_sets<'a>(
     build: &'a Build,
     assets: &Assets,
     min_games: u64,
-) -> Option<(&'a Combo, Vec<i64>)> {
+) -> Vec<(usize, &'a Combo, Vec<i64>)> {
     build
         .core
         .iter()
-        .filter(|c| c.n >= min_games)
-        .find_map(|c| {
+        .enumerate()
+        .filter(|(_, c)| c.n >= min_games)
+        .filter_map(|(k, c)| {
             let ids: Vec<i64> = c
                 .ids
                 .iter()
                 .filter_map(|s| s.parse().ok())
                 .filter(|id| assets.items.contains_key(id))
                 .collect();
-            (!ids.is_empty()).then_some((c, ids))
+            (!ids.is_empty()).then_some((k, c, ids))
         })
+        .collect()
 }
 
-/// Ordem de compra do build importado, para o lembrete do overlay: o núcleo (3 itens com botas)
-/// e depois o mais jogado de cada posição da build (`item1..item5`) que ainda não entrou, até 6.
-/// Sem núcleo, as botas mais jogadas entram depois do primeiro item.
-pub fn build_path(build: &Build, assets: &Assets, min_games: u64) -> Vec<i64> {
-    let mut path: Vec<i64> = core_set(build, assets, min_games)
-        .map(|(_, ids)| ids)
+/// Ordem de compra do build importado, para o lembrete do overlay: o núcleo escolhido (3 itens
+/// com botas) e depois, de cada posição da build (`item1..item5`), o primeiro que ainda não entrou
+/// (os que combinam com o núcleo na frente), até 6. Sem núcleo, as botas mais jogadas entram
+/// depois do primeiro item.
+pub fn build_path(build: &Build, assets: &Assets, min_games: u64, plan: &Plan) -> Vec<i64> {
+    let mut path: Vec<i64> = plan
+        .core
+        .as_ref()
+        .map(|(_, ids)| ids.clone())
         .unwrap_or_default();
     let has_boots = |p: &[i64]| p.iter().any(|id| assets.item_has(*id, "Boots"));
     for slot in &build.slots {
         if path.len() >= 6 {
             break;
         }
-        if let Some(i) = pick_items(slot, assets, min_games)
+        if let Some(i) = pick_items(slot, assets, min_games, plan)
             .into_iter()
             .find(|i| !path.contains(&i.id) && is_build_item(assets, i.id))
         {
@@ -130,7 +207,7 @@ pub fn build_path(build: &Build, assets: &Assets, min_games: u64) -> Vec<i64> {
         }
         if path.len() == 1
             && !has_boots(&path)
-            && let Some(b) = pick_items(&build.boots, assets, min_games).first()
+            && let Some(b) = pick_items(&build.boots, assets, min_games, plan).first()
         {
             path.push(b.id);
         }
@@ -156,8 +233,8 @@ pub fn first_back<'a>(build: &'a Build, assets: &Assets, min_games: u64) -> Vec<
         .collect()
 }
 
-/// Situacionais: fora dos mais jogados dos slots, das botas e do núcleo (botas ficam de fora: já
-/// têm bloco próprio), sem consumíveis.
+/// Situacionais: fora dos escolhidos dos slots, das botas e do núcleo (botas ficam de fora: já
+/// têm bloco próprio), sem consumíveis e sem itens de outra build (`Plan`).
 /// - WR: os de maior WR (`winningItem`) com amostra mínima;
 /// - WPA: os de maior WPA contra o WR do campeão (a amostra pequena já pesa pouco, sem corte),
 ///   só os positivos.
@@ -168,19 +245,23 @@ pub fn situational<'a>(
     assets: &Assets,
     min_games: u64,
     metric: Metric,
+    plan: &Plan,
 ) -> Vec<&'a ItemStat> {
     let mut usual: Vec<i64> = build
         .slots
         .iter()
         .chain(std::iter::once(&build.boots))
-        .flat_map(|slot| pick_items(slot, assets, min_games))
+        .flat_map(|slot| pick_items(slot, assets, min_games, plan))
         .map(|i| i.id)
         .collect();
-    if let Some((_, ids)) = core_set(build, assets, min_games) {
+    if let Some((_, ids)) = &plan.core {
         usual.extend(ids);
     }
     let open = |i: &&ItemStat| {
-        !usual.contains(&i.id) && is_build_item(assets, i.id) && !assets.item_has(i.id, "Boots")
+        !usual.contains(&i.id)
+            && is_build_item(assets, i.id)
+            && !assets.item_has(i.id, "Boots")
+            && !plan.is_off(i.id)
     };
     match metric {
         Metric::Wr => build
@@ -237,7 +318,9 @@ pub fn build_item_set(
     min_games: u64,
     lang: Lang,
     metric: Metric,
+    choice: Option<&[String]>,
 ) -> Value {
+    let plan = Plan::new(build, assets, min_games, choice);
     let mut blocks: Vec<Value> = Vec::new();
     let champ = build.wr;
     let use_wpa = metric == Metric::Wpa;
@@ -288,19 +371,33 @@ pub fn build_item_set(
             counts.iter().map(|(id, c)| item(*id, *c)).collect(),
         ));
     }
-    // Núcleo logo depois dos inícios: é o que a maioria compra primeiro.
-    if let Some((core, ids)) = core_set(build, assets, min_games) {
-        let wpa = build
+    // Núcleo logo depois dos inícios: o mais jogado ou o escolhido na janela, com o estilo.
+    let core_wpa = |core: &Combo| {
+        build
             .core
             .iter()
             .position(|c| c.ids == core.ids)
             .and_then(|k| combos(&build.core).get(k).copied())
-            .unwrap_or(0.0);
+            .unwrap_or(0.0)
+    };
+    let style_of = |core: &Combo| {
+        build
+            .core
+            .iter()
+            .position(|c| c.ids == core.ids)
+            .and_then(|k| build.core_fit.get(k))
+            .and_then(|f| f.style)
+    };
+    let chosen_style = plan.core.as_ref().and_then(|(c, _)| style_of(c));
+    if let Some((core, ids)) = &plan.core {
+        let name = match chosen_style {
+            Some(st) => format!("{} · {}", lang.t("itemset.core"), style_name(lang, st)),
+            None => lang.t("itemset.core"),
+        };
         blocks.push(block(
             format!(
-                "{} · {}",
-                lang.t("itemset.core"),
-                tag(lang, metric, &[(core.wr, wpa)])
+                "{name} · {}",
+                tag(lang, metric, &[(core.wr, core_wpa(core))])
             ),
             ids.iter().map(|id| item(*id, 1)).collect(),
         ));
@@ -317,7 +414,7 @@ pub fn build_item_set(
     blocks.extend(wr_block(
         lang,
         &lang.t("itemset.boots"),
-        &pick_items(&build.boots, assets, min_games),
+        &pick_items(&build.boots, assets, min_games, &plan),
         &items(&build.boots, true),
         metric,
     ));
@@ -325,7 +422,7 @@ pub fn build_item_set(
         blocks.extend(wr_block(
             lang,
             &lang.tf("itemset.itemN", &[("n", &(i + 1))]),
-            &pick_items(slot, assets, min_games),
+            &pick_items(slot, assets, min_games, &plan),
             &items(slot, true),
             metric,
         ));
@@ -333,10 +430,29 @@ pub fn build_item_set(
     blocks.extend(wr_block(
         lang,
         &lang.t("itemset.situational"),
-        &situational(build, assets, min_games, metric),
+        &situational(build, assets, min_games, metric, &plan),
         &items(&build.winning_items, false),
         metric,
     ));
+    // A outra build (o núcleo mais jogado de outro estilo), para quem muda de ideia na partida.
+    if let Some(st) = chosen_style
+        && let Some((core, ids)) = core_sets(build, assets, min_games)
+            .into_iter()
+            .map(|(_, c, ids)| (c, ids))
+            .find(|(c, _)| style_of(c).is_some_and(|s| s != st))
+    {
+        let name = lang.tf(
+            "itemset.otherBuild",
+            &[("style", &style_name(lang, style_of(core).unwrap_or(st)))],
+        );
+        blocks.push(block(
+            format!(
+                "{name} · {}",
+                tag(lang, metric, &[(core.wr, core_wpa(core))])
+            ),
+            ids.iter().map(|id| item(*id, 1)).collect(),
+        ));
+    }
     let (map, consumables) = if build.aram {
         (ARAM_MAP, ARAM_CONSUMABLES)
     } else {
@@ -367,6 +483,17 @@ pub fn build_item_set(
         "associatedMaps": [map],
         "preferredItemSlots": [],
         "blocks": blocks,
+    })
+}
+
+/// Nome do estilo da build no idioma (título dos blocos).
+fn style_name(lang: Lang, style: Style) -> String {
+    lang.t(match style {
+        Style::Ap => "itemset.style.ap",
+        Style::Attack => "itemset.style.attack",
+        Style::Ad => "itemset.style.ad",
+        Style::Tank => "itemset.style.tank",
+        Style::Enchanter => "itemset.style.enchanter",
     })
 }
 
@@ -427,6 +554,7 @@ pub async fn apply(lcu: &Lcu, new_set: Value) -> Result<String, String> {
 mod tests {
     use super::*;
     use crate::assets::sample_assets;
+    use crate::fit::CoreFit;
     use crate::lola::model::{parse_build_full, tests::fixture};
 
     const PT: Lang = Lang { locale: "pt_BR" };
@@ -435,13 +563,13 @@ mod tests {
     fn build_path_follows_the_core_then_the_slots() {
         let b = parse_build_full(&fixture()).unwrap();
         let a = sample_assets();
-        let path = build_path(&b, &a, 200);
+        let path = build_path(&b, &a, 200, &Plan::new(&b, &a, 200, None));
         assert!(!path.is_empty() && path.len() <= 6, "{path:?}");
         let mut uniq = path.clone();
         uniq.sort_unstable();
         uniq.dedup();
         assert_eq!(uniq.len(), path.len(), "sem repetir: {path:?}");
-        if let Some((_, core)) = core_set(&b, &a, 200) {
+        if let Some((_, core)) = Plan::new(&b, &a, 200, None).core {
             assert_eq!(&path[..core.len()], core.as_slice());
         }
         assert!(path.iter().all(|id| a.items.contains_key(id)));
@@ -460,6 +588,7 @@ mod tests {
             200,
             en,
             Metric::Wr,
+            None,
         );
         let titles: Vec<&str> = set["blocks"]
             .as_array()
@@ -489,6 +618,7 @@ mod tests {
             200,
             PT,
             Metric::Wr,
+            None,
         );
         assert_eq!(set["associatedMaps"], json!([12]));
         assert_eq!(set["title"], "LC: Cho'Gath ARAM · 16.23");
@@ -508,6 +638,7 @@ mod tests {
             200,
             PT,
             Metric::Wr,
+            None,
         );
         assert_eq!(set["uid"], "lc-31");
         assert_eq!(set["title"], "LC: Cho'Gath Selva · 16.23");
@@ -530,7 +661,17 @@ mod tests {
     fn core_first_back_and_situational_blocks() {
         let b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
-        let set = build_item_set(&b, 31, "Cho'Gath", "Selva", &assets, 200, PT, Metric::Wr);
+        let set = build_item_set(
+            &b,
+            31,
+            "Cho'Gath",
+            "Selva",
+            &assets,
+            200,
+            PT,
+            Metric::Wr,
+            None,
+        );
         let blocks = set["blocks"].as_array().unwrap();
         let titles: Vec<&str> = blocks.iter().map(|b| b["type"].as_str().unwrap()).collect();
         // ordem: inícios, núcleo, primeira volta, botas, itens, situacionais, consumíveis
@@ -558,7 +699,8 @@ mod tests {
         assert_eq!(fb, vec![1028, 1001, 3068]);
         // situacionais (por WR): 2003 consumível, 2525 abaixo do mínimo, 3009 botas,
         // 3742 já é o 2º item e 3152 o 1º → sobram 3075 e 3065
-        let sit: Vec<i64> = situational(&b, &assets, 200, Metric::Wr)
+        let plan = Plan::new(&b, &assets, 200, None);
+        let sit: Vec<i64> = situational(&b, &assets, 200, Metric::Wr, &plan)
             .iter()
             .map(|i| i.id)
             .collect();
@@ -569,7 +711,17 @@ mod tests {
     fn wpa_titles_and_situational() {
         let b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
-        let set = build_item_set(&b, 31, "Cho'Gath", "Selva", &assets, 200, PT, Metric::Wpa);
+        let set = build_item_set(
+            &b,
+            31,
+            "Cho'Gath",
+            "Selva",
+            &assets,
+            200,
+            PT,
+            Metric::Wpa,
+            None,
+        );
         let titles: Vec<String> = set["blocks"]
             .as_array()
             .unwrap()
@@ -590,7 +742,8 @@ mod tests {
                 .all(|t| t == "Consumíveis" || t.ends_with(" pp"))
         );
         // situacionais: só WPA positivo, do maior para o menor, sem os de sempre e sem botas
-        let sit = situational(&b, &assets, 200, Metric::Wpa);
+        let plan = Plan::new(&b, &assets, 200, None);
+        let sit = situational(&b, &assets, 200, Metric::Wpa, &plan);
         let score = item_wpa(&b.winning_items, b.wr, false);
         assert!(!sit.is_empty());
         assert!(sit.iter().all(|i| score[&i.id] > 0.0));
@@ -605,9 +758,61 @@ mod tests {
         let b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
         // 1300 partidas no núcleo mais jogado: com corte 2000 ele não entra
-        assert!(core_set(&b, &assets, 2000).is_none());
-        let (c, ids) = core_set(&b, &assets, 1000).unwrap();
+        assert!(Plan::new(&b, &assets, 2000, None).core.is_none());
+        let (c, ids) = Plan::new(&b, &assets, 1000, None).core.unwrap();
         assert_eq!((c.n, ids), (1300, vec![3068, 3047, 2502]));
+    }
+
+    #[test]
+    fn chosen_core_drives_the_set_and_the_path() {
+        let mut b = parse_build_full(&fixture()).unwrap();
+        let assets = sample_assets();
+        // Núcleos do fixture: 3068_3047_2502 (1300), 3084_3009_3742 (500), 3068_3111_2502 (150).
+        b.core_fit = vec![
+            CoreFit {
+                style: Some(Style::Ap),
+                ..Default::default()
+            },
+            CoreFit {
+                style: Some(Style::Tank),
+                fit: vec![3742],
+                off: vec![3152],
+            },
+        ];
+        let choice: Vec<String> = ["3084", "3009", "3742"].map(String::from).into();
+        let set = build_item_set(
+            &b,
+            31,
+            "Cho'Gath",
+            "Selva",
+            &assets,
+            200,
+            PT,
+            Metric::Wr,
+            Some(&choice),
+        );
+        let blocks = set["blocks"].as_array().unwrap();
+        let titles: Vec<&str> = blocks.iter().map(|b| b["type"].as_str().unwrap()).collect();
+        assert!(titles.contains(&"Núcleo · Tanque · WR 55,0%"), "{titles:?}");
+        // 3152 é de outra build: o 1º item fica só com o 3084
+        assert!(titles.contains(&"1º item · WR 53,5%"), "{titles:?}");
+        assert!(
+            titles.contains(&"Outra build (AP) · WR 57,1%"),
+            "{titles:?}"
+        );
+        let plan = Plan::new(&b, &assets, 200, Some(&choice));
+        let path = build_path(&b, &assets, 200, &plan);
+        assert_eq!(&path[..3], &[3084, 3009, 3742]);
+        assert!(!path.contains(&3152));
+        // Núcleo fora da lista (outro build): vale o mais jogado, sem "outra build".
+        let other: Vec<String> = vec!["1".into()];
+        let (c, _) = Plan::new(&b, &assets, 200, Some(&other)).core.unwrap();
+        assert_eq!(c.n, 1300);
+        // Abaixo do corte o escolhido não vale.
+        assert_eq!(
+            Plan::new(&b, &assets, 600, Some(&choice)).core.unwrap().0.n,
+            1300
+        );
     }
 
     #[test]

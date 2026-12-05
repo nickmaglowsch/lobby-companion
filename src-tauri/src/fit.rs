@@ -69,50 +69,9 @@ impl Profile {
         let mut sum = [0.0; 7];
         let mut gold = 0.0;
         for id in ids {
-            let Some(item) = assets.items.get(id) else {
+            let Some((d, price)) = item_dims(*id, assets) else {
                 continue;
             };
-            let has = |c: &str| item.categories.iter().any(|x| x == c);
-            if item.price < MIN_PRICE || has("Boots") || has("Consumable") || has("Trinket") {
-                continue;
-            }
-            let price = f64::from(item.price);
-            let (ap, ad) = (has("SpellDamage"), has("Damage"));
-            let (speed, crit) = (has("AttackSpeed"), has("CriticalStrike"));
-            let offense = ap || ad || speed || crit;
-            // Velocidade de ataque com redução de recarga (Força da Trindade): lutador, não atirador.
-            let haste = has("AbilityHaste") || has("CooldownReduction");
-            let tanky = has("Armor") || has("SpellBlock") || has("Health");
-            // Itens de encantador: regeneração de mana sem mana (Pedra Lunar, Redenção, Mikael…).
-            let heal = has("ManaRegen") && !has("Mana") && !ad;
-            let mut d = [0.0; 7];
-            d[P] = match (ap, ad || heal) {
-                (true, false) => 1.0,
-                (true, true) => 0.4,
-                _ => 0.0,
-            };
-            d[D] = match (ad, speed, crit) {
-                (true, false, false) => 1.0,
-                (true, true, _) if haste => 0.7,
-                (true, false, true) => 0.4,
-                (true, true, _) => 0.15,
-                _ => 0.0,
-            };
-            d[A] = match (speed, crit) {
-                (true, _) if ap && !ad => 0.6,
-                (true, _) if ad && haste => 0.5,
-                (true, _) => 1.0,
-                (false, true) => 0.6,
-                _ => 0.0,
-            };
-            d[C] = f64::from(u8::from(crit));
-            d[T] = match (tanky, offense || heal) {
-                (true, false) => 1.0,
-                (true, true) => 0.35,
-                _ => 0.0,
-            };
-            d[M] = f64::from(u8::from(has("Mana")));
-            d[H] = f64::from(u8::from(heal));
             for (s, x) in sum.iter_mut().zip(d) {
                 *s += x * price;
             }
@@ -188,6 +147,113 @@ impl Profile {
     pub fn rounded(&self) -> [u8; 7] {
         self.0.map(|x| (x * 10.0).round().clamp(0.0, 10.0) as u8)
     }
+}
+
+/// Perfil de um item (cada dimensão de 0 a 1) e o preço; `None` = item que não diz a build
+/// (barato, botas, consumível, berloque).
+fn item_dims(id: i64, assets: &Assets) -> Option<([f64; 7], f64)> {
+    let item = assets.items.get(&id)?;
+    let has = |c: &str| item.categories.iter().any(|x| x == c);
+    if item.price < MIN_PRICE || has("Boots") || has("Consumable") || has("Trinket") {
+        return None;
+    }
+    let price = f64::from(item.price);
+    let (ap, ad) = (has("SpellDamage"), has("Damage"));
+    let (speed, crit) = (has("AttackSpeed"), has("CriticalStrike"));
+    let offense = ap || ad || speed || crit;
+    // Velocidade de ataque com redução de recarga (Força da Trindade): lutador, não atirador.
+    let haste = has("AbilityHaste") || has("CooldownReduction");
+    let tanky = has("Armor") || has("SpellBlock") || has("Health");
+    // Itens de encantador: regeneração de mana sem mana (Pedra Lunar, Redenção, Mikael…).
+    let heal = has("ManaRegen") && !has("Mana") && !ad;
+    let mut d = [0.0; 7];
+    d[P] = match (ap, ad || heal) {
+        (true, false) => 1.0,
+        (true, true) => 0.4,
+        _ => 0.0,
+    };
+    d[D] = match (ad, speed, crit) {
+        (true, false, false) => 1.0,
+        (true, true, _) if haste => 0.7,
+        (true, false, true) => 0.4,
+        (true, true, _) => 0.15,
+        _ => 0.0,
+    };
+    d[A] = match (speed, crit) {
+        (true, _) if ap && !ad => 0.6,
+        (true, _) if ad && haste => 0.5,
+        (true, _) => 1.0,
+        (false, true) => 0.6,
+        _ => 0.0,
+    };
+    d[C] = f64::from(u8::from(crit));
+    d[T] = match (tanky, offense || heal) {
+        (true, false) => 1.0,
+        (true, true) => 0.35,
+        _ => 0.0,
+    };
+    d[M] = f64::from(u8::from(has("Mana")));
+    d[H] = f64::from(u8::from(heal));
+    Some((d, price))
+}
+
+/// Abaixo disso o item de dano não combina com o núcleo (cosseno entre os perfis).
+const OFF_BELOW: f64 = 0.3;
+/// A partir disso o item combina com o núcleo.
+const FIT_FROM: f64 = 0.5;
+
+/// Um núcleo (`builtBootSet3`) visto como build: o estilo e o que combina com ele. A janela mostra
+/// os núcleos pelo estilo para o jogador escolher, e o conjunto de itens, o lembrete do overlay e
+/// a janela põem os itens que combinam na frente e tiram os de dano que não combinam (um Kog'Maw
+/// de velocidade de ataque não leva Capuz da Morte no 4º item só porque os de AP compram).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoreFit {
+    /// Estilo do núcleo; `None` = misturado (ou sem item que diga a build).
+    pub style: Option<Style>,
+    /// Itens que combinam com o núcleo.
+    pub fit: Vec<i64>,
+    /// Itens de dano (ou cura) de outra build. Itens só de defesa nunca entram aqui.
+    pub off: Vec<i64>,
+}
+
+/// O `CoreFit` de cada núcleo, na ordem de `cores`, olhando os `items` do build (posições e
+/// situacionais; botas não dizem a build e ficam neutras).
+pub fn core_fit(cores: &[Vec<i64>], items: &[i64], assets: &Assets) -> Vec<CoreFit> {
+    let dims: Vec<(i64, [f64; 7])> = items
+        .iter()
+        .filter_map(|id| item_dims(*id, assets).map(|(d, _)| (*id, d)))
+        .collect();
+    cores
+        .iter()
+        .map(|core| {
+            let Some(profile) = Profile::of_path(core, assets) else {
+                return CoreFit::default();
+            };
+            let mut out = CoreFit {
+                style: profile.style(),
+                ..Default::default()
+            };
+            for (id, d) in &dims {
+                match cosine(&profile.0, d) {
+                    Some(c) if c >= FIT_FROM => out.fit.push(*id),
+                    // Só defesa (ou mana): serve para qualquer build.
+                    Some(c) if c < OFF_BELOW && [P, D, A, C, H].iter().any(|&i| d[i] > 0.0) => {
+                        out.off.push(*id)
+                    }
+                    _ => {}
+                }
+            }
+            out
+        })
+        .collect()
+}
+
+fn cosine(a: &[f64; 7], b: &[f64; 7]) -> Option<f64> {
+    let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+    let norm = |v: &[f64; 7]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+    let n = norm(a) * norm(b);
+    (n > 0.0).then(|| dot / n)
 }
 
 /// O que cada carta pede (id do arammayhem.com): P = AP, D = AD de habilidade, A = ataques, C =
@@ -404,6 +470,27 @@ mod tests {
         ] {
             assert_eq!(Profile::of_style(s).style(), Some(s));
         }
+    }
+
+    #[test]
+    fn core_fit_keeps_each_build_apart() {
+        let a = assets();
+        let ap = vec![3118, 6653, 3089];
+        let on_hit = vec![3006, 3153, 3124, 3085];
+        let items = [3089, 3153, 3085, 3124, 3068, 3142, 3006, 2003];
+        let fits = core_fit(&[ap, on_hit, vec![1056, 2003]], &items, &a);
+        assert_eq!(fits[0].style, Some(Style::Ap));
+        assert_eq!(fits[0].fit, [3089]);
+        assert_eq!(fits[0].off, [3153, 3085, 3142], "Guinsoo fica no meio");
+        assert_eq!(fits[1].style, Some(Style::Attack));
+        assert_eq!(fits[1].fit, [3153, 3085, 3124]);
+        assert_eq!(fits[1].off, [3089, 3142]);
+        // Defesa (Égide), botas e poções nunca saem; núcleo que não diz nada não mexe em nada.
+        assert!(
+            fits.iter()
+                .all(|f| !f.off.contains(&3068) && !f.off.contains(&3006))
+        );
+        assert_eq!(fits[2], CoreFit::default());
     }
 
     #[test]
