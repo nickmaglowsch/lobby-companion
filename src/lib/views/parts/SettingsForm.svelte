@@ -7,6 +7,7 @@
   import OverlayCard from "./OverlayCard.svelte";
   import { chime } from "./progress";
   import SettingsRow from "./SettingsRow.svelte";
+  import WebWidgets from "./WebWidgets.svelte";
   import { tierName } from "./profile";
 
   let { section }: { section: string } = $props();
@@ -128,6 +129,8 @@
           </OverlayCard>
         </div>
       {/if}
+    {:else if section === "webs"}
+      <WebWidgets />
     {:else if section === "runes"}
       <div class="group">
         {#each [...app.ownPages].sort((a, b) => compare(app.champName(a.championId), app.champName(b.championId)) || a.id - b.id) as p (`${p.championId}:${p.id}`)}

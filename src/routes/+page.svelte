@@ -12,6 +12,7 @@
     main: () => import("$lib/views/Main.svelte"),
     overlay: () => import("$lib/overlay/Overlay.svelte"),
     studio: () => import("$lib/studio/Studio.svelte"),
+    web: () => import("$lib/overlay/WebBar.svelte"),
   };
   const view = startTheme().then(() => views[screen]());
 </script>

@@ -302,7 +302,33 @@ export interface OverlaySettings {
   goalPos: [number, number] | null;
   /** Tamanho que você deu a cada janelinha no modo de ajuste (multiplica o do tema; sem a chave = 1). */
   sizes: Partial<Record<"cs" | "item" | "cards" | "spells" | "scout" | "goal", number>>;
+  /** Widgets de navegador (`web.rs`). */
+  webs: WebWidget[];
 }
+
+/** Widget de navegador no overlay: uma página fixa numa janelinha própria (`web.rs`). */
+export interface WebWidget {
+  /** 0 = novo (o backend dá um). */
+  id: number;
+  name: string;
+  url: string;
+  /** Código virtual do Windows da tecla que mostra e esconde (0 = nenhuma) e os modificadores (1 Ctrl, 2 Shift, 4 Alt). */
+  hotkey: number;
+  hotkeyMods: number;
+  /** true = fica aberto; false = só com a tecla do placar. */
+  pinned: boolean;
+  volume: number;
+  pos: [number, number] | null;
+  /** Tamanho da página em pixels, sem a barra. */
+  width: number;
+  height: number;
+}
+/** O que a barra de um widget mostra (`web::BarState`). */
+export interface WebBarState { id: number; name: string; url: string; title: string; pinned: boolean; volume: number; hover: boolean; edit: boolean }
+/** Limites do tamanho de um widget (`settings::WEB_MIN`/`WEB_MAX`) e quantos cabem. */
+export const WEB_MIN = [200, 120] as const;
+export const WEB_MAX = [1920, 1440] as const;
+export const WEB_LIMIT = 8;
 
 /** Feitiço inimigo que você marcou (`enemy_spells::View`): hora da volta no relógio do jogo. */
 export interface EnemySpell { championId: number; spell: number; ready: number; seconds: number; x: number; y: number }
@@ -657,6 +683,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     // Aviso de versão nova só com ?update=1 (os prints da landing page saem sem ele).
     get_update: q.get("update") === "1" ? m.mockUpdate : null,
     check_update: m.mockUpdate,
+    // ?web=<id>: a barra de um widget de navegador, com o mouse em cima.
+    web_state: { id: Number(q.get("web")) || 1, name: "Spotify", url: "https://open.spotify.com/", title: "Spotify – Web Player", pinned: true, volume: 40, hover: true, edit: false },
     // ?overlay=1: a janela do overlay com o quadro de exemplo (1920×1080); &edit=0 sem o modo de
     // ajuste, &tab=0 sem o que depende da tecla do placar.
     overlay_frame: {
@@ -758,6 +786,13 @@ export const api = {
   /** Volta as janelinhas do overlay às posições do tema. */
   resetOverlayPos: () => call<void>("reset_overlay_pos"),
   onTheme: (cb: () => void) => on("theme", cb),
+  // ----- widgets de navegador (`web.rs`) -----
+  webState: (id: number) => call<WebBarState | null>("web_state", { id }),
+  webSet: (id: number, change: { pinned?: boolean; volume?: number }) => call<void>("web_set", { id, ...change }),
+  webAction: (id: number, action: "back" | "home" | "reload" | "hide") => call<void>("web_action", { id, action }),
+  onWebState: (cb: (s: WebBarState) => void) => on("web-state", cb),
+  /** A barra mudou um widget (fixar, volume, lugar): a lista nova, para o formulário. */
+  onWebWidgets: (cb: (w: WebWidget[]) => void) => on("web-widgets", cb),
   /** Loja de temas: o catálogo, um tema (ainda por conferir) e a foto dele (`data:`, vazia = sem foto). */
   storeItems: (force: boolean) => call<StoreItem[]>("store_items", { force }),
   storeTheme: (id: string) => call<unknown>("store_theme", { id }),

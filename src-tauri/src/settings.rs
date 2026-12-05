@@ -109,6 +109,88 @@ pub struct OverlaySettings {
     /// Tamanho que o jogador deu a cada janelinha ("cs", "item", "cards", "spells", "scout", "goal") no
     /// modo de ajuste: multiplica o do tema. Sem a chave = 1.
     pub sizes: BTreeMap<String, f64>,
+    /// Widgets de navegador (`web.rs`): uma página fixa cada, quantos o jogador quiser.
+    pub webs: Vec<WebWidget>,
+}
+
+/// Widget de navegador no overlay (`web.rs`, pedido do usuário em 2026-12-05): uma página fixa numa
+/// janelinha própria, por cima do jogo, que só aceita o mouse com ele em cima.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WebWidget {
+    /// Fixo enquanto o widget existe (a janela é `web-<id>`).
+    pub id: u32,
+    pub name: String,
+    pub url: String,
+    /// Tecla que mostra e esconde (código virtual do Windows; 0 = nenhuma).
+    pub hotkey: u32,
+    /// Modificadores da tecla, todos exigidos e só eles: 1 = Ctrl, 2 = Shift, 4 = Alt.
+    pub hotkey_mods: u8,
+    /// `true` = fica aberto; `false` = só com a tecla do placar segurada (ou aberto pela tecla dele).
+    pub pinned: bool,
+    /// Volume da página, de 0 a 100.
+    pub volume: u8,
+    /// Canto superior esquerdo em fração da tela do jogo. `None` = padrão.
+    pub pos: Option<(f64, f64)>,
+    /// Tamanho da página em pixels da tela (CSS), sem a barra.
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Limites do tamanho de um widget de navegador (largura, altura).
+pub const WEB_MIN: (u32, u32) = (200, 120);
+pub const WEB_MAX: (u32, u32) = (1920, 1440);
+/// Quantos widgets de navegador no máximo (cada um é um navegador inteiro na memória).
+pub const WEB_LIMIT: usize = 8;
+
+impl Default for WebWidget {
+    fn default() -> Self {
+        Self {
+            id: 0,
+            name: String::new(),
+            url: String::new(),
+            hotkey: 0,
+            hotkey_mods: 0,
+            pinned: true,
+            volume: 50,
+            pos: None,
+            width: 400,
+            height: 260,
+        }
+    }
+}
+
+impl WebWidget {
+    /// Valores dentro dos limites (o arquivo e a janela podem mandar qualquer coisa).
+    pub fn clean(&mut self) {
+        self.name = self.name.trim().chars().take(24).collect();
+        self.url = self.url.trim().chars().take(2048).collect();
+        self.hotkey = if self.hotkey < 256 { self.hotkey } else { 0 };
+        self.hotkey_mods &= 7;
+        self.volume = self.volume.min(100);
+        self.width = self.width.clamp(WEB_MIN.0, WEB_MAX.0);
+        self.height = self.height.clamp(WEB_MIN.1, WEB_MAX.1);
+        self.pos = self
+            .pos
+            .filter(|(x, y)| x.is_finite() && y.is_finite())
+            .map(|(x, y)| (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
+    }
+}
+
+/// Lista de widgets de navegador limpa: no máximo `WEB_LIMIT`, cada um com um id próprio e diferente
+/// de zero (um widget novo da janela chega com 0).
+pub fn clean_webs(list: &mut Vec<WebWidget>) {
+    list.truncate(WEB_LIMIT);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut next = list.iter().map(|w| w.id).max().unwrap_or(0);
+    for w in list.iter_mut() {
+        w.clean();
+        if w.id == 0 || !seen.insert(w.id) {
+            next += 1;
+            w.id = next;
+            seen.insert(next);
+        }
+    }
 }
 
 impl Default for OverlaySettings {
@@ -139,6 +221,7 @@ impl Default for OverlaySettings {
             volume: 30,
             goal_pos: None,
             sizes: BTreeMap::new(),
+            webs: Vec::new(),
         }
     }
 }
@@ -265,7 +348,7 @@ mod tests {
                 .unwrap();
         assert!(!s.overlay.gold_diff && s.overlay.next_item);
         assert_eq!(s.overlay.cs_pos, Some((0.5, 0.25)));
-        assert!(s.overlay.sizes.is_empty());
+        assert!(s.overlay.sizes.is_empty() && s.overlay.webs.is_empty());
         let s: Settings =
             serde_json::from_str(r#"{"overlay": {"sizes": {"cs": 1.4, "scout": 0.8}}}"#).unwrap();
         assert_eq!(s.overlay.sizes.get("cs"), Some(&1.4));
@@ -273,6 +356,35 @@ mod tests {
         assert_eq!(widget_scale(9.0), 2.5);
         assert_eq!(widget_scale(0.1), 0.5);
         assert_eq!(widget_scale(1.234), 1.23);
+    }
+
+    #[test]
+    fn web_widgets_get_ids_and_limits() {
+        let s: Settings = serde_json::from_str(
+            r#"{"overlay": {"webs": [{"url": " https://a.com ", "width": 5, "volume": 150},
+                {"id": 3, "url": "b", "hotkey": 999, "hotkeyMods": 255, "pos": [2, -1]},
+                {"id": 3, "url": "c"}]}}"#,
+        )
+        .unwrap();
+        let mut webs = s.overlay.webs;
+        assert!(webs[0].pinned && webs[0].height == 260);
+        clean_webs(&mut webs);
+        let ids: Vec<u32> = webs.iter().map(|w| w.id).collect();
+        assert_eq!(ids, [4, 3, 5]);
+        assert_eq!(webs[0].url, "https://a.com");
+        assert_eq!((webs[0].width, webs[0].volume), (WEB_MIN.0, 100));
+        assert_eq!((webs[1].hotkey, webs[1].hotkey_mods), (0, 7));
+        assert_eq!(webs[1].pos, Some((1.0, 0.0)));
+        let mut many = vec![WebWidget::default(); 20];
+        clean_webs(&mut many);
+        assert_eq!(many.len(), WEB_LIMIT);
+        assert_eq!(
+            many.iter()
+                .map(|w| w.id)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            WEB_LIMIT
+        );
     }
 
     #[test]

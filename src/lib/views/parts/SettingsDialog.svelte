@@ -12,6 +12,7 @@
     ["import", "settings.sec.import", "M8 2.500v7M5 7l3 3 3-3M2.500 11v2.500h11V11"],
     ["draft", "settings.sec.draft", "M5.500 7.500a2 2 0 100-4 2 2 0 000 4zM2 13c0-2.500 1.500-4 3.500-4S9 10.500 9 13M11 4l3 3M14 4l-3 3"],
     ["overlay", "settings.overlay", "M8 2.500l6 3-6 3-6-3zM2 8.200l6 3 6-3M2 10.900l6 3 6-3"],
+    ["webs", "settings.sec.webs", "M8 14A6 6 0 108 2a6 6 0 000 12zM2 8h12M8 2c-2.200 2.200-2.200 9.800 0 12M8 2c2.200 2.200 2.200 9.800 0 12"],
     ["runes", "settings.ownPages", "M8 2l4.500 6L8 14 3.500 8zM8 5.500L10 8l-2 2.500L6 8z"],
     ["about", "settings.sec.about", "M8 14A6 6 0 108 2a6 6 0 000 12zM8 7.200v3.800M8 5h.01"],
   ];

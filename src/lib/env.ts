@@ -12,7 +12,10 @@ export const mocked = preview || devBrowser;
 /** Parâmetros do endereço que escolhem a tela: só valem no navegador e na prévia. */
 export const query = mocked ? q : new URLSearchParams();
 
-export type Screen = "main" | "overlay" | "studio";
+export type Screen = "main" | "overlay" | "studio" | "web";
 export const screen: Screen = !browser ? "main"
   : location.hash === "#overlay" || query.has("overlay") ? "overlay"
-  : location.hash === "#themes" || query.has("estudio") ? "studio" : "main";
+  : location.hash === "#themes" || query.has("estudio") ? "studio"
+  : location.hash.startsWith("#web=") || query.has("web") ? "web" : "main";
+/** Barra de um widget de navegador (`web.rs`): o id dele (`#web=<id>`; no navegador, `?web=<id>`). */
+export const webId = screen === "web" ? Number(location.hash.startsWith("#web=") ? location.hash.slice(5) : query.get("web")) || 0 : 0;

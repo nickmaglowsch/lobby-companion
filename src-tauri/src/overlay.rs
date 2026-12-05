@@ -884,7 +884,7 @@ pub struct GameRect {
 }
 
 #[cfg(windows)]
-mod win {
+pub(crate) mod win {
     use super::GameRect;
     use windows_sys::Win32::Foundation::{GlobalFree, HWND, POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
@@ -896,7 +896,9 @@ mod win {
     };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, IsIconic,
+        FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, HWND_TOPMOST, IsIconic,
+        SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow,
+        SetWindowPos,
     };
 
     /// Texto ASCII terminado em zero para UTF-16, na compilação (o laço não aloca nada).
@@ -943,12 +945,14 @@ mod win {
             if w < 100 || h < 100 {
                 return None;
             }
+            // Um widget de navegador com o foco (`web.rs`) conta como o jogo: ele fica por cima.
+            let fg = GetForegroundWindow();
             Some(GameRect {
                 x: p.x,
                 y: p.y,
                 w: w.unsigned_abs(),
                 h: h.unsigned_abs(),
-                foreground: GetForegroundWindow() == hwnd,
+                foreground: fg == hwnd || crate::web::is_ours(fg as isize),
             })
         }
     }
@@ -956,6 +960,44 @@ mod win {
     /// Jogo aberto (mesmo minimizado).
     pub fn game_running() -> bool {
         !find().is_null()
+    }
+
+    /// Janela do jogo (0 = fechado).
+    pub fn game_window() -> isize {
+        find() as isize
+    }
+
+    /// Janela em primeiro plano agora.
+    pub fn foreground() -> isize {
+        // SAFETY: só lê qual janela está em primeiro plano.
+        unsafe { GetForegroundWindow() as isize }
+    }
+
+    /// Devolve o primeiro plano a uma janela (o jogo, quando o mouse sai de um widget de navegador
+    /// que ganhou o foco). Não manda tecla nem clique: só troca a janela ativa.
+    pub fn activate(hwnd: isize) -> bool {
+        // SAFETY: a janela pode ter fechado; aí a chamada só falha.
+        hwnd != 0 && unsafe { SetForegroundWindow(hwnd as HWND) } != 0
+    }
+
+    /// Põe a janela (nossa) no topo das que ficam sempre por cima, sem ativar nem mostrar. O Tauri
+    /// só mexe na ordem quando a opção muda; o overlay no modo de ajuste ganha o foco e sobe.
+    pub fn raise(hwnd: isize) {
+        if hwnd == 0 {
+            return;
+        }
+        // SAFETY: só muda a ordem da janela; assíncrono, não espera a thread dela.
+        unsafe {
+            SetWindowPos(
+                hwnd as HWND,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+            );
+        }
     }
 
     /// Tecla segurada agora (só leitura do estado do teclado).
@@ -1006,8 +1048,18 @@ mod win {
 }
 
 #[cfg(not(windows))]
-mod win {
+pub(crate) mod win {
     use super::GameRect;
+    pub fn game_window() -> isize {
+        0
+    }
+    pub fn foreground() -> isize {
+        0
+    }
+    pub fn activate(_hwnd: isize) -> bool {
+        false
+    }
+    pub fn raise(_hwnd: isize) {}
     /// Fora do Windows (desenvolvimento) não há jogo: o overlay só abre no modo de ajuste.
     pub fn game_rect() -> Option<GameRect> {
         None
@@ -1066,6 +1118,8 @@ fn show_window(app: &AppHandle, r: GameRect, interactive: bool) {
     if interactive {
         let _ = win.set_focus();
     }
+    // Os widgets de navegador ficam por cima do overlay.
+    crate::web::raise_all();
 }
 
 /// `show_window` na thread principal.
@@ -1197,6 +1251,8 @@ pub fn set_edit(app: &AppHandle, on: bool) {
             let settings = shared.settings.lock().await.overlay.clone();
             let r = primary_rect(&app);
             let hud = read_game_cfg(crate::lcu::game_cfg_path().as_deref()).hud;
+            // Os widgets de navegador aparecem com o exemplo, para pôr no lugar e no tamanho.
+            crate::web::sync(&app, &settings, Some(r), true);
             Some((
                 r,
                 preview_frame(&settings, &hud, f64::from(r.w), f64::from(r.h)),
@@ -1219,7 +1275,11 @@ pub fn set_edit(app: &AppHandle, on: bool) {
                     let _ = handle.emit_to(LABEL, "overlay", &frame);
                     *lock(&LAST) = Some(frame);
                 }
-                None => destroy_window(&handle),
+                None => {
+                    destroy_window(&handle);
+                    let app = handle.clone();
+                    tauri::async_runtime::spawn(async move { crate::web::stop(&app) });
+                }
             }
         });
     });
@@ -1256,6 +1316,7 @@ pub async fn run(app: AppHandle, shared: Arc<Shared>) {
         st.edit.store(false, Ordering::Relaxed);
         *lock(&LAST) = None;
         close_window(&app);
+        crate::web::stop(&app);
         st.running.store(false, Ordering::SeqCst);
         // Um `run` chamado entre a última olhada na fase e a linha de cima voltou sem fazer nada
         // (este laço ainda contava como rodando). Se a fase voltou para a partida (cliente
@@ -1595,6 +1656,7 @@ async fn follow_game(
         let edit = st.editing();
         st.key.store(settings.scoreboard_key, Ordering::Relaxed);
         if !settings.enabled && !edit {
+            crate::web::sync(app, &settings, None, false);
             note(&mut last_state, "desligado nas configurações");
             *lock(&st.scan) = None;
             st.clear_board();
@@ -1630,6 +1692,7 @@ async fn follow_game(
                 st.foreground.store(false, Ordering::Relaxed);
                 *lock(&st.scan) = None;
                 st.clear_board();
+                crate::web::sync(app, &settings, rect, edit);
                 // Tela de carregamento: só o scout (a API da partida ainda não responde).
                 let assets = shared.assets.read().await.clone();
                 let loading = rect
@@ -1659,6 +1722,7 @@ async fn follow_game(
         };
         st.foreground.store(rect.foreground, Ordering::Relaxed);
         ensure_window(app, rect, edit, &mut placed);
+        crate::web::sync(app, &settings, Some(rect), edit);
         if (settings.cards || settings.offered)
             && game.mode == MAYHEM_GAME_MODE
             && let Some(assets) = shared.assets.read().await.clone()
