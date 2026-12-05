@@ -65,6 +65,11 @@ export const WIDGETS                          = {
   inhib: widget(["box", "pill", "ring", "text"], "Inhibitor timers, over the minimap.", false),
   lane: widget(["box", "pill", "text", "bar"], "Gold difference per lane, in the middle of the scoreboard.", false),
   offer: widget(["chip", "banner", "badge"], "Offered augment marks, above each card (opt-in feature).", false),
+  skill: widget(["key", "line"], "Next ability to level up from the imported build's skill order (only with a point to spend): a key box or one line.", true),
+  objectives: widget(["list", "line"], "Dragon and Baron respawn timers after a kill, highlighted in the last minute: one per line or all in one line.", true),
+  opponent: widget(["line", "stack"], "You minus your lane opponent: CS, level and item gold, in one line or stacked.", true),
+  stats: widget(["line", "stack"], "Your KDA, kill participation and vision per minute, in one line or stacked.", true),
+  trinket: widget(["line", "icon"], "Warning when you have no trinket: icon and text, or just the icon.", true),
 };
 export const MOVABLE = Object.keys(WIDGETS).filter((w) => "pos" in WIDGETS[w]);
 

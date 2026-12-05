@@ -1121,6 +1121,7 @@ mod tests {
             gold: 0.0,
             health: None,
             ability_ids: Vec::new(),
+            abilities: None,
             level: None,
             players: vec![
                 player("Lux", "MIDDLE", Team::Chaos, false),

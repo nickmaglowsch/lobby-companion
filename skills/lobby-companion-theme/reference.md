@@ -192,7 +192,7 @@ Every widget takes these fields:
 | `text` | color | `""` | Text color. Empty = inherit. |
 | `accent` | color | `""` | Highlight color. Empty = inherit. |
 
-Movable widgets (`cs`, `item`, `goal`, `spells`, `scout`, `cards`, `graph`) also take `pos`: [x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it. The others follow something the game draws.
+Movable widgets (`cs`, `item`, `goal`, `spells`, `scout`, `cards`, `graph`, `skill`, `objectives`, `opponent`, `stats`, `trinket`) also take `pos`: [x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it. The others follow something the game draws.
 
 ### `overlay.widgets.cs`
 
@@ -255,6 +255,36 @@ Movable widgets (`cs`, `item`, `goal`, `spells`, `scout`, `cards`, `graph`) also
 | Field | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `variant` | "chip" "banner" "badge" | `"chip"` | Offered augment marks, above each card (opt-in feature). |
+
+### `overlay.widgets.skill`
+
+| Field | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `variant` | "key" "line" | `"key"` | Next ability to level up from the imported build's skill order (only with a point to spend): a key box or one line. |
+
+### `overlay.widgets.objectives`
+
+| Field | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `variant` | "list" "line" | `"list"` | Dragon and Baron respawn timers after a kill, highlighted in the last minute: one per line or all in one line. |
+
+### `overlay.widgets.opponent`
+
+| Field | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `variant` | "line" "stack" | `"line"` | You minus your lane opponent: CS, level and item gold, in one line or stacked. |
+
+### `overlay.widgets.stats`
+
+| Field | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `variant` | "line" "stack" | `"line"` | Your KDA, kill participation and vision per minute, in one line or stacked. |
+
+### `overlay.widgets.trinket`
+
+| Field | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `variant` | "line" "icon" | `"line"` | Warning when you have no trinket: icon and text, or just the icon. |
 
 ## `overlay.custom`
 
@@ -364,6 +394,11 @@ In `overlayCss`:
 - `o-inhib`: overlay widget `inhib`
 - `o-lane`: overlay widget `lane`
 - `o-offer`: overlay widget `offer`
+- `o-skill`: overlay widget `skill`
+- `o-objectives`: overlay widget `objectives`
+- `o-opponent`: overlay widget `opponent`
+- `o-stats`: overlay widget `stats`
+- `o-trinket`: overlay widget `trinket`
 - `o-custom`: any custom widget (also has data-id="<its id>")
 
 Inside them, `img`, `button`, `h2`, `b`, `svg` and `button[aria-pressed="true"]` (selected) are stable. Class names are not: do not use them. Every color, shape and text field is also a variable:

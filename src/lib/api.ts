@@ -275,6 +275,16 @@ export interface OverlaySettings {
   /** "" = o próximo elo; senão um de `RANK_IDS`. */
   versusTier: string;
   goldGraph: boolean;
+  /** Próxima habilidade a subir pela ordem do build importado. */
+  skillOrder: boolean;
+  /** Volta do dragão e do Barão depois de abatidos. */
+  objectives: boolean;
+  /** Você contra o inimigo da sua posição (CS, nível, ouro em itens). */
+  opponent: boolean;
+  /** KDA, participação em abates e visão por minuto. */
+  stats: boolean;
+  /** Aviso de berloque faltando. */
+  trinket: boolean;
   /** Cartas do ARAM: Desordem. */
   cards: boolean;
   /** Marca as cartas oferecidas lendo a tela (`offer.rs`); desligado por padrão. */
@@ -300,11 +310,19 @@ export interface OverlaySettings {
   sound: boolean;
   volume: number;
   goalPos: [number, number] | null;
+  skillPos: [number, number] | null;
+  objectivesPos: [number, number] | null;
+  opponentPos: [number, number] | null;
+  statsPos: [number, number] | null;
+  trinketPos: [number, number] | null;
   /** Tamanho que você deu a cada janelinha no modo de ajuste (multiplica o do tema; sem a chave = 1). */
-  sizes: Partial<Record<"cs" | "item" | "cards" | "spells" | "scout" | "goal", number>>;
+  sizes: Partial<Record<OverlayWidget, number>>;
   /** Widgets de navegador (`web.rs`). */
   webs: WebWidget[];
 }
+
+/** Janelinhas do overlay que se arrastam e mudam de tamanho (`settings::OVERLAY_WIDGETS`). */
+export type OverlayWidget = "cs" | "item" | "cards" | "spells" | "scout" | "goal" | "skill" | "objectives" | "opponent" | "stats" | "trinket";
 
 /** Widget de navegador no overlay: uma página fixa numa janelinha própria (`web.rs`). */
 export interface WebWidget {
@@ -547,8 +565,16 @@ export interface OverlayFrame {
   scoreboard: Rect | null;
   inhibitors: { x: number; y: number; seconds: number; ally: boolean }[];
   nextItem: { id: number; cost: number } | null;
+  /** Próxima habilidade pela ordem do build (`order` = prioridade de maximizar). */
+  nextSkill: { key: string; order: string[] } | null;
+  /** Volta do dragão/Barão depois de abatidos; `soon` = último minuto. */
+  objectives: { kind: "dragon" | "elder" | "dragonOrElder" | "baron"; seconds: number; soon: boolean }[];
   cs: { total: number; perMin: number } | null;
   versus: Versus | null;
+  /** Você menos o inimigo da sua posição. */
+  opponent: { alias: string; cs: number; level: number; gold: number } | null;
+  stats: { kills: number; deaths: number; assists: number; kda: number; killShare: number | null; visionPerMin: number } | null;
+  noTrinket: boolean;
   lanes: { x: number; y: number; gold: number; allyAhead: boolean }[];
   graph: { rect: Rect; points: [number, number][] } | null;
   cards: Cards | null;
@@ -767,8 +793,8 @@ export const api = {
   /** Liga/desliga o modo de ajuste do overlay. */
   overlayEdit: (on: boolean) => call<void>("overlay_edit", { on }),
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
-  saveOverlayPos: (widget: "cs" | "item" | "cards" | "spells" | "scout" | "goal", x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
-  saveOverlaySize: (widget: "cs" | "item" | "cards" | "spells" | "scout" | "goal", scale: number) => call<void>("save_overlay_size", { widget, scale }),
+  saveOverlayPos: (widget: OverlayWidget, x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
+  saveOverlaySize: (widget: OverlayWidget, scale: number) => call<void>("save_overlay_size", { widget, scale }),
   // ----- temas (`themes.rs`) -----
   /** Tema escolhido: `theme` é o arquivo do usuário (null = um dos oficiais, que vêm da loja). */
   activeTheme: () => call<{ id: string; theme: unknown }>("active_theme"),

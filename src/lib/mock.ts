@@ -217,7 +217,8 @@ export const mockSettings: Settings = {
   language: "", clientLocale: "pt_BR",
   overlay: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
-    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
+    skillOrder: true, objectives: true, opponent: true, stats: true, trinket: true, 
+    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null, skillPos: null, objectivesPos: null, opponentPos: null, statsPos: null, trinketPos: null,
     goals: true, sound: true, volume: 30, goalPos: null, sizes: {},
     webs: [{ id: 1, name: "Spotify", url: "https://open.spotify.com/", hotkey: 119, hotkeyMods: 0, pinned: false, volume: 40, pos: null, width: 400, height: 260 }],
   },
@@ -233,6 +234,11 @@ export const mockOverlay: OverlayFrame = {
   scoreboard: { x: 380.4, y: 235.8, w: 1157.4, h: 465.3 },
   inhibitors: [{ x: 1853.4, y: 867.3, seconds: 154, ally: false }],
   nextItem: { id: 3068, cost: 650 },
+  nextSkill: { key: "Q", order: ["Q", "E", "W"] },
+  objectives: [{ kind: "dragon", seconds: 48, soon: true }, { kind: "baron", seconds: 215, soon: false }],
+  opponent: { alias: "Viego", cs: 12, level: 1, gold: -450 },
+  stats: { kills: 4, deaths: 2, assists: 7, kda: 5.5, killShare: 0.61, visionPerMin: 1.1 },
+  noTrinket: false,
   cs: { total: 85, perMin: 5.9 },
   versus: { tier: "platinum", lines: [
     { id: "cs", mine: 85, reference: 94.4, verdict: "even" }, { id: "takedowns", mine: 9, reference: 4.9, verdict: "good" }, { id: "deaths", mine: 2, reference: 1.7, verdict: "even" },
@@ -275,7 +281,8 @@ export const mockOverlay: OverlayFrame = {
   toast: { kind: "achievement", id: "cs10", medal: 1, value: 66 },
   settings: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
-    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
+    skillOrder: true, objectives: true, opponent: true, stats: true, trinket: true, 
+    scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null, skillPos: null, objectivesPos: null, opponentPos: null, statsPos: null, trinketPos: null,
     goals: true, sound: true, volume: 30, goalPos: null, sizes: {}, webs: [],
   },
 };
@@ -358,7 +365,7 @@ export async function mockAram(mode: "aram" | "mayhem") {
     },
   });
   Object.assign(mockSnapshot.build!, { aram: true, lane: "", lanes: [] });
-  Object.assign(mockOverlay, { cards: mode === "mayhem" ? mockCards : null, inhibitors: [], cs: null, versus: null, lanes: [] });
+  Object.assign(mockOverlay, { cards: mode === "mayhem" ? mockCards : null, inhibitors: [], cs: null, versus: null, lanes: [], objectives: [], opponent: null, noTrinket: false });
 }
 
 // Mensagens que no app vêm traduzidas pelo Rust: no navegador, dos mesmos arquivos do backend.

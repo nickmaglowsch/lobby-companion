@@ -4,8 +4,8 @@
   // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, as janelinhas se arrastam
   // (posição salva em fração da tela) e mudam de tamanho pela alça do canto (escala salva por janelinha).
   import { onMount } from "svelte";
-  import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type Offered, type OverlayFrame, type Rank, type ScoutRow } from "$lib/api";
-  import { fixed, num, setLocale, t } from "$lib/i18n/index.svelte";
+  import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type Offered, type OverlayFrame, type OverlayWidget, type Rank, type ScoutRow } from "$lib/api";
+  import { fixed, num, pct, pts, setLocale, t } from "$lib/i18n/index.svelte";
   import { devBrowser, preview, query } from "$lib/env";
   import { nodeBindings, BINDINGS, MOVABLE, type CustomWidget, type Values } from "$lib/theme/schema";
   import { theme } from "$lib/theme/theme.svelte";
@@ -15,11 +15,21 @@
   import Medal from "$lib/views/parts/Medal.svelte";
   import { achName, achText, chime, metricName, value as stat } from "$lib/views/parts/progress";
 
-  type Widget = "cs" | "item" | "cards" | "spells" | "scout" | "goal";
+  type Widget = OverlayWidget;
   /** Janelinha que se arrasta: as de sempre, o gráfico e as próprias do tema ("custom:<id>"). */
   type Place = Widget | "graph" | `custom:${string}`;
   // As cartas e o scout ficam à esquerda do placar (em 16:9 cabem sem encostar nele), o scout em cima.
-  const DEFAULT_POS: Record<Widget, [number, number]> = { cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.28], spells: [0.885, 0.155], scout: [0.004, 0.06], goal: [0.885, 0.205] };
+  // Suas estatísticas e o adversário da rota ficam à esquerda do CS; a próxima habilidade e o berloque,
+  // à esquerda do próximo item (perto da barra de habilidades); os objetivos, em cima do minimapa.
+  const DEFAULT_POS: Record<Widget, [number, number]> = {
+    cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.28], spells: [0.885, 0.155], scout: [0.004, 0.06], goal: [0.885, 0.205],
+    stats: [0.7, 0.055], opponent: [0.7, 0.095], skill: [0.33, 0.8], trinket: [0.45, 0.8], objectives: [0.86, 0.68],
+  };
+  /** Onde fica a posição salva de cada janelinha (`OverlaySettings`). */
+  const SAVED = {
+    cs: "csPos", item: "itemPos", cards: "cardsPos", spells: "spellsPos", scout: "scoutPos", goal: "goalPos",
+    skill: "skillPos", objectives: "objectivesPos", opponent: "opponentPos", stats: "statsPos", trinket: "trinketPos",
+  } as const satisfies Record<Widget, string>;
   const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   /** Quantas cartas por raridade cabem na janelinha. */
   const CARDS = 5;
@@ -105,7 +115,7 @@
   const movable = (p: Place) => editing && (preview ? p.startsWith("custom:") || MOVABLE.includes(p) : p in DEFAULT_POS);
 
   function pos(p: Place): [number, number] | null {
-    const saved = p === "cs" ? s?.csPos : p === "item" ? s?.itemPos : p === "cards" ? s?.cardsPos : p === "scout" ? s?.scoutPos : p === "spells" ? s?.spellsPos : p === "goal" ? s?.goalPos : null;
+    const saved = p in SAVED ? s?.[SAVED[p as Widget]] : null;
     const own = p.startsWith("custom:") ? look.custom.find((c) => `custom:${c.id}` === p)?.pos : (w[p]?.pos as [number, number] | null);
     return moved[p] ?? saved ?? own ?? (p in DEFAULT_POS ? DEFAULT_POS[p as Widget] : null);
   }
@@ -170,6 +180,15 @@
   };
 
   const STAT = { cs: "stat.csTotal", takedowns: "stat.takedowns", deaths: "stat.deaths" } as const;
+  const OBJECTIVE = { dragon: "objective.dragon", elder: "objective.elder", dragonOrElder: "overlay.dragonOrElder", baron: "objective.baron" } as const;
+  /** Inteiro com sinal ("+12", "−450"). */
+  const signed = (x: number) => pts(x, 0);
+  const tone = (x: number) => (x > 0 ? "good" : x < 0 ? "bad" : "");
+  /** Ícone do campeão pelo alias (a API da partida dá o alias, não o id). */
+  const aliasIcon = (alias: string) => {
+    const c = assets && Object.values(assets.champions).find((x) => x.alias.toLowerCase() === alias.toLowerCase());
+    return c ? championIcon(c.id) : "";
+  };
   const mmss = (sec: number) => {
     const x = Math.max(0, Math.ceil(sec));
     return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
@@ -448,6 +467,62 @@
       </div>
     {/if}
 
+    <!-- Suas estatísticas: KDA, participação em abates e visão por minuto (só os seus números). -->
+    {#if s.stats && f.stats && w.stats.show}
+      {@const st = f.stats}
+      <div class="widget stats {w.stats.variant} {skin(w.stats)}" class:movable={movable("stats")} data-ui="o-stats" style="{at('stats')}{vars(w.stats, "stats")}" use:inside={at('stats') + vars(w.stats, "stats")} role="presentation" onpointerdown={(e) => down(e, "stats")} onwheel={(e) => wheel(e, "stats")}>
+        <span><span class="muted">KDA</span> <b>{fixed(st.kda, 1)}</b> <span class="muted">{st.kills}/{st.deaths}/{st.assists}</span></span>
+        {#if st.killShare !== null}<span><span class="muted">{t("overlay.kp")}</span> <b>{pct(Math.round(st.killShare * 100))}</b></span>{/if}
+        <span><span class="muted">{t("stat.vision")}</span> <b>{fixed(st.visionPerMin, 1)}</b></span>
+        {@render grip("stats")}
+      </div>
+    {/if}
+
+    <!-- Você menos o inimigo da sua posição (o que o placar mostra). -->
+    {#if s.opponent && f.opponent && w.opponent.show}
+      {@const o = f.opponent}
+      {@const src = aliasIcon(o.alias)}
+      <div class="widget opponent {w.opponent.variant} {skin(w.opponent)}" class:movable={movable("opponent")} data-ui="o-opponent" style="{at('opponent')}{vars(w.opponent, "opponent")}" use:inside={at('opponent') + vars(w.opponent, "opponent")} role="presentation" onpointerdown={(e) => down(e, "opponent")} onwheel={(e) => wheel(e, "opponent")}>
+        <span class="who"><span class="muted">{t("review.vs")}</span>{#if src}<img src={src} alt={o.alias} />{:else}<span>{o.alias}</span>{/if}</span>
+        <span><span class="muted">{t("stat.csTotal")}</span> <b class={tone(o.cs)}>{signed(o.cs)}</b></span>
+        <span><span class="muted">{t("overlay.level")}</span> <b class={tone(o.level)}>{signed(o.level)}</b></span>
+        <span><span class="muted">{t("stat.goldTotal")}</span> <b class={tone(o.gold)}>{signed(o.gold)}</b></span>
+        {@render grip("opponent")}
+      </div>
+    {/if}
+
+    <!-- Volta do dragão e do Barão depois de um abate; destaque no último minuto. -->
+    {#if s.objectives && f.objectives.length && w.objectives.show}
+      <div class="widget objectives {w.objectives.variant} {skin(w.objectives)}" class:soon={f.objectives.some((o) => o.soon)} class:movable={movable("objectives")} data-ui="o-objectives" style="{at('objectives')}{vars(w.objectives, "objectives")}" use:inside={at('objectives') + vars(w.objectives, "objectives")} role="presentation" onpointerdown={(e) => down(e, "objectives")} onwheel={(e) => wheel(e, "objectives")}>
+        {#each f.objectives as o (o.kind)}
+          <span class="obj" class:soon={o.soon}>{t(OBJECTIVE[o.kind])} <b>{mmss(o.seconds)}</b></span>
+        {/each}
+        {@render grip("objectives")}
+      </div>
+    {/if}
+
+    <!-- Próxima habilidade pela ordem do build importado, só com ponto sobrando. -->
+    {#if s.skillOrder && f.nextSkill && w.skill.show}
+      {@const sk = f.nextSkill}
+      <div class="widget skill {w.skill.variant} {skin(w.skill)}" class:movable={movable("skill")} data-ui="o-skill" style="{at('skill')}{vars(w.skill, "skill")}" use:inside={at('skill') + vars(w.skill, "skill")} role="presentation" onpointerdown={(e) => down(e, "skill")} onwheel={(e) => wheel(e, "skill")}>
+        {#if w.skill.variant === "line"}
+          <span><span class="label">{t("overlay.skillUp")}</span> <b>{sk.key}</b> <span class="muted">{sk.order.join(" › ")}</span></span>
+        {:else}
+          <b class="key">{sk.key}</b>
+          <span class="txt"><span class="label">{t("overlay.skillUp")}</span><span class="muted">{sk.order.join(" › ")}</span></span>
+        {/if}
+        {@render grip("skill")}
+      </div>
+    {/if}
+
+    <!-- Sem berloque depois do começo da partida. -->
+    {#if s.trinket && f.noTrinket && w.trinket.show}
+      <div class="widget trinket {w.trinket.variant} {skin(w.trinket)}" class:movable={movable("trinket")} data-ui="o-trinket" style="{at('trinket')}{vars(w.trinket, "trinket")}" use:inside={at('trinket') + vars(w.trinket, "trinket")} role="presentation" onpointerdown={(e) => down(e, "trinket")} onwheel={(e) => wheel(e, "trinket")} title={t("overlay.noTrinket")}>
+        <span class="warn">!</span>{#if w.trinket.variant !== "icon"}<span>{t("overlay.noTrinket")}</span>{/if}
+        {@render grip("trinket")}
+      </div>
+    {/if}
+
     <!-- Janelinhas próprias do tema. -->
     {#each look.custom as c (c.id)}
       {#if customShown(c)}
@@ -708,6 +783,29 @@
   .rank.master { color: var(--rank-master); }
   .rank.grandmaster { color: var(--rank-grandmaster); }
   .rank.challenger { color: var(--rank-challenger); }
+
+  .stats.stack, .opponent.stack { display: grid; justify-items: start; gap: calc(1px * var(--k)); }
+  .stats b, .opponent b, .objectives b { color: var(--w-text, var(--o-text)); }
+  .opponent b.good { color: var(--o-good); }
+  .opponent b.bad { color: var(--o-bad); }
+  .opponent .who { display: flex; align-items: center; gap: calc(4px * var(--k)); }
+  .opponent img { width: calc(22px * var(--k)); height: calc(22px * var(--k)); border-radius: 50%; }
+  .objectives.list { flex-direction: column; align-items: flex-start; gap: calc(2px * var(--k)); }
+  .objectives.soon { --edge: var(--w-border, var(--o-gold)); box-shadow: 0 0 calc(8px * var(--k)) color-mix(in srgb, var(--o-gold) 55%, transparent), var(--o-shadow); }
+  .obj.soon, .obj.soon b { color: var(--o-gold); }
+  .skill { --edge: var(--w-border, var(--o-ally)); }
+  .skill .key {
+    display: grid; place-items: center; width: calc(26px * var(--k)); height: calc(26px * var(--k)); border-radius: calc(var(--o-r) * 1px);
+    border: 1px solid var(--w-accent, var(--o-ally)); color: var(--w-accent, var(--o-ally)); font-size: calc(16px * var(--k));
+  }
+  .skill .txt { display: grid; }
+  .skill .label { color: var(--w-accent, var(--o-ally)); font-size: calc(10px * var(--k)); text-transform: uppercase; }
+  .skill.line b { color: var(--w-accent, var(--o-ally)); }
+  .trinket { --edge: var(--w-border, var(--warn)); color: var(--w-text, var(--warn)); }
+  .trinket .warn {
+    display: grid; place-items: center; width: calc(16px * var(--k)); height: calc(16px * var(--k)); border-radius: 50%;
+    background: var(--w-accent, var(--warn)); color: #010a13; font-size: calc(11px * var(--k)); text-shadow: none;
+  }
 
   .item { --edge: var(--w-border, var(--o-good)); }
   .item:not(.skin-flat, .skin-bare, .skin-edge) { box-shadow: 0 0 calc(8px * var(--k)) color-mix(in srgb, var(--edge) 50%, transparent); }
