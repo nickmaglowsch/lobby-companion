@@ -193,6 +193,14 @@ class AppState {
         this.applySnapshot(s);
       }),
       api.onCareer(() => void this.careerChanged()),
+      // A barra de um widget de navegador mudou fixar, volume, lugar ou tamanho: só esses campos
+      // (o resto pode estar sendo digitado no formulário).
+      api.onWebWidgets((list) => {
+        for (const w of list) {
+          const c = this.settings?.overlay.webs.find((x) => x.id === w.id);
+          if (c) Object.assign(c, { pinned: w.pinned, volume: w.volume, pos: w.pos, width: w.width, height: w.height });
+        }
+      }),
     ]);
     const unlisten = () => stop.forEach((f) => f());
     try {

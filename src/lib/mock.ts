@@ -219,6 +219,7 @@ export const mockSettings: Settings = {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
     goals: true, sound: true, volume: 30, goalPos: null, sizes: {},
+    webs: [{ id: 1, name: "Spotify", url: "https://open.spotify.com/", hotkey: 119, hotkeyMods: 0, pinned: false, volume: 40, pos: null, width: 400, height: 260 }],
   },
 };
 
@@ -275,7 +276,7 @@ export const mockOverlay: OverlayFrame = {
   settings: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null,
-    goals: true, sound: true, volume: 30, goalPos: null, sizes: {},
+    goals: true, sound: true, volume: 30, goalPos: null, sizes: {}, webs: [],
   },
 };
 

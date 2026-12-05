@@ -40,6 +40,7 @@ pub mod themes;
 pub mod tiers;
 pub mod update;
 pub mod versus;
+pub mod web;
 pub mod winprob;
 
 use app::{ImportReport, Shared, Snapshot};
@@ -193,7 +194,7 @@ async fn save_settings(
     shared: State<'_, Arc<Shared>>,
     mut settings: Settings,
 ) -> Result<(), String> {
-    let (filters_changed, runes_changed, items_changed, bans_changed, picks_changed) = {
+    let (filters_changed, runes_changed, items_changed, bans_changed, picks_changed, webs) = {
         let mut cur = shared.settings.lock().await;
         // O locale do cliente é do backend (`detect_locale`): a cópia da janela pode estar velha.
         settings.client_locale.clone_from(&cur.client_locale);
@@ -209,6 +210,7 @@ async fn save_settings(
         settings.overlay.goal_pos = cur.overlay.goal_pos;
         settings.overlay.volume = settings.overlay.volume.min(100);
         settings.overlay.sizes.clone_from(&cur.overlay.sizes);
+        web::merge(&mut settings.overlay.webs, &cur.overlay.webs);
         settings
             .save(&shared.settings_path)
             .map_err(|e| e.to_string())?;
@@ -227,9 +229,15 @@ async fn save_settings(
             apply_window_size(&app, settings.window_size());
         }
         shared.store_window(&settings);
+        let webs = (cur.overlay.webs != settings.overlay.webs).then(|| settings.overlay.clone());
         *cur = settings;
-        changed
+        (changed.0, changed.1, changed.2, changed.3, changed.4, webs)
     };
+    // Widgets de navegador abertos (partida ou ajuste) mudam já.
+    if let Some(overlay) = webs {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || web::resync(&app, &overlay));
+    }
     let (champion_id, lane, in_select) = {
         let s = shared.snapshot.lock().await;
         (s.champion_id, s.lane.clone(), s.in_champ_select)
@@ -639,6 +647,7 @@ pub fn run() {
             let cache_dir = app.path().app_cache_dir()?.join("lolalytics");
             let shared = Arc::new(Shared::new(config_dir.join("settings.json"), cache_dir));
             app.manage(shared.overlay.clone());
+            app.manage(Arc::new(web::Webs::default()));
             app.manage(shared);
             create_tray(app.handle())?;
             show_main(app.handle());
@@ -672,6 +681,9 @@ pub fn run() {
             overlay_edit,
             save_overlay_pos,
             save_overlay_size,
+            web::web_state,
+            web::web_set,
+            web::web_action,
             store::store_items,
             store::official_themes,
             match_players,

@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "web-widget-bar",
+  "description": "Bar of the overlay browser widgets (our page, web.rs): events, drag and resize. The external page of the widget (webpage-*) is in no capability",
+  "webviews": ["webbar-*"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging"
+  ]
+}
