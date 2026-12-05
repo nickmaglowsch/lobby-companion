@@ -102,7 +102,12 @@
       {#if overlay.enabled}
         <div class="gallery">
           <OverlayCard id="nextItem" title={t("settings.t.nextItem")} desc={t("settings.overlayNextItem")} bind:checked={overlay.nextItem} />
+          <OverlayCard id="skillOrder" title={t("settings.t.skill")} desc={t("settings.overlaySkill")} bind:checked={overlay.skillOrder} />
           <OverlayCard id="csPerMin" title={t("settings.overlayCs")} desc={t("settings.d.cs")} bind:checked={overlay.csPerMin} />
+          <OverlayCard id="stats" title={t("settings.t.stats")} desc={t("settings.overlayStats")} bind:checked={overlay.stats} />
+          <OverlayCard id="opponent" title={t("settings.t.opponent")} desc={t("settings.overlayOpponent")} bind:checked={overlay.opponent} />
+          <OverlayCard id="objectives" title={t("settings.t.objectives")} desc={t("settings.overlayObjectives")} bind:checked={overlay.objectives} />
+          <OverlayCard id="trinket" title={t("settings.t.trinket")} desc={t("settings.overlayTrinket")} bind:checked={overlay.trinket} />
           <OverlayCard id="goals" title={t("settings.overlayGoals")} desc={t("settings.overlayGoalsHint")} bind:checked={overlay.goals}>
             <label class="opt check"><input type="checkbox" bind:checked={overlay.sound} /> {t("settings.overlaySound")}</label>
             {#if overlay.sound}

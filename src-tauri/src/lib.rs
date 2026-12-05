@@ -208,6 +208,11 @@ async fn save_settings(
         settings.overlay.spells_pos = cur.overlay.spells_pos;
         settings.overlay.scout_pos = cur.overlay.scout_pos;
         settings.overlay.goal_pos = cur.overlay.goal_pos;
+        settings.overlay.skill_pos = cur.overlay.skill_pos;
+        settings.overlay.objectives_pos = cur.overlay.objectives_pos;
+        settings.overlay.opponent_pos = cur.overlay.opponent_pos;
+        settings.overlay.stats_pos = cur.overlay.stats_pos;
+        settings.overlay.trinket_pos = cur.overlay.trinket_pos;
         settings.overlay.volume = settings.overlay.volume.min(100);
         settings.overlay.sizes.clone_from(&cur.overlay.sizes);
         web::merge(&mut settings.overlay.webs, &cur.overlay.webs);
@@ -486,6 +491,11 @@ async fn save_overlay_pos(
         "spells" => s.overlay.spells_pos = pos,
         "scout" => s.overlay.scout_pos = pos,
         "goal" => s.overlay.goal_pos = pos,
+        "skill" => s.overlay.skill_pos = pos,
+        "objectives" => s.overlay.objectives_pos = pos,
+        "opponent" => s.overlay.opponent_pos = pos,
+        "stats" => s.overlay.stats_pos = pos,
+        "trinket" => s.overlay.trinket_pos = pos,
         _ => return Err(format!("janelinha desconhecida: {widget}")),
     }
     s.save(&shared.settings_path).map_err(|e| e.to_string())
@@ -498,10 +508,7 @@ async fn save_overlay_size(
     widget: String,
     scale: f64,
 ) -> Result<(), String> {
-    if !matches!(
-        widget.as_str(),
-        "cs" | "item" | "cards" | "spells" | "scout" | "goal"
-    ) {
+    if !settings::OVERLAY_WIDGETS.contains(&widget.as_str()) {
         return Err(format!("janelinha desconhecida: {widget}"));
     }
     if !scale.is_finite() {

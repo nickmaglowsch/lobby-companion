@@ -1824,6 +1824,426 @@
          "default": ""
         }
        }
+      },
+      "skill": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Next ability to level up from the imported build's skill order (only with a point to spend): a key box or one line.",
+         "enum": [
+          "key",
+          "line"
+         ],
+         "default": "key"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "objectives": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Dragon and Baron respawn timers after a kill, highlighted in the last minute: one per line or all in one line.",
+         "enum": [
+          "list",
+          "line"
+         ],
+         "default": "list"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "opponent": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "You minus your lane opponent: CS, level and item gold, in one line or stacked.",
+         "enum": [
+          "line",
+          "stack"
+         ],
+         "default": "line"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "stats": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Your KDA, kill participation and vision per minute, in one line or stacked.",
+         "enum": [
+          "line",
+          "stack"
+         ],
+         "default": "line"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
+      },
+      "trinket": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "variant": {
+         "description": "Warning when you have no trinket: icon and text, or just the icon.",
+         "enum": [
+          "line",
+          "icon"
+         ],
+         "default": "line"
+        },
+        "pos": {
+         "description": "[x, y] of the top-left corner, as fractions of the game screen (0 to 1). null = default place. A position the player dragged wins over it.",
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "show": {
+         "description": "false hides the widget. A theme can only hide: it never turns on a feature the player disabled.",
+         "type": "boolean",
+         "default": true
+        },
+        "skin": {
+         "description": "Box style. Empty = `overlay.style.skin`.",
+         "enum": [
+          "",
+          "panel",
+          "flat",
+          "glass",
+          "outline",
+          "edge",
+          "bare"
+         ],
+         "default": ""
+        },
+        "scale": {
+         "description": "Size multiplier of the whole widget: this is how to make one bigger or smaller.",
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 2.5,
+         "default": 1
+        },
+        "opacity": {
+         "description": "Background opacity multiplier (text stays opaque).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "default": 1
+        },
+        "bg": {
+         "description": "Box background. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "border": {
+         "description": "Border color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "text": {
+         "description": "Text color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        },
+        "accent": {
+         "description": "Highlight color. Empty = inherit.",
+         "type": "string",
+         "pattern": "^$|^#[0-9a-fA-F]{3,8}$|^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([^;{}]*\\)$|^transparent$",
+         "default": ""
+        }
+       }
       }
      }
     },

@@ -118,12 +118,13 @@ pub fn sanitize(mut all: Value) -> Value {
         if let Some(stats) = stats {
             obj.insert("championStats".into(), stats);
         }
-        // Só o `id` de cada habilidade ("ChogathQ"): é do campeão, não do jogador. Serve para
-        // achar você na lista quando o app não viu a seleção (aberto no meio da partida).
+        // Só o `id` de cada habilidade ("ChogathQ"), que é do campeão, e o nível dela: o id acha
+        // você na lista quando o app não viu a seleção (aberto no meio da partida); o nível diz se
+        // sobra ponto para a próxima habilidade do build.
         if let Some(Value::Object(abilities)) = abilities {
             let ids: Map<String, Value> = abilities
                 .into_iter()
-                .map(|(slot, a)| (slot, keep(a, &["id"])))
+                .map(|(slot, a)| (slot, keep(a, &["id", "abilityLevel"])))
                 .collect();
             obj.insert("abilities".into(), Value::Object(ids));
         }
@@ -175,6 +176,8 @@ pub struct Event {
     /// Estrutura do evento de inibidor (`InhibKilled`/`InhibRespawned`:
     /// "Inhib_TChaos_L1_P1_1931666598_0"; antes "Barracks_T1_L1").
     pub target: Option<String>,
+    /// Tipo do dragão no `DragonKill` ("Fire", "Elder"…).
+    pub dragon: Option<String>,
 }
 
 /// O que o overlay usa da partida (já sem nomes de jogadores).
@@ -190,6 +193,8 @@ pub struct Game {
     pub health: Option<f64>,
     /// Ids das suas habilidades ("ChogathQ", "ChogathPassive").
     pub ability_ids: Vec<String>,
+    /// Nível das suas habilidades Q, W, E e R (`None` se a API não mandou).
+    pub abilities: Option<[u32; 4]>,
     /// Seu nível (`activePlayer.level`).
     pub level: Option<u32>,
     pub players: Vec<Player>,
@@ -269,6 +274,10 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
             Some(Event {
                 time: e.get("EventTime").and_then(Value::as_f64).unwrap_or(0.0),
                 target: e.get(name).and_then(Value::as_str).map(String::from),
+                dragon: e
+                    .get("DragonType")
+                    .and_then(Value::as_str)
+                    .map(String::from),
                 name: name.to_string(),
             })
         })
@@ -302,6 +311,15 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
                     .collect()
             })
             .unwrap_or_default(),
+        abilities: s.pointer("/activePlayer/abilities").and_then(|a| {
+            let level = |k: &str| a.get(k)?.get("abilityLevel")?.as_u64();
+            // Sem o nível na resposta (formato antigo, gravação): nada, em vez de zeros.
+            level("Q")?;
+            Some(
+                ["Q", "W", "E", "R"]
+                    .map(|k| level(k).and_then(|x| u32::try_from(x).ok()).unwrap_or(0)),
+            )
+        }),
         players,
         events,
     })
@@ -419,7 +437,9 @@ mod tests {
                 {"EventID": 7, "EventName": "ChampionKill", "EventTime": 300.1,
                  "KillerName": "Ciclano", "VictimName": "Beltrano", "Assisters": ["Fulano"]},
                 {"EventID": 9, "EventName": "InhibKilled", "EventTime": 1500.0,
-                 "InhibKilled": "Barracks_T2_L1", "KillerName": "Ciclano", "Assisters": []}
+                 "InhibKilled": "Barracks_T2_L1", "KillerName": "Ciclano", "Assisters": []},
+                {"EventID": 10, "EventName": "DragonKill", "EventTime": 1600.0, "DragonType": "Elder",
+                 "Stolen": "False", "KillerName": "Ciclano", "Assisters": ["Beltrano"]}
             ]},
             "gameData": {"gameMode": "CLASSIC", "gameTime": 341.2, "mapNumber": 11}
         });
@@ -448,8 +468,12 @@ mod tests {
         assert_eq!(g.gold, 671.5);
         assert_eq!(
             s["activePlayer"]["abilities"]["Q"],
-            json!({"id": "ChogathQ"})
+            json!({"id": "ChogathQ", "abilityLevel": 5})
         );
+        // Só o Q veio com nível: os outros contam 0.
+        assert_eq!(g.abilities, Some([5, 0, 0, 0]));
+        assert_eq!(g.events[2].dragon.as_deref(), Some("Elder"));
+        assert!(s["events"][2].get("KillerName").is_none());
         let mut ids = g.ability_ids.clone();
         ids.sort();
         assert_eq!(ids, vec!["ChogathPassive", "ChogathQ"]);

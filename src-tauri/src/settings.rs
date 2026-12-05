@@ -73,6 +73,16 @@ pub struct OverlaySettings {
     pub versus_tier: String,
     /// Gráfico do ouro em itens dos times (com a tecla do placar).
     pub gold_graph: bool,
+    /// Próxima habilidade a subir pela ordem do build importado, quando você tem ponto.
+    pub skill_order: bool,
+    /// Volta do dragão e do Barão depois de abatidos (o jogo anuncia o abate para todos).
+    pub objectives: bool,
+    /// Você contra o inimigo da sua posição: CS, nível e ouro em itens (o que o placar mostra).
+    pub opponent: bool,
+    /// Suas estatísticas: KDA, participação em abates e placar de visão por minuto.
+    pub stats: bool,
+    /// Aviso quando você está sem berloque.
+    pub trinket: bool,
     /// Cartas do ARAM: Desordem (com a tecla do placar).
     pub cards: bool,
     /// Marca as cartas oferecidas no ARAM: Desordem lendo a tela (`offer.rs`). Desligado por padrão.
@@ -106,8 +116,15 @@ pub struct OverlaySettings {
     pub volume: u8,
     /// Posição da meta do foco.
     pub goal_pos: Option<(f64, f64)>,
-    /// Tamanho que o jogador deu a cada janelinha ("cs", "item", "cards", "spells", "scout", "goal") no
-    /// modo de ajuste: multiplica o do tema. Sem a chave = 1.
+    /// Idem para a próxima habilidade, os objetivos, o adversário da rota, as suas estatísticas e o
+    /// aviso do berloque.
+    pub skill_pos: Option<(f64, f64)>,
+    pub objectives_pos: Option<(f64, f64)>,
+    pub opponent_pos: Option<(f64, f64)>,
+    pub stats_pos: Option<(f64, f64)>,
+    pub trinket_pos: Option<(f64, f64)>,
+    /// Tamanho que o jogador deu a cada janelinha (`OVERLAY_WIDGETS`) no modo de ajuste: multiplica
+    /// o do tema. Sem a chave = 1.
     pub sizes: BTreeMap<String, f64>,
     /// Widgets de navegador (`web.rs`): uma página fixa cada, quantos o jogador quiser.
     pub webs: Vec<WebWidget>,
@@ -136,6 +153,21 @@ pub struct WebWidget {
     pub width: u32,
     pub height: u32,
 }
+
+/// Janelinhas do overlay que se arrastam e mudam de tamanho no modo de ajuste.
+pub const OVERLAY_WIDGETS: [&str; 11] = [
+    "cs",
+    "item",
+    "cards",
+    "spells",
+    "scout",
+    "goal",
+    "skill",
+    "objectives",
+    "opponent",
+    "stats",
+    "trinket",
+];
 
 /// Limites do tamanho de um widget de navegador (largura, altura).
 pub const WEB_MIN: (u32, u32) = (200, 120);
@@ -204,6 +236,11 @@ impl Default for OverlaySettings {
             versus: true,
             versus_tier: String::new(),
             gold_graph: true,
+            skill_order: true,
+            objectives: true,
+            opponent: true,
+            stats: true,
+            trinket: true,
             cards: true,
             offered: false,
             scout: true,
@@ -220,6 +257,11 @@ impl Default for OverlaySettings {
             sound: true,
             volume: 30,
             goal_pos: None,
+            skill_pos: None,
+            objectives_pos: None,
+            opponent_pos: None,
+            stats_pos: None,
+            trinket_pos: None,
             sizes: BTreeMap::new(),
             webs: Vec::new(),
         }

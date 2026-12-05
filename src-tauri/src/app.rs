@@ -1887,6 +1887,11 @@ async fn run_import_scoped(
     if let Err(key) = may_import(room, build.aram) {
         return Err(lang.t(key));
     }
+    // Overlay: ordem de habilidades do build (próxima habilidade a subir na partida).
+    shared.overlay.set_skills(
+        assets.champion(champion_id).map(|c| c.alias.clone()),
+        build.skill_order.clone().unwrap_or_default(),
+    );
     let name = assets
         .champion(champion_id)
         .map(|c| c.name.clone())

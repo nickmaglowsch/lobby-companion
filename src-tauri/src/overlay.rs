@@ -32,6 +32,14 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 pub const LABEL: &str = "overlay";
 /// O inibidor volta 5 min depois de destruído.
 pub const INHIB_RESPAWN: f64 = 300.0;
+/// O dragão volta 5 min depois de abatido; o Ancião e o Barão, 6 min.
+pub const DRAGON_RESPAWN: f64 = 300.0;
+pub const ELDER_RESPAWN: f64 = 360.0;
+pub const BARON_RESPAWN: f64 = 360.0;
+/// Destaque do objetivo no último minuto antes de voltar.
+pub const OBJECTIVE_WARN: f64 = 60.0;
+/// Sem berloque depois de 1:30 de jogo: aviso.
+const TRINKET_GRACE: f64 = 90.0;
 /// Lado do Summoner's Rift no minimapa (`mCustomMinimapBackgrounds.mSize` do `map11.bin`).
 const MAP_SIZE: f64 = 14850.0;
 /// Mapa do Summoner's Rift na API da partida (`mapNumber`).
@@ -112,6 +120,8 @@ struct Scan {
 pub struct Me {
     pub alias: Option<String>,
     pub path: Vec<i64>,
+    /// Ordem de habilidades do build importado ("QWEQQRQEQEREEWW"; a 1ª letra é o nível 1).
+    pub skills: String,
     /// Cartas do ARAM: Desordem e o campeão (alias) delas.
     pub cards: Option<(String, Arc<Cards>)>,
     /// Perfil da build (arredondado) com que as cartas foram ordenadas.
@@ -165,6 +175,7 @@ impl OverlayState {
         if me.alias.as_deref() != Some(alias.as_str()) {
             me.alias = Some(alias);
             me.path.clear();
+            me.skills.clear();
             me.shown_path.clear();
             me.cards = None;
             me.cards_build = None;
@@ -209,16 +220,31 @@ impl OverlayState {
     pub fn new_selection(&self) {
         let mut me = lock(&self.me);
         me.path.clear();
+        me.skills.clear();
         me.shown_path.clear();
         me.cards = None;
         me.cards_build = None;
         me.style = None;
+    }
+    /// Ordem de habilidades do build importado (chamado em toda importação, antes da ordem de compra).
+    pub fn set_skills(&self, alias: Option<String>, skills: String) {
+        let mut me = lock(&self.me);
+        if alias.is_some() && me.alias != alias {
+            me.alias = alias;
+            me.path.clear();
+            me.shown_path.clear();
+            me.cards = None;
+            me.cards_build = None;
+            me.style = None;
+        }
+        me.skills = skills;
     }
     /// Ordem de compra do build importado (chamado na importação dos itens).
     pub fn set_path(&self, alias: Option<String>, path: Vec<i64>) {
         let mut me = lock(&self.me);
         if alias.is_some() && me.alias != alias {
             me.alias = alias;
+            me.skills.clear();
             me.shown_path.clear();
             me.cards = None;
             me.cards_build = None;
@@ -333,6 +359,52 @@ pub struct LaneDiff {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct NextSkill {
+    /// "Q", "W", "E" ou "R".
+    pub key: String,
+    /// Prioridade do build para maximizar as básicas ("Q", "E", "W").
+    pub order: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectiveTimer {
+    /// "dragon", "elder", "dragonOrElder" (não dá para saber se um time já tem a alma) ou "baron".
+    pub kind: String,
+    /// Segundos até voltar.
+    pub seconds: f64,
+    /// Último minuto.
+    pub soon: bool,
+}
+
+/// Você menos o inimigo da sua posição (o que o placar mostra).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Opponent {
+    /// Alias do campeão inimigo (para o ícone).
+    pub alias: String,
+    pub cs: i64,
+    pub level: i64,
+    /// Ouro em itens.
+    pub gold: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Stats {
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    /// (abates + assistências) / mortes (mortes 0 contam como 1).
+    pub kda: f64,
+    /// Participação em abates (0..1); `None` enquanto o seu time não matou ninguém.
+    pub kill_share: Option<f64>,
+    /// Placar de visão por minuto.
+    pub vision_per_min: f64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Graph {
     /// Sempre do mesmo tamanho (embaixo do placar).
     pub rect: Rect,
@@ -358,7 +430,17 @@ pub struct Frame {
     pub scoreboard: Option<Rect>,
     pub inhibitors: Vec<InhibTimer>,
     pub next_item: Option<NextItem>,
+    /// Próxima habilidade a subir (com ponto sobrando).
+    pub next_skill: Option<NextSkill>,
+    /// Volta do dragão e do Barão depois de abatidos.
+    pub objectives: Vec<ObjectiveTimer>,
     pub cs: Option<Cs>,
+    /// Você contra o inimigo da sua posição.
+    pub opponent: Option<Opponent>,
+    /// Seus KDA, participação em abates e visão por minuto.
+    pub stats: Option<Stats>,
+    /// Você está sem berloque.
+    pub no_trinket: bool,
     /// Você contra a média de outro elo, agora.
     pub versus: Option<versus::View>,
     pub lanes: Vec<LaneDiff>,
@@ -520,6 +602,160 @@ pub fn next_item(path: &[i64], me: &Player, gold: f64, assets: &Assets) -> Optio
         .map(|root| (root, cost_without(root, &mut owned.clone(), assets, 0)))
         .find(|(_, cost)| *cost > 0)?;
     (gold >= f64::from(cost)).then_some(NextItem { id: target, cost })
+}
+
+const SKILLS: [char; 4] = ['Q', 'W', 'E', 'R'];
+
+/// Dá para subir a habilidade `slot` (0..3 = Q/W/E/R) de `rank` para `rank + 1` no nível `level`?
+/// Básicas: nível máximo 5, rank N no nível 2N − 1. Ultimate: 6, 11 e 16.
+fn can_level(slot: usize, rank: u32, level: u32) -> bool {
+    if slot == 3 {
+        rank < 3 && level >= 6 + 5 * rank
+    } else {
+        rank < 5 && level > 2 * rank
+    }
+}
+
+/// Prioridade de maximizar as básicas: a ordem em que chegam ao nível 5 no build (as que não
+/// chegam, pelo número de pontos).
+pub fn max_order(order: &str) -> Vec<char> {
+    let basics = ['Q', 'W', 'E'];
+    let mut count = [0u32; 3];
+    let mut out: Vec<char> = Vec::new();
+    for c in order.chars() {
+        if let Some(i) = basics.iter().position(|x| *x == c) {
+            count[i] += 1;
+            if count[i] == 5 {
+                out.push(c);
+            }
+        }
+    }
+    let mut rest: Vec<usize> = (0..3).filter(|i| !out.contains(&basics[*i])).collect();
+    rest.sort_by_key(|i| std::cmp::Reverse(count[*i]));
+    out.extend(rest.into_iter().map(|i| basics[i]));
+    out
+}
+
+/// Próxima habilidade pela ordem do build, só quando você tem ponto para gastar. Segue a ordem a
+/// partir do que você já subiu; depois do fim dela (ou se nada dela cabe agora), a ultimate e as
+/// básicas pela prioridade de maximizar. É uma sugestão: a escolha continua sendo do jogador.
+pub fn next_skill(order: &str, ranks: [u32; 4], level: u32) -> Option<NextSkill> {
+    let spent: u32 = ranks.iter().sum();
+    // Campeões que começam com a ultimate (Jayce, Nidalee, Elise…) gastam mais que o nível: nada.
+    if order.is_empty() || spent >= level {
+        return None;
+    }
+    let idx = |c: char| SKILLS.iter().position(|x| *x == c);
+    let mut planned = [0u32; 4];
+    let mut pick = None;
+    for c in order.chars() {
+        let Some(i) = idx(c) else { continue };
+        planned[i] += 1;
+        if planned[i] > ranks[i] && can_level(i, ranks[i], level) {
+            pick = Some(i);
+            break;
+        }
+    }
+    let prio = max_order(order);
+    let pick = pick.or_else(|| {
+        std::iter::once('R')
+            .chain(prio.iter().copied())
+            .filter_map(idx)
+            .find(|&i| can_level(i, ranks[i], level))
+    })?;
+    Some(NextSkill {
+        key: SKILLS[pick].to_string(),
+        order: prio.iter().map(char::to_string).collect(),
+    })
+}
+
+/// Volta do dragão e do Barão pelos abates (o jogo anuncia os dois para todos). O primeiro
+/// nascimento o jogo já mostra; aqui só a volta depois de um abate.
+pub fn objective_timers(game: &Game) -> Vec<ObjectiveTimer> {
+    let mut out = Vec::new();
+    let mut push = |kind: &str, killed: f64, respawn: f64| {
+        let seconds = killed + respawn - game.time;
+        if seconds > 0.0 {
+            out.push(ObjectiveTimer {
+                kind: kind.into(),
+                seconds,
+                soon: seconds <= OBJECTIVE_WARN,
+            });
+        }
+    };
+    let elder = |e: &&live::Event| e.dragon.as_deref() == Some("Elder");
+    let dragons: Vec<&live::Event> = game
+        .events
+        .iter()
+        .filter(|e| e.name == "DragonKill")
+        .collect();
+    if let Some(last) = dragons.last() {
+        let elemental = dragons.iter().filter(|e| !elder(e)).count();
+        // Alma = 4 dragões de um time. Sem saber quem matou (seriam nomes), com 4 a 6 dragões no
+        // total não dá para saber se alguém já tem a alma; com 7, alguém tem.
+        let (kind, respawn) = if elder(last) || elemental >= 7 {
+            ("elder", ELDER_RESPAWN)
+        } else if elemental >= 4 {
+            ("dragonOrElder", DRAGON_RESPAWN)
+        } else {
+            ("dragon", DRAGON_RESPAWN)
+        };
+        push(kind, last.time, respawn);
+    }
+    if let Some(last) = game.events.iter().rev().find(|e| e.name == "BaronKill") {
+        push("baron", last.time, BARON_RESPAWN);
+    }
+    out
+}
+
+/// Você contra o inimigo da sua posição (só quando a API dá as posições).
+pub fn opponent(game: &Game, me: &Player, assets: &Assets) -> Option<Opponent> {
+    if me.position.is_empty() || me.position == "NONE" {
+        return None;
+    }
+    let e = game
+        .players
+        .iter()
+        .find(|p| p.team != me.team && p.position == me.position)?;
+    Some(Opponent {
+        alias: e.alias.clone(),
+        cs: i64::from(me.cs) - i64::from(e.cs),
+        level: i64::from(me.level) - i64::from(e.level),
+        gold: i64::from(items_value(&me.items, assets)) - i64::from(items_value(&e.items, assets)),
+    })
+}
+
+/// KDA, participação em abates e visão por minuto (só os seus números e o placar do seu time).
+pub fn stats(game: &Game, me: &Player) -> Stats {
+    let team_kills: u32 = game
+        .players
+        .iter()
+        .filter(|p| p.team == me.team)
+        .map(|p| p.kills)
+        .sum();
+    let ka = f64::from(me.kills + me.assists);
+    Stats {
+        kills: me.kills,
+        deaths: me.deaths,
+        assists: me.assists,
+        kda: ka / f64::from(me.deaths.max(1)),
+        kill_share: (team_kills > 0).then(|| (ka / f64::from(team_kills)).min(1.0)),
+        vision_per_min: if game.time >= 60.0 {
+            me.ward_score / (game.time / 60.0)
+        } else {
+            0.0
+        },
+    }
+}
+
+/// Sem berloque depois do começo da partida (no Summoner's Rift).
+pub fn missing_trinket(game: &Game, me: &Player, assets: &Assets) -> bool {
+    game.map == RIFT_MAP
+        && game.time >= TRINKET_GRACE
+        && !me
+            .items
+            .iter()
+            .any(|(id, _)| assets.item_has(*id, "Trinket"))
 }
 
 /// Ordem das linhas do placar: por posição quando todos têm uma diferente (ranqueada), senão a
@@ -725,6 +961,20 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
     if s.cards && i.game.mode == MAYHEM_GAME_MODE {
         f.cards = me.and_then(|p| i.me.cards_of(&p.alias)).cloned();
     }
+    if s.objectives && i.game.map == RIFT_MAP {
+        f.objectives = objective_timers(i.game);
+    }
+    if s.skill_order
+        && me.is_some()
+        && let (Some(ranks), Some(level)) = (i.game.abilities, i.game.level)
+    {
+        f.next_skill = next_skill(&i.me.skills, ranks, level);
+    }
+    if s.stats
+        && let Some(p) = me
+    {
+        f.stats = Some(stats(i.game, p));
+    }
     // No ARAM não há rotas: CS por minuto e diferença por rota não dizem nada.
     if s.cs_per_min
         && !aram
@@ -741,6 +991,17 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
             && let Some(p) = me
         {
             f.next_item = next_item(&i.me.path, p, i.game.gold, assets);
+        }
+        if s.opponent
+            && !aram
+            && let Some(p) = me
+        {
+            f.opponent = opponent(i.game, p, assets);
+        }
+        if s.trinket
+            && let Some(p) = me
+        {
+            f.no_trinket = missing_trinket(i.game, p, assets);
         }
         if s.gold_diff && !aram && me.is_some() {
             f.lanes = lane_diffs(i.game, my_team, assets, w, h);
@@ -829,10 +1090,41 @@ pub fn preview_frame(settings: &OverlaySettings, hud_cfg: &HudConfig, w: f64, h:
             id: 3068,
             cost: 2700,
         }),
+        next_skill: Some(NextSkill {
+            key: "Q".into(),
+            order: vec!["Q".into(), "E".into(), "W".into()],
+        }),
+        objectives: vec![
+            ObjectiveTimer {
+                kind: "dragon".into(),
+                seconds: 48.0,
+                soon: true,
+            },
+            ObjectiveTimer {
+                kind: "baron".into(),
+                seconds: 215.0,
+                soon: false,
+            },
+        ],
         cs: Some(Cs {
             total: 112,
             per_min: 7.5,
         }),
+        opponent: Some(Opponent {
+            alias: "Viego".into(),
+            cs: 12,
+            level: 1,
+            gold: -450,
+        }),
+        stats: Some(Stats {
+            kills: 4,
+            deaths: 2,
+            assists: 7,
+            kda: 5.5,
+            kill_share: Some(0.61),
+            vision_per_min: 1.1,
+        }),
+        no_trinket: true,
         versus: Some(versus::preview()),
         lanes: (0..5)
             .map(|row| {
@@ -1939,6 +2231,7 @@ mod tests {
             gold: 1500.0,
             health: None,
             ability_ids: Vec::new(),
+            abilities: None,
             level: None,
             players,
             events,
@@ -2223,6 +2516,7 @@ mod tests {
             name: name.into(),
             time: t,
             target: Some(target.into()),
+            dragon: None,
         };
         let mm = hud::minimap(1920.0, 1080.0, &HudConfig::default());
         let g = game(
@@ -2604,5 +2898,191 @@ mod tests {
         assert!(g.rect.x > 0.0 && g.rect.x + g.rect.w < 2560.0);
         assert!(g.rect.y + g.rect.h < 1080.0);
         assert_eq!(f.lanes.len(), 5);
+        assert!(f.next_skill.is_some() && f.opponent.is_some() && f.stats.is_some());
+        assert_eq!(f.objectives.len(), 2);
+    }
+
+    #[test]
+    fn next_skill_follows_the_build_and_the_rules() {
+        let order = "QWEQQRQEQEREEWW";
+        assert_eq!(max_order(order), vec!['Q', 'E', 'W']);
+        let key = |ranks, level| next_skill(order, ranks, level).map(|s| s.key);
+        // Nível 1 sem ponto gasto: Q.
+        assert_eq!(key([0, 0, 0, 0], 1).as_deref(), Some("Q"));
+        // Sem ponto para gastar: nada.
+        assert_eq!(key([1, 0, 0, 0], 1), None);
+        // Nível 6 com Q3 W1 E1: R.
+        assert_eq!(key([3, 1, 1, 0], 6).as_deref(), Some("R"));
+        // Você subiu W no lugar de Q no 4: no 5, segue a ordem (o Q que falta).
+        assert_eq!(key([1, 2, 1, 0], 5).as_deref(), Some("Q"));
+        // Q no nível 2 não pode (rank 2 só no 3): o próximo da ordem que cabe.
+        assert_eq!(key([1, 0, 0, 0], 2).as_deref(), Some("W"));
+        // Depois do fim da ordem (17+, um ponto sobrando): ultimate, depois a prioridade.
+        assert_eq!(key([5, 4, 5, 2], 17).as_deref(), Some("R"));
+        assert_eq!(key([5, 4, 5, 3], 18).as_deref(), Some("W"));
+        // Sem ordem do build: nada.
+        assert_eq!(next_skill("", [0, 0, 0, 0], 1), None);
+        // Ultimate desde o nível 1 (gasta mais que o nível): nada.
+        assert_eq!(key([0, 0, 0, 1], 1), None);
+        assert!(can_level(0, 2, 5) && !can_level(0, 2, 4) && !can_level(3, 1, 10));
+    }
+
+    #[test]
+    fn skills_come_from_the_import_and_reset_with_the_champion() {
+        let st = OverlayState::default();
+        st.set_skills(Some("Chogath".into()), "QWE".into());
+        st.set_path(Some("Chogath".into()), vec![1001]);
+        assert_eq!(lock(&st.me).skills, "QWE");
+        st.set_champion(Some("Viego".into()));
+        assert!(lock(&st.me).skills.is_empty());
+        st.set_skills(None, "EQW".into());
+        st.new_selection();
+        assert!(lock(&st.me).skills.is_empty());
+    }
+
+    #[test]
+    fn objective_timers_after_kills() {
+        let dragon = |t: f64, kind: &str| Event {
+            name: "DragonKill".into(),
+            time: t,
+            target: None,
+            dragon: Some(kind.into()),
+        };
+        let baron = |t: f64| Event {
+            name: "BaronKill".into(),
+            time: t,
+            target: None,
+            dragon: None,
+        };
+        let at = |events: Vec<Event>, time: f64| objective_timers(&game(vec![], events, time));
+        assert!(at(vec![], 600.0).is_empty());
+        // Dragão abatido aos 10:00 já voltou aos 15:00; Barão aos 21:40 volta aos 27:40.
+        let t = at(vec![dragon(600.0, "Fire"), baron(1300.0)], 1400.0);
+        assert_eq!(t.len(), 1);
+        assert_eq!(
+            (t[0].kind.as_str(), t[0].seconds, t[0].soon),
+            ("baron", 260.0, false)
+        );
+        let t = at(vec![dragon(600.0, "Fire")], 850.0);
+        assert_eq!(
+            (t[0].kind.as_str(), t[0].seconds, t[0].soon),
+            ("dragon", 50.0, true)
+        );
+        // Quatro dragões: pode ser a alma (não sabemos de quem foram).
+        let four = || (0..4).map(|i| dragon(600.0 + 400.0 * f64::from(i), "Water"));
+        assert_eq!(at(four().collect(), 1900.0)[0].kind, "dragonOrElder");
+        // Sete: alguém tem a alma; o próximo é o Ancião (6 min).
+        let seven = (0..7).map(|i| dragon(600.0 + 400.0 * f64::from(i), "Air"));
+        let t = at(seven.collect(), 3100.0);
+        assert_eq!(
+            (t[0].kind.as_str(), t[0].seconds),
+            ("elder", 3000.0 + 360.0 - 3100.0)
+        );
+        let elder: Vec<Event> = four().chain([dragon(2500.0, "Elder")]).collect();
+        assert_eq!(at(elder, 2600.0)[0].kind, "elder");
+    }
+
+    #[test]
+    fn opponent_stats_and_trinket() {
+        let a = assets();
+        let mut me = player("Chogath", Team::Order, "JUNGLE", &[3133], 90);
+        me.kills = 3;
+        me.assists = 5;
+        me.deaths = 2;
+        me.ward_score = 12.0;
+        me.level = 10;
+        let mut ally = player("Lux", Team::Order, "MIDDLE", &[], 100);
+        ally.kills = 7;
+        let mut enemy = player("Viego", Team::Chaos, "JUNGLE", &[3071], 70);
+        enemy.level = 11;
+        enemy.kills = 9;
+        let g = game(vec![me, ally, enemy], vec![], 600.0);
+        let me = &g.players[0];
+        assert_eq!(
+            opponent(&g, me, &a),
+            Some(Opponent {
+                alias: "Viego".into(),
+                cs: 20,
+                level: -1,
+                gold: 1100 - 3000,
+            })
+        );
+        // Sem posição (fora da ranqueada): nada.
+        let nopos = player("Chogath", Team::Order, "", &[3133], 90);
+        assert_eq!(opponent(&g, &nopos, &a), None);
+        let st = stats(&g, me);
+        assert_eq!(st.kda, 4.0);
+        assert_eq!(st.kill_share, Some(0.8));
+        assert!((st.vision_per_min - 1.2).abs() < 1e-9);
+        // Sem abates do time: sem participação.
+        let quiet = game(
+            vec![player("Chogath", Team::Order, "JUNGLE", &[], 0)],
+            vec![],
+            30.0,
+        );
+        let st = stats(&quiet, &quiet.players[0]);
+        assert_eq!((st.kill_share, st.vision_per_min, st.kda), (None, 0.0, 0.0));
+        // Berloque: só depois de 1:30, e some quando você tem um.
+        assert!(missing_trinket(&g, me, &a));
+        assert!(!missing_trinket(&quiet, &quiet.players[0], &a));
+        let with = player("Chogath", Team::Order, "JUNGLE", &[3340], 0);
+        assert!(!missing_trinket(&g, &with, &a));
+    }
+
+    #[test]
+    fn frame_has_the_new_widgets_only_when_on() {
+        let a = assets();
+        let mut g = game(
+            vec![
+                player("Chogath", Team::Order, "JUNGLE", &[1001], 90),
+                player("Viego", Team::Chaos, "JUNGLE", &[3071], 100),
+            ],
+            vec![Event {
+                name: "BaronKill".into(),
+                time: 1500.0,
+                target: None,
+                dragon: None,
+            }],
+            1600.0,
+        );
+        g.abilities = Some([0, 0, 0, 0]);
+        g.level = Some(1);
+        let me = Me {
+            alias: Some("Chogath".into()),
+            skills: "QWE".into(),
+            ..Default::default()
+        };
+        let on = OverlaySettings::default();
+        let inputs = Inputs {
+            game: &g,
+            me: &me,
+            assets: Some(&a),
+            hud: HudConfig::default(),
+            settings: &on,
+            w: 1920.0,
+            h: 1080.0,
+        };
+        let f = build_frame(&inputs, &mut GoldHistory::default());
+        assert_eq!(f.next_skill.map(|n| n.key).as_deref(), Some("Q"));
+        assert_eq!(f.objectives.len(), 1);
+        assert_eq!(f.opponent.map(|o| o.alias).as_deref(), Some("Viego"));
+        assert!(f.stats.is_some() && f.no_trinket);
+        let off = OverlaySettings {
+            skill_order: false,
+            objectives: false,
+            opponent: false,
+            stats: false,
+            trinket: false,
+            ..OverlaySettings::default()
+        };
+        let f = build_frame(
+            &Inputs {
+                settings: &off,
+                ..inputs
+            },
+            &mut GoldHistory::default(),
+        );
+        assert!(f.next_skill.is_none() && f.objectives.is_empty() && f.opponent.is_none());
+        assert!(f.stats.is_none() && !f.no_trinket);
     }
 }

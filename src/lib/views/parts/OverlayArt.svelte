@@ -22,6 +22,23 @@
     <rect class="track" x="66" y="32" width="68" height="4" rx="2" /><rect class="good" x="66" y="32" width="58" height="4" rx="2" />
     <rect class="box solid" x="58" y="50" width="84" height="34" rx="5" />
     <path class="gold" d="M76 56l9 5v10l-9 5-9-5V61Z" /><rect class="bar" x="92" y="61" width="42" height="6" rx="3" /><rect class="bar" x="92" y="71" width="30" height="5" rx="2" />
+  {:else if id === "skillOrder"}
+    <rect class="box" x="56" y="30" width="88" height="40" rx="5" />
+    <rect class="key" x="64" y="37" width="26" height="26" rx="4" /><text class="ally big" x="77" y="56">Q</text>
+    <rect class="bar" x="98" y="40" width="36" height="6" rx="3" /><text class="dim" x="116" y="62">Q›E›W</text>
+  {:else if id === "stats"}
+    <rect class="box" x="30" y="34" width="140" height="32" rx="5" />
+    <text x="62" y="54">5.5 <tspan class="dim">KDA</tspan></text><text class="good" x="108" y="54">61%</text><text x="146" y="54">1.1</text>
+  {:else if id === "opponent"}
+    <rect class="box" x="30" y="32" width="140" height="36" rx="5" /><circle class="enemy" cx="46" cy="50" r="8" />
+    <text class="good" x="76" y="54">+12</text><text class="good" x="108" y="54">+1</text><text class="bad" x="144" y="54">−450</text>
+  {:else if id === "objectives"}
+    <rect class="box" x="60" y="20" width="80" height="60" rx="5" />
+    <path class="gold" d="M74 30l8 4-2 8 6 6-10-2-6 6 0-10-6-6z" /><text class="gold" x="114" y="44">0:48</text>
+    <circle class="prism" cx="76" cy="64" r="7" /><text x="114" y="68">3:35</text>
+  {:else if id === "trinket"}
+    <rect class="box warnbox" x="50" y="34" width="100" height="32" rx="5" /><circle class="warn" cx="66" cy="50" r="8" />
+    <text class="onwarn" x="66" y="54">!</text><rect class="bar" x="80" y="47" width="60" height="6" rx="3" />
   {:else if id === "csPerMin"}
     <rect class="box" x="58" y="32" width="84" height="36" rx="5" /><text class="big" x="100" y="56">7.2 <tspan class="dim">CS/min</tspan></text>
   {:else if id === "versus"}
@@ -87,4 +104,10 @@
   text.gold { fill: var(--card-gold); }
   text.big { font-size: 16px; }
   .dim { fill: var(--muted); font-size: 10px; }
+  .key { fill: var(--bg); stroke: var(--ally); }
+  text.good { fill: var(--good); }
+  text.bad { fill: var(--bad); }
+  .warn { fill: var(--warn); }
+  .warnbox { stroke: var(--warn); }
+  text.onwarn { fill: var(--bg); }
 </style>
