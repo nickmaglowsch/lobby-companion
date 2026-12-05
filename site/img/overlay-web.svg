@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320" font-family="Segoe UI Variable Text, Segoe UI, system-ui, sans-serif">
+  <!-- Widget de navegador do overlay (desenho nosso): a barra do app, que aparece com o mouse em cima,
+       e uma página de música genérica embaixo. -->
+  <defs>
+    <linearGradient id="capa" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0ac8b9"/>
+      <stop offset="0.55" stop-color="#1e4a8c"/>
+      <stop offset="1" stop-color="#3a1f5c"/>
+    </linearGradient>
+    <linearGradient id="fundo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2533"/>
+      <stop offset="1" stop-color="#10151c"/>
+    </linearGradient>
+  </defs>
+  <!-- página -->
+  <rect x="4" y="34" width="472" height="282" fill="url(#fundo)"/>
+  <rect x="28" y="62" width="128" height="128" rx="6" fill="url(#capa)"/>
+  <circle cx="92" cy="126" r="26" fill="none" stroke="#f0e6d2" stroke-opacity="0.35" stroke-width="3"/>
+  <circle cx="92" cy="126" r="6" fill="#f0e6d2" fill-opacity="0.5"/>
+  <rect x="178" y="80" width="190" height="14" rx="4" fill="#e6dfd0" fill-opacity="0.85"/>
+  <rect x="178" y="104" width="120" height="10" rx="4" fill="#a09b8c" fill-opacity="0.7"/>
+  <rect x="178" y="140" width="270" height="8" rx="4" fill="#ffffff" fill-opacity="0.08"/>
+  <rect x="178" y="152" width="230" height="8" rx="4" fill="#ffffff" fill-opacity="0.08"/>
+  <rect x="178" y="164" width="250" height="8" rx="4" fill="#ffffff" fill-opacity="0.08"/>
+  <!-- progresso e controles -->
+  <rect x="28" y="222" width="424" height="4" rx="2" fill="#ffffff" fill-opacity="0.15"/>
+  <rect x="28" y="222" width="170" height="4" rx="2" fill="#0ac8b9"/>
+  <circle cx="198" cy="224" r="6" fill="#f0e6d2"/>
+  <text x="28" y="244" font-size="11" fill="#a09b8c">1:24</text>
+  <text x="452" y="244" font-size="11" fill="#a09b8c" text-anchor="end">3:51</text>
+  <g fill="#e6dfd0">
+    <path d="M166 270 l14 -9 v18 z M182 270 l14 -9 v18 z" fill-opacity="0.7"/>
+    <circle cx="240" cy="270" r="20"/>
+    <path d="M233 260 h5 v20 h-5 z M243 260 h5 v20 h-5 z" fill="#10151c"/>
+    <path d="M298 270 l-14 -9 v18 z M314 270 l-14 -9 v18 z" fill-opacity="0.7"/>
+  </g>
+  <!-- barra do app -->
+  <path d="M10 4 h460 a6 6 0 0 1 6 6 v24 h-472 v-24 a6 6 0 0 1 6 -6 z" fill="#090d13" fill-opacity="0.96" stroke="#c8aa6e" stroke-opacity="0.55"/>
+  <g fill="#8a8576"><circle cx="15" cy="14" r="1.4"/><circle cx="20" cy="14" r="1.4"/><circle cx="15" cy="19" r="1.4"/><circle cx="20" cy="19" r="1.4"/><circle cx="15" cy="24" r="1.4"/><circle cx="20" cy="24" r="1.4"/></g>
+  <text x="28" y="23" font-size="12.5" font-weight="600" fill="#c8aa6e">Música</text>
+  <g fill="none" stroke="#cfc8b8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M262 14 l-4.5 5 l4.5 5"/>
+    <path d="M276 19 l5.5 -4.5 l5.5 4.5 M277.5 18 v6 h3 v-3 h2 v3 h3 v-6"/>
+    <path d="M310 19 a5 5 0 1 1 -1.5 -3.5 M310 13 v3 h-3"/>
+    <path d="M326 16.5 h2.5 l3 -2.5 v9 l-3 -2.5 h-2.5 z M335 16.5 a3.5 3.5 0 0 1 0 5"/>
+  </g>
+  <rect x="342" y="17.5" width="62" height="3" rx="1.5" fill="#3a3a3a"/>
+  <rect x="342" y="17.5" width="40" height="3" rx="1.5" fill="#c8aa6e"/>
+  <circle cx="382" cy="19" r="5" fill="#c8aa6e"/>
+  <rect x="412" y="8" width="22" height="22" rx="4" fill="#c8aa6e" fill-opacity="0.16"/>
+  <g fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M419 13.5 h8 l-1 4 l2 2 h-10 l2 -2 z M423 19.5 v5" stroke="#c8aa6e"/>
+    <path d="M440 14.5 l9 9 M449 14.5 l-9 9" stroke="#cfc8b8"/>
+    <path d="M467 20 l-6 6 M467 23.5 l-2.5 2.5" stroke="#8a8576"/>
+  </g>
+  <!-- cursor em cima da barra -->
+  <path d="M120 16 v17 l4.5 -4 l3 7 l3 -1.3 l-3 -6.8 h6 z" fill="#ffffff" stroke="#090d13" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>
