@@ -23,6 +23,7 @@ use crate::metric::Metric;
 use crate::mode::Mode;
 use crate::own_runes::{self, Chosen, OwnEntry, OwnPage, OwnPages};
 use crate::picks::{self, PickSuggestion, SynergyLine};
+use crate::plan;
 use crate::settings::Settings;
 use serde::Serialize;
 use serde_json::Value;
@@ -1556,6 +1557,54 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
         })
     })
     .await;
+}
+
+/// Plano de jogo da composição (`plan.rs`): o WR por duração de cada campeão da seleção (aliados
+/// escolhidos ou declarados, com a lane deles; inimigos visíveis, na lane mais jogada). Um
+/// `build-full` por campeão, o mesmo dos bans, com o cache de 6 h e 1 requisição por segundo. `None`
+/// com a opção desligada, fora da seleção ou no ARAM.
+pub async fn game_plan(shared: &Shared) -> Option<plan::GamePlan> {
+    let settings = shared.settings.lock().await.clone();
+    let (in_select, mode) = {
+        let s = shared.snapshot.lock().await;
+        (s.in_champ_select, s.mode)
+    };
+    if !plan::allowed(settings.game_plan, in_select, mode) {
+        return None;
+    }
+    let draft = shared.select.lock().await.draft.clone()?;
+    // O draft mudou no meio da conta (a janela já pediu outra): para de buscar os que sobraram.
+    let stale = async || shared.select.lock().await.draft.as_ref() != Some(&draft);
+    let assets = shared.assets.read().await.clone();
+    let alias = |id: i64| Some(lolalytics_slug(&assets.as_ref()?.champion(id)?.alias));
+    let get = async |id: i64, lane: Option<String>| -> (i64, Option<plan::Phases>) {
+        let Some(slug) = alias(id) else {
+            return (id, None);
+        };
+        let q = query(&settings, Ep::BuildFull, slug, lane, None);
+        (
+            id,
+            fetch(shared, &q, |v| Ok(plan::phases(v)))
+                .await
+                .ok()
+                .flatten(),
+        )
+    };
+    let mut allies = Vec::new();
+    for a in draft.allies.iter().take(5) {
+        if stale().await {
+            return None;
+        }
+        allies.push(get(a.champion_id, a.lane.clone()).await);
+    }
+    let mut enemies = Vec::new();
+    for &e in draft.enemies.iter().take(5) {
+        if stale().await {
+            return None;
+        }
+        enemies.push(get(e, None).await);
+    }
+    Some(plan::plan(&allies, &enemies, assets.as_deref()))
 }
 
 /// Ordem do banco: com WR (ARAM), do maior para o menor; sem WR (Desordem), quem tem combo forte,

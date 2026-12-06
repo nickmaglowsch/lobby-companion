@@ -256,6 +256,10 @@ export interface Settings {
   postGame: boolean;
   suggestBans: boolean;
   suggestPicks: boolean;
+  /** Na seleção, o seu histórico contra cada inimigo como oponente de rota (`matchups.rs`). */
+  matchupHistory: boolean;
+  /** Na seleção, em que fase cada time costuma ser mais forte (`plan.rs`). */
+  gamePlan: boolean;
   pickPool: "mastery" | "tier";
   /** Métrica das sugestões de ban e pick. */
   metric: Metric;
@@ -286,6 +290,12 @@ export interface OverlaySettings {
   skillOrder: boolean;
   /** Volta do dragão e do Barão depois de abatidos. */
   objectives: boolean;
+  /** Contagem até a próxima onda com canhão (`waves.rs`). */
+  waves: boolean;
+  /** Contagem até o nascimento das Vastilarvas e do Arauto. */
+  spawns: boolean;
+  /** Item contra a composição inimiga (`counter.rs`). */
+  counterItems: boolean;
   /** Você contra o inimigo da sua posição (CS, nível, ouro em itens). */
   opponent: boolean;
   /** KDA, participação em abates e visão por minuto. */
@@ -557,6 +567,27 @@ export interface Scout { enemies: ScoutRow[]; hiddenEnemies: number; allies: Sco
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
+export type ObjectiveKind = "dragon" | "elder" | "dragonOrElder" | "baron" | "grubs" | "herald" | "cannon";
+
+/** Item contra a composição inimiga (`ready` = o ouro já dá): `amount` = itens de cura dos inimigos ("antiheal") ou a parte do dano do tipo (0..1). */
+export interface CounterItem { kind: "antiheal" | "armor" | "magicResist"; item: number; cost: number; ready: boolean; amount: number }
+
+/** Seu histórico contra um campeão inimigo como oponente de rota (só as suas partidas guardadas). */
+export interface MatchupRecord { championId: number; games: number; wins: number; csDiff10: number | null; goldDiff15: number | null; sameChampion: number }
+
+/** Plano de jogo: WR por fase (cedo, meio, fim) menos o geral, média de cada time (pontos). */
+export interface GamePlan {
+  allies: [number | null, number | null, number | null];
+  enemies: [number | null, number | null, number | null];
+  allyCount: number;
+  enemyCount: number;
+  best: GamePhase | null;
+  worst: GamePhase | null;
+  allyTanks: number;
+  enemyTanks: number;
+}
+export type GamePhase = "early" | "mid" | "late";
+
 /** O que a janela do overlay desenha, em pixels físicos da área do jogo (`overlay::Frame`). */
 export interface OverlayFrame {
   preview: boolean;
@@ -574,8 +605,11 @@ export interface OverlayFrame {
   nextItem: { id: number; cost: number } | null;
   /** Próxima habilidade pela ordem do build (`order` = prioridade de maximizar). */
   nextSkill: { key: string; order: string[] } | null;
-  /** Volta do dragão/Barão depois de abatidos; `soon` = último minuto. */
-  objectives: { kind: "dragon" | "elder" | "dragonOrElder" | "baron"; seconds: number; soon: boolean }[];
+  /** Volta do dragão/Barão depois de abatidos, nascimento das Vastilarvas e do Arauto e a próxima onda com
+   *  canhão; `soon` = último minuto. */
+  objectives: { kind: ObjectiveKind; seconds: number; soon: boolean }[];
+  /** Itens contra a composição inimiga, do mais urgente ao menos (`cost` = ouro que falta). */
+  counters: CounterItem[];
   cs: { total: number; perMin: number } | null;
   versus: Versus | null;
   /** Você menos o inimigo da sua posição. */
@@ -717,6 +751,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     get_settings: m.mockSettings,
     reimport: m.mockSnapshot.import,
     get_composition: m.mockComposition,
+    get_matchups: m.mockMatchups,
+    get_game_plan: m.mockGamePlan,
     // Aviso de versão nova só com ?update=1 (os prints da landing page saem sem ele).
     get_update: q.get("update") === "1" ? m.mockUpdate : null,
     check_update: m.mockUpdate,
@@ -759,6 +795,10 @@ export const api = {
   setCore: (ids: string[] | null) => call<void>("set_core", { ids }),
   reimport: () => call<ImportReport>("reimport"),
   composition: (allies: number[], enemies: number[]) => call<Composition>("get_composition", { allies, enemies }),
+  /** Seu histórico contra os inimigos da seleção (vazio com a opção desligada). */
+  matchups: (enemies: number[]) => call<MatchupRecord[]>("get_matchups", { enemies }),
+  /** Plano de jogo da composição (null = desligado, fora da seleção ou ARAM). */
+  gamePlan: () => call<GamePlan | null>("get_game_plan"),
   /** Na sua vez de banir: marca e trava o ban desse campeão no cliente. */
   banChampion: (championId: number) => call<void>("ban_champion", { championId }),
   /** Marca esse campeão no cliente, sem travar. */

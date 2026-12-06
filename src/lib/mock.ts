@@ -1,7 +1,7 @@
 // Dados sintéticos para ver a interface no navegador (`npm run dev`), fora do Tauri.
 // Números inventados: não redistribuímos dados do lolalytics.
 import { query } from "./env";
-import type { Assets, Augment, Cards, Composition, Lineup, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
+import type { Assets, Augment, Cards, Composition, GamePlan, Lineup, MatchupRecord, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
 
 const item = (name: string, categories: string[] = []) => ({ name, icon: "", categories });
 
@@ -29,7 +29,7 @@ export const mockAssets: Assets = {
     "1011": item("Cinto do Gigante", ["Health"]), "3065": item("Semblante Espiritual", ["Health", "SpellBlock"]),
     "3068": item("Égide de Fogo Solar", ["Health", "Armor"]), "3340": item("Sentinela Invisível", ["Trinket"]),
     "3020": item("Sapatos do Feiticeiro", ["Boots", "MagicPenetration"]), "4645": item("Chama-Sombria", ["SpellDamage", "MagicPenetration"]),
-    "3089": item("Capuz da Morte de Rabadon", ["SpellDamage"]),
+    "3089": item("Capuz da Morte de Rabadon", ["SpellDamage"]), "3076": item("Colete de Espinhos", ["Armor"]),
   },
   perks: Object.fromEntries([9923, 8112, 8128, 8126, 8139, 8143, 8140, 8136, 8106, 8135, 8224, 8226, 8234, 8233, 8236, 8237,
     5008, 5005, 5007, 5010, 5001, 5011, 5013, 8446, 8242, 8214, 8229, 8230, 8275, 8210, 8232, 8437, 8439, 8465, 8463, 8401,
@@ -218,14 +218,25 @@ export const mockComposition: Composition = {
   note: "Dano inimigo concentrado: armadura ajuda. No seu build, Couraça do Defunto tem WR 55,6%.",
 };
 
+/** Seu histórico contra os inimigos do mock (números inventados). */
+export const mockMatchups: MatchupRecord[] = [
+  { championId: 234, games: 5, wins: 2, csDiff10: -6.4, goldDiff15: -380, sameChampion: 3 },
+  { championId: 876, games: 2, wins: 2, csDiff10: 8, goldDiff15: 510, sameChampion: 0 },
+];
+
+/** Plano de jogo do mock: o seu time é mais forte cedo, o inimigo escala (números inventados). */
+export const mockGamePlan: GamePlan = {
+  allies: [1.8, 0.4, -1.6], enemies: [-1.2, 0.1, 1.9], allyCount: 2, enemyCount: 4, best: "early", worst: "late", allyTanks: 1, enemyTanks: 0,
+};
+
 export const mockSettings: Settings = {
   tier: "emerald_plus", region: "all", patch: "", autoImport: true, importRunes: true, importItems: true,
   importSpells: true, runeChoice: "pick", minGames: 200, replaceCurrentPage: false, flashSlot: 1, postGame: true,
-  suggestBans: true, suggestPicks: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
+  suggestBans: true, suggestPicks: true, matchupHistory: true, gamePlan: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
   language: "", clientLocale: "pt_BR",
   overlay: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
-    skillOrder: true, objectives: true, opponent: true, stats: true, trinket: true, 
+    skillOrder: true, objectives: true, waves: true, spawns: true, counterItems: true, opponent: true, stats: true, trinket: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null, skillPos: null, objectivesPos: null, opponentPos: null, statsPos: null, trinketPos: null,
     goals: true, sound: true, volume: 30, goalPos: null, sizes: {},
     webs: [{ id: 1, name: "Spotify", url: "https://open.spotify.com/", hotkey: 119, hotkeyMods: 0, pinned: false, volume: 40, pos: null, width: 400, height: 260 }],
@@ -243,7 +254,10 @@ export const mockOverlay: OverlayFrame = {
   inhibitors: [{ x: 1853.4, y: 867.3, seconds: 154, ally: false }],
   nextItem: { id: 3068, cost: 650 },
   nextSkill: { key: "Q", order: ["Q", "E", "W"] },
-  objectives: [{ kind: "dragon", seconds: 48, soon: true }, { kind: "baron", seconds: 215, soon: false }],
+  // 14:18: o Arauto nasce aos 15:00 e a próxima onda com canhão, a das 14:25 (a cada 2 ondas depois dos 14:00).
+  objectives: [{ kind: "dragon", seconds: 48, soon: true }, { kind: "herald", seconds: 42, soon: true }, { kind: "baron", seconds: 215, soon: false }, { kind: "cannon", seconds: 7, soon: false }],
+  // Três inimigos com roubo de vida: corte de cura que combina com o tanque.
+  counters: [{ kind: "antiheal", item: 3076, cost: 800, ready: false, amount: 3 }],
   opponent: { alias: "Viego", cs: 12, level: 1, gold: -450 },
   stats: { kills: 4, deaths: 2, assists: 7, kda: 5.5, killShare: 0.61, visionPerMin: 1.1 },
   noTrinket: false,
@@ -289,7 +303,7 @@ export const mockOverlay: OverlayFrame = {
   toast: { kind: "achievement", id: "cs10", medal: 1, value: 66 },
   settings: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
-    skillOrder: true, objectives: true, opponent: true, stats: true, trinket: true, 
+    skillOrder: true, objectives: true, waves: true, spawns: true, counterItems: true, opponent: true, stats: true, trinket: true,
     scoreboardKey: 9, csPos: null, itemPos: null, cardsPos: null, spellsPos: null, scoutPos: null, skillPos: null, objectivesPos: null, opponentPos: null, statsPos: null, trinketPos: null,
     goals: true, sound: true, volume: 30, goalPos: null, sizes: {}, webs: [],
   },

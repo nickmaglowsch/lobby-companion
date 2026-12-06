@@ -21,6 +21,7 @@
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
   import TeamList from "./parts/TeamList.svelte";
+  import DraftInsights from "./parts/DraftInsights.svelte";
   import { banExplain, gainText, itemLegend, itemsSub } from "$lib/metric";
 
   const snap = $derived(app.snap);
@@ -164,6 +165,10 @@
 
   {#if snap?.inChampSelect && (snap.picks || snap.synergy)}
     <PickSuggest advice={snap.picks} synergy={snap.synergy} {assets} locked={snap.locked} canPick={snap.canPick} mine={snap.myChampion} onPick={(id, lane) => app.pick(id, lane)} />
+  {/if}
+
+  {#if snap?.inChampSelect && app.insights}
+    <section class="card"><DraftInsights /></section>
   {/if}
 
   {#if build && snap}

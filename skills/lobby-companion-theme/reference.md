@@ -205,7 +205,7 @@ Movable widgets (`cs`, `item`, `goal`, `spells`, `scout`, `cards`, `graph`, `ski
 
 | Field | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `variant` | "row" "stack" "icon" "text" | `"row"` | Next item reminder. |
+| `variant` | "row" "stack" "icon" "text" | `"row"` | Next item reminder; the item against the enemy team (anti-heal, armor or magic resist) shows under it, in its own line (`.counter`). |
 
 ### `overlay.widgets.goal`
 
@@ -266,7 +266,7 @@ Movable widgets (`cs`, `item`, `goal`, `spells`, `scout`, `cards`, `graph`, `ski
 
 | Field | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `variant` | "list" "line" | `"list"` | Dragon and Baron respawn timers after a kill, highlighted in the last minute: one per line or all in one line. |
+| `variant` | "list" "line" | `"list"` | Map timers, highlighted in the last minute: Dragon and Baron respawn after a kill, Voidgrubs and Rift Herald spawn, and the next cannon wave (each one has its own setting). One per line or all in one line. |
 
 ### `overlay.widgets.opponent`
 
@@ -371,6 +371,7 @@ In `css`, select with `[data-ui="name"]`:
 - `draft-build`: build area
 - `draft-bans`: bans area
 - `draft-picks`: pick suggestions area
+- `draft-insights`: game plan (which phase each team is stronger in) and your history against each enemy
 - `pick-card`: one pick suggestion
 - `ban-card`: one ban suggestion
 - `runes`: rune page
