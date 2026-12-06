@@ -304,7 +304,6 @@ pub struct Swing {
     pub after: f64,
     pub kills: usize,
     pub deaths: usize,
-    /// Você morreu nela.
     pub died: bool,
     pub taken: Vec<Objective>,
     pub lost: Vec<Objective>,

@@ -46,7 +46,6 @@ impl Stat {
     }
 }
 
-/// Valores médios de uma partida.
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Averages {

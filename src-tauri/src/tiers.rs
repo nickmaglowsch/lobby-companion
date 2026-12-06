@@ -3,12 +3,10 @@
 //! de 6 h e o ritmo de sempre; região e período são os das configurações.
 
 use crate::app::Shared;
+use crate::champselect::LANES;
 use crate::lola::extra::{TierEntry, TierList, parse_list};
 use crate::lola::{Ep, Query};
 use serde::Serialize;
-
-/// Lanes do lolalytics.
-const LANES: [&str; 5] = ["top", "jungle", "middle", "bottom", "support"];
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

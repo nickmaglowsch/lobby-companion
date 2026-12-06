@@ -297,11 +297,9 @@ pub struct Shared {
     build_gen: AtomicU64,
     /// Uma importação por vez: cliques rápidos não podem intercalar apagar/criar página.
     import_lock: Mutex<()>,
-    /// Geração da conta de bans.
     bans_gen: AtomicU64,
     /// Geração da sugestão de pick e da sinergia.
     picks_gen: AtomicU64,
-    /// Geração das cartas do campeão em tela.
     cards_gen: AtomicU64,
     /// Busca dos times da partida (`lineup.rs`): sobe ao começar uma e ao sair da partida.
     lineup_gen: AtomicU64,
@@ -320,6 +318,14 @@ pub struct Shared {
 }
 
 impl Shared {
+    /// O cliente aberto; fechado, o erro que a janela mostra.
+    async fn client(&self) -> Result<Lcu, String> {
+        self.lcu
+            .read()
+            .await
+            .clone()
+            .ok_or_else(|| crate::t!("err.clientClosed"))
+    }
     pub fn new(settings_path: PathBuf, cache_dir: PathBuf) -> Self {
         let career = crate::career::Career::new(settings_path.with_file_name("profile.json"));
         let own_runes_path = settings_path.with_file_name("rune-pages.json");
@@ -720,12 +726,7 @@ async fn show_jungle_timers(app: &AppHandle, shared: &Shared, on: bool) {
 
 /// Clique na caixa: troca a opção no cliente. Dando errado, a janela volta ao valor em uso.
 pub async fn set_jungle_timers(app: &AppHandle, shared: &Shared, on: bool) -> Result<(), String> {
-    let lcu = shared
-        .lcu
-        .read()
-        .await
-        .clone()
-        .ok_or_else(|| crate::t!("err.clientClosed"))?;
+    let lcu = shared.client().await?;
     let result = crate::game_settings::set(&lcu, on).await;
     match &result {
         Ok(now) => show_jungle_timers(app, shared, *now).await,
@@ -1323,12 +1324,7 @@ async fn mastery(shared: &Shared) -> Result<Vec<(i64, u64)>, String> {
     if let Some(m) = shared.select.lock().await.mastery.clone() {
         return Ok(m);
     }
-    let lcu = shared
-        .lcu
-        .read()
-        .await
-        .clone()
-        .ok_or_else(|| crate::t!("err.clientClosed"))?;
+    let lcu = shared.client().await?;
     let v = lcu
         .get("/lol-champion-mastery/v1/local-player/champion-mastery")
         .await
@@ -2450,23 +2446,13 @@ pub async fn choose_runes(
 
 /// Bane o campeão clicado na sugestão de ban, se for a sua vez (sessão lida de novo agora).
 pub async fn ban_champion(shared: &Shared, champion_id: i64) -> Result<(), String> {
-    let lcu = shared
-        .lcu
-        .read()
-        .await
-        .clone()
-        .ok_or_else(|| crate::t!("err.clientClosed"))?;
+    let lcu = shared.client().await?;
     ban::apply(&lcu, champion_id).await
 }
 
 /// Clique numa sugestão de pick: marca o campeão no cliente, sem travar (`import::pick`).
 pub async fn pick_champion(shared: &Shared, champion_id: i64) -> Result<(), String> {
-    let lcu = shared
-        .lcu
-        .read()
-        .await
-        .clone()
-        .ok_or_else(|| crate::t!("err.clientClosed"))?;
+    let lcu = shared.client().await?;
     pick::apply(&lcu, champion_id).await
 }
 

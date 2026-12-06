@@ -15,18 +15,7 @@ use serde::Serialize;
 /// Antes disto a partida não diz nada (e a curva não foi medida).
 pub const START: f64 = 5.0;
 /// Elos que se podem escolher para comparar (os exatos do lolalytics).
-pub const TIERS: [&str; 10] = [
-    "iron",
-    "bronze",
-    "silver",
-    "gold",
-    "platinum",
-    "emerald",
-    "diamond",
-    "master",
-    "grandmaster",
-    "challenger",
-];
+pub use crate::lola::averages::TIERS;
 /// Posição na API da partida → lane do lolalytics.
 const LANES: [(&str, &str); 5] = [
     ("TOP", "top"),
