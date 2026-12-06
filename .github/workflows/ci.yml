@@ -41,6 +41,7 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm run themes:check
+      - run: npm run rules
       - name: cargo fmt
         working-directory: src-tauri
         run: cargo fmt --check

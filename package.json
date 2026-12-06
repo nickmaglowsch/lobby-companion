@@ -8,6 +8,7 @@
     "build": "node scripts/official-themes.mjs --required && vite build && node scripts/check-build.mjs",
     "themes": "node scripts/theme-skill.mjs",
     "themes:check": "node scripts/theme-skill.mjs --check",
+    "rules": "node scripts/check-rules.mjs",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

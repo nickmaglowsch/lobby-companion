@@ -331,6 +331,28 @@ mod tests {
         );
     }
 
+    /// Ampliar a lista exige motivo explícito do usuário: mude este teste junto, de propósito.
+    #[test]
+    fn write_allow_is_exactly_the_agreed_list() {
+        let list: Vec<String> = WRITE_ALLOW
+            .iter()
+            .map(|(m, p, exact)| format!("{m} {p}{}", if *exact { "" } else { "*" }))
+            .collect();
+        assert_eq!(
+            list,
+            [
+                "POST /lol-perks/v1/pages",
+                "DELETE /lol-perks/v1/pages/*",
+                "PUT /lol-perks/v1/currentpage",
+                "PUT /lol-item-sets/v1/item-sets/*",
+                "PATCH /lol-champ-select/v1/session/my-selection",
+                "PATCH /lol-champ-select/v1/session/actions/*",
+                "PATCH /lol-game-settings/v1/game-settings",
+                "POST /lol-game-settings/v1/save",
+            ]
+        );
+    }
+
     #[test]
     fn write_allow_list() {
         assert!(write_allowed("POST", "/lol-perks/v1/pages"));

@@ -12,6 +12,8 @@ pub mod enemy_spells;
 pub mod fit;
 pub mod game;
 pub mod game_settings;
+#[cfg(test)]
+mod guards;
 pub mod hud;
 pub mod i18n;
 pub mod import;

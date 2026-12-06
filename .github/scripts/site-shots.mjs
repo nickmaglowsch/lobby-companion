@@ -15,7 +15,7 @@ const OUT = join(ROOT, "site", "img", "s");
 const PORT = Number(process.env.PORT || 1420);
 const BASE = `http://127.0.0.1:${PORT}`;
 
-/** Nome do arquivo → parâmetros do modo navegador (ver "Comandos" no CLAUDE.md). */
+/** Nome do arquivo → parâmetros do modo navegador (ver "Modo navegador" em .claude/rules/interface.md). */
 const SCREENS = {
   grade: "layout=grid&fase=build",
   "fase-bans": "fase=bans",

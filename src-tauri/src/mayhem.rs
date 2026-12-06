@@ -653,6 +653,13 @@ pub mod tests {
     use super::*;
     use serde_json::json;
 
+    /// arammayhem.com: cache de 12 h e 1 s entre os dois arquivos.
+    #[test]
+    fn polite_to_the_site() {
+        assert!(TTL >= Duration::from_secs(12 * 3600));
+        assert!(MIN_GAP >= Duration::from_secs(1));
+    }
+
     fn aug(id: &str, rarity: &str, pick: f64) -> Value {
         json!({"augmentId": id, "rarity": rarity, "pickRate": pick, "retiredPatch": null,
             "name": {"en": id.to_uppercase(), "ja-JP": "カード"}})
