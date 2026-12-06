@@ -5,7 +5,7 @@
   // (posição salva em fração da tela) e mudam de tamanho pela alça do canto (escala salva por janelinha).
   // Na partida, o mesmo vale com a tecla do placar segurada (`loose`).
   import { onMount, untrack } from "svelte";
-  import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type Offered, type OverlayFrame, type OverlayWidget, type Rank, type ScoutRow } from "$lib/api";
+  import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type ObjectiveKind, type Offered, type OverlayFrame, type OverlayWidget, type Rank, type ScoutRow } from "$lib/api";
   import { fixed, num, pct, pts, setLocale, t } from "$lib/i18n/index.svelte";
   import { devBrowser, preview, query } from "$lib/env";
   import { nodeBindings, BINDINGS, MOVABLE, type CustomWidget, type Values } from "$lib/theme/schema";
@@ -220,7 +220,13 @@
   };
 
   const STAT = { cs: "stat.csTotal", takedowns: "stat.takedowns", deaths: "stat.deaths" } as const;
-  const OBJECTIVE = { dragon: "objective.dragon", elder: "objective.elder", dragonOrElder: "overlay.dragonOrElder", baron: "objective.baron" } as const;
+  const OBJECTIVE = { dragon: "objective.dragon", elder: "objective.elder", dragonOrElder: "overlay.dragonOrElder", baron: "objective.baron", grubs: "objective.grubs", herald: "objective.herald", cannon: "overlay.cannon" } as const;
+  /** Cada linha da janelinha dos objetivos tem a sua opção: volta de dragão e Barão, nascimentos e ondas. */
+  const objectiveOn = (kind: ObjectiveKind) => !!s && (kind === "cannon" ? s.waves : kind === "grubs" || kind === "herald" ? s.spawns : s.objectives);
+  /** Linhas dos objetivos ligadas e itens contra a composição: os prontos (o ouro dá) sempre, os outros com a tecla do placar. */
+  const objectives = $derived(frame?.objectives.filter((o) => objectiveOn(o.kind)) ?? []);
+  const counters = $derived(s?.counterItems && frame ? frame.counters.filter((c) => c.ready || showTab) : []);
+  const COUNTER = { antiheal: "overlay.counterAntiheal", armor: "overlay.counterArmor", magicResist: "overlay.counterMr" } as const;
   /** Inteiro com sinal ("+12", "−450"). */
   const signed = (x: number) => pts(x, 0);
   const tone = (x: number) => (x > 0 ? "good" : x < 0 ? "bad" : "");
@@ -495,17 +501,29 @@
       </div>
     {/if}
 
-    {#if s.nextItem && f.nextItem && w.item.show}
-      {@const it = assets?.items[String(f.nextItem.id)]}
-      <div class="widget item {w.item.variant} {skin(w.item)}" class:movable={movable("item")} data-ui="o-item" style="{at('item')}{vars(w.item, "item")}" use:inside={at('item') + vars(w.item, "item")} role="presentation" onpointerdown={(e) => down(e, "item")} onwheel={(e) => wheel(e, "item")}>
-        {#if it?.icon && w.item.variant !== "text"}<img src={icon(it.icon)} alt="" />{/if}
-        {#if w.item.variant !== "icon"}
-          <span class="txt">
-            <span class="label">{t("overlay.buy")}</span>
-            <span class="name">{it?.name ?? `#${f.nextItem.id}`}</span>
-          </span>
+    <!-- Próximo item do build e, embaixo, o item contra a composição inimiga (quando o ouro dá ou com a tecla do placar). -->
+    {#if ((s.nextItem && f.nextItem) || counters.length) && w.item.show}
+      <div class="widget item {w.item.variant} {skin(w.item)}" class:movable={movable("item")} class:only-counter={!(s.nextItem && f.nextItem)} data-ui="o-item" style="{at('item')}{vars(w.item, "item")}" use:inside={at('item') + vars(w.item, "item")} role="presentation" onpointerdown={(e) => down(e, "item")} onwheel={(e) => wheel(e, "item")}>
+        {#if s.nextItem && f.nextItem}
+          {@const it = assets?.items[String(f.nextItem.id)]}
+          {#if it?.icon && w.item.variant !== "text"}<img src={icon(it.icon)} alt="" />{/if}
+          {#if w.item.variant !== "icon"}
+            <span class="txt">
+              <span class="label">{t("overlay.buy")}</span>
+              <span class="name">{it?.name ?? `#${f.nextItem.id}`}</span>
+            </span>
+          {/if}
+          <span class="amount">{num(f.nextItem.cost)}</span>
         {/if}
-        <span class="amount">{num(f.nextItem.cost)}</span>
+        {#each counters as c (c.kind)}
+          {@const it = assets?.items[String(c.item)]}
+          {@const why = c.kind === "antiheal" ? t(COUNTER.antiheal) : t(COUNTER[c.kind], { pct: pct(Math.round(c.amount * 100)) })}
+          <span class="counter" title="{why} · {it?.name ?? ''}">
+            {#if it?.icon && w.item.variant !== "text"}<img src={icon(it.icon)} alt="" />{/if}
+            {#if w.item.variant !== "icon"}<span class="txt"><span class="label">{why}</span><span class="name">{it?.name ?? `#${c.item}`}</span></span>{/if}
+            <span class="amount" class:muted={!c.ready}>{num(c.cost)}</span>
+          </span>
+        {/each}
         {@render grip("item")}
       </div>
     {/if}
@@ -534,11 +552,12 @@
       </div>
     {/if}
 
-    <!-- Volta do dragão e do Barão depois de um abate; destaque no último minuto. -->
-    {#if s.objectives && f.objectives.length && w.objectives.show}
-      <div class="widget objectives {w.objectives.variant} {skin(w.objectives)}" class:soon={f.objectives.some((o) => o.soon)} class:movable={movable("objectives")} data-ui="o-objectives" style="{at('objectives')}{vars(w.objectives, "objectives")}" use:inside={at('objectives') + vars(w.objectives, "objectives")} role="presentation" onpointerdown={(e) => down(e, "objectives")} onwheel={(e) => wheel(e, "objectives")}>
-        {#each f.objectives as o (o.kind)}
-          <span class="obj" class:soon={o.soon}>{t(OBJECTIVE[o.kind])} <b>{mmss(o.seconds)}</b></span>
+    <!-- Volta do dragão e do Barão depois de um abate e nascimento das Vastilarvas e do Arauto (destaque no último
+         minuto); a próxima onda com canhão. -->
+    {#if objectives.length && w.objectives.show}
+      <div class="widget objectives {w.objectives.variant} {skin(w.objectives)}" class:soon={objectives.some((o) => o.soon)} class:movable={movable("objectives")} data-ui="o-objectives" style="{at('objectives')}{vars(w.objectives, "objectives")}" use:inside={at('objectives') + vars(w.objectives, "objectives")} role="presentation" onpointerdown={(e) => down(e, "objectives")} onwheel={(e) => wheel(e, "objectives")}>
+        {#each objectives as o (o.kind)}
+          <span class="obj" class:soon={o.soon} class:cannon={o.kind === "cannon"}>{t(OBJECTIVE[o.kind])} <b>{mmss(o.seconds)}</b></span>
         {/each}
         {@render grip("objectives")}
       </div>
@@ -862,6 +881,13 @@
   .item .txt { display: grid; }
   .item .label { color: var(--w-accent, var(--o-good)); font-size: calc(10px * var(--k)); text-transform: uppercase; }
   .item .amount { color: var(--o-gold); }
+  /* Item contra a composição: linha própria embaixo do próximo item (ou sozinho). */
+  .item { flex-wrap: wrap; }
+  .item .counter { flex-basis: 100%; display: flex; align-items: center; gap: calc(6px * var(--k)); }
+  .item:not(.only-counter) .counter { margin-top: calc(2px * var(--k)); padding-top: calc(4px * var(--k)); border-top: 1px solid color-mix(in srgb, var(--o-text) 18%, transparent); }
+  .item .counter img { width: calc(24px * var(--k)); height: calc(24px * var(--k)); }
+  .item .counter .label { color: var(--w-accent, var(--o-gold)); }
+  .item.stack .counter, .item.icon .counter { justify-content: center; }
 
   .widget.cards:not(.scout) { --a: 0.88; display: grid; gap: calc(6px * var(--k)); width: calc(220px * var(--k)); align-items: start; padding: calc(7px * var(--k)); white-space: normal; }
   .widget.cards.compact { width: calc(170px * var(--k)); }

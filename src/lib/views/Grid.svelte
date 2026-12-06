@@ -17,6 +17,7 @@
   import ImportButton from "./parts/ImportButton.svelte";
   import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
+  import DraftInsights from "./parts/DraftInsights.svelte";
   import TeamList from "./parts/TeamList.svelte";
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
@@ -61,6 +62,9 @@
       {#if app.composition && !app.aram}
         <h2>{t("views.damage")}</h2>
         <DamageMix mode="enemy" />
+      {/if}
+      {#if app.snap?.inChampSelect && (app.gamePlan || app.planBusy || app.matchups.length)}
+        <DraftInsights compact />
       {/if}
       {#if b}
         <h2>{t("team.title")}</h2>

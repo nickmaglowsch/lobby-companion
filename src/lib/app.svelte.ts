@@ -3,7 +3,7 @@
 import { warmIcons } from "$lib/warm";
 import {
   api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot,
-  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
+  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type GamePlan, type MatchupRecord, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
 import { mocked, query } from "./env";
 import { theme } from "./theme/theme.svelte";
@@ -36,6 +36,10 @@ class AppState {
   settingsOpen = $state(false);
   updateCheck = $state<string | null>(null);
   composition = $state<Composition | null>(null);
+  /** Na seleção: plano de jogo da composição (`planBusy` = buscando no lolalytics) e o seu histórico contra os inimigos. */
+  gamePlan = $state<GamePlan | null>(null);
+  planBusy = $state(false);
+  matchups = $state<MatchupRecord[]>([]);
   /** Páginas de runas próprias (todas); a do build em tela é `ownPage`. */
   ownPages = $state<OwnPage[]>([]);
   ownBusy = $state(false);
@@ -91,6 +95,8 @@ class AppState {
   private compSeq = 0;
   private savedLanguage = "";
   private compKey = "";
+  private insightSeq = 0;
+  private insightKey = "";
   /** `get_assets` em andamento (um por vez, até vir). */
   private assetsLoad: Promise<void> | null = null;
   /** Gravações (configurações e páginas próprias) uma depois da outra, na ordem dos cliques. */
@@ -246,6 +252,7 @@ class AppState {
     }
     this.refreshAssets();
     this.refreshComposition();
+    this.refreshInsights();
     this.loadHome();
     // Prévias do estúdio e navegador: ?dialogo=config|runas abre a janela por cima.
     if (query.get("dialogo") === "config") this.settingsOpen = true;
@@ -264,6 +271,40 @@ class AppState {
     this.snap = s;
     if (s.connected) this.refreshAssets();
     this.refreshComposition();
+    this.refreshInsights();
+  }
+
+  /** Plano de jogo e histórico contra os inimigos: só na seleção (fora do ARAM), quando mudam os campeões, o seu
+   *  campeão, as opções ou os filtros do lolalytics. O plano busca um build geral por campeão (cache de 6 h). */
+  refreshInsights() {
+    const s = this.snap;
+    const st = this.settings;
+    const on = !!s?.inChampSelect && !this.aram && !!st;
+    const allies = s?.allyPicks ?? [];
+    const enemies = s?.enemyPicks ?? [];
+    const key = JSON.stringify([on, allies, enemies, s?.championId, st?.gamePlan, st?.matchupHistory, st?.tier, st?.region, st?.patch]);
+    if (key === this.insightKey) return;
+    this.insightKey = key;
+    const mine = ++this.insightSeq;
+    const fresh = () => mine === this.insightSeq;
+    if (!on || !enemies.length) {
+      this.gamePlan = null;
+      this.matchups = [];
+      this.planBusy = false;
+      return;
+    }
+    if (st!.matchupHistory) api.matchups(enemies).then((m) => { if (fresh()) this.matchups = m; }, () => { if (fresh()) this.matchups = []; });
+    else this.matchups = [];
+    if (!st!.gamePlan || !allies.length) {
+      this.gamePlan = null;
+      this.planBusy = false;
+      return;
+    }
+    this.planBusy = true;
+    api.gamePlan().then(
+      (p) => { if (fresh()) this.gamePlan = p; },
+      () => { if (fresh()) this.gamePlan = null; },
+    ).finally(() => { if (fresh()) this.planBusy = false; });
   }
 
   /** Dados do cliente (ou a cópia da última conexão): um pedido por vez; sem eles, tenta de novo na próxima conexão. */
@@ -533,6 +574,8 @@ class AppState {
       await api.saveSettings($state.snapshot(this.settings));
       // Elo, região ou período novos com a tier list aberta.
       if (this.screen === "tiers") this.refreshTiers();
+      // Plano e histórico ligados/desligados (ou filtros novos) na seleção.
+      this.refreshInsights();
       // Idioma trocado: o backend também manda o locale novo no snapshot; lendo aqui, a troca
       // aparece logo (e no navegador, onde não há evento).
       if (this.settings.language === this.savedLanguage) return;

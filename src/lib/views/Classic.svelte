@@ -21,6 +21,7 @@
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
   import TeamList from "./parts/TeamList.svelte";
+  import DraftInsights from "./parts/DraftInsights.svelte";
   import { banExplain, gainText, itemLegend, itemsSub } from "$lib/metric";
 
   const snap = $derived(app.snap);
@@ -212,6 +213,10 @@
         <h2>{t("team.title")}</h2>
         <TeamList />
       </section>
+    {/if}
+
+    {#if snap.inChampSelect && (app.gamePlan || app.planBusy || app.matchups.length)}
+      <section class="card"><DraftInsights /></section>
     {/if}
 
     {#if !build.aram}

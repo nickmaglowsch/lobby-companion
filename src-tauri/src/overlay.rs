@@ -24,6 +24,7 @@ use crate::mode::MAYHEM_GAME_MODE;
 use crate::scout::{self, Scouting};
 use crate::settings::OverlaySettings;
 use crate::versus;
+use crate::waves;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
@@ -464,7 +465,8 @@ pub struct NextSkill {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ObjectiveTimer {
-    /// "dragon", "elder", "dragonOrElder" (não dá para saber se um time já tem a alma) ou "baron".
+    /// "dragon", "elder", "dragonOrElder" (não dá para saber se um time já tem a alma), "baron";
+    /// "grubs" e "herald" (nascimento, `waves::spawns`); "cannon" (próxima onda com canhão).
     pub kind: String,
     /// Segundos até voltar.
     pub seconds: f64,
@@ -527,8 +529,11 @@ pub struct Frame {
     pub next_item: Option<NextItem>,
     /// Próxima habilidade a subir (com ponto sobrando).
     pub next_skill: Option<NextSkill>,
-    /// Volta do dragão e do Barão depois de abatidos.
+    /// Volta do dragão e do Barão depois de abatidos, nascimento das Vastilarvas e do Arauto e a
+    /// próxima onda com canhão (cada um com a sua opção).
     pub objectives: Vec<ObjectiveTimer>,
+    /// Itens contra a composição inimiga (`counter.rs`).
+    pub counters: Vec<crate::counter::Counter>,
     pub cs: Option<Cs>,
     /// Você contra o inimigo da sua posição.
     pub opponent: Option<Opponent>,
@@ -1059,6 +1064,30 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
     if s.objectives && i.game.map == RIFT_MAP {
         f.objectives = objective_timers(i.game);
     }
+    // Nascimentos e ondas: regras do Summoner's Rift das partidas normais (não do treino de
+    // outros modos no mesmo mapa).
+    let rift = i.game.map == RIFT_MAP && i.game.mode == RIFT_GAME_MODE;
+    if s.spawns && rift {
+        f.objectives.extend(
+            waves::spawns(i.game.time)
+                .into_iter()
+                .map(|(kind, seconds)| ObjectiveTimer {
+                    kind: kind.into(),
+                    seconds,
+                    soon: seconds <= OBJECTIVE_WARN,
+                }),
+        );
+    }
+    if s.waves
+        && rift
+        && let Some((seconds, _)) = waves::next_cannon(i.game.time, waves::first_wave(i.game))
+    {
+        f.objectives.push(ObjectiveTimer {
+            kind: "cannon".into(),
+            seconds,
+            soon: false,
+        });
+    }
     if s.skill_order
         && me.is_some()
         && let (Some(ranks), Some(level)) = (i.game.abilities, i.game.level)
@@ -1092,6 +1121,19 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
             && let Some(p) = me
         {
             f.opponent = opponent(i.game, p, assets);
+        }
+        // Rift e ARAM (na Arena os itens são outros).
+        if s.counter_items
+            && (i.game.map == RIFT_MAP || aram)
+            && let Some(p) = me
+        {
+            let style = Profile::of_game(
+                &p.items.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+                i.me.plan(assets),
+                assets,
+            )
+            .and_then(|pr| pr.style());
+            f.counters = crate::counter::counters(i.game, p, style, assets);
         }
         if s.trinket
             && let Some(p) = me
@@ -1200,7 +1242,24 @@ pub fn preview_frame(settings: &OverlaySettings, hud_cfg: &HudConfig, w: f64, h:
                 seconds: 215.0,
                 soon: false,
             },
+            ObjectiveTimer {
+                kind: "herald".into(),
+                seconds: 95.0,
+                soon: false,
+            },
+            ObjectiveTimer {
+                kind: "cannon".into(),
+                seconds: 22.0,
+                soon: false,
+            },
         ],
+        counters: vec![crate::counter::Counter {
+            kind: "antiheal".into(),
+            item: 3123,
+            cost: 800,
+            ready: true,
+            amount: 3.0,
+        }],
         cs: Some(Cs {
             total: 112,
             per_min: 7.5,
@@ -3085,7 +3144,9 @@ mod tests {
         assert!(g.rect.y + g.rect.h < 1080.0);
         assert_eq!(f.lanes.len(), 5);
         assert!(f.next_skill.is_some() && f.opponent.is_some() && f.stats.is_some());
-        assert_eq!(f.objectives.len(), 2);
+        let kinds: Vec<&str> = f.objectives.iter().map(|o| o.kind.as_str()).collect();
+        assert_eq!(kinds, ["dragon", "baron", "herald", "cannon"]);
+        assert_eq!(f.counters.len(), 1);
     }
 
     #[test]
@@ -3250,7 +3311,9 @@ mod tests {
         };
         let f = build_frame(&inputs, &mut GoldHistory::default());
         assert_eq!(f.next_skill.map(|n| n.key).as_deref(), Some("Q"));
-        assert_eq!(f.objectives.len(), 1);
+        // A volta do Barão e a próxima onda com canhão (aos 26:40 não há nascimento por vir).
+        let kinds: Vec<&str> = f.objectives.iter().map(|o| o.kind.as_str()).collect();
+        assert_eq!(kinds, ["baron", "cannon"]);
         assert_eq!(f.opponent.map(|o| o.alias).as_deref(), Some("Viego"));
         assert!(f.stats.is_some() && f.no_trinket);
         let off = OverlaySettings {
@@ -3259,6 +3322,9 @@ mod tests {
             opponent: false,
             stats: false,
             trinket: false,
+            waves: false,
+            spawns: false,
+            counter_items: false,
             ..OverlaySettings::default()
         };
         let f = build_frame(
@@ -3269,6 +3335,54 @@ mod tests {
             &mut GoldHistory::default(),
         );
         assert!(f.next_skill.is_none() && f.objectives.is_empty() && f.opponent.is_none());
-        assert!(f.stats.is_none() && !f.no_trinket);
+        assert!(f.stats.is_none() && !f.no_trinket && f.counters.is_empty());
+    }
+
+    #[test]
+    fn spawns_and_cannon_waves_only_on_the_rift() {
+        let a = assets();
+        let me = Me {
+            alias: Some("Chogath".into()),
+            ..Default::default()
+        };
+        let frame = |g: &Game| {
+            let s = OverlaySettings::default();
+            build_frame(
+                &Inputs {
+                    game: g,
+                    me: &me,
+                    assets: Some(&a),
+                    hud: HudConfig::default(),
+                    settings: &s,
+                    w: 1920.0,
+                    h: 1080.0,
+                },
+                &mut GoldHistory::default(),
+            )
+        };
+        // 7:00: as Vastilarvas nascem em 1 min (destaque) e o canhão vem com a primeira onda que
+        // tiver; o `MinionsSpawning` aos 0:30 é o começo da conta.
+        let spawn = Event {
+            name: "MinionsSpawning".into(),
+            time: 30.0,
+            target: None,
+            dragon: None,
+        };
+        let players = || vec![player("Chogath", Team::Order, "JUNGLE", &[], 0)];
+        let g = game(players(), vec![spawn], 420.0);
+        let f = frame(&g);
+        let grubs = f.objectives.iter().find(|o| o.kind == "grubs").unwrap();
+        assert!(grubs.soon && grubs.seconds == 60.0);
+        let cannon = f.objectives.iter().find(|o| o.kind == "cannon").unwrap();
+        // Ondas aos 7:00 (14ª) e 7:30 (15ª, com canhão).
+        assert_eq!(cannon.seconds, 30.0);
+        // No ARAM e em outro modo no mesmo mapa: nada disso.
+        let mut aram = game(players(), Vec::new(), 420.0);
+        aram.map = ARAM_MAP;
+        aram.mode = "ARAM".into();
+        assert!(frame(&aram).objectives.is_empty());
+        let mut other = game(players(), Vec::new(), 420.0);
+        other.mode = "URF".into();
+        assert!(frame(&other).objectives.is_empty());
     }
 }

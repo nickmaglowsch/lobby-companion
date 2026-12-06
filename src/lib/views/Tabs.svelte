@@ -16,6 +16,7 @@
   import ImportButton from "./parts/ImportButton.svelte";
   import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
+  import DraftInsights from "./parts/DraftInsights.svelte";
   import Trend from "$lib/Trend.svelte";
   import DamageBar from "$lib/DamageBar.svelte";
   import RuneAlternatives from "$lib/RuneAlternatives.svelte";
@@ -125,7 +126,7 @@
             <p class="muted small">{t("vTabs.bansLater")}</p>
           {/if}
         </section>
-        <section>
+        <section class="scroll">
           {#if app.snap?.inChampSelect && app.snap.picks}
             {@const laneLabel = laneName(app.snap.picks.lane)}
             <h2>{laneLabel ? t("vTabs.pickFor", { lane: laneLabel }) : t("vTabs.pickForPosition")} <MetricToggle /></h2>
@@ -141,6 +142,7 @@
             <h2>{t("views.damage")}</h2>
             <DamageMix mode="enemy" />
           {/if}
+          <DraftInsights />
         </section>
       </div>
     {:else if !b}
@@ -210,8 +212,9 @@
           <h2>{t("vTabs.buildVs")}</h2>
           <VsPicker full size={40} />
         </section>
-        <section>
+        <section class="scroll">
           {#if app.composition}<h2>{t("vTabs.composition")}</h2><DamageMix />{/if}
+          <DraftInsights />
         </section>
       </div>
     {/if}
@@ -255,8 +258,11 @@
   .spells img { width: 30px; height: 30px; border-radius: var(--r-icon); }
   .spells.alt img { width: 22px; height: 22px; }
   .more { margin-top: 10px; padding: 0; }
-  /* Única coluna que rola: as alternativas de runa passam da altura da janela. */
+  /* As alternativas de runa passam da altura da janela: a coluna rola. */
   .alts { overflow-y: auto; }
+  /* Picks, sinergia, dano, plano e histórico: a coluna rola se passar da janela. */
+  section.scroll { overflow-y: auto; scrollbar-gutter: stable; }
+  section.scroll > :global([data-ui="draft-insights"]) { margin-top: 12px; }
   main > .alts { height: 100%; box-sizing: border-box; }
   .empty { padding: 40px 24px; text-align: center; }
   .small { font-size: var(--t-xs); }

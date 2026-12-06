@@ -32,6 +32,12 @@ pub struct Settings {
     pub suggest_bans: bool,
     /// Sugere pick para a sua posição (counter + sinergia + força na lane).
     pub suggest_picks: bool,
+    /// Na seleção, o seu histórico contra cada inimigo como oponente de rota (`matchups.rs`; só as
+    /// suas partidas guardadas no `profile.json`).
+    pub matchup_history: bool,
+    /// Na seleção, em que fase da partida cada time é mais forte (`plan.rs`; WR por duração do
+    /// lolalytics, um build geral por campeão travado, com o cache de sempre).
+    pub game_plan: bool,
     /// Candidatos da sugestão de pick: "mastery" = seu pool (maestria); "tier" = tier list da lane.
     pub pick_pool: String,
     /// Métrica das sugestões de ban e pick: "wpa" (probabilidade de vitória adicionada) ou
@@ -76,6 +82,13 @@ pub struct OverlaySettings {
     pub skill_order: bool,
     /// Volta do dragão e do Barão depois de abatidos (o jogo anuncia o abate para todos).
     pub objectives: bool,
+    /// Contagem até a próxima onda com tropa de cerco (canhão), pelo relógio do jogo (`waves.rs`).
+    pub waves: bool,
+    /// Contagem até o nascimento das Vastilarvas e do Arauto (horários fixos do mapa).
+    pub spawns: bool,
+    /// Item contra a composição inimiga: corte de cura, armadura ou resistência mágica pelos itens
+    /// que o placar mostra (`counter.rs`).
+    pub counter_items: bool,
     /// Você contra o inimigo da sua posição: CS, nível e ouro em itens (o que o placar mostra).
     pub opponent: bool,
     /// Suas estatísticas: KDA, participação em abates e placar de visão por minuto.
@@ -237,6 +250,9 @@ impl Default for OverlaySettings {
             gold_graph: true,
             skill_order: true,
             objectives: true,
+            waves: true,
+            spawns: true,
+            counter_items: true,
             opponent: true,
             stats: true,
             trinket: true,
@@ -284,6 +300,8 @@ impl Default for Settings {
             post_game: true,
             suggest_bans: true,
             suggest_picks: true,
+            matchup_history: true,
+            game_plan: true,
             pick_pool: "mastery".into(),
             metric: "wpa".into(),
             check_updates: true,
@@ -367,7 +385,8 @@ mod tests {
         assert_eq!(s.min_games, 200);
         assert!(s.auto_import);
         assert_eq!(s.patch_opt(), None);
-        assert!(s.suggest_picks);
+        assert!(s.suggest_picks && s.matchup_history && s.game_plan);
+        assert!(s.overlay.waves && s.overlay.spawns && s.overlay.counter_items);
         assert_eq!(s.pick_pool, "mastery");
         assert!(s.check_updates && s.post_game);
         assert_eq!(s.layout, "phase");

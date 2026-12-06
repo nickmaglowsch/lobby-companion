@@ -316,6 +316,19 @@ pub async fn same_tier(shared: &Shared, queue: i64) -> &'static str {
     averages::known_tier(&tier).unwrap_or("silver")
 }
 
+/// Seu histórico contra cada inimigo da seleção como oponente de rota (`matchups.rs`). Vazio com a
+/// opção desligada ou sem conta vista.
+pub async fn matchups(shared: &Shared, enemies: &[i64]) -> Vec<crate::matchups::Record> {
+    if !shared.settings.lock().await.matchup_history {
+        return Vec::new();
+    }
+    let mine = shared.snapshot.lock().await.champion_id;
+    let store = shared.career.store.lock().await;
+    store.current().map_or_else(Vec::new, |a| {
+        crate::matchups::records(&a.games, enemies, mine)
+    })
+}
+
 /// O que a tela inicial mostra. `None` = o app ainda não viu nenhuma conta.
 pub async fn home(shared: &Shared) -> Option<Home> {
     shared.career.store.lock().await.current().map(Home::of)

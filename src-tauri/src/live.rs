@@ -145,7 +145,7 @@ pub enum Team {
     Chaos,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Player {
     /// Alias do campeão (`rawChampionName` sem o prefixo, ex. "Chogath"); comparar sem caixa.
     pub alias: String,

@@ -36,6 +36,20 @@
     <rect class="box" x="60" y="20" width="80" height="60" rx="5" />
     <path class="gold" d="M74 30l8 4-2 8 6 6-10-2-6 6 0-10-6-6z" /><text class="gold" x="114" y="44">0:48</text>
     <circle class="prism" cx="76" cy="64" r="7" /><text x="114" y="68">3:35</text>
+  {:else if id === "spawns"}
+    <rect class="box" x="56" y="20" width="88" height="60" rx="5" />
+    <circle class="prism" cx="74" cy="38" r="7" /><circle class="prism" cx="68" cy="44" r="3" /><circle class="prism" cx="80" cy="44" r="3" /><text class="gold" x="114" y="42">0:48</text>
+    <path class="prism" d="M68 58h12l-2 10h-8z" /><text x="114" y="68">7:12</text>
+  {:else if id === "waves"}
+    <rect class="box" x="46" y="26" width="108" height="48" rx="5" />
+    {#each [60, 72, 84] as x (x)}<circle class="ally" cx={x} cy="50" r="4" />{/each}
+    <rect class="item" x="92" y="44" width="16" height="12" rx="2" /><circle class="item" cx="96" cy="58" r="2.5" /><circle class="item" cx="104" cy="58" r="2.5" /><path class="sword" d="M108 48h8" />
+    <text class="gold" x="136" y="54">0:22</text>
+  {:else if id === "counterItems"}
+    <rect class="box" x="46" y="20" width="108" height="60" rx="5" />
+    <rect class="item" x="53" y="26" width="20" height="20" rx="3" /><rect class="bar" x="80" y="30" width="44" height="6" rx="3" /><text class="gold" x="138" y="40">650</text>
+    <path class="grid" d="M52 52H148" />
+    <rect class="item" x="53" y="56" width="20" height="20" rx="3" /><path class="bad" d="M58 66h10M63 61v10" /><rect class="bar" x="80" y="60" width="36" height="6" rx="3" /><text class="gold" x="138" y="70">800</text>
   {:else if id === "trinket"}
     <rect class="box warnbox" x="50" y="34" width="100" height="32" rx="5" /><circle class="warn" cx="66" cy="50" r="8" />
     <text class="onwarn" x="66" y="54">!</text><rect class="bar" x="80" y="47" width="60" height="6" rx="3" />

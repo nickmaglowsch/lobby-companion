@@ -1099,7 +1099,7 @@
        "additionalProperties": false,
        "properties": {
         "variant": {
-         "description": "Next item reminder.",
+         "description": "Next item reminder; the item against the enemy team (anti-heal, armor or magic resist) shows under it, in its own line (`.counter`).",
          "enum": [
           "row",
           "stack",
@@ -1914,7 +1914,7 @@
        "additionalProperties": false,
        "properties": {
         "variant": {
-         "description": "Dragon and Baron respawn timers after a kill, highlighted in the last minute: one per line or all in one line.",
+         "description": "Map timers, highlighted in the last minute: Dragon and Baron respawn after a kill, Voidgrubs and Rift Herald spawn, and the next cannon wave (each one has its own setting). One per line or all in one line.",
          "enum": [
           "list",
           "line"

@@ -82,7 +82,7 @@
           <button role="tab" id="tab-build" aria-selected="false" aria-controls="painel-build tela-build" tabindex="-1">Build</button>
         </div>
         <div role="tabpanel" id="painel-bans" aria-labelledby="tab-bans"><p>Duas listas de 5: quem mais derruba o win rate do seu time e quem vai bem contra o seu pick. Na sua vez de banir, um clique bane.</p></div>
-        <div role="tabpanel" id="painel-pick" aria-labelledby="tab-pick" hidden><p>Do seu pool ou da tier list, com o counter contra cada inimigo e a sinergia com cada aliado. Clicar marca o campeão, sem travar.</p></div>
+        <div role="tabpanel" id="painel-pick" aria-labelledby="tab-pick" hidden><p>Do seu pool ou da tier list, com o counter contra cada inimigo e a sinergia com cada aliado. Clicar marca o campeão, sem travar. Embaixo, o plano de jogo (em que fase da partida cada time costuma ser mais forte e quantos tanques cada lado tem) e o seu histórico contra cada inimigo como oponente de rota.</p></div>
         <div role="tabpanel" id="painel-build" aria-labelledby="tab-build" hidden><p>Ao travar, a página de runas, os feitiços e o conjunto de itens entram no cliente, com o win rate de cada item. Campeão com mais de uma build viável: escolha a build na janela, vendo o win rate de cada uma (ou quanto ela muda a sua chance de vitória), e os itens se ajustam a ela.</p></div>
       </div>
       <div class="shot">
@@ -141,6 +141,16 @@
           <h3>Compara com outro elo</h3>
           <p>Seu CS, abates e mortes contra a média do campeão no mesmo minuto.</p>
           <div class="art piece"><img src="img/overlay-versus.png" width="258" height="148" alt="CS, abates e mortes contra a média da Platina" loading="lazy"></div>
+        </article>
+        <article class="lc-card feature">
+          <h3>Avisa as ondas com canhão e os objetivos</h3>
+          <p>A contagem até a próxima onda com canhão, para acertar a volta à base, e até as Vastilarvas e o Arauto nos 2 minutos antes de nascerem, junto do dragão e do Barão.</p>
+          <div class="art piece"><img src="img/overlay-ondas.svg" width="480" height="300" alt="Timers de objetivo: dragão, o Arauto em destaque perto de nascer e a próxima onda com canhão" loading="lazy"></div>
+        </article>
+        <article class="lc-card feature">
+          <h3>Sugere o item contra o time deles</h3>
+          <p>Pelos itens que o placar mostra: corte de cura contra roubo de vida e omnivampirismo, armadura ou resistência mágica quando o dano deles é quase todo de um tipo. Aparece quando o ouro dá.</p>
+          <div class="art piece"><img src="img/overlay-contra.svg" width="480" height="300" alt="Lembrete do próximo item e, embaixo, a sugestão de corte de cura com o preço" loading="lazy"></div>
         </article>
         <article class="lc-card feature">
           <h3>Mostra o scout dos times</h3>

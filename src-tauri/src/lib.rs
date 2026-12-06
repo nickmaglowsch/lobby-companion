@@ -8,6 +8,7 @@ pub mod bans;
 pub mod career;
 pub mod champselect;
 pub mod composition;
+pub mod counter;
 pub mod enemy_spells;
 pub mod fit;
 pub mod game;
@@ -22,6 +23,7 @@ pub mod lineup;
 pub mod live;
 pub mod lola;
 pub mod main_window;
+pub mod matchups;
 pub mod mayhem;
 pub mod metric;
 pub mod mode;
@@ -30,6 +32,7 @@ pub mod opgg;
 pub mod overlay;
 pub mod own_runes;
 pub mod picks;
+pub mod plan;
 pub mod postgame;
 pub mod profile;
 pub mod progress;
@@ -44,6 +47,7 @@ pub mod themes;
 pub mod tiers;
 pub mod update;
 pub mod versus;
+pub mod waves;
 pub mod web;
 pub mod winprob;
 
@@ -459,6 +463,22 @@ async fn get_composition(
     ))
 }
 
+/// Seu histórico contra os inimigos da seleção como oponente de rota (só o `profile.json`).
+#[tauri::command]
+async fn get_matchups(
+    shared: State<'_, Arc<Shared>>,
+    enemies: Vec<i64>,
+) -> Result<Vec<matchups::Record>, String> {
+    let enemies: Vec<i64> = enemies.into_iter().take(5).collect();
+    Ok(career::matchups(&shared, &enemies).await)
+}
+
+/// Plano de jogo da composição (WR por duração do lolalytics). `None` = desligado ou fora da seleção.
+#[tauri::command]
+async fn get_game_plan(shared: State<'_, Arc<Shared>>) -> Result<Option<plan::GamePlan>, String> {
+    Ok(app::game_plan(&shared).await)
+}
+
 /// Clique numa sugestão de ban na sua vez: marca e trava o ban no cliente.
 #[tauri::command]
 async fn ban_champion(shared: State<'_, Arc<Shared>>, champion_id: i64) -> Result<(), String> {
@@ -747,6 +767,8 @@ pub fn run() {
             set_core,
             reimport,
             get_composition,
+            get_matchups,
+            get_game_plan,
             ban_champion,
             pick_champion,
             set_jungle_timers,

@@ -16,6 +16,7 @@
   import ImportButton from "./parts/ImportButton.svelte";
   import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
+  import DraftInsights from "./parts/DraftInsights.svelte";
   import TeamList from "./parts/TeamList.svelte";
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
@@ -113,7 +114,7 @@
       {:else}
         <p class="muted empty">{t("vPhase.picksOff")}</p>
       {/if}
-      {#if app.composition || app.snap?.synergy?.lines.length}
+      {#if app.composition || app.snap?.synergy?.lines.length || app.gamePlan || app.planBusy || app.matchups.length}
         <div class="bottom">
           {#if app.composition}<DamageMix columns />{/if}
           {#if app.snap?.synergy?.lines.length}
@@ -124,6 +125,7 @@
               {/each}
             </div>
           {/if}
+          <DraftInsights />
         </div>
       {/if}
     </main>
@@ -191,6 +193,9 @@
         </div>
         {#if app.composition?.need}<DamageMix mode="def" />{/if}
         </div>
+        {#if app.snap?.inChampSelect && (app.gamePlan || app.planBusy || app.matchups.length)}
+          <div class="box lc-card"><DraftInsights compact /></div>
+        {/if}
         {#if app.mode === "mayhem"}
           <h2>{t("cards.title")} <button class="link small" onclick={() => (chosen = "cards")}>{t("vPhase.view")}</button></h2>
           <CardList compact />
@@ -229,9 +234,10 @@
   .n.hide { display: none; }
   main.cards { overflow-y: auto; }
   .bans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .picks { display: grid; grid-template-rows: auto auto auto 1fr; gap: 16px; align-content: start; }
+  .picks { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 16px; align-content: start; }
   .picks p { margin: 0; }
-  .bottom { display: grid; gap: 14px; padding-top: 16px; border-top: 1px solid var(--line); align-self: start; }
+  /* Composição, sinergia, plano e histórico podem passar da janela: só esta parte rola. */
+  .bottom { display: grid; gap: 14px; padding-top: 16px; border-top: 1px solid var(--line); align-content: start; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
   .syn { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .build { display: grid; grid-template-columns: 250px 1fr; gap: 18px; }
   .left { display: grid; align-content: start; gap: 14px; padding-inline-end: 16px; border-inline-end: 1px solid var(--line); }
