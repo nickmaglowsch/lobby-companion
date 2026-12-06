@@ -255,6 +255,7 @@
   "settings.overlayGoldDiff": "Tárgyakban lévő arany különbsége sávonként (az eredményjelző gombját nyomva tartva)",
   "settings.overlayGraph": "A csapatok tárgyakban lévő aranyának grafikonja (az eredményjelző gombját nyomva tartva)",
   "settings.overlayKey": "Eredményjelző gombja",
+  "settings.overlayKeyHint": "Játék közben tartsa lenyomva a gombot az ablakok húzásához és az egérgörgővel az átméretezésükhöz.",
   "settings.overlayAdjust": "Pozíciók beállítása",
   "settings.jungleTimers": "Dzsungelidőzítők a minitérképen (a játék saját beállítása)",
   "settings.jungleTimersHint": "Mindig a játék által használt értéket mutatja. A módosításhoz nyitott kliens kell, és nem futhat játék.",

@@ -291,6 +291,7 @@
   "settings.overlayGoldDiff": "Różnica złota w przedmiotach na alei (przy wciśniętym klawiszu tabeli wyników)",
   "settings.overlayGraph": "Wykres złota w przedmiotach drużyn (przy wciśniętym klawiszu tabeli wyników)",
   "settings.overlayKey": "Klawisz tabeli wyników",
+  "settings.overlayKeyHint": "W grze przytrzymaj klawisz, aby przeciągać okienka i zmieniać ich rozmiar kółkiem myszy.",
   "settings.overlayAdjust": "Dostosuj pozycje",
   "settings.jungleTimers": "Liczniki dżungli na minimapie (opcja gry)",
   "settings.jungleTimersHint": "Zawsze pokazuje wartość używaną przez grę. Aby ją zmienić, klient musi być otwarty i nie może trwać gra.",

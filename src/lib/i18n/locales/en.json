@@ -255,6 +255,7 @@
   "settings.overlayGoldDiff": "Item gold difference per lane (while holding the scoreboard key)",
   "settings.overlayGraph": "Team item gold graph (while holding the scoreboard key)",
   "settings.overlayKey": "Scoreboard key",
+  "settings.overlayKeyHint": "In game, hold the key to drag the widgets and resize them with the mouse wheel.",
   "settings.overlayAdjust": "Adjust positions",
   "settings.jungleTimers": "Jungle timers on the minimap (the game's own option)",
   "settings.jungleTimersHint": "Always shows the value the game is using. To change it, the client must be open and no game running.",

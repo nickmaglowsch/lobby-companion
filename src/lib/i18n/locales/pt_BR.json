@@ -255,6 +255,7 @@
   "settings.overlayGoldDiff": "Diferença de ouro em itens por rota (segurando a tecla do placar)",
   "settings.overlayGraph": "Gráfico do ouro em itens dos times (segurando a tecla do placar)",
   "settings.overlayKey": "Tecla do placar",
+  "settings.overlayKeyHint": "Na partida, segure a tecla para arrastar as janelinhas e mudar o tamanho com a rodinha do mouse.",
   "settings.overlayAdjust": "Ajustar posições",
   "settings.jungleTimers": "Timers da selva no minimapa (opção do próprio jogo)",
   "settings.jungleTimersHint": "Mostra sempre o valor que o jogo está usando. Para trocar, o cliente precisa estar aberto e sem partida rolando.",

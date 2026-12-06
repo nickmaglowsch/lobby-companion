@@ -255,6 +255,7 @@
   "settings.overlayGoldDiff": "Écart d'or en objets par voie (en maintenant la touche du tableau des scores)",
   "settings.overlayGraph": "Graphique de l'or en objets des équipes (en maintenant la touche du tableau des scores)",
   "settings.overlayKey": "Touche du tableau des scores",
+  "settings.overlayKeyHint": "En jeu, maintenez la touche pour déplacer les fenêtres et changer leur taille avec la molette.",
   "settings.overlayAdjust": "Ajuster les positions",
   "settings.jungleTimers": "Minuteurs de la jungle sur la mini-carte (option du jeu)",
   "settings.jungleTimersHint": "Affiche toujours la valeur utilisée par le jeu. Pour la changer, le client doit être ouvert et aucune partie en cours.",
