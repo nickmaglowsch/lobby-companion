@@ -65,7 +65,6 @@ pub struct OverlaySettings {
     pub next_item: bool,
     /// Diferença de ouro em itens por rota (com a tecla do placar).
     pub gold_diff: bool,
-    /// CS por minuto.
     pub cs_per_min: bool,
     /// Você contra a média de outro elo no mesmo minuto (`versus.rs`).
     pub versus: bool,

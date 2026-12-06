@@ -139,6 +139,16 @@ pub struct Me {
 }
 
 impl Me {
+    /// Esquece o build, as cartas e o estilo (campeão ou seleção nova).
+    fn forget_build(&mut self) {
+        self.path.clear();
+        self.alt_path.clear();
+        self.skills.clear();
+        self.shown_path.clear();
+        self.cards = None;
+        self.cards_build = None;
+        self.style = None;
+    }
     /// A ordem que o lembrete segue: a da build escolhida, ou a da outra build do conjunto de
     /// itens se na mochila há mais itens só dela que só da escolhida (empate fica na escolhida).
     /// O jogo não diz qual conjunto está aberto na loja: o que você comprou é o que diz.
@@ -202,13 +212,7 @@ impl OverlayState {
         let mut me = lock(&self.me);
         if me.alias.as_deref() != Some(alias.as_str()) {
             me.alias = Some(alias);
-            me.path.clear();
-            me.alt_path.clear();
-            me.skills.clear();
-            me.shown_path.clear();
-            me.cards = None;
-            me.cards_build = None;
-            me.style = None;
+            me.forget_build();
         }
     }
     /// Seu lado na partida (`None` = partida nova, ainda sem a sessão lida).
@@ -247,14 +251,7 @@ impl OverlayState {
     /// Seleção nova: as cartas e as ordens de compra eram da partida anterior (o modo pode ser
     /// outro), mesmo que o campeão se repita. A importação e a busca desta seleção preenchem de novo.
     pub fn new_selection(&self) {
-        let mut me = lock(&self.me);
-        me.path.clear();
-        me.alt_path.clear();
-        me.skills.clear();
-        me.shown_path.clear();
-        me.cards = None;
-        me.cards_build = None;
-        me.style = None;
+        lock(&self.me).forget_build();
     }
     /// Ordem de habilidades do build importado (chamado em toda importação, antes da ordem de compra).
     pub fn set_skills(&self, alias: Option<String>, skills: String) {

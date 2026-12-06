@@ -137,7 +137,6 @@ pub fn set_current(locale: &str) -> bool {
     CURRENT.swap(i, Ordering::Relaxed) != i
 }
 
-/// Idioma em uso pelo app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Lang {
     pub locale: &'static str,

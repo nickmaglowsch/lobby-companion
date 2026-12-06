@@ -29,7 +29,6 @@ const NEAR_PIT: f64 = 2500.0;
 const PITS: [(f64, f64); 2] = [(9866.0, 4414.0), (5007.0, 10471.0)];
 const WEEK: i64 = 7 * 86_400_000;
 const WEEKS: i64 = 8;
-/// Máximo de pilares no foco.
 pub const MAX_FOCUS: usize = 2;
 
 // ---------------------------------------------------------------- fatos de uma partida

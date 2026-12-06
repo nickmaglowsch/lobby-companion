@@ -24,7 +24,6 @@ use std::sync::{Arc, LazyLock, Mutex};
 /// Partidas abertas guardadas na memória.
 const MAX_CACHED: usize = 8;
 
-/// Um jogador do placar.
 #[derive(Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MatchPlayer {
