@@ -962,6 +962,20 @@ export function coreOptions(sets: CoreSet[]): CoreSet[] {
   return sets.filter((c) => out.includes(c));
 }
 
+/** Há o que escolher: as builds da lista têm pelo menos dois estilos ("Mista" conta como um). Com
+ *  um estilo só, os núcleos são variações da mesma build e a janela não oferece a escolha. */
+export function hasCoreChoice(opts: CoreSet[]): boolean {
+  return new Set(opts.map((c) => c.fit?.style ?? "")).size > 1;
+}
+
+/** Item que separa um núcleo dos outros do mesmo estilo (`same`, ele incluído): o primeiro que
+ *  nenhum outro tem, senão o primeiro que falta em algum. Sem outro do mesmo estilo, nenhum. */
+export function coreMark(c: CoreSet, same: CoreSet[]): number | undefined {
+  const others = same.filter((x) => x !== c);
+  if (!others.length) return undefined;
+  return c.ids.find((id) => others.every((x) => !x.ids.includes(id))) ?? c.ids.find((id) => others.some((x) => !x.ids.includes(id)));
+}
+
 /** Primeira volta: `earlyItem` por partidas, sem consumíveis, berloques e o que já está nos inícios. */
 export function firstBack(build: Build, assets: Assets | null, minGames: number): ItemStat[] {
   const starts = build.startSets.slice(0, 2).flatMap((s) => s.ids.map(Number));
