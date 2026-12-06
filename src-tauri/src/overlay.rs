@@ -120,6 +120,9 @@ struct Scan {
 pub struct Me {
     pub alias: Option<String>,
     pub path: Vec<i64>,
+    /// Ordem de compra da "Outra build" do conjunto de itens (vazia = só a `path`): o lembrete
+    /// passa para ela quando você compra mais itens dela que da escolhida (`active_path`).
+    pub alt_path: Vec<i64>,
     /// Ordem de habilidades do build importado ("QWEQQRQEQEREEWW"; a 1ª letra é o nível 1).
     pub skills: String,
     /// Cartas do ARAM: Desordem e o campeão (alias) delas.
@@ -136,6 +139,31 @@ pub struct Me {
 }
 
 impl Me {
+    /// A ordem que o lembrete segue: a da build escolhida, ou a da outra build do conjunto de
+    /// itens se na mochila há mais itens só dela que só da escolhida (empate fica na escolhida).
+    /// O jogo não diz qual conjunto está aberto na loja: o que você comprou é o que diz.
+    pub fn active_path(&self, me: &Player, assets: &Assets) -> &[i64] {
+        if self.alt_path.is_empty() {
+            return &self.path;
+        }
+        let roots: Vec<i64> = me
+            .items
+            .iter()
+            .map(|(id, _)| assets.item_root(*id))
+            .collect();
+        let only = |a: &[i64], b: &[i64]| {
+            a.iter()
+                .map(|id| assets.item_root(*id))
+                .filter(|r| roots.contains(r) && !b.iter().any(|x| assets.item_root(*x) == *r))
+                .count()
+        };
+        if only(&self.alt_path, &self.path) > only(&self.path, &self.alt_path) {
+            &self.alt_path
+        } else {
+            &self.path
+        }
+    }
+
     /// Você na partida (`find_me`).
     fn find<'a>(&self, game: &'a Game) -> Option<&'a Player> {
         find_me(game, self.alias.as_deref(), self.side)
@@ -175,6 +203,7 @@ impl OverlayState {
         if me.alias.as_deref() != Some(alias.as_str()) {
             me.alias = Some(alias);
             me.path.clear();
+            me.alt_path.clear();
             me.skills.clear();
             me.shown_path.clear();
             me.cards = None;
@@ -220,6 +249,7 @@ impl OverlayState {
     pub fn new_selection(&self) {
         let mut me = lock(&self.me);
         me.path.clear();
+        me.alt_path.clear();
         me.skills.clear();
         me.shown_path.clear();
         me.cards = None;
@@ -232,6 +262,7 @@ impl OverlayState {
         if alias.is_some() && me.alias != alias {
             me.alias = alias;
             me.path.clear();
+            me.alt_path.clear();
             me.shown_path.clear();
             me.cards = None;
             me.cards_build = None;
@@ -239,8 +270,8 @@ impl OverlayState {
         }
         me.skills = skills;
     }
-    /// Ordem de compra do build importado (chamado na importação dos itens).
-    pub fn set_path(&self, alias: Option<String>, path: Vec<i64>) {
+    /// Ordens de compra das duas builds do conjunto importado (chamado na importação dos itens).
+    pub fn set_path(&self, alias: Option<String>, path: Vec<i64>, alt: Vec<i64>) {
         let mut me = lock(&self.me);
         if alias.is_some() && me.alias != alias {
             me.alias = alias;
@@ -251,6 +282,16 @@ impl OverlayState {
             me.style = None;
         }
         me.path = path;
+        me.alt_path = alt;
+    }
+    /// Build escolhida na janela durante a partida (só vale para o seu campeão): o lembrete segue
+    /// ela, sem trocar sozinho pela mochila.
+    pub fn choose_path(&self, alias: &str, path: Vec<i64>) {
+        let mut me = lock(&self.me);
+        if me.alias.as_deref() == Some(alias) {
+            me.path = path;
+            me.alt_path.clear();
+        }
     }
     pub fn editing(&self) -> bool {
         self.edit.load(Ordering::Relaxed)
@@ -990,7 +1031,7 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
         if s.next_item
             && let Some(p) = me
         {
-            f.next_item = next_item(&i.me.path, p, i.game.gold, assets);
+            f.next_item = next_item(i.me.active_path(p, assets), p, i.game.gold, assets);
         }
         if s.opponent
             && !aram
@@ -2300,7 +2341,7 @@ mod tests {
     #[test]
     fn build_path_only_belongs_to_its_champion() {
         let st = OverlayState::default();
-        st.set_path(Some("Chogath".into()), vec![3068]);
+        st.set_path(Some("Chogath".into()), vec![3068], Vec::new());
         // Mesmo campeão (a seleção manda de novo a cada segundo): a ordem de compra fica.
         st.set_champion(Some("Chogath".into()));
         st.set_champion(None);
@@ -2317,7 +2358,7 @@ mod tests {
     fn new_selection_forgets_the_previous_build() {
         let st = OverlayState::default();
         st.set_champion(Some("Chogath".into()));
-        st.set_path(Some("Chogath".into()), vec![3068]);
+        st.set_path(Some("Chogath".into()), vec![3068], Vec::new());
         st.set_shown_path("Chogath", vec![3089]);
         st.new_selection();
         st.set_champion(Some("Chogath".into()));
@@ -2327,7 +2368,7 @@ mod tests {
             assert!(me.shown_path.is_empty());
         }
         // Importar (e a busca) nesta seleção preenche de novo.
-        st.set_path(Some("Chogath".into()), vec![3071]);
+        st.set_path(Some("Chogath".into()), vec![3071], Vec::new());
         st.set_shown_path("Chogath", vec![3153]);
         st.set_champion(Some("Chogath".into()));
         let me = lock(&st.me);
@@ -2366,6 +2407,28 @@ mod tests {
         // Build completo: nada.
         let done = player("Chogath", Team::Order, "JUNGLE", &[1001, 3071, 1037], 80);
         assert_eq!(next_item(&path, &done, 9999.0, &a), None);
+    }
+
+    #[test]
+    fn reminder_follows_the_build_being_bought() {
+        let a = assets();
+        let st = OverlayState::default();
+        // Escolhida: botas › 3071; outra build do conjunto: botas › 1037.
+        st.set_path(Some("Chogath".into()), vec![1001, 3071], vec![1001, 1037]);
+        let me = lock(&st.me);
+        let bag = |items: &[i64]| player("Chogath", Team::Order, "JUNGLE", items, 80);
+        // Só as botas (das duas): fica na escolhida.
+        assert_eq!(me.active_path(&bag(&[1001]), &a), [1001, 3071]);
+        // Comprou o item da outra build: o lembrete passa para ela.
+        assert_eq!(me.active_path(&bag(&[1001, 1037]), &a), [1001, 1037]);
+        // Um de cada: empate, volta para a escolhida.
+        assert_eq!(me.active_path(&bag(&[1037, 3071]), &a), [1001, 3071]);
+        drop(me);
+        // Escolher na janela durante a partida prende a build (sem a troca pela mochila).
+        st.choose_path("Chogath", vec![1001, 1037]);
+        st.choose_path("Ahri", vec![9999]);
+        let me = lock(&st.me);
+        assert_eq!(me.active_path(&bag(&[3071]), &a), [1001, 1037]);
     }
 
     /// Itens que não se compram, com a estrutura do `items.json` do cliente (conferida em
@@ -2693,7 +2756,7 @@ mod tests {
             .insert(3153, item(3200, &[], &["Damage", "AttackSpeed"]));
         let st = OverlayState::default();
         st.set_champion(Some("KogMaw".into()));
-        st.set_path(Some("KogMaw".into()), vec![3153]);
+        st.set_path(Some("KogMaw".into()), vec![3153], Vec::new());
         let game = |items: &[i64]| {
             game(
                 vec![player("KogMaw", Team::Order, "NONE", items, 0)],
@@ -2728,7 +2791,7 @@ mod tests {
         // seleção nova: esquece o estilo e a build da anterior, até importar de novo
         st.new_selection();
         assert_eq!(take(&[]), None);
-        st.set_path(Some("KogMaw".into()), vec![3153]);
+        st.set_path(Some("KogMaw".into()), vec![3153], Vec::new());
         assert_eq!(take(&[]), Some(Style::Attack));
         // build não importado: vale o que a janela mostra (só para o seu campeão)
         st.set_champion(Some("Lux".into()));
@@ -2931,7 +2994,7 @@ mod tests {
     fn skills_come_from_the_import_and_reset_with_the_champion() {
         let st = OverlayState::default();
         st.set_skills(Some("Chogath".into()), "QWE".into());
-        st.set_path(Some("Chogath".into()), vec![1001]);
+        st.set_path(Some("Chogath".into()), vec![1001], Vec::new());
         assert_eq!(lock(&st.me).skills, "QWE");
         st.set_champion(Some("Viego".into()));
         assert!(lock(&st.me).skills.is_empty());

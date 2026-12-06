@@ -380,15 +380,7 @@ pub fn build_item_set(
             .and_then(|k| combos(&build.core).get(k).copied())
             .unwrap_or(0.0)
     };
-    let style_of = |core: &Combo| {
-        build
-            .core
-            .iter()
-            .position(|c| c.ids == core.ids)
-            .and_then(|k| build.core_fit.get(k))
-            .and_then(|f| f.style)
-    };
-    let chosen_style = plan.core.as_ref().and_then(|(c, _)| style_of(c));
+    let chosen_style = plan.core.as_ref().and_then(|(c, _)| core_style(build, c));
     if let Some((core, ids)) = &plan.core {
         let name = match chosen_style {
             Some(st) => format!("{} · {}", lang.t("itemset.core"), style_name(lang, st)),
@@ -435,16 +427,8 @@ pub fn build_item_set(
         metric,
     ));
     // A outra build (o núcleo mais jogado de outro estilo), para quem muda de ideia na partida.
-    if let Some(st) = chosen_style
-        && let Some((core, ids)) = core_sets(build, assets, min_games)
-            .into_iter()
-            .map(|(_, c, ids)| (c, ids))
-            .find(|(c, _)| style_of(c).is_some_and(|s| s != st))
-    {
-        let name = lang.tf(
-            "itemset.otherBuild",
-            &[("style", &style_name(lang, style_of(core).unwrap_or(st)))],
-        );
+    if let Some((core, ids, st)) = other_core(build, assets, min_games, &plan) {
+        let name = lang.tf("itemset.otherBuild", &[("style", &style_name(lang, st))]);
         blocks.push(block(
             format!(
                 "{name} · {}",
@@ -484,6 +468,52 @@ pub fn build_item_set(
         "preferredItemSlots": [],
         "blocks": blocks,
     })
+}
+
+/// Estilo de um núcleo do build (`Build::core_fit`).
+fn core_style(build: &Build, core: &Combo) -> Option<Style> {
+    build
+        .core
+        .iter()
+        .position(|c| c.ids == core.ids)
+        .and_then(|k| build.core_fit.get(k))
+        .and_then(|f| f.style)
+}
+
+/// A outra build do conjunto de itens: o núcleo mais jogado de um estilo diferente do escolhido
+/// (só quando o escolhido tem estilo).
+pub fn other_core<'a>(
+    build: &'a Build,
+    assets: &Assets,
+    min_games: u64,
+    plan: &Plan,
+) -> Option<(&'a Combo, Vec<i64>, Style)> {
+    let chosen = plan.core.as_ref().and_then(|(c, _)| core_style(build, c))?;
+    core_sets(build, assets, min_games)
+        .into_iter()
+        .find_map(|(_, c, ids)| {
+            let st = core_style(build, c).filter(|s| *s != chosen)?;
+            Some((c, ids, st))
+        })
+}
+
+/// Ordens de compra das duas builds do conjunto de itens, para o lembrete do overlay: a escolhida
+/// e a "Outra build" (vazia se não houver). Na partida, o lembrete segue a que você está comprando.
+pub fn build_paths(
+    build: &Build,
+    assets: &Assets,
+    min_games: u64,
+    choice: Option<&[String]>,
+) -> (Vec<i64>, Vec<i64>) {
+    let plan = Plan::new(build, assets, min_games, choice);
+    let path = build_path(build, assets, min_games, &plan);
+    let alt = other_core(build, assets, min_games, &plan)
+        .map(|(c, _, _)| {
+            let other = Plan::new(build, assets, min_games, Some(&c.ids));
+            build_path(build, assets, min_games, &other)
+        })
+        .unwrap_or_default();
+    (path, alt)
 }
 
 /// Nome do estilo da build no idioma (título dos blocos).
@@ -804,6 +834,14 @@ mod tests {
         let path = build_path(&b, &assets, 200, &plan);
         assert_eq!(&path[..3], &[3084, 3009, 3742]);
         assert!(!path.contains(&3152));
+        // As duas builds do conjunto, para o lembrete: a escolhida e a outra (núcleo de AP).
+        let (main, alt) = build_paths(&b, &assets, 200, Some(&choice));
+        assert_eq!(main, path);
+        assert_eq!(&alt[..3], &[3068, 3047, 2502]);
+        assert_eq!(
+            build_paths(&b, &assets, 200, None).1[..3],
+            [3084, 3009, 3742]
+        );
         // Núcleo fora da lista (outro build): vale o mais jogado, sem "outra build".
         let other: Vec<String> = vec!["1".into()];
         let (c, _) = Plan::new(&b, &assets, 200, Some(&other)).core.unwrap();

@@ -1715,12 +1715,19 @@ async fn shown_path(shared: &Shared, champion_id: i64) -> Vec<i64> {
 /// Núcleo escolhido na janela (`None` = o mais jogado): o conjunto de itens (se a importação
 /// automática vale agora), o lembrete do overlay e as cartas passam a seguir essa build.
 pub async fn set_core(app: &AppHandle, shared: &Arc<Shared>, ids: Option<Vec<String>>) {
-    let (mode, champion_id) = update(app, shared, |s| {
+    let (mode, champion_id, in_game) = update(app, shared, |s| {
         s.core_choice = ids;
-        (s.mode, s.champion_id)
+        let in_game = ["GameStart", "InProgress", "Reconnect"].contains(&s.phase.as_str());
+        (s.mode, s.champion_id, in_game)
     })
     .await;
     apply_change(app, shared, Scope::ITEMS).await;
+    // Na partida não há importação: o lembrete do próximo item passa direto para a escolhida
+    // (só se o campeão em tela é o da partida).
+    if in_game && let Some(alias) = champion_alias(shared, champion_id).await {
+        let path = shown_path(shared, champion_id).await;
+        shared.overlay.choose_path(&alias, path);
+    }
     if mode == Mode::Mayhem {
         let champ = shared
             .assets
@@ -1891,11 +1898,8 @@ fn overlay_path(
     choice: Option<&[String]>,
 ) {
     let alias = assets.champion(champion_id).map(|c| c.alias.clone());
-    let min = build.min_games(min);
-    let plan = itemset::Plan::new(build, assets, min, choice);
-    shared
-        .overlay
-        .set_path(alias, itemset::build_path(build, assets, min, &plan));
+    let (path, alt) = itemset::build_paths(build, assets, build.min_games(min), choice);
+    shared.overlay.set_path(alias, path, alt);
 }
 
 /// Importa o build em tela. `still` confere, com o snapshot travado e já na vez desta importação,
