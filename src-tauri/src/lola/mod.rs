@@ -1,7 +1,7 @@
 //! Cliente do lolalytics (endpoints não documentados `a1.lolalytics.com/mega/?ep=…`):
 //! `build-full` (build do campeão, ou do confronto no `a3`), `list` (tier list de uma lane),
 //! `counter` (WR do campeão contra cada oponente de uma lane) e `build-team` (WR do campeão
-//! com cada aliado de cada lane). Formatos e significados em `extra.rs` e no CLAUDE.md.
+//! com cada aliado de cada lane). Formatos e significados em `extra.rs` e em `.claude/rules/lolalytics.md`.
 //!
 //! Boa vizinhança: cache em disco (6 h), no máximo 1 requisição por segundo, User-Agent próprio,
 //! cópia vencida do cache quando o site recusa (403/429/Cloudflare) e link para a página original na UI.
@@ -366,6 +366,15 @@ impl Lolalytics {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// O lolalytics não tem API pública: cache de 6 h, 1 s entre requisições e User-Agent nosso.
+    #[test]
+    fn polite_to_the_site() {
+        assert!(TTL >= Duration::from_secs(6 * 3600));
+        assert!(MIN_GAP >= Duration::from_secs(1));
+        assert!(USER_AGENT.starts_with("lobby-companion/"));
+        assert!(USER_AGENT.contains("github.com/nickmaglowsch/lobby-companion"));
+    }
 
     #[test]
     fn urls() {
