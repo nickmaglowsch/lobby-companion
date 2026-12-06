@@ -58,7 +58,12 @@ export interface Build {
   runeStats: RuneStats | null;
   trend: Trend | null;
   damage: Damage | null;
+  /** Cada núcleo de `core` como build (`fit.rs`, `CoreFit`): estilo, o que combina e o que não. */
+  coreFit?: CoreFit[];
 }
+
+/** Um núcleo visto como build: `fit` = itens que combinam; `off` = de dano de outra build. */
+export interface CoreFit { style: BuildStyle | null; fit: number[]; off: number[] }
 
 /** `pr` = % das partidas com a runa; `wr` = win rate com ela. */
 export interface PerkStat { pr: number; wr: number; n: number }
@@ -178,6 +183,8 @@ export interface Snapshot {
   lane: string | null;
   loading: boolean;
   build: Build | null;
+  /** Núcleo escolhido na janela (`core[].ids`); null = o mais jogado. */
+  coreChoice?: string[] | null;
   pageUrl: string | null;
   warning: string | null;
   error: string | null;
@@ -662,6 +669,10 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     m.mockSnapshot.myChampion = args?.championId as number;
     return undefined as T;
   }
+  if (cmd === "set_core") {
+    m.mockSnapshot.coreChoice = (args?.ids as string[] | null) ?? null;
+    return undefined as T;
+  }
   if (cmd === "set_jungle_timers") {
     m.mockSnapshot.jungleTimers = !!args?.on;
     return undefined as T;
@@ -744,6 +755,8 @@ export const api = {
   setMode: (mode: GameMode) => call<void>("set_mode", { mode }),
   /** Estilo de build para as cartas (null = o da build em tela). */
   setCardStyle: (style: BuildStyle | null) => call<void>("set_card_style", { style }),
+  /** Núcleo escolhido (ids do `builtBootSet3`; null = o mais jogado): conjunto de itens e overlay seguem ele. */
+  setCore: (ids: string[] | null) => call<void>("set_core", { ids }),
   reimport: () => call<ImportReport>("reimport"),
   composition: (allies: number[], enemies: number[]) => call<Composition>("get_composition", { allies, enemies }),
   /** Na sua vez de banir: marca e trava o ban desse campeão no cliente. */
@@ -898,19 +911,55 @@ function isBuildItem(assets: Assets | null, id: number): boolean {
   return !!assets?.items[id] && !NOT_BUILD.some((c) => itemHas(assets, id, c));
 }
 
-/** `pick_items`: até 3 mais jogados com amostra mínima (se nenhum alcança, o mais jogado). */
-function pickItems(list: ItemStat[], assets: Assets | null, minGames: number): ItemStat[] {
-  const known = list.filter((i) => assets?.items[i.id]);
-  const out = known.filter((i) => i.n >= minGames).slice(0, 3);
-  return out.length ? out : known.slice(0, 1);
+/** 0 = combina com o núcleo escolhido, 1 = neutro, 2 = de outra build (`Plan::rank`). */
+function fitRank(fit: CoreFit | undefined, id: number): number {
+  return fit?.fit.includes(id) ? 0 : fit?.off.includes(id) ? 2 : 1;
 }
 
-/** Núcleos com amostra mínima, só com itens conhecidos (o 1º vai para o conjunto). */
-export function coreSets(build: Build, assets: Assets | null, minGames: number): { combo: Combo; ids: number[] }[] {
+/** `pick_items`: até 3 com amostra mínima, os que combinam com o núcleo na frente e sem os de outra
+ *  build (se só sobram esses, o mais jogado); se nenhum alcança a amostra, o mais jogado. */
+function pickItems(list: ItemStat[], assets: Assets | null, minGames: number, fit?: CoreFit): ItemStat[] {
+  const known = list.filter((i) => assets?.items[i.id]);
+  const pool = known.filter((i) => i.n >= minGames);
+  if (!pool.length) return known.slice(0, 1);
+  const out = [...pool].sort((a, b) => fitRank(fit, a.id) - fitRank(fit, b.id)).filter((i) => fitRank(fit, i.id) < 2).slice(0, 3);
+  return out.length ? out : pool.slice(0, 1);
+}
+
+/** Itens de uma posição para mostrar (com os de amostra pequena, apagados): os que combinam com o
+ *  núcleo na frente e sem os de outra build, a não ser que só sobrem eles. */
+export function slotItems(list: ItemStat[], assets: Assets | null, fit?: CoreFit): ItemStat[] {
+  const known = list.filter((i) => assets?.items[i.id]);
+  const kept = [...known].sort((a, b) => fitRank(fit, a.id) - fitRank(fit, b.id)).filter((i) => fitRank(fit, i.id) < 2);
+  return kept.length ? kept : known;
+}
+
+export interface CoreSet { combo: Combo; ids: number[]; fit?: CoreFit }
+
+/** Núcleos com amostra mínima, só com itens conhecidos (o escolhido, ou o 1º, vai para o conjunto). */
+export function coreSets(build: Build, assets: Assets | null, minGames: number): CoreSet[] {
   return (build.core ?? [])
-    .filter((c) => c.n >= minGames)
-    .map((combo) => ({ combo, ids: combo.ids.map(Number).filter((id) => assets?.items[id]) }))
-    .filter((c) => c.ids.length > 0);
+    .map((combo, k) => ({ combo, ids: combo.ids.map(Number).filter((id) => assets?.items[id]), fit: build.coreFit?.[k] }))
+    .filter((c) => c.combo.n >= minGames && c.ids.length > 0);
+}
+
+/** O núcleo escolhido (`Plan::new`): o de `choice` se ainda está na lista, senão o mais jogado. */
+export function chosenCore(sets: CoreSet[], choice: string[] | null | undefined): CoreSet | undefined {
+  return (choice && sets.find((c) => c.combo.ids.join() === choice.join())) || sets[0];
+}
+
+/** Builds para escolher na janela: o núcleo mais jogado de cada estilo, depois os outros, até 3
+ *  (na ordem de partidas). */
+export function coreOptions(sets: CoreSet[]): CoreSet[] {
+  const seen = new Set<string>();
+  const first = sets.filter((c) => {
+    const k = c.fit?.style ?? "";
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const out = [...first, ...sets.filter((c) => !first.includes(c))].slice(0, 3);
+  return sets.filter((c) => out.includes(c));
 }
 
 /** Primeira volta: `earlyItem` por partidas, sem consumíveis, berloques e o que já está nos inícios. */
@@ -922,13 +971,14 @@ export function firstBack(build: Build, assets: Assets | null, minGames: number)
 }
 
 /**
- * Situacionais, fora dos mais jogados (slots, botas, núcleo) e sem botas. WR: maior WR com amostra
+ * Situacionais, fora dos escolhidos (slots, botas, núcleo), sem botas e sem itens de outra build. WR: maior WR com amostra
  * mínima. WPA: maior WPA contra o WR do campeão (sem corte de amostra), só os positivos.
  */
-export function situationalItems(build: Build, assets: Assets | null, minGames: number, metric: Metric): ItemStat[] {
-  const usual = new Set<number>([...build.slots, build.boots].flatMap((s) => pickItems(s, assets, minGames).map((i) => i.id)));
-  coreSets(build, assets, minGames)[0]?.ids.forEach((id) => usual.add(id));
-  const open = (i: ItemStat) => !usual.has(i.id) && isBuildItem(assets, i.id) && !itemHas(assets, i.id, "Boots");
+export function situationalItems(build: Build, assets: Assets | null, minGames: number, metric: Metric, core?: CoreSet): ItemStat[] {
+  const fit = core?.fit;
+  const usual = new Set<number>([...build.slots, build.boots].flatMap((s) => pickItems(s, assets, minGames, fit).map((i) => i.id)));
+  core?.ids.forEach((id) => usual.add(id));
+  const open = (i: ItemStat) => !usual.has(i.id) && isBuildItem(assets, i.id) && !itemHas(assets, i.id, "Boots") && fitRank(fit, i.id) < 2;
   const list = build.winningItems ?? [];
   if (metric === "wr") return list.filter((i) => i.n >= minGames && open(i)).slice(0, EXTRA_ITEMS);
   const score = itemWpa(list, build.wr, false);

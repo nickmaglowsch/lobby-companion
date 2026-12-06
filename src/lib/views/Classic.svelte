@@ -311,7 +311,7 @@
       <ItemRow label={t("common.firstBack")} items={app.firstBackItems} from={build.earlyItems ?? []} slot={false} {assets} avgWr={build.wr} {minGames} />
       <ItemRow label={t("common.boots")} items={build.boots} {assets} avgWr={build.wr} {minGames} highlight={defHighlight} />
       {#each build.slots as slot, i (i)}
-        <ItemRow label={t("common.itemN", { n: i + 1 })} items={slot} {assets} avgWr={build.wr} {minGames} highlight={defHighlight} />
+        <ItemRow label={t("common.itemN", { n: i + 1 })} items={app.slotItems(slot)} from={slot} {assets} avgWr={build.wr} {minGames} highlight={defHighlight} />
       {/each}
       <ItemRow label={t("common.situationalShort")} items={app.situational} from={build.winningItems ?? []} slot={false} {assets} avgWr={build.wr} {minGames} />
       <p class="muted small">{itemLegend(app.metric, minGames)}</p>

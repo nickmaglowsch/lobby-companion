@@ -10,6 +10,7 @@
   import BanList from "./parts/BanList.svelte";
   import PickList from "./parts/PickList.svelte";
   import MetricToggle from "./parts/MetricToggle.svelte";
+  import CorePicker from "./parts/CorePicker.svelte";
   import RunePage from "./parts/RunePage.svelte";
   import SkillGrid from "./parts/SkillGrid.svelte";
   import Item from "./parts/Item.svelte";
@@ -21,7 +22,7 @@
   import CardList from "./parts/CardList.svelte";
 
   const b = $derived(app.build);
-  const core = $derived(app.cores[0]);
+  const core = $derived(app.core);
   const bans = $derived(app.snap?.bans ?? null);
   const draftFocus = $derived(app.stage === "bans" || app.stage === "picks");
   const item = (id: number | string) => app.assets?.items[String(id)];
@@ -107,6 +108,12 @@
               <div class="icons">{#each app.firstBackItems.slice(0, 3) as it (it.id)}<img src={icon(item(it.id)?.icon)} alt="" title="{item(it.id)?.name} · {pct(it.wr)}" />{/each}</div>
             </div>
           {/if}
+          {#if app.coreOptions.length > 1}
+            <div class="irow">
+              <span class="lbl">{t("coreChoice.label")}</span>
+              <CorePicker bare />
+            </div>
+          {/if}
           {#if core}
             <div class="irow">
               <span class="lbl">{t("common.core")}</span>
@@ -120,7 +127,7 @@
             {#if list.length}
               <div class="irow">
                 <span class="lbl">{label}</span>
-                <div class="icons">{#each list.filter((i) => item(i.id)).slice(0, 3) as it (it.id)}<Item {it} from={list} size={28} />{/each}</div>
+                <div class="icons">{#each app.slotItems(list).slice(0, 3) as it (it.id)}<Item {it} from={list} size={28} />{/each}</div>
               </div>
             {/if}
           {/each}
