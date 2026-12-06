@@ -134,9 +134,11 @@ export function t(key: string, params?: Params): string {
 
 /** "51,8%" / "51.8%" / "%51,8" (o número já vem de 0 a 100). */
 export const pct = (x: number) => i18n.formatPercent(x);
-/** Pontos com sinal: "+1,20" / "−0,35". Em RTL, isolado como LTR (senão o sinal vai para o fim). */
+/** Pontos com sinal: "+1,20" / "−0,35". Em RTL, isolado como LTR (senão o sinal vai para o fim).
+ *  O sinal sai do número já arredondado: −0,001 vira "+0,00", nunca "−0,00". */
 export const pts = (x: number, digits = 2) => {
-  const s = `${x >= 0 ? "+" : "−"}${i18n.fixedFormat(digits).format(Math.abs(x))}`;
+  const negative = x < 0 && Number(Math.abs(x).toFixed(digits)) !== 0;
+  const s = `${negative ? "−" : "+"}${i18n.fixedFormat(digits).format(Math.abs(x))}`;
   return i18n.rtl ? `\u2066${s}\u2069` : s;
 };
 /** Inteiro com separador de milhar do idioma. */

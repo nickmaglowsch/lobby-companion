@@ -2211,6 +2211,15 @@ async fn follow_game(
     }
 }
 
+/// Só nos testes de fora do módulo: o campeão e a ordem de compra guardados pela importação.
+#[cfg(test)]
+impl OverlayState {
+    pub(crate) fn path_of(&self) -> (Option<String>, Vec<i64>) {
+        let me = lock(&self.me);
+        (me.alias.clone(), me.path.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

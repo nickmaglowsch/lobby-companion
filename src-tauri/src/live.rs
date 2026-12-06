@@ -406,6 +406,44 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn parse_tolerates_missing_fields_and_odd_players() {
+        let all = json!({
+            "gameData": {"gameTime": 12.5},
+            "activePlayer": {"abilities": {"Q": {"id": "LuxQ"}}},
+            "allPlayers": [
+                {"rawChampionName": "game_character_displayname_Lux", "team": "CHAOS",
+                 "position": "middle", "isDead": true, "riotIdGameName": "", "hidden": false,
+                 "items": [{"itemID": 1055, "count": 0}, {"count": 1}]},
+                {"rawChampionName": "game_character_displayname_Ashe", "team": "NEUTRAL"},
+                {"team": "ORDER"}
+            ],
+            "events": {"Events": [{"EventTime": 1.0}, {"EventName": "GameStart", "EventTime": 0.0}]}
+        });
+        let g = parse(all).unwrap();
+        assert_eq!((g.time, g.map, g.gold), (12.5, 0, 0.0));
+        assert_eq!(g.mode, "");
+        assert_eq!(g.level, None);
+        assert_eq!(g.health, None);
+        // Sem nível das habilidades (formato antigo): nada, em vez de zeros.
+        assert_eq!(g.abilities, None);
+        assert_eq!(g.ability_ids, vec!["LuxQ"]);
+        // Time desconhecido fica de fora; os outros entram mesmo sem tudo.
+        assert_eq!(g.players.len(), 2);
+        let lux = &g.players[0];
+        assert_eq!((lux.alias.as_str(), lux.team), ("Lux", Team::Chaos));
+        assert_eq!(lux.position, "MIDDLE");
+        // Quem o modo streamer esconde chega sem nome: marcado como escondido (o resto não decide).
+        assert!(lux.dead && lux.hidden);
+        assert!(!g.players[1].hidden);
+        // Item sem id sai; contagem 0 vale 1.
+        assert_eq!(lux.items, vec![(1055, 1)]);
+        assert_eq!(g.players[1].team, Team::Order);
+        // Evento sem nome sai.
+        assert_eq!(g.events.len(), 1);
+        assert_eq!(g.events[0].name, "GameStart");
+    }
+
+    #[test]
     fn sanitize_drops_every_name() {
         // Formato da documentação da Riot, valores inventados.
         let all = json!({

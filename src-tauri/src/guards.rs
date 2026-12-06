@@ -260,3 +260,43 @@ fn credentials_are_never_printed() {
         }
     }
 }
+
+/// O atualizador só instala no clique: `update::install` é chamado só pelo comando
+/// `install_update` (botão da janela ou da bandeja), e o download e a instalação ficam só dentro
+/// dele. A consulta de 6 em 6 h (`watcher`) só avisa.
+#[test]
+fn updates_install_only_on_click() {
+    let callers: Vec<String> = sources()
+        .into_iter()
+        .filter(|(rel, code)| rel != "update.rs" && code.contains("update::install("))
+        .map(|(rel, _)| rel)
+        .collect();
+    assert_eq!(callers, ["lib.rs"]);
+    let all = sources();
+    let lib = &all.iter().find(|(r, _)| r == "lib.rs").unwrap().1;
+    let at = lib.find("update::install(").unwrap();
+    let before = &lib[..at];
+    let command = &before[before.rfind("fn ").unwrap()..];
+    assert!(command.starts_with("fn install_update("), "{command}");
+    assert!(before[..before.rfind("fn ").unwrap()].trim_end().ends_with(
+        "#[tauri::command]
+async"
+    ));
+    let update = &all.iter().find(|(r, _)| r == "update.rs").unwrap().1;
+    assert_eq!(
+        files_with(&["download_and_install", ".install("]),
+        ["update.rs"]
+    );
+    let watcher = &update[update.find("pub async fn watcher").unwrap()..];
+    let watcher = &watcher[..watcher
+        .find(
+            "
+}
+",
+        )
+        .unwrap()];
+    assert!(!watcher.contains("install"), "{watcher}");
+    let install = &update[update.find("pub async fn install").unwrap()..];
+    assert!(install.contains("download_and_install"));
+    assert_eq!(update.matches("download_and_install").count(), 1);
+}

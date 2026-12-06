@@ -41,6 +41,8 @@ O teste é a fonte da verdade. Se ele quebrar, corrija o código. Só mude o tes
 | Cache e intervalo do lolalytics e do arammayhem | `lola::tests::polite_to_the_site`, `mayhem::tests::polite_to_the_site` |
 | Conjuntos de itens do usuário ficam | `import::itemset::merge_keeps_user_sets` |
 | Widget de navegador nunca abre `localhost` | `web::only_web_addresses_outside_the_app` |
+| Atualizador só instala no clique | `guards::updates_install_only_on_click` |
+| Importação: só o modo da sala, só o seu campeão, o que é do usuário fica | `app::tests::import_*`, `app::tests::spells_only_for_your_own_champion` |
 | Texto novo em todos os idiomas, dos dois lados | `i18n::*_translations_are_complete` |
 | `font-size` pela escala `--t-*`; `OFFICIAL` igual nos 3 lugares; `scrollbar-*` só `none` | `npm run rules` (`scripts/check-rules.mjs`) |
 | Skill de temas em dia; imagem de tema só em `background-image` | `npm run themes:check` |
@@ -48,6 +50,7 @@ O teste é a fonte da verdade. Se ele quebrar, corrija o código. Só mude o tes
 
 ## Convenções
 - Depois de mexer no Rust: `cargo fmt`, `cargo clippy --all-targets` sem avisos e os testes.
+- Teste que fala com o cliente usa o LCU falso de `src-tauri/src/testing.rs` (`FakeLcu`: responde o combinado e anota cada pedido) e o `testing::shared` (pastas temporárias). Lógica nova da janela ganha teste no Vitest (`*.test.ts` ao lado). Decisão nova dentro de função com `AppHandle`: separe numa função pura e teste ela.
 - Texto novo: chave no `en.json` e nos outros 21 arquivos, na janela (`src/lib/i18n/locales/`) e no Rust (`src-tauri/locales/`). Nomes de campeões, itens e runas vêm do cliente e não se traduzem.
 - CSS: o do app fica em `@layer app`. Use as variáveis do tema (`--panel`, `--r-md`, `--t-*`…), nunca cor fixa. Bloco que se queira estilizar ganha `data-ui`.
 - Tema: `src/lib/theme/schema.ts` é a única fonte. Campo novo entra com o padrão igual ao visual de hoje, depois `npm run themes`.
@@ -61,6 +64,7 @@ O Smart App Control bloqueia os executáveis em `target\debug\build\…\out\`, m
 npm run tauri dev                      # app
 npm run dev                            # só a UI no navegador, com dados de src/lib/mock.ts (parâmetros em .claude/rules/interface.md)
 npm run check && npm run build         # tipos + build da UI
+npm test                               # testes da UI (Vitest)
 npm run rules                          # regras da interface (font-size, temas oficiais, barras de rolagem)
 npm run themes                         # gera a skill de temas a partir do schema.ts (themes:check confere)
 npm run themes:official                # baixa da loja os temas oficiais (o build faz sozinho)

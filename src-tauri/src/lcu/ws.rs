@@ -108,6 +108,21 @@ mod tests {
         let g = r#"[8,"x",{"data":{"HUD":{"MinimapEnableAllTimers":true}},"eventType":"Update","uri":"/lol-game-settings/v1/game-settings"}]"#;
         assert!(matches!(parse_event(g), Some(LcuEvent::AllTimers(true))));
         assert!(parse_event("[0, \"welcome\"]").is_none());
+        // Fase sem texto vira "None"; sessão vazia num Update também é "acabou".
+        let n =
+            r#"[8,"x",{"data":null,"eventType":"Update","uri":"/lol-gameflow/v1/gameflow-phase"}]"#;
+        assert!(matches!(parse_event(n), Some(LcuEvent::Phase(s)) if s == "None"));
+        let e =
+            r#"[8,"x",{"data":null,"eventType":"Update","uri":"/lol-champ-select/v1/session"}]"#;
+        assert!(matches!(parse_event(e), Some(LcuEvent::ChampSelect(None))));
+        // Configurações do jogo sem a chave dos timers e tópicos que não assinamos: nada.
+        let o = r#"[8,"x",{"data":{"HUD":{"FlipMiniMap":true}},"eventType":"Update","uri":"/lol-game-settings/v1/game-settings"}]"#;
+        assert!(parse_event(o).is_none());
+        let c = r#"[8,"x",{"data":{"body":"oi"},"eventType":"Create","uri":"/lol-chat/v1/conversations"}]"#;
+        assert!(parse_event(c).is_none());
+        assert!(parse_event(r#"[8,"x",{"data":1}]"#).is_none(), "sem uri");
+        assert!(parse_event(r#"[8,"x"]"#).is_none());
+        assert!(parse_event("{}").is_none());
         assert!(parse_event("lixo").is_none());
     }
 }

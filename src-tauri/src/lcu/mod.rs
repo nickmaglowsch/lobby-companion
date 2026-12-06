@@ -309,9 +309,74 @@ impl Lcu {
     }
 }
 
+/// Só nos testes: cliente apontando para o LCU falso de `testing.rs` (HTTP local, sem TLS).
+#[cfg(test)]
+impl Lcu {
+    pub(crate) fn at_port(port: u16) -> Self {
+        let mut auth = HeaderValue::from_static("Basic dGVzdGU6dGVzdGU=");
+        auth.set_sensitive(true);
+        Self {
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_secs(5))
+                .build()
+                .expect("cliente de teste"),
+            base: format!("http://127.0.0.1:{port}").into(),
+            auth,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{FakeLcu, block_on};
+    use serde_json::json;
+
+    /// Escrita fora da lista nem sai do app: o cliente não recebe nada.
+    #[test]
+    fn forbidden_write_never_reaches_the_client() {
+        let fake = FakeLcu::start();
+        let err = block_on(
+            fake.lcu
+                .post("/lol-matchmaking/v1/ready-check/accept", &json!({})),
+        )
+        .unwrap_err();
+        assert!(matches!(err, LcuError::Forbidden { .. }), "{err:?}");
+        let err = block_on(fake.lcu.delete("/lol-perks/v1/pages/")).unwrap_err();
+        assert!(matches!(err, LcuError::Forbidden { .. }));
+        assert!(fake.requests().is_empty(), "{:?}", fake.requests());
+    }
+
+    #[test]
+    fn errors_carry_the_client_message_and_empty_bodies_are_null() {
+        let fake = FakeLcu::start();
+        fake.on(
+            "GET",
+            "/lol-x/v1/erro",
+            500,
+            &json!({"message": "deu ruim"}),
+        )
+        .on("GET", "/lol-x/v1/ok", 200, &json!({"a": 1}));
+        match block_on(fake.lcu.get("/lol-x/v1/erro")).unwrap_err() {
+            LcuError::Http {
+                status, message, ..
+            } => {
+                assert_eq!(status, 500);
+                assert_eq!(message, "deu ruim");
+            }
+            e => panic!("{e:?}"),
+        }
+        assert_eq!(
+            block_on(fake.lcu.get("/lol-x/v1/ok")).unwrap(),
+            json!({"a": 1})
+        );
+        // Escrita permitida sai com o corpo em JSON.
+        fake.on("PUT", "/lol-perks/v1/currentpage", 200, &Value::Null);
+        block_on(fake.lcu.put("/lol-perks/v1/currentpage", &json!(7))).unwrap();
+        let w = fake.writes();
+        assert_eq!(w.len(), 1);
+        assert_eq!((w[0].method.as_str(), &w[0].body), ("PUT", &json!(7)));
+    }
 
     #[test]
     fn lockfile_parse_and_debug_hides_token() {

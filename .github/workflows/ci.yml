@@ -42,6 +42,7 @@ jobs:
       - run: npm run build
       - run: npm run themes:check
       - run: npm run rules
+      - run: npm test
       - name: cargo fmt
         working-directory: src-tauri
         run: cargo fmt --check
@@ -51,3 +52,30 @@ jobs:
       - name: cargo test
         working-directory: src-tauri
         run: cargo test
+
+  # Quanto do Rust os testes passam (linhas e funções por arquivo), no resumo da execução. Só mede:
+  # o que barra o PR é o job `test`. Em paralelo com ele, para não alongar o CI.
+  coverage:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust do runner
+        run: rustup component add llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: coverage
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: cobertura
+        working-directory: src-tauri
+        shell: bash
+        run: |
+          cargo llvm-cov --lib --summary-only | tee cobertura.txt
+          {
+            echo '## Cobertura do Rust (cargo llvm-cov --lib)'
+            echo '```'
+            cat cobertura.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

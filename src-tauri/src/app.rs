@@ -627,47 +627,13 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
             let overlay_on = shared.settings.lock().await.overlay.enabled;
             let switched = overlay_on && crate::overlay::ensure_borderless();
             update(app, shared, |s| {
-                // Seleção nova: o confronto, os bans e as buscas em andamento (do lobby ou da
-                // seleção anterior) não valem mais; nada delas escreve nem importa daqui em diante.
-                for g in [
-                    &shared.build_gen,
-                    &shared.bans_gen,
-                    &shared.picks_gen,
-                    &shared.cards_gen,
-                ] {
-                    next_gen(g);
-                }
-                s.phase = phase.into();
-                s.in_champ_select = true;
-                s.borderless_switched = switched;
-                s.post_game = 0;
-                s.loading = false;
-                s.locked = false;
-                s.import = None;
-                s.error = None;
-                s.warning = None;
-                s.vs_champion_id = 0;
-                s.vs_lane = None;
-                s.enemy_picks.clear();
-                s.ally_picks.clear();
-                s.bans = None;
-                s.picks = None;
-                s.synergy = None;
-                s.cards = None;
-                s.bench = None;
+                enter_champ_select(s, shared, phase, switched);
             })
             .await;
             crate::show_main(app);
         }
         "GameStart" | "InProgress" | "Reconnect" => {
-            update(app, shared, |s| {
-                s.phase = phase.into();
-                s.in_champ_select = false;
-                s.banning = false;
-                s.can_ban = false;
-                s.can_pick = false;
-            })
-            .await;
+            update(app, shared, |s| enter_game(s, phase)).await;
             start_lineup(app, shared).await;
             // Overlay: o laço espera a API da partida responder e termina com a partida.
             let (app, shared) = (app.clone(), shared.clone());
@@ -768,28 +734,149 @@ pub async fn set_jungle_timers(app: &AppHandle, shared: &Shared, on: bool) -> Re
     result.map(drop)
 }
 
+/// O que mudou numa sessão da seleção, comparada com a anterior ([`Selection::observe`]).
+#[derive(Debug, Default, PartialEq)]
+struct Seen {
+    /// Time visível ou sua lane mudou: `(aliados, inimigos, banindo)` para a janela.
+    draft_view: Option<(Vec<i64>, Vec<i64>, bool)>,
+    /// Você mudou (campeão, hover, trava, feitiços, posição).
+    me_changed: bool,
+    /// Geração da busca do build a começar (travou, ou trocou de campeão/lane depois de travar).
+    start: Option<u64>,
+}
+
+impl Selection {
+    /// Guarda a sessão nova e diz o que mudou. A sessão chega a cada segundo (timer): sem mudança
+    /// no que importa, nada a fazer. Busca e importa **uma vez** por "campeão:lane" travado.
+    fn observe(
+        &mut self,
+        me: &Me,
+        draft: Option<Draft>,
+        lane: Option<&str>,
+        build_gen: &AtomicU64,
+    ) -> Seen {
+        let draft_view = if self.draft != draft || self.my_lane.as_deref() != lane {
+            let view = draft.as_ref().map(|d| {
+                (
+                    d.allies.iter().map(|a| a.champion_id).collect::<Vec<_>>(),
+                    d.enemies.clone(),
+                    d.banning,
+                )
+            });
+            self.draft = draft;
+            self.my_lane = lane.map(String::from);
+            Some(view.unwrap_or_default())
+        } else {
+            None
+        };
+        let me_changed = self.me.as_ref() != Some(me);
+        let mut start = None;
+        if me_changed {
+            if me.locked && me.champion_id > 0 {
+                let key = format!("{}:{}", me.champion_id, lane.unwrap_or("default"));
+                if self.auto_key.as_deref() != Some(key.as_str()) {
+                    self.auto_key = Some(key);
+                    start = Some(next_gen(build_gen));
+                }
+            }
+            self.me = Some(me.clone());
+        }
+        Seen {
+            draft_view,
+            me_changed,
+            start,
+        }
+    }
+
+    /// A sessão acabou: a próxima seleção começa do zero (e importa de novo).
+    fn forget_session(&mut self) {
+        self.me = None;
+        self.auto_key = None;
+        self.draft = None;
+    }
+}
+
+/// A sessão vista em [`Selection::observe`], na janela.
+fn show_session(s: &mut Snapshot, me: &Me, seen: Seen, (can_ban, can_pick): (bool, bool)) {
+    let shown = me.current_champion();
+    s.can_ban = can_ban;
+    s.can_pick = can_pick;
+    s.my_champion = shown;
+    if let Some((allies, enemies, banning)) = seen.draft_view {
+        s.in_champ_select = true;
+        s.banning = banning;
+        s.enemy_picks = enemies;
+        s.ally_picks = allies;
+    }
+    if seen.me_changed {
+        s.in_champ_select = true;
+        s.locked = me.locked;
+        // Antes de travar, a janela mostra o campeão em destaque (sem build carregado).
+        if seen.start.is_none() && s.build.is_none() && shown > 0 {
+            s.champion_id = shown;
+        }
+    }
+}
+
+/// Saiu da seleção (sessão encerrada): nada de vez de banir, escolher nem do time de antes.
+fn left_session(s: &mut Snapshot) {
+    s.in_champ_select = false;
+    s.banning = false;
+    s.can_ban = false;
+    s.can_pick = false;
+    s.my_champion = 0;
+    s.locked = false;
+    s.enemy_picks.clear();
+    s.ally_picks.clear();
+}
+
+/// Seleção nova: o confronto, os bans e as buscas em andamento (do lobby ou da seleção anterior)
+/// não valem mais; nada delas escreve nem importa daqui em diante.
+fn enter_champ_select(s: &mut Snapshot, shared: &Shared, phase: &str, switched: bool) {
+    for g in [
+        &shared.build_gen,
+        &shared.bans_gen,
+        &shared.picks_gen,
+        &shared.cards_gen,
+    ] {
+        next_gen(g);
+    }
+    s.phase = phase.into();
+    s.in_champ_select = true;
+    s.borderless_switched = switched;
+    s.post_game = 0;
+    s.loading = false;
+    s.locked = false;
+    s.import = None;
+    s.error = None;
+    s.warning = None;
+    s.vs_champion_id = 0;
+    s.vs_lane = None;
+    s.enemy_picks.clear();
+    s.ally_picks.clear();
+    s.bans = None;
+    s.picks = None;
+    s.synergy = None;
+    s.cards = None;
+    s.bench = None;
+}
+
+/// Partida começou: a seleção acabou (nada de ban ou pré-seleção pela janela).
+fn enter_game(s: &mut Snapshot, phase: &str) {
+    s.phase = phase.into();
+    s.in_champ_select = false;
+    s.banning = false;
+    s.can_ban = false;
+    s.can_pick = false;
+}
+
 async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, session: Option<Value>) {
     let Some((session, me)) = session
         .as_ref()
         .and_then(|s| Some((s, champselect::parse(s)?)))
     else {
-        {
-            let mut sel = shared.select.lock().await;
-            sel.me = None;
-            sel.auto_key = None;
-            sel.draft = None;
-        }
-        update(app, shared, |s| {
-            s.in_champ_select = false;
-            s.banning = false;
-            s.can_ban = false;
-            s.can_pick = false;
-            s.my_champion = 0;
-            s.locked = false;
-            s.enemy_picks.clear();
-            s.ally_picks.clear();
-        })
-        .await;
+        shared.select.lock().await.forget_session();
+        update(app, shared, left_session).await;
         return;
     };
     let draft = champselect::parse_draft(session);
@@ -807,63 +894,22 @@ async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, session: Option<V
         .and_then(champselect::lolalytics_lane);
     // Tudo numa trava: a sessão muda a cada segundo (timer) e só reagimos quando o que importa
     // muda (o time visível, a sua posição, o seu campeão).
-    let (draft_view, me_changed, start) = {
-        let mut sel = shared.select.lock().await;
-        let draft_view = if sel.draft != draft || sel.my_lane.as_deref() != lane {
-            let view = draft.as_ref().map(|d| {
-                (
-                    d.allies.iter().map(|a| a.champion_id).collect::<Vec<_>>(),
-                    d.enemies.clone(),
-                    d.banning,
-                )
-            });
-            sel.draft = draft;
-            sel.my_lane = lane.map(String::from);
-            Some(view.unwrap_or_default())
-        } else {
-            None
-        };
-        let me_changed = sel.me.as_ref() != Some(&me);
-        // Travou (ou trocou de campeão/lane depois de travar): busca e importa uma vez.
-        let mut start = None;
-        if me_changed {
-            if me.locked && me.champion_id > 0 {
-                let key = format!("{}:{}", me.champion_id, lane.unwrap_or("default"));
-                if sel.auto_key.as_deref() != Some(key.as_str()) {
-                    sel.auto_key = Some(key);
-                    start = Some(next_gen(&shared.build_gen));
-                }
-            }
-            sel.me = Some(me.clone());
-        }
-        (draft_view, me_changed, start)
-    };
+    let seen = shared
+        .select
+        .lock()
+        .await
+        .observe(&me, draft, lane, &shared.build_gen);
     let turn_changed = {
         let s = shared.snapshot.lock().await;
         (s.can_ban, s.can_pick) != (can_ban, can_pick)
     };
-    if draft_view.is_none() && !me_changed && !turn_changed {
+    if seen.draft_view.is_none() && !seen.me_changed && !turn_changed {
         return;
     }
-    let refresh = draft_view.is_some();
-    let shown = me.current_champion();
+    let refresh = seen.draft_view.is_some();
+    let start = seen.start;
     update(app, shared, |s| {
-        s.can_ban = can_ban;
-        s.can_pick = can_pick;
-        s.my_champion = shown;
-        if let Some((allies, enemies, banning)) = draft_view {
-            s.in_champ_select = true;
-            s.banning = banning;
-            s.enemy_picks = enemies;
-            s.ally_picks = allies;
-        }
-        if me_changed {
-            s.in_champ_select = true;
-            s.locked = me.locked;
-            if start.is_none() && s.build.is_none() && shown > 0 {
-                s.champion_id = shown;
-            }
-        }
+        show_session(s, &me, seen, (can_ban, can_pick));
     })
     .await;
     if refresh {
@@ -2427,6 +2473,567 @@ pub async fn pick_champion(shared: &Shared, champion_id: i64) -> Result<(), Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assets::sample_assets;
+    use crate::lola::model::{parse_build_full, tests::fixture};
+    use crate::testing::{FakeLcu, TempDir, block_on, shared as test_shared};
+    use serde_json::json;
+
+    /// Sessão da seleção do ponto de vista do jogador local (célula 2), com o formato do cliente.
+    fn session(
+        champion: i64,
+        hover: i64,
+        locked: bool,
+        position: &str,
+        spells: (i64, i64),
+    ) -> Value {
+        json!({
+            "localPlayerCellId": 2,
+            "timer": {"phase": "BAN_PICK"},
+            "myTeam": [
+                {"cellId": 1, "championId": 99, "assignedPosition": "top"},
+                {"cellId": 2, "championId": champion, "championPickIntent": hover,
+                 "assignedPosition": position, "spell1Id": spells.0, "spell2Id": spells.1}
+            ],
+            "theirTeam": [{"cellId": 6, "championId": 64}],
+            "actions": [[{"id": 5, "actorCellId": 2, "type": "pick", "isInProgress": !locked,
+                          "completed": locked, "championId": champion}]]
+        })
+    }
+
+    /// O que `handle_session` vê: você, o time visível e a sua lane.
+    fn observe(sel: &mut Selection, generation: &AtomicU64, s: &Value) -> Seen {
+        let me = champselect::parse(s).unwrap();
+        let lane = me
+            .position
+            .as_deref()
+            .and_then(champselect::lolalytics_lane)
+            .map(String::from);
+        sel.observe(
+            &me,
+            champselect::parse_draft(s),
+            lane.as_deref(),
+            generation,
+        )
+    }
+
+    #[test]
+    fn selection_fetches_and_imports_once_per_locked_champion_and_lane() {
+        let (mut sel, generation) = (Selection::default(), AtomicU64::new(0));
+        // Hover: a janela mostra, mas nada é buscado nem importado.
+        let hover = observe(
+            &mut sel,
+            &generation,
+            &session(0, 31, false, "JUNGLE", (4, 11)),
+        );
+        assert!(hover.me_changed && hover.start.is_none());
+        assert!(hover.draft_view.is_some(), "primeira sessão mostra o time");
+        // Mesma sessão de novo (o timer muda a cada segundo): nada a fazer.
+        let tick = observe(
+            &mut sel,
+            &generation,
+            &session(0, 31, false, "JUNGLE", (4, 11)),
+        );
+        assert_eq!(tick, Seen::default());
+        // Travou: busca uma vez.
+        let lock = observe(
+            &mut sel,
+            &generation,
+            &session(31, 0, true, "JUNGLE", (4, 11)),
+        );
+        assert_eq!(lock.start, Some(1));
+        let again = observe(
+            &mut sel,
+            &generation,
+            &session(31, 0, true, "JUNGLE", (4, 11)),
+        );
+        assert_eq!(again, Seen::default());
+        // Trocou um feitiço depois de travar: você mudou, mas o build é o mesmo.
+        let spell = observe(
+            &mut sel,
+            &generation,
+            &session(31, 0, true, "JUNGLE", (4, 12)),
+        );
+        assert!(spell.me_changed && spell.start.is_none());
+        // Trocou de lane (troca de posição no cliente): busca de novo.
+        let lane = observe(
+            &mut sel,
+            &generation,
+            &session(31, 0, true, "MIDDLE", (4, 12)),
+        );
+        assert_eq!(lane.start, Some(2));
+        assert!(
+            lane.draft_view.is_some(),
+            "a lane mudou: bans e picks refazem"
+        );
+        // Trocou de campeão (troca com aliado): busca de novo.
+        let swap = observe(
+            &mut sel,
+            &generation,
+            &session(62, 0, true, "MIDDLE", (4, 12)),
+        );
+        assert_eq!(swap.start, Some(3));
+        // A sessão acabou e outra começou: o mesmo campeão importa de novo.
+        sel.forget_session();
+        let next = observe(
+            &mut sel,
+            &generation,
+            &session(62, 0, true, "MIDDLE", (4, 12)),
+        );
+        assert_eq!(next.start, Some(4));
+        assert_eq!(generation.load(Ordering::SeqCst), 4);
+    }
+
+    #[test]
+    fn session_in_the_window() {
+        let mut s = Snapshot::default();
+        let me = champselect::parse(&session(0, 31, false, "JUNGLE", (4, 11))).unwrap();
+        let seen = Seen {
+            draft_view: Some((vec![99, 0], vec![64], false)),
+            me_changed: true,
+            start: None,
+        };
+        show_session(&mut s, &me, seen, (false, true));
+        assert!(s.in_champ_select && s.can_pick && !s.can_ban && !s.locked);
+        // Antes de travar e sem build: a janela mostra o hover.
+        assert_eq!((s.my_champion, s.champion_id), (31, 31));
+        assert_eq!(
+            (s.ally_picks.clone(), s.enemy_picks.clone()),
+            (vec![99, 0], vec![64])
+        );
+        // Travou e começou a busca: o campeão em tela é trocado por `load_build`, não aqui.
+        let locked = champselect::parse(&session(62, 0, true, "JUNGLE", (4, 11))).unwrap();
+        let seen = Seen {
+            draft_view: None,
+            me_changed: true,
+            start: Some(1),
+        };
+        show_session(&mut s, &locked, seen, (false, false));
+        assert!(s.locked && !s.can_pick);
+        assert_eq!((s.my_champion, s.champion_id), (62, 31));
+        left_session(&mut s);
+        assert!(!s.in_champ_select && !s.locked && !s.can_ban && !s.can_pick);
+        assert_eq!(s.my_champion, 0);
+        assert!(s.ally_picks.is_empty() && s.enemy_picks.is_empty());
+    }
+
+    #[test]
+    fn new_champ_select_and_game_forget_the_previous_state() {
+        let dir = TempDir::new("phase");
+        let shared = test_shared(&dir, |_| {});
+        let mut s = Snapshot {
+            loading: true,
+            locked: true,
+            post_game: 77,
+            error: Some("x".into()),
+            warning: Some("y".into()),
+            import: Some(ImportReport::default()),
+            vs_champion_id: 64,
+            vs_lane: Some("top".into()),
+            enemy_picks: vec![64],
+            ally_picks: vec![99],
+            can_ban: true,
+            can_pick: true,
+            banning: true,
+            ..Snapshot::default()
+        };
+        enter_champ_select(&mut s, &shared, "ChampSelect", true);
+        assert_eq!(s.phase, "ChampSelect");
+        assert!(s.in_champ_select && s.borderless_switched);
+        assert!(!s.loading && !s.locked && s.post_game == 0);
+        assert!(s.error.is_none() && s.warning.is_none() && s.import.is_none());
+        assert_eq!((s.vs_champion_id, s.vs_lane.clone()), (0, None));
+        assert!(s.enemy_picks.is_empty() && s.ally_picks.is_empty());
+        assert!(s.bans.is_none() && s.picks.is_none() && s.cards.is_none() && s.bench.is_none());
+        // As buscas em andamento da seleção anterior não escrevem mais.
+        for g in [
+            &shared.build_gen,
+            &shared.bans_gen,
+            &shared.picks_gen,
+            &shared.cards_gen,
+        ] {
+            assert_eq!(g.load(Ordering::SeqCst), 1);
+        }
+        enter_game(&mut s, "InProgress");
+        assert_eq!(s.phase, "InProgress");
+        assert!(!s.in_champ_select && !s.banning && !s.can_ban && !s.can_pick);
+    }
+
+    /// Cliente com uma página de runas do usuário, um conjunto de itens dele e você no Cho'Gath
+    /// (31) com Ignite/Smite, numa partida do Rift.
+    fn client(queue: (i64, &str, i64)) -> FakeLcu {
+        let fake = FakeLcu::start();
+        fake.get(
+            "/lol-gameflow/v1/session",
+            &json!({"map": {"id": queue.2}, "gameData": {"queue": {"id": queue.0, "gameMode": queue.1, "mapId": queue.2}}}),
+        )
+        .get(
+            "/lol-perks/v1/pages",
+            &json!([{"id": 1, "name": "Minha", "current": true, "isDeletable": true}]),
+        )
+        .get("/lol-perks/v1/inventory", &json!({"canAddCustomPage": true}))
+        .on("POST", "/lol-perks/v1/pages", 200, &json!({"id": 9}))
+        .on("PUT", "/lol-perks/v1/currentpage", 200, &json!(null))
+        .get("/lol-summoner/v1/current-summoner", &json!({"summonerId": 7}))
+        .get(
+            "/lol-item-sets/v1/item-sets/7/sets",
+            &json!({"accountId": 3, "itemSets": [{"uid": "user-1", "title": "Meu conjunto"}]}),
+        )
+        .on("PUT", "/lol-item-sets/v1/item-sets/7/sets", 200, &json!({}))
+        .get(
+            "/lol-champ-select/v1/session",
+            &session(31, 0, true, "JUNGLE", (14, 11)),
+        )
+        .on(
+            "PATCH",
+            "/lol-champ-select/v1/session/my-selection",
+            200,
+            &json!({}),
+        );
+        fake
+    }
+
+    /// `Shared` com o cliente, os assets e o build do Cho'Gath em tela.
+    fn with_build(
+        dir: &TempDir,
+        fake: &FakeLcu,
+        settings: impl FnOnce(&mut Settings),
+    ) -> Arc<Shared> {
+        let shared = test_shared(dir, settings);
+        block_on(async {
+            *shared.lcu.write().await = Some(fake.lcu.clone());
+            *shared.assets.write().await = Some(Arc::new(sample_assets()));
+            let mut s = shared.snapshot.lock().await;
+            s.build = Some(Arc::new(parse_build_full(&fixture()).unwrap()));
+            s.champion_id = 31;
+        });
+        shared
+    }
+
+    #[test]
+    fn import_writes_runes_items_and_spells_and_keeps_what_is_the_users() {
+        let dir = TempDir::new("import");
+        let fake = client((420, "CLASSIC", 11));
+        let shared = with_build(&dir, &fake, |_| {});
+        let rep = block_on(run_import_scoped(&shared, Scope::ALL, |_| true))
+            .unwrap()
+            .unwrap();
+        for (what, o) in [
+            ("runas", &rep.runes),
+            ("itens", &rep.items),
+            ("feitiços", &rep.spells),
+        ] {
+            let o = o
+                .as_ref()
+                .unwrap_or_else(|| panic!("{what}: sem resultado"));
+            assert!(o.ok, "{what}: {}", o.msg);
+        }
+        let writes = fake.writes();
+        for w in &writes {
+            assert!(
+                lcu::write_allowed(&w.method, &w.path),
+                "{} {}",
+                w.method,
+                w.path
+            );
+            assert!(w.body.get("completed").is_none(), "nunca trava: {w:?}");
+        }
+        // Página de runas nova com o nosso prefixo; a do usuário não foi apagada.
+        let page = writes
+            .iter()
+            .find(|w| w.method == "POST" && w.path == "/lol-perks/v1/pages")
+            .expect("página criada");
+        assert!(
+            page.body["name"]
+                .as_str()
+                .unwrap()
+                .starts_with("LC: Cho'Gath")
+        );
+        assert!(!writes.iter().any(|w| w.method == "DELETE"));
+        // Conjunto de itens: o do usuário fica, o nosso entra.
+        let sets = writes
+            .iter()
+            .find(|w| w.method == "PUT" && w.path.starts_with("/lol-item-sets/"))
+            .expect("conjuntos gravados");
+        let uids: Vec<&str> = sets.body["itemSets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["uid"].as_str())
+            .collect();
+        assert_eq!(uids[0], "user-1");
+        assert!(uids[1].starts_with("lc-"), "{uids:?}");
+        // Feitiços do build (Flash + Smite), com a Smite onde já estava.
+        let spells = writes
+            .iter()
+            .find(|w| w.path == "/lol-champ-select/v1/session/my-selection")
+            .expect("feitiços");
+        assert_eq!(spells.body, json!({"spell1Id": 4, "spell2Id": 11}));
+        // O overlay ficou com a ordem de compra do build importado.
+        let (alias, path) = shared.overlay.path_of();
+        assert_eq!(alias.as_deref(), Some("Chogath"));
+        assert!(!path.is_empty());
+    }
+
+    #[test]
+    fn import_does_nothing_when_it_no_longer_applies() {
+        let dir = TempDir::new("import-skip");
+        let fake = client((420, "CLASSIC", 11));
+        let shared = with_build(&dir, &fake, |_| {});
+        // A tela mudou de campeão antes da vez desta importação.
+        assert!(
+            block_on(run_import_scoped(&shared, Scope::ALL, |_| false))
+                .unwrap()
+                .is_none()
+        );
+        // Build ainda carregando.
+        block_on(async { shared.snapshot.lock().await.loading = true });
+        assert!(
+            block_on(run_import_scoped(&shared, Scope::ALL, |_| true))
+                .unwrap()
+                .is_none()
+        );
+        assert!(fake.requests().is_empty(), "{:?}", fake.requests());
+    }
+
+    #[test]
+    fn import_refuses_the_build_of_another_mode() {
+        for queue in [
+            (2450, "KIWI_JADE", 453),
+            (450, "ARAM", 12),
+            (1700, "CHERRY", 30),
+        ] {
+            let dir = TempDir::new("import-mode");
+            let fake = client(queue);
+            let shared = with_build(&dir, &fake, |_| {});
+            let err = block_on(run_import_scoped(&shared, Scope::ALL, |_| true)).unwrap_err();
+            assert!(!err.is_empty());
+            assert!(fake.writes().is_empty(), "{queue:?}: {:?}", fake.writes());
+        }
+    }
+
+    #[test]
+    fn import_follows_the_scope_and_the_settings() {
+        let dir = TempDir::new("import-scope");
+        let fake = client((420, "CLASSIC", 11));
+        let shared = with_build(&dir, &fake, |s| s.import_items = false);
+        let rep = block_on(run_import_scoped(&shared, Scope::RUNES, |_| true))
+            .unwrap()
+            .unwrap();
+        assert!(rep.runes.is_some() && rep.items.is_none() && rep.spells.is_none());
+        assert!(
+            fake.writes()
+                .iter()
+                .all(|w| w.path.starts_with("/lol-perks/"))
+        );
+        // Itens desligados nas configurações: nem pedindo todos.
+        let rep = block_on(run_import_scoped(&shared, Scope::ALL, |_| true))
+            .unwrap()
+            .unwrap();
+        assert!(rep.items.is_none());
+        assert!(
+            !fake
+                .writes()
+                .iter()
+                .any(|w| w.path.starts_with("/lol-item-sets/"))
+        );
+    }
+
+    #[test]
+    fn spells_only_for_your_own_champion() {
+        let dir = TempDir::new("import-spells");
+        let fake = client((420, "CLASSIC", 11));
+        // Na seleção você está no Wukong; a tela mostra o Cho'Gath (busca).
+        fake.get(
+            "/lol-champ-select/v1/session",
+            &session(62, 0, true, "JUNGLE", (14, 11)),
+        );
+        let shared = with_build(&dir, &fake, |_| {});
+        let rep = block_on(run_import_scoped(&shared, Scope::ALL, |_| true))
+            .unwrap()
+            .unwrap();
+        assert!(rep.spells.is_none());
+        assert!(
+            !fake
+                .writes()
+                .iter()
+                .any(|w| w.path.contains("my-selection"))
+        );
+        // Fora da seleção (sem sessão): feitiços não existem.
+        let fake = client((420, "CLASSIC", 11));
+        fake.on("GET", "/lol-champ-select/v1/session", 404, &json!({}));
+        let shared = with_build(&dir, &fake, |_| {});
+        let rep = block_on(run_import_scoped(&shared, Scope::ALL, |_| true))
+            .unwrap()
+            .unwrap();
+        assert!(rep.spells.is_none());
+    }
+
+    #[test]
+    fn import_without_client_or_build_explains() {
+        let dir = TempDir::new("import-none");
+        let shared = test_shared(&dir, |_| {});
+        // Sem build em tela.
+        assert!(block_on(run_import_scoped(&shared, Scope::ALL, |_| true)).is_err());
+        // Com build, sem cliente.
+        block_on(async {
+            shared.snapshot.lock().await.build =
+                Some(Arc::new(parse_build_full(&fixture()).unwrap()));
+        });
+        assert!(block_on(run_import_scoped(&shared, Scope::ALL, |_| true)).is_err());
+        assert!(block_on(ban_champion(&shared, 31)).is_err());
+        assert!(block_on(pick_champion(&shared, 31)).is_err());
+    }
+
+    #[test]
+    fn the_window_applies_only_with_the_client_and_your_champion() {
+        let dir = TempDir::new("auto");
+        let fake = FakeLcu::start();
+        let shared = test_shared(&dir, |_| {});
+        // Sem o cliente: nada vai.
+        assert!(!block_on(should_auto_apply(&shared, 31)));
+        block_on(async { *shared.lcu.write().await = Some(fake.lcu.clone()) });
+        // No lobby, o que está na tela vai.
+        assert!(block_on(should_auto_apply(&shared, 31)));
+        // Na seleção, só o seu campeão.
+        block_on(async {
+            let mut s = shared.snapshot.lock().await;
+            s.phase = "ChampSelect".into();
+            s.in_champ_select = true;
+            drop(s);
+            let me = champselect::parse(&session(31, 0, true, "JUNGLE", (4, 11)));
+            shared.select.lock().await.me = me;
+        });
+        assert!(block_on(should_auto_apply(&shared, 31)));
+        assert!(!block_on(should_auto_apply(&shared, 62)));
+        // Importação automática desligada: nada.
+        block_on(async { shared.settings.lock().await.auto_import = false });
+        assert!(!block_on(should_auto_apply(&shared, 31)));
+    }
+
+    #[test]
+    fn pick_click_marks_without_locking_and_ban_waits_for_your_turn() {
+        let dir = TempDir::new("click");
+        let fake = FakeLcu::start();
+        fake.get(
+            "/lol-champ-select/v1/session",
+            &session(0, 0, false, "JUNGLE", (4, 11)),
+        )
+        .on(
+            "PATCH",
+            "/lol-champ-select/v1/session/actions/5",
+            200,
+            &json!({}),
+        );
+        let shared = test_shared(&dir, |_| {});
+        block_on(async { *shared.lcu.write().await = Some(fake.lcu.clone()) });
+        block_on(pick_champion(&shared, 31)).unwrap();
+        let w = fake.writes();
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].path, "/lol-champ-select/v1/session/actions/5");
+        assert_eq!(w[0].body["championId"], json!(31));
+        assert!(w[0].body.get("completed").is_none(), "{:?}", w[0].body);
+        // Não é a sua vez de banir (a sessão só tem a sua escolha): nada vai.
+        assert!(block_on(ban_champion(&shared, 64)).is_err());
+        assert_eq!(fake.writes().len(), 1);
+    }
+
+    #[test]
+    fn own_pages_change_in_memory_only_after_the_file() {
+        let dir = TempDir::new("own");
+        let shared = test_shared(&dir, |_| {});
+        let page = || {
+            OwnPage::from_editor(
+                8100,
+                8200,
+                vec![9923, 8126, 8140, 8106, 8224, 8234, 5008, 5010, 5011],
+                0,
+            )
+            .unwrap()
+        };
+        let list = block_on(async {
+            let mut pages = shared.own_runes.lock().await;
+            let mut next = pages.clone();
+            next.upsert(31, None, page());
+            store_own(&shared, &mut pages, next)
+        })
+        .unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(OwnPages::load(&shared.own_runes_path).entries().len(), 1);
+        // O arquivo não grava (no lugar dele, uma pasta): a memória continua como estava.
+        std::fs::remove_file(&shared.own_runes_path).unwrap();
+        std::fs::create_dir_all(&shared.own_runes_path).unwrap();
+        let err = block_on(async {
+            let mut pages = shared.own_runes.lock().await;
+            let mut next = pages.clone();
+            next.upsert(62, None, page());
+            store_own(&shared, &mut pages, next)
+        });
+        assert!(err.is_err());
+        assert_eq!(block_on(own_pages(&shared)).len(), 1);
+    }
+
+    #[test]
+    fn icons_come_from_memory_disk_or_client_and_stay_inside_the_folder() {
+        let dir = TempDir::new("icons");
+        let shared = test_shared(&dir, |_| {});
+        let file = icon_file(&shared, "/lol-game-data/assets/v1/x/../a b.png");
+        assert!(file.starts_with(shared.data_dir.join("icons")));
+        assert_eq!(file.file_name().unwrap(), "v1_x_.._a_b.png");
+        assert_eq!(content_type("a.PNG"), "image/png");
+        assert_eq!(content_type("a.jpeg"), "image/jpeg");
+        assert_eq!(content_type("a.svg"), "image/svg+xml");
+        assert_eq!(content_type("a.webp"), "image/webp");
+        assert_eq!(content_type("a"), "application/octet-stream");
+        // Só os assets do jogo, sem subir pastas.
+        for bad in [
+            "/lol-summoner/v1/current-summoner",
+            "/lol-game-data/assets/../x.png",
+        ] {
+            assert!(block_on(fetch_icon(&shared, bad)).is_err(), "{bad}");
+        }
+        assert!(block_on(fetch_icon(&shared, "/splash/0")).is_err());
+        // Sem o cliente: o disco serve.
+        let path = "/lol-game-data/assets/v1/a.png";
+        let on_disk = icon_file(&shared, path);
+        std::fs::create_dir_all(on_disk.parent().unwrap()).unwrap();
+        std::fs::write(&on_disk, b"disco").unwrap();
+        assert_eq!(
+            block_on(fetch_icon(&shared, path)).unwrap(),
+            (b"disco".to_vec(), "image/png".to_string())
+        );
+        // Fora do disco: vem do cliente e fica guardado.
+        let fake = FakeLcu::start();
+        fake.get("/lol-game-data/assets/v1/b.png", &json!("cliente"));
+        block_on(async { *shared.lcu.write().await = Some(fake.lcu.clone()) });
+        let got = block_on(fetch_icon(&shared, "/lol-game-data/assets/v1/b.png")).unwrap();
+        assert_eq!(got.0, b"\"cliente\"".to_vec());
+        assert_eq!(
+            std::fs::read(icon_file(&shared, "/lol-game-data/assets/v1/b.png")).unwrap(),
+            got.0
+        );
+        // Da memória: o cliente não é chamado de novo.
+        let before = fake.requests().len();
+        block_on(fetch_icon(&shared, "/lol-game-data/assets/v1/b.png")).unwrap();
+        assert_eq!(fake.requests().len(), before);
+    }
+
+    #[test]
+    fn import_report_merge_keeps_what_was_not_touched() {
+        let mut r = ImportReport {
+            runes: Some(Outcome::ok("runas")),
+            items: Some(Outcome::fail("itens")),
+            spells: None,
+        };
+        r.merge(ImportReport {
+            items: Some(Outcome::ok("itens de novo")),
+            ..Default::default()
+        });
+        assert_eq!(r.runes.unwrap().msg, "runas");
+        let items = r.items.unwrap();
+        assert!(items.ok && items.msg == "itens de novo");
+        assert!(r.spells.is_none());
+        assert!(!Outcome::from(Err("x".into())).ok);
+    }
 
     #[test]
     fn imports_only_the_build_of_the_room() {
