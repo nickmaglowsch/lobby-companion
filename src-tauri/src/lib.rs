@@ -38,6 +38,8 @@ pub mod review;
 pub mod scout;
 pub mod settings;
 pub mod store;
+#[cfg(test)]
+mod testing;
 pub mod themes;
 pub mod tiers;
 pub mod update;
@@ -190,6 +192,97 @@ async fn get_settings(shared: State<'_, Arc<Shared>>) -> Result<Settings, String
     Ok(shared.settings.lock().await.clone())
 }
 
+/// O que mudou nas configurações salvas pela janela (o que precisa ser refeito).
+#[derive(Debug, Default, PartialEq, Eq)]
+struct SettingsChange {
+    /// Elo, região ou patch do lolalytics: o build em tela, os bans e os picks.
+    filters: bool,
+    runes: bool,
+    items: bool,
+    bans: bool,
+    picks: bool,
+}
+
+/// A janela manda as configurações inteiras, mas alguns campos são do backend: o idioma do cliente
+/// (`detect_locale`), o tema (estúdio, `choose_theme`) e as posições e tamanhos do overlay (a janela
+/// do overlay, `save_overlay_pos`/`_size`). Esses ficam como estão em `cur`; o volume vai até 100.
+/// Devolve o que mudou.
+fn keep_backend_fields(cur: &Settings, settings: &mut Settings) -> SettingsChange {
+    settings.client_locale.clone_from(&cur.client_locale);
+    settings.theme.clone_from(&cur.theme);
+    settings.theme_size = cur.theme_size;
+    let (o, c) = (&mut settings.overlay, &cur.overlay);
+    o.cs_pos = c.cs_pos;
+    o.item_pos = c.item_pos;
+    o.cards_pos = c.cards_pos;
+    o.spells_pos = c.spells_pos;
+    o.scout_pos = c.scout_pos;
+    o.goal_pos = c.goal_pos;
+    o.skill_pos = c.skill_pos;
+    o.objectives_pos = c.objectives_pos;
+    o.opponent_pos = c.opponent_pos;
+    o.stats_pos = c.stats_pos;
+    o.trinket_pos = c.trinket_pos;
+    o.volume = o.volume.min(100);
+    o.sizes.clone_from(&c.sizes);
+    web::merge(&mut o.webs, &c.webs);
+    let metric = cur.metric != settings.metric;
+    SettingsChange {
+        filters: cur.tier != settings.tier
+            || cur.region != settings.region
+            || cur.patch != settings.patch,
+        runes: cur.rune_choice != settings.rune_choice,
+        items: cur.min_games != settings.min_games || metric,
+        bans: cur.suggest_bans != settings.suggest_bans || metric,
+        picks: cur.suggest_picks != settings.suggest_picks
+            || cur.pick_pool != settings.pick_pool
+            || metric,
+    }
+}
+
+/// Posição de uma janelinha do overlay, em fração da tela do jogo (0 a 1).
+fn set_overlay_pos(s: &mut Settings, widget: &str, x: f64, y: f64) -> Result<(), String> {
+    // NaN passaria pelo `clamp` e viraria `null` no JSON: o arquivo inteiro deixaria de abrir.
+    if !x.is_finite() || !y.is_finite() {
+        return Err("posição inválida".into());
+    }
+    let pos = Some((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
+    let o = &mut s.overlay;
+    let slot = match widget {
+        "cs" => &mut o.cs_pos,
+        "item" => &mut o.item_pos,
+        "cards" => &mut o.cards_pos,
+        "spells" => &mut o.spells_pos,
+        "scout" => &mut o.scout_pos,
+        "goal" => &mut o.goal_pos,
+        "skill" => &mut o.skill_pos,
+        "objectives" => &mut o.objectives_pos,
+        "opponent" => &mut o.opponent_pos,
+        "stats" => &mut o.stats_pos,
+        "trinket" => &mut o.trinket_pos,
+        _ => return Err(format!("janelinha desconhecida: {widget}")),
+    };
+    *slot = pos;
+    Ok(())
+}
+
+/// Tamanho de uma janelinha (multiplica o do tema); 1 = o padrão, que não fica guardado.
+fn set_overlay_size(s: &mut Settings, widget: &str, scale: f64) -> Result<(), String> {
+    if !settings::OVERLAY_WIDGETS.contains(&widget) {
+        return Err(format!("janelinha desconhecida: {widget}"));
+    }
+    if !scale.is_finite() {
+        return Err("tamanho inválido".into());
+    }
+    let scale = settings::widget_scale(scale);
+    if (scale - 1.0).abs() < 1e-3 {
+        s.overlay.sizes.remove(widget);
+    } else {
+        s.overlay.sizes.insert(widget.to_string(), scale);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 async fn save_settings(
     app: AppHandle,
@@ -198,39 +291,16 @@ async fn save_settings(
 ) -> Result<(), String> {
     let (filters_changed, runes_changed, items_changed, bans_changed, picks_changed, webs) = {
         let mut cur = shared.settings.lock().await;
-        // O locale do cliente é do backend (`detect_locale`): a cópia da janela pode estar velha.
-        settings.client_locale.clone_from(&cur.client_locale);
-        // O tema é escolhido no estúdio (`choose_theme`).
-        settings.theme.clone_from(&cur.theme);
-        settings.theme_size = cur.theme_size;
-        // Posições e tamanhos do overlay são salvos pela janela do overlay (`save_overlay_pos`/`_size`).
-        settings.overlay.cs_pos = cur.overlay.cs_pos;
-        settings.overlay.item_pos = cur.overlay.item_pos;
-        settings.overlay.cards_pos = cur.overlay.cards_pos;
-        settings.overlay.spells_pos = cur.overlay.spells_pos;
-        settings.overlay.scout_pos = cur.overlay.scout_pos;
-        settings.overlay.goal_pos = cur.overlay.goal_pos;
-        settings.overlay.skill_pos = cur.overlay.skill_pos;
-        settings.overlay.objectives_pos = cur.overlay.objectives_pos;
-        settings.overlay.opponent_pos = cur.overlay.opponent_pos;
-        settings.overlay.stats_pos = cur.overlay.stats_pos;
-        settings.overlay.trinket_pos = cur.overlay.trinket_pos;
-        settings.overlay.volume = settings.overlay.volume.min(100);
-        settings.overlay.sizes.clone_from(&cur.overlay.sizes);
-        web::merge(&mut settings.overlay.webs, &cur.overlay.webs);
+        let changed = keep_backend_fields(&cur, &mut settings);
         settings
             .save(&shared.settings_path)
             .map_err(|e| e.to_string())?;
         let changed = (
-            cur.tier != settings.tier
-                || cur.region != settings.region
-                || cur.patch != settings.patch,
-            cur.rune_choice != settings.rune_choice,
-            cur.min_games != settings.min_games || cur.metric != settings.metric,
-            cur.suggest_bans != settings.suggest_bans || cur.metric != settings.metric,
-            cur.suggest_picks != settings.suggest_picks
-                || cur.pick_pool != settings.pick_pool
-                || cur.metric != settings.metric,
+            changed.filters,
+            changed.runes,
+            changed.items,
+            changed.bans,
+            changed.picks,
         );
         if cur.window_size() != settings.window_size() {
             apply_window_size(&app, settings.window_size());
@@ -496,22 +566,8 @@ async fn save_overlay_pos(
     x: f64,
     y: f64,
 ) -> Result<(), String> {
-    let pos = Some((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
     let mut s = shared.settings.lock().await;
-    match widget.as_str() {
-        "cs" => s.overlay.cs_pos = pos,
-        "item" => s.overlay.item_pos = pos,
-        "cards" => s.overlay.cards_pos = pos,
-        "spells" => s.overlay.spells_pos = pos,
-        "scout" => s.overlay.scout_pos = pos,
-        "goal" => s.overlay.goal_pos = pos,
-        "skill" => s.overlay.skill_pos = pos,
-        "objectives" => s.overlay.objectives_pos = pos,
-        "opponent" => s.overlay.opponent_pos = pos,
-        "stats" => s.overlay.stats_pos = pos,
-        "trinket" => s.overlay.trinket_pos = pos,
-        _ => return Err(format!("janelinha desconhecida: {widget}")),
-    }
+    set_overlay_pos(&mut s, &widget, x, y)?;
     s.save(&shared.settings_path).map_err(|e| e.to_string())
 }
 
@@ -522,19 +578,8 @@ async fn save_overlay_size(
     widget: String,
     scale: f64,
 ) -> Result<(), String> {
-    if !settings::OVERLAY_WIDGETS.contains(&widget.as_str()) {
-        return Err(format!("janelinha desconhecida: {widget}"));
-    }
-    if !scale.is_finite() {
-        return Err("tamanho inválido".into());
-    }
-    let scale = settings::widget_scale(scale);
     let mut s = shared.settings.lock().await;
-    if (scale - 1.0).abs() < 1e-3 {
-        s.overlay.sizes.remove(&widget);
-    } else {
-        s.overlay.sizes.insert(widget, scale);
-    }
+    set_overlay_size(&mut s, &widget, scale)?;
     s.save(&shared.settings_path).map_err(|e| e.to_string())
 }
 
@@ -744,134 +789,172 @@ pub fn run() {
     });
 }
 
-/// Diagnóstico pelo terminal (`cargo run -- --diag` / `cargo run -- --lola chogath jungle [viego]` /
-/// `cargo run -- --picks jungle [inimigo,…] [aliado:lane,…]` / `cargo run -- --maestria`).
-/// Devolve `true` se tratou os argumentos (e o app não deve abrir).
-pub fn cli(args: &[String]) -> bool {
-    match args.first().map(String::as_str) {
-        Some("--diag") => {
-            tauri::async_runtime::block_on(diag());
-            true
-        }
-        Some("--lola") => {
-            let slug = args.get(1).cloned().unwrap_or_else(|| "chogath".into());
-            let lane = args.get(2).cloned();
-            let vs = args.get(3).cloned();
-            tauri::async_runtime::block_on(lola_cli(slug, lane, vs));
-            true
-        }
-        Some("--api") => {
-            let filters: Vec<String> = args.iter().skip(1).map(|s| s.to_lowercase()).collect();
-            tauri::async_runtime::block_on(api_cli(&filters));
-            true
-        }
-        Some("--ler-tela") => {
-            let alias = args.get(1).cloned().unwrap_or_else(|| "Ashe".into());
-            tauri::async_runtime::block_on(offer_cli(alias, args.get(2).cloned()));
-            true
-        }
-        Some("--cartas") => {
-            let alias = args.get(1).cloned().unwrap_or_else(|| "Ashe".into());
-            let items = args
-                .get(2)
-                .map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect())
-                .unwrap_or_default();
-            tauri::async_runtime::block_on(cards_cli(alias, items));
-            true
-        }
-        Some("--picks") => {
-            let lane = args.get(1).cloned().unwrap_or_else(|| "jungle".into());
-            let list = |i: usize| -> Vec<String> {
-                args.get(i)
-                    .map(|s| {
-                        s.split(',')
-                            .filter(|x| !x.is_empty())
-                            .map(String::from)
-                            .collect()
-                    })
-                    .unwrap_or_default()
-            };
-            tauri::async_runtime::block_on(picks_cli(lane, list(2), list(3)));
-            true
-        }
-        Some("--maestria") => {
-            tauri::async_runtime::block_on(mastery_cli());
-            true
-        }
-        Some("--perfil") => {
-            tauri::async_runtime::block_on(career::cli(None, true));
-            true
-        }
-        Some("--partida") => {
-            let id = args.get(1).and_then(|s| s.parse().ok());
-            tauri::async_runtime::block_on(career::cli(id, false));
-            true
-        }
-        Some("--progresso") => {
-            tauri::async_runtime::block_on(career::progress_cli());
-            true
-        }
-        Some("--scout") => {
-            let opgg = args.get(1).is_some_and(|a| a == "opgg");
-            tauri::async_runtime::block_on(scout::diag(opgg));
-            true
-        }
-        Some("--opgg") => {
-            let champion = match args.get(1).map(String::as_str) {
-                Some("elo") => -1,
-                a => a.and_then(|a| a.parse().ok()).unwrap_or(0),
-            };
-            tauri::async_runtime::block_on(opgg::diag(champion));
-            true
-        }
-        Some("--tiers") => {
-            let lane = args.get(1).cloned().unwrap_or_else(|| "jungle".into());
-            let tier = args
+/// Um comando de diagnóstico da linha de comando (`cargo run -- --x …`, lista no CLAUDE.md).
+#[derive(Debug, PartialEq)]
+enum Cli {
+    Diag,
+    Lola {
+        slug: String,
+        lane: Option<String>,
+        vs: Option<String>,
+    },
+    Api(Vec<String>),
+    ReadScreen {
+        alias: String,
+        file: Option<String>,
+    },
+    Cards {
+        alias: String,
+        items: Vec<i64>,
+    },
+    /// `--picks jungle [inimigo,…] [aliado:lane,…]`
+    Picks {
+        lane: String,
+        enemies: Vec<String>,
+        allies: Vec<String>,
+    },
+    Mastery,
+    Profile,
+    Match(Option<i64>),
+    Progress,
+    Scout {
+        opgg: bool,
+    },
+    /// Campeão do OP.GG; -1 = o elo.
+    Opgg(i64),
+    Tiers {
+        lane: String,
+        tier: String,
+    },
+    Versus {
+        slug: String,
+        lane: String,
+        tier: String,
+    },
+    Hud,
+    Live,
+    Record(Option<std::path::PathBuf>),
+    /// `file` vazio: mostra o uso.
+    Replay {
+        file: Option<String>,
+        alias: Option<String>,
+        path: Vec<i64>,
+    },
+}
+
+/// Ids separados por vírgula ("3068,3075"); o que não for número fica de fora.
+fn id_list(s: Option<&String>) -> Vec<i64> {
+    s.map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+        .unwrap_or_default()
+}
+
+/// Lê os argumentos. `None` = não é comando de diagnóstico (abre o app).
+fn parse_cli(args: &[String]) -> Option<Cli> {
+    let arg = |i: usize, default: &str| args.get(i).cloned().unwrap_or_else(|| default.into());
+    let list = |i: usize| -> Vec<String> {
+        args.get(i)
+            .map(|s| {
+                s.split(',')
+                    .filter(|x| !x.is_empty())
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    Some(match args.first().map(String::as_str)? {
+        "--diag" => Cli::Diag,
+        "--lola" => Cli::Lola {
+            slug: arg(1, "chogath"),
+            lane: args.get(2).cloned(),
+            vs: args.get(3).cloned(),
+        },
+        "--api" => Cli::Api(args.iter().skip(1).map(|s| s.to_lowercase()).collect()),
+        "--ler-tela" => Cli::ReadScreen {
+            alias: arg(1, "Ashe"),
+            file: args.get(2).cloned(),
+        },
+        "--cartas" => Cli::Cards {
+            alias: arg(1, "Ashe"),
+            items: id_list(args.get(2)),
+        },
+        "--picks" => Cli::Picks {
+            lane: arg(1, "jungle"),
+            enemies: list(2),
+            allies: list(3),
+        },
+        "--maestria" => Cli::Mastery,
+        "--perfil" => Cli::Profile,
+        "--partida" => Cli::Match(args.get(1).and_then(|s| s.parse().ok())),
+        "--progresso" => Cli::Progress,
+        "--scout" => Cli::Scout {
+            opgg: args.get(1).is_some_and(|a| a == "opgg"),
+        },
+        "--opgg" => Cli::Opgg(match args.get(1).map(String::as_str) {
+            Some("elo") => -1,
+            a => a.and_then(|a| a.parse().ok()).unwrap_or(0),
+        }),
+        "--tiers" => Cli::Tiers {
+            lane: arg(1, "jungle"),
+            tier: args
                 .get(2)
                 .cloned()
-                .unwrap_or_else(|| Settings::default().tier);
-            tauri::async_runtime::block_on(tiers::cli(lane, tier));
-            true
+                .unwrap_or_else(|| Settings::default().tier),
+        },
+        "--versus" => Cli::Versus {
+            slug: arg(1, "chogath"),
+            lane: arg(2, "jungle"),
+            tier: arg(3, "platinum"),
+        },
+        "--hud" => Cli::Hud,
+        "--live" => Cli::Live,
+        "--gravar" => Cli::Record(args.get(1).map(std::path::PathBuf::from)),
+        "--replay" => Cli::Replay {
+            file: args.get(1).cloned(),
+            alias: args.get(2).cloned().filter(|a| !a.is_empty()),
+            path: id_list(args.get(3)),
+        },
+        _ => return None,
+    })
+}
+
+/// Comandos de diagnóstico (`cargo run -- --diag` etc.). `false` = não era um: abre o app.
+pub fn cli(args: &[String]) -> bool {
+    let Some(cmd) = parse_cli(args) else {
+        return false;
+    };
+    use tauri::async_runtime::block_on;
+    match cmd {
+        Cli::Diag => block_on(diag()),
+        Cli::Lola { slug, lane, vs } => block_on(lola_cli(slug, lane, vs)),
+        Cli::Api(filters) => block_on(api_cli(&filters)),
+        Cli::ReadScreen { alias, file } => block_on(offer_cli(alias, file)),
+        Cli::Cards { alias, items } => block_on(cards_cli(alias, items)),
+        Cli::Picks {
+            lane,
+            enemies,
+            allies,
+        } => block_on(picks_cli(lane, enemies, allies)),
+        Cli::Mastery => block_on(mastery_cli()),
+        Cli::Profile => block_on(career::cli(None, true)),
+        Cli::Match(id) => block_on(career::cli(id, false)),
+        Cli::Progress => block_on(career::progress_cli()),
+        Cli::Scout { opgg } => block_on(scout::diag(opgg)),
+        Cli::Opgg(champion) => block_on(opgg::diag(champion)),
+        Cli::Tiers { lane, tier } => block_on(tiers::cli(lane, tier)),
+        Cli::Versus { slug, lane, tier } => block_on(versus::cli(slug, lane, tier)),
+        Cli::Hud => hud_cli(),
+        Cli::Live => block_on(live::diag()),
+        Cli::Record(out) => block_on(replay::record(out)),
+        Cli::Replay { file: None, .. } => {
+            println!("uso: --replay <partida.jsonl> [campeão] [item,item,…]");
         }
-        Some("--versus") => {
-            let arg = |i: usize, default: &str| {
-                args.get(i).cloned().unwrap_or_else(|| default.to_string())
-            };
-            let (slug, lane, tier) = (arg(1, "chogath"), arg(2, "jungle"), arg(3, "platinum"));
-            tauri::async_runtime::block_on(versus::cli(slug, lane, tier));
-            true
-        }
-        Some("--hud") => {
-            hud_cli();
-            true
-        }
-        Some("--live") => {
-            tauri::async_runtime::block_on(live::diag());
-            true
-        }
-        Some("--gravar") => {
-            let out = args.get(1).map(std::path::PathBuf::from);
-            tauri::async_runtime::block_on(replay::record(out));
-            true
-        }
-        Some("--replay") => {
-            let Some(file) = args.get(1) else {
-                println!("uso: --replay <partida.jsonl> [campeão] [item,item,…]");
-                return true;
-            };
-            let path: Vec<i64> = args
-                .get(3)
-                .map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect())
-                .unwrap_or_default();
-            replay::replay(
-                std::path::Path::new(file),
-                args.get(2).map(String::as_str).filter(|a| !a.is_empty()),
-                &path,
-            );
-            true
-        }
-        _ => false,
+        Cli::Replay {
+            file: Some(file),
+            alias,
+            path,
+        } => replay::replay(std::path::Path::new(&file), alias.as_deref(), &path),
     }
+    true
 }
 
 /// Configuração do HUD do jogo e onde o overlay desenharia (só leitura de arquivo).
@@ -1406,6 +1489,212 @@ async fn picks_cli(lane: String, enemies: Vec<String>, allies: Vec<String>) {
                 t.map(|t| t.pr).unwrap_or(0.0),
                 t.map(|t| t.br).unwrap_or(0.0)
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_from_the_window_keep_what_the_backend_owns() {
+        let mut cur = Settings {
+            client_locale: "pt_BR".into(),
+            theme: "neon".into(),
+            theme_size: Some((800.0, 700.0)),
+            ..Settings::default()
+        };
+        cur.overlay.cs_pos = Some((0.1, 0.2));
+        cur.overlay.trinket_pos = Some((0.3, 0.4));
+        cur.overlay.sizes.insert("cs".into(), 1.5);
+        // A cópia da janela é velha nesses campos (outra janela mudou depois).
+        let mut new = Settings {
+            client_locale: "en_US".into(),
+            theme: String::new(),
+            ..cur.clone()
+        };
+        new.overlay.cs_pos = None;
+        new.overlay.trinket_pos = None;
+        new.overlay.sizes.clear();
+        new.overlay.volume = 250;
+        let changed = keep_backend_fields(&cur, &mut new);
+        assert_eq!(changed, SettingsChange::default(), "nada que refazer");
+        assert_eq!(new.client_locale, "pt_BR");
+        assert_eq!(new.theme, "neon");
+        assert_eq!(new.theme_size, Some((800.0, 700.0)));
+        assert_eq!(new.overlay.cs_pos, Some((0.1, 0.2)));
+        assert_eq!(new.overlay.trinket_pos, Some((0.3, 0.4)));
+        assert_eq!(new.overlay.sizes.get("cs"), Some(&1.5));
+        assert_eq!(new.overlay.volume, 100);
+    }
+
+    #[test]
+    fn settings_changes_say_what_to_redo() {
+        let cur = Settings::default();
+        let change = |f: fn(&mut Settings)| {
+            let mut new = cur.clone();
+            f(&mut new);
+            keep_backend_fields(&cur, &mut new)
+        };
+        assert_eq!(
+            change(|s| s.tier = "diamond".into()),
+            SettingsChange {
+                filters: true,
+                ..Default::default()
+            }
+        );
+        assert!(change(|s| s.patch = "16.1".into()).filters);
+        assert!(change(|s| s.region = "br".into()).filters);
+        assert_eq!(
+            change(|s| s.rune_choice = "win".into()),
+            SettingsChange {
+                runes: true,
+                ..Default::default()
+            }
+        );
+        assert_eq!(
+            change(|s| s.min_games += 1),
+            SettingsChange {
+                items: true,
+                ..Default::default()
+            }
+        );
+        // A métrica muda os ganhos de itens, bans e picks.
+        let metric = if cur.metric == "wpa" { "wr" } else { "wpa" };
+        let mut new = cur.clone();
+        new.metric = metric.into();
+        assert_eq!(
+            keep_backend_fields(&cur, &mut new),
+            SettingsChange {
+                items: true,
+                bans: true,
+                picks: true,
+                ..Default::default()
+            }
+        );
+        assert!(change(|s| s.suggest_bans = !s.suggest_bans).bans);
+        assert!(change(|s| s.suggest_picks = !s.suggest_picks).picks);
+        assert!(change(|s| s.pick_pool = "outro".into()).picks);
+    }
+
+    #[test]
+    fn every_overlay_widget_has_a_position_and_a_size() {
+        let mut s = Settings::default();
+        for w in settings::OVERLAY_WIDGETS {
+            set_overlay_pos(&mut s, w, 0.5, 0.5).unwrap_or_else(|e| panic!("{w}: {e}"));
+            set_overlay_size(&mut s, w, 1.2).unwrap_or_else(|e| panic!("{w}: {e}"));
+        }
+        assert_eq!(s.overlay.sizes.len(), settings::OVERLAY_WIDGETS.len());
+        // A posição fica dentro da tela do jogo.
+        set_overlay_pos(&mut s, "cs", -3.0, 9.0).unwrap();
+        assert_eq!(s.overlay.cs_pos, Some((0.0, 1.0)));
+        assert!(set_overlay_pos(&mut s, "cs", f64::NAN, 0.5).is_err());
+        assert!(set_overlay_pos(&mut s, "cs", 0.5, f64::INFINITY).is_err());
+        assert_eq!(s.overlay.cs_pos, Some((0.0, 1.0)), "nada muda no erro");
+        assert!(set_overlay_pos(&mut s, "chat", 0.5, 0.5).is_err());
+        // Tamanho: limitado; 1 volta ao padrão e sai do arquivo.
+        set_overlay_size(&mut s, "item", 9.0).unwrap();
+        assert_eq!(s.overlay.sizes.get("item"), Some(&2.5));
+        set_overlay_size(&mut s, "item", 1.0).unwrap();
+        assert!(!s.overlay.sizes.contains_key("item"));
+        assert!(set_overlay_size(&mut s, "item", f64::NAN).is_err());
+        assert!(set_overlay_size(&mut s, "chat", 1.2).is_err());
+        // O arquivo continua abrindo depois de tudo isso.
+        let text = serde_json::to_string(&s).unwrap();
+        let back: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.overlay.cs_pos, s.overlay.cs_pos);
+    }
+
+    #[test]
+    fn diagnostics_read_their_arguments() {
+        let p = |a: &[&str]| parse_cli(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(p(&[]), None);
+        assert_eq!(p(&["--qualquer"]), None, "abre o app");
+        assert_eq!(p(&["--diag"]), Some(Cli::Diag));
+        assert_eq!(
+            p(&["--lola"]),
+            Some(Cli::Lola {
+                slug: "chogath".into(),
+                lane: None,
+                vs: None
+            })
+        );
+        assert_eq!(
+            p(&["--lola", "lux", "middle", "viego"]),
+            Some(Cli::Lola {
+                slug: "lux".into(),
+                lane: Some("middle".into()),
+                vs: Some("viego".into())
+            })
+        );
+        assert_eq!(
+            p(&["--api", "Augment", "KIWI"]),
+            Some(Cli::Api(vec!["augment".into(), "kiwi".into()]))
+        );
+        assert_eq!(
+            p(&["--cartas", "Jinx", "3031, x,3006"]),
+            Some(Cli::Cards {
+                alias: "Jinx".into(),
+                items: vec![3031, 3006]
+            })
+        );
+        assert_eq!(
+            p(&["--picks", "jungle", "viego,,lux", "ahri:middle"]),
+            Some(Cli::Picks {
+                lane: "jungle".into(),
+                enemies: vec!["viego".into(), "lux".into()],
+                allies: vec!["ahri:middle".into()]
+            })
+        );
+        assert_eq!(p(&["--partida", "123"]), Some(Cli::Match(Some(123))));
+        assert_eq!(p(&["--partida", "x"]), Some(Cli::Match(None)));
+        assert_eq!(p(&["--scout", "opgg"]), Some(Cli::Scout { opgg: true }));
+        assert_eq!(p(&["--scout"]), Some(Cli::Scout { opgg: false }));
+        assert_eq!(p(&["--opgg", "elo"]), Some(Cli::Opgg(-1)));
+        assert_eq!(p(&["--opgg", "31"]), Some(Cli::Opgg(31)));
+        assert_eq!(p(&["--opgg"]), Some(Cli::Opgg(0)));
+        assert_eq!(
+            p(&["--tiers", "aram"]),
+            Some(Cli::Tiers {
+                lane: "aram".into(),
+                tier: Settings::default().tier
+            })
+        );
+        assert_eq!(
+            p(&["--versus"]),
+            Some(Cli::Versus {
+                slug: "chogath".into(),
+                lane: "jungle".into(),
+                tier: "platinum".into()
+            })
+        );
+        assert_eq!(p(&["--gravar"]), Some(Cli::Record(None)));
+        assert_eq!(
+            p(&["--replay"]),
+            Some(Cli::Replay {
+                file: None,
+                alias: None,
+                path: vec![]
+            })
+        );
+        assert_eq!(
+            p(&["--replay", "a.jsonl", "", "3068,3075"]),
+            Some(Cli::Replay {
+                file: Some("a.jsonl".into()),
+                alias: None,
+                path: vec![3068, 3075]
+            })
+        );
+        for flag in [
+            "--maestria",
+            "--perfil",
+            "--progresso",
+            "--hud",
+            "--live",
+            "--ler-tela",
+        ] {
+            assert!(p(&[flag]).is_some(), "{flag}");
         }
     }
 }

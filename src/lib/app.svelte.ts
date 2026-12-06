@@ -170,7 +170,9 @@ class AppState {
     const opts = this.coreOptions;
     const name = (x: CoreSet) => (x.fit?.style ? t(`cards.style.${x.fit.style}`) : t("coreChoice.mixed"));
     const same = opts.filter((x) => name(x) === name(c));
-    return same.length > 1 ? `${name(c)} ${same.indexOf(c) + 1}` : name(c);
+    // Pelos itens, não pelo objeto: fora de um efeito, `coreOptions` é recalculado e vem com objetos novos.
+    const at = same.findIndex((x) => x.combo.ids.join() === c.combo.ids.join());
+    return same.length > 1 ? `${name(c)} ${at + 1}` : name(c);
   };
 
   /** Escolhe a build pelo núcleo (o mais jogado volta a ser "nenhuma escolha"). */

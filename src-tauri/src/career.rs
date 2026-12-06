@@ -748,6 +748,79 @@ mod tests {
         todo.iter().map(|g| g.id).collect()
     }
 
+    use crate::game::tests::{details, timeline};
+    use crate::testing::{FakeLcu, TempDir, block_on, shared};
+    use serde_json::json;
+
+    #[test]
+    fn only_games_against_players_on_rift_or_aram_count() {
+        let s = |mode: &str, custom: bool| json!({"gameData": {"isCustomGame": custom, "queue": {"gameMode": mode}}});
+        assert!(worth(&s("CLASSIC", false)));
+        assert!(worth(&s("ARAM", false)));
+        assert!(worth(&s("KIWI", false)));
+        assert!(!worth(&s("CLASSIC", true)), "personalizada");
+        assert!(!worth(&s("CHERRY", false)), "Arena");
+        assert!(!worth(&s("TFT", false)));
+        assert!(!worth(&json!({})));
+    }
+
+    #[test]
+    fn games_without_timeline_are_not_kept() {
+        let fake = FakeLcu::start();
+        fake.get("/lol-match-history/v1/games/77", &details());
+        // Sem a timeline (o cliente às vezes responde 500): a partida vem, mas não fica guardada.
+        fake.on(
+            "GET",
+            "/lol-match-history/v1/game-timelines/77",
+            500,
+            &json!({"message": "ocupado"}),
+        );
+        let dir = TempDir::new("career-load");
+        let career = Career::new(dir.join("profile.json"));
+        let game = block_on(load(&career, &fake.lcu, 77)).expect("partida sem timeline");
+        assert!(game.frames.is_empty());
+        let timelines = |f: &FakeLcu| {
+            f.requests()
+                .iter()
+                .filter(|r| r.path.contains("game-timelines"))
+                .count()
+        };
+        assert_eq!(timelines(&fake), 2, "tenta a timeline mais uma vez");
+        assert!(block_on(career.games.lock()).is_empty());
+        // Com a timeline: guardada; a próxima leitura não vai ao cliente.
+        fake.get("/lol-match-history/v1/game-timelines/77", &timeline(vec![]));
+        let game = block_on(load(&career, &fake.lcu, 77)).unwrap();
+        assert!(!game.frames.is_empty());
+        let before = fake.requests().len();
+        block_on(load(&career, &fake.lcu, 77)).unwrap();
+        assert_eq!(fake.requests().len(), before);
+        // Partida que o cliente não tem: nada.
+        assert!(block_on(load(&career, &fake.lcu, 5)).is_none());
+    }
+
+    #[test]
+    fn finished_game_is_found_by_the_end_screen_without_names() {
+        let fake = FakeLcu::start();
+        fake.get("/lol-match-history/v1/games/77", &details())
+            .get("/lol-match-history/v1/game-timelines/77", &timeline(vec![]))
+            .get(
+                "/lol-end-of-game/v1/eog-stats-block",
+                &json!({"gameId": 77, "localPlayer": {"teamId": 100, "championId": 102,
+                        "summonerName": "Fulano", "puuid": "segredo"}}),
+            );
+        let dir = TempDir::new("career-wait");
+        let shared = shared(&dir, |_| {});
+        let line = block_on(wait_for_game(&fake.lcu, &shared, 77)).expect("achou a partida");
+        assert_eq!((line.id, line.champion, line.team), (77, 102, 100));
+        assert!(line.win);
+        let text = format!("{line:?}");
+        for secret in ["Fulano", "segredo"] {
+            assert!(!text.contains(secret), "{secret} vazou: {text}");
+        }
+        // O placar com nomes nunca é pedido aqui.
+        assert!(fake.requests().iter().all(|r| r.method == "GET"));
+    }
+
     #[test]
     fn fill_interrompido_deixa_as_restantes_para_depois() {
         let mut tried = HashSet::new();

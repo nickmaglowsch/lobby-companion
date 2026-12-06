@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
 // @ts-expect-error type error without @types/node package
@@ -47,6 +48,13 @@ function compactLocales() {
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [compactLocales(), sveltekit()],
+
+  // Testes da lógica pura da janela (`npm test`). Com os mesmos plugins: `$lib`, as runes dos
+  // `.svelte.ts` e o `virtual:locales` (os textos reais do `en.json`).
+  test: {
+    include: ["src/**/*.test.ts"],
+    environment: "node",
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

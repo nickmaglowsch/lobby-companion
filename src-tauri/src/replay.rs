@@ -184,12 +184,26 @@ pub fn replay(file: &Path, alias: Option<&str>, path: &[i64]) {
     if path.is_empty() {
         println!("sem itens do build (3º argumento): o próximo item fica desligado");
     }
+    for line in replay_lines(&text, alias, path, assets.as_ref()) {
+        println!("{line}");
+    }
+}
+
+/// O que o `--replay` mostra, linha a linha: os eventos de estrutura e o que o overlay desenharia
+/// (HUD padrão em 1920×1080). Sem `assets`, o próximo item fica desligado.
+fn replay_lines(
+    text: &str,
+    alias: Option<&str>,
+    path: &[i64],
+    assets: Option<&Assets>,
+) -> Vec<String> {
+    let mut out = Vec::new();
     let (w, h) = (1920.0, 1080.0);
     let minimap = hud::minimap(w, h, &HudConfig::default());
-    println!(
+    out.push(format!(
         "minimapa em {w}×{h}: x {:.0}, y {:.0}, {:.0}×{:.0}",
         minimap.x, minimap.y, minimap.w, minimap.h
-    );
+    ));
     let (mut seen, mut last_state, mut map) = (0usize, String::new(), None);
     for line in text.lines() {
         let Some(game) = serde_json::from_str::<Value>(line)
@@ -206,7 +220,7 @@ pub fn replay(file: &Path, alias: Option<&str>, path: &[i64]) {
             } else {
                 " (inibidores só no mapa 11)"
             };
-            println!("mapa {}{note}", game.map);
+            out.push(format!("mapa {}{note}", game.map));
         }
         for e in game.events.iter().skip(seen) {
             if let Some(target) = &e.target {
@@ -215,7 +229,7 @@ pub fn replay(file: &Path, alias: Option<&str>, path: &[i64]) {
                 } else {
                     String::new()
                 };
-                println!("[{}] {} {target} {what}", mmss(e.time), e.name);
+                out.push(format!("[{}] {} {target} {what}", mmss(e.time), e.name));
             }
         }
         seen = game.events.len();
@@ -226,7 +240,7 @@ pub fn replay(file: &Path, alias: Option<&str>, path: &[i64]) {
         } else {
             Vec::new()
         };
-        let next = me.and_then(|p| overlay::next_item(path, p, game.gold, assets.as_ref()?));
+        let next = me.and_then(|p| overlay::next_item(path, p, game.gold, assets?));
         // Uma linha quando muda o que aparece (a contagem dos timers não conta como mudança).
         let me_text = me.map_or("não achado".to_string(), |p| {
             format!("{} ({:?})", p.alias, p.team)
@@ -240,22 +254,85 @@ pub fn replay(file: &Path, alias: Option<&str>, path: &[i64]) {
             next.as_ref().map(|n| (n.id, n.cost))
         );
         if state != last_state {
-            println!(
+            out.push(format!(
                 "[{}] você: {me_text}; inibidores: {}; próximo item: {}; ouro {:.0}",
                 mmss(game.time),
                 describe_timers(&timers),
-                describe_next(next.as_ref(), assets.as_ref()),
+                describe_next(next.as_ref(), assets),
                 game.gold
-            );
+            ));
             last_state = state;
         }
     }
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Partida gravada inventada (formato de `--gravar`, sem nomes): Lulu azul, Jinx vermelha; o
+    /// inibidor vermelho do meio cai aos 21:40 e volta 5 min depois; uma linha cortada no meio.
+    const RECORDED: &str = include_str!("../fixtures/partida-inventada.jsonl");
+
+    #[test]
+    fn recorded_game_replays_what_the_overlay_would_draw() {
+        assert!(!RECORDED.contains("riotId") && !RECORDED.contains("summonerName"));
+        let out = replay_lines(RECORDED, Some("Lulu"), &[], None);
+        println!(
+            "{}",
+            out.join(
+                "
+"
+            )
+        );
+        assert!(out[0].starts_with("minimapa em 1920×1080"));
+        assert_eq!(out[1], "mapa 11");
+        assert!(
+            out[2].starts_with("[00:05] você: Lulu (Order); inibidores: nenhum;"),
+            "{}",
+            out[2]
+        );
+        // Eventos sem alvo (abate, início) não viram linha; o inibidor vira, no segundo certo.
+        assert!(
+            !out.iter()
+                .any(|l| l.contains("ChampionKill") || l.contains("GameStart"))
+        );
+        let inhib = out
+            .iter()
+            .position(|l| l.starts_with("[21:40] InhibKilled Barracks_T2_C1"))
+            .expect("queda do inibidor");
+        assert!(out[inhib].ends_with("inibidor vermelho do meio"));
+        // O timer aparece (inimigo, do lado vermelho) e some quando o inibidor volta.
+        assert!(
+            out[inhib + 1].starts_with("[21:40] você: Lulu (Order); inibidores: inimigo 05:00"),
+            "{}",
+            out[inhib + 1]
+        );
+        assert!(
+            out.last()
+                .unwrap()
+                .starts_with("[26:41] você: Lulu (Order); inibidores: nenhum"),
+            "{out:?}"
+        );
+        // Sem mudança no que aparece (contagem do timer, ouro): nenhuma linha a mais.
+        assert_eq!(out.len(), inhib + 3, "{out:?}");
+        // Sem o campeão (ou com outro): o overlay acha você pelas habilidades da API da partida.
+        for alias in [None, Some("Ahri")] {
+            assert_eq!(replay_lines(RECORDED, alias, &[], None), out, "{alias:?}");
+        }
+        // Linha cortada e texto que não é JSON ficam de fora, sem parar o replay.
+        let only_junk = replay_lines(
+            "lixo
+{
+",
+            None,
+            &[],
+            None,
+        );
+        assert_eq!(only_junk.len(), 1, "só o minimapa: {only_junk:?}");
+    }
 
     #[test]
     fn recorded_lines_replay_without_names() {
