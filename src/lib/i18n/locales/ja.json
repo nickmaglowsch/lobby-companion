@@ -237,6 +237,7 @@
   "settings.overlayGoldDiff": "レーンごとのアイテムゴールド差（スコアボードのキーを押している間）",
   "settings.overlayGraph": "チームのアイテムゴールドのグラフ（スコアボードのキーを押している間）",
   "settings.overlayKey": "スコアボードのキー",
+  "settings.overlayKeyHint": "試合中はキーを押したままにすると、ウィジェットをドラッグで動かし、マウスホイールでサイズを変えられます。",
   "settings.overlayAdjust": "位置を調整",
   "settings.jungleTimers": "ミニマップのジャングルタイマー（ゲーム本体の設定）",
   "settings.jungleTimersHint": "常にゲームが使用している値を表示します。変更するには、クライアントを開き、試合中でない必要があります。",

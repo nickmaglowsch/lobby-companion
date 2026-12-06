@@ -255,6 +255,7 @@
   "settings.overlayGoldDiff": "Differenza d'oro in oggetti per corsia (tenendo premuto il tasto del punteggio)",
   "settings.overlayGraph": "Grafico dell'oro in oggetti delle squadre (tenendo premuto il tasto del punteggio)",
   "settings.overlayKey": "Tasto del punteggio",
+  "settings.overlayKeyHint": "In partita, tieni premuto il tasto per trascinare i riquadri e cambiarne la dimensione con la rotellina.",
   "settings.overlayAdjust": "Regola posizioni",
   "settings.jungleTimers": "Timer della giungla sulla minimappa (opzione del gioco)",
   "settings.jungleTimersHint": "Mostra sempre il valore usato dal gioco. Per cambiarlo, il client deve essere aperto e senza partite in corso.",

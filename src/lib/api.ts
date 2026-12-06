@@ -808,6 +808,10 @@ export const api = {
   /** Posição de uma janelinha do overlay, em fração da tela do jogo. */
   saveOverlayPos: (widget: OverlayWidget, x: number, y: number) => call<void>("save_overlay_pos", { widget, x, y }),
   saveOverlaySize: (widget: OverlayWidget, scale: number) => call<void>("save_overlay_size", { widget, scale }),
+  /** Com a tecla do placar segurada: caixas das janelinhas (pixels físicos da janela) e se uma está sendo
+   *  arrastada. O overlay aceita o mouse só em cima delas. */
+  overlayGrab: (boxes: { x: number; y: number; w: number; h: number }[], dragging: boolean) =>
+    call<void>("overlay_grab", { boxes, dragging }),
   // ----- temas (`themes.rs`) -----
   /** Tema escolhido: `theme` é o arquivo do usuário (null = um dos oficiais, que vêm da loja). */
   activeTheme: () => call<{ id: string; theme: unknown }>("active_theme"),

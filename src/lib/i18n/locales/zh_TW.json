@@ -237,6 +237,7 @@
   "settings.overlayGoldDiff": "各路道具金幣差（按住記分板鍵時）",
   "settings.overlayGraph": "雙方道具金幣曲線（按住記分板鍵時）",
   "settings.overlayKey": "記分板按鍵",
+  "settings.overlayKeyHint": "對局中按住該鍵即可拖曳小視窗，並用滑鼠滾輪調整大小。",
   "settings.overlayAdjust": "調整位置",
   "settings.jungleTimers": "小地圖野區計時器（遊戲內建選項）",
   "settings.jungleTimersHint": "一律顯示遊戲正在使用的值。要變更，需開啟用戶端且沒有進行中的對戰。",

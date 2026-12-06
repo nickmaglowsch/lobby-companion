@@ -273,6 +273,7 @@
   "settings.overlayGoldDiff": "Diferența de aur în obiecte pe culoar (ținând apăsată tasta tabelei de scor)",
   "settings.overlayGraph": "Graficul aurului în obiecte al echipelor (ținând apăsată tasta tabelei de scor)",
   "settings.overlayKey": "Tasta tabelei de scor",
+  "settings.overlayKeyHint": "În joc, ține apăsată tasta pentru a trage ferestrele și a le schimba dimensiunea cu rotița mouse-ului.",
   "settings.overlayAdjust": "Ajustează pozițiile",
   "settings.jungleTimers": "Cronometre pentru junglă pe minihartă (opțiunea jocului)",
   "settings.jungleTimersHint": "Arată mereu valoarea folosită de joc. Ca să o schimbi, clientul trebuie să fie deschis și fără meci în desfășurare.",

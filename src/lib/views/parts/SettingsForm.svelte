@@ -92,7 +92,7 @@
       <div class="group">
         <SettingsRow title={t("settings.overlayEnabled")} desc={t("settings.overlayBorderless")} bind:checked={overlay.enabled} />
         {#if overlay.enabled}
-          <SettingsRow title={t("settings.overlayKey")}><select bind:value={overlay.scoreboardKey}><option value={9}>Tab</option><option value={192}>`</option></select><button onclick={() => api.overlayEdit(true)}>{t("settings.overlayAdjust")}</button></SettingsRow>
+          <SettingsRow title={t("settings.overlayKey")} desc={t("settings.overlayKeyHint")}><select bind:value={overlay.scoreboardKey}><option value={9}>Tab</option><option value={192}>`</option></select><button onclick={() => api.overlayEdit(true)}>{t("settings.overlayAdjust")}</button></SettingsRow>
         {/if}
         {#if app.snap && app.snap.jungleTimers !== null}
           <!-- Opção do jogo, não do app: não passa pelo `save` do formulário (o `change` para aqui). -->

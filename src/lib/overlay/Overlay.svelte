@@ -3,7 +3,8 @@
   // Só desenha o `OverlayFrame` que o Rust calcula (`overlay.rs`): posições em pixels físicos da
   // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, as janelinhas se arrastam
   // (posição salva em fração da tela) e mudam de tamanho pela alça do canto (escala salva por janelinha).
-  import { onMount } from "svelte";
+  // Na partida, o mesmo vale com a tecla do placar segurada (`loose`).
+  import { onMount, untrack } from "svelte";
   import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type Offered, type OverlayFrame, type OverlayWidget, type Rank, type ScoutRow } from "$lib/api";
   import { fixed, num, pct, pts, setLocale, t } from "$lib/i18n/index.svelte";
   import { devBrowser, preview, query } from "$lib/env";
@@ -48,6 +49,8 @@
   /** Tamanhos mudados nesta sessão (no estúdio, até o tema voltar com o `scale` novo). */
   let sized = $state<Record<string, number>>({});
   let sizing: { widget: Place; x: number; y: number; w: number; h: number; f: number } | null = null;
+  /** Uma janelinha está sendo arrastada ou mudando de tamanho. */
+  let holding = $state(false);
 
   onMount(() => {
     document.documentElement.classList.add("overlay");
@@ -87,6 +90,9 @@
   const s = $derived(frame?.settings);
   const editing = $derived(!!frame && (frame.edit || frame.preview));
   const showTab = $derived(!!frame && (tab || editing));
+  /** Na partida, com a tecla do placar segurada, as janelinhas também se arrastam e mudam de tamanho. A janela
+   *  deixa o clique passar: o Rust só a deixa aceitar o mouse em cima das caixas mandadas aqui (`overlay_grab`). */
+  const loose = $derived(!!frame && !editing && tab && frame.visible);
 
   // ----- tema -----
   /** Puxa para dentro da tela a janelinha que passaria da borda (posição ou tamanho de um tema). */
@@ -112,7 +118,41 @@
   const look = $derived(theme.t.overlay);
   const w = $derived(look.widgets);
   /** Arrastar vale no ajuste; o que só existe no tema (gráfico e janelinhas próprias), só no estúdio. */
-  const movable = (p: Place) => editing && (preview ? p.startsWith("custom:") || MOVABLE.includes(p) : p in DEFAULT_POS);
+  const movable = (p: Place) => (editing ? (preview ? p.startsWith("custom:") || MOVABLE.includes(p) : p in DEFAULT_POS) : loose && p in DEFAULT_POS);
+
+  /** Caixas das janelinhas que se arrastam, em pixels físicos da janela (com folga para a alça). */
+  function grabBoxes() {
+    const d = window.devicePixelRatio || 1;
+    const m = 4;
+    return [...document.querySelectorAll<HTMLElement>(".widget.movable")].map((el) => {
+      const b = el.getBoundingClientRect();
+      return { x: (b.left - m) * d, y: (b.top - m) * d, w: (b.width + 2 * m) * d, h: (b.height + 2 * m) * d };
+    });
+  }
+  // Com a tecla segurada: as caixas depois de cada quadro, posição ou tamanho novos; arrastando, só o aviso.
+  $effect(() => {
+    if (!loose) return;
+    if (holding) {
+      api.overlayGrab([], true).catch(() => {});
+      return;
+    }
+    void [frame, moved, sized];
+    const id = requestAnimationFrame(() => void api.overlayGrab(grabBoxes(), false).catch(() => {}));
+    return () => cancelAnimationFrame(id);
+  });
+  // Soltar a tecla solta a janelinha onde ela está (a janela volta a deixar o clique passar e o
+  // `pointerup` não chegaria).
+  let wasLoose = false;
+  $effect(() => {
+    const on = loose;
+    if (on === wasLoose) return;
+    wasLoose = on;
+    if (!on)
+      untrack(() => {
+        if (drag || sizing) up();
+        api.overlayGrab([], false).catch(() => {});
+      });
+  });
 
   function pos(p: Place): [number, number] | null {
     const saved = p in SAVED ? s?.[SAVED[p as Widget]] : null;
@@ -226,6 +266,7 @@
     const el = e.currentTarget as HTMLElement;
     const box = el.getBoundingClientRect();
     drag = { widget: w, dx: e.clientX - box.left, dy: e.clientY - box.top };
+    holding = true;
     el.setPointerCapture(e.pointerId);
   }
   /** Alça do canto: o tamanho acompanha o quanto o canto se afastou (a largura e a altura juntas). */
@@ -234,6 +275,7 @@
     const el = e.currentTarget as HTMLElement;
     const box = el.parentElement!.getBoundingClientRect();
     sizing = { widget: p, x: e.clientX, y: e.clientY, w: box.width, h: box.height, f: size(p) };
+    holding = true;
     el.setPointerCapture(e.pointerId);
   }
   /** Escala do próprio tema para a janelinha (no estúdio, é ela que muda). */
@@ -270,6 +312,7 @@
     moved = { ...moved, [drag.widget]: [clamp(x), clamp(y)] };
   }
   function up() {
+    holding = false;
     if (sizing) {
       saveSize(sizing.widget, sized[sizing.widget] ?? sizing.f);
       sizing = null;
@@ -342,7 +385,7 @@
 
 {#if frame && frame.visible && s && (s.enabled || editing)}
   {@const f = frame}
-  <div class="root" style:--k={k}>
+  <div class="root" class:loose style:--k={k}>
     {#if editing}
       <!-- Onde o app acha que o jogo desenha o minimapa e o placar (para conferir o cálculo). -->
       {#if f.minimap}<div class="guide" style:left="{f.minimap.x * r}px" style:top="{f.minimap.y * r}px" style:width="{f.minimap.w * r}px" style:height="{f.minimap.h * r}px"></div>{/if}
@@ -663,6 +706,9 @@
     padding: calc(3px * var(--k)) calc(7px * var(--k)); text-shadow: 0 0 2px #000;
   }
   .movable { pointer-events: auto; cursor: grab; outline: 1px dashed #c8aa6e; }
+  /* Na partida (tecla do placar segurada), a moldura e a alça só com o mouse em cima. */
+  .loose .movable:not(:hover) { outline-color: transparent; }
+  .loose .movable:not(:hover) > .grip { opacity: 0; }
   /* Alça de tamanho (só no modo de ajuste): fica dentro da caixa, que o gráfico corta o que passa dela. */
   .grip {
     position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; pointer-events: auto; touch-action: none;

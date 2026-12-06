@@ -255,6 +255,7 @@
   "settings.overlayGoldDiff": "Gegenstandsgold-Differenz pro Lane (bei gedrückter Punktetafel-Taste)",
   "settings.overlayGraph": "Gegenstandsgold-Diagramm der Teams (bei gedrückter Punktetafel-Taste)",
   "settings.overlayKey": "Punktetafel-Taste",
+  "settings.overlayKeyHint": "Im Spiel die Taste gedrückt halten, um die Fenster zu verschieben und mit dem Mausrad ihre Größe zu ändern.",
   "settings.overlayAdjust": "Positionen anpassen",
   "settings.jungleTimers": "Dschungel-Timer auf der Minikarte (Option des Spiels)",
   "settings.jungleTimersHint": "Zeigt immer den Wert, den das Spiel verwendet. Zum Ändern muss der Client offen sein und es darf kein Spiel laufen.",

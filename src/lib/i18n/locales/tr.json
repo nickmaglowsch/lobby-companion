@@ -255,6 +255,7 @@
   "settings.overlayGoldDiff": "Koridor başına eşya altını farkı (skor tablosu tuşu basılıyken)",
   "settings.overlayGraph": "Takımların eşya altını grafiği (skor tablosu tuşu basılıyken)",
   "settings.overlayKey": "Skor tablosu tuşu",
+  "settings.overlayKeyHint": "Oyunda, pencereleri sürüklemek ve fare tekerleğiyle boyutlarını değiştirmek için tuşu basılı tutun.",
   "settings.overlayAdjust": "Konumları ayarla",
   "settings.jungleTimers": "Mini haritada orman sayaçları (oyunun kendi seçeneği)",
   "settings.jungleTimersHint": "Her zaman oyunun kullandığı değeri gösterir. Değiştirmek için istemci açık olmalı ve oyun sürmemeli.",

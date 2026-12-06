@@ -237,6 +237,7 @@
   "settings.overlayGoldDiff": "Selisih gold item per lane (saat menahan tombol papan skor)",
   "settings.overlayGraph": "Grafik gold item tim (saat menahan tombol papan skor)",
   "settings.overlayKey": "Tombol papan skor",
+  "settings.overlayKeyHint": "Dalam permainan, tahan tombol untuk menyeret widget dan mengubah ukurannya dengan roda mouse.",
   "settings.overlayAdjust": "Atur posisi",
   "settings.jungleTimers": "Timer jungle di minimap (opsi dari game)",
   "settings.jungleTimersHint": "Selalu menampilkan nilai yang dipakai game. Untuk mengubahnya, klien harus terbuka dan tidak ada game yang berjalan.",

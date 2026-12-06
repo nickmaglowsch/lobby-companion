@@ -7,6 +7,8 @@
 //! próximo item do build importado quando o ouro dá, CS por minuto, diferença de ouro em itens por
 //! rota e gráfico do ouro em itens (os dois com a tecla do placar segurada), e o timer dos feitiços
 //! inimigos marcado com Alt+clique no placar (`enemy_spells.rs`; mouse e teclado só de leitura).
+//! Com a tecla do placar segurada, a janela aceita o mouse em cima das janelinhas (`grabs_mouse`):
+//! dá para arrastar e mudar o tamanho como no modo de ajuste; fora delas o clique continua passando.
 //!
 //! As contas ficam aqui (testáveis); a janela (`src/lib/overlay/`) só desenha o `Frame`.
 
@@ -22,9 +24,9 @@ use crate::mode::MAYHEM_GAME_MODE;
 use crate::scout::{self, Scouting};
 use crate::settings::OverlaySettings;
 use crate::versus;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -83,6 +85,54 @@ pub struct OverlayState {
     scout: Mutex<Scouting>,
     /// Médias do seu campeão na sua rota no outro elo, e de quem elas são.
     versus: Mutex<Option<(VersusKey, Reference)>>,
+    /// Janelinhas que se arrastam com a tecla do placar segurada (a janela manda, `overlay_grab`).
+    grab: Mutex<Grab>,
+}
+
+/// Caixa de uma janelinha em pixels físicos, a partir do canto da janela do overlay.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct HitBox {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// O que decide se o overlay aceita o mouse com a tecla do placar segurada.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Grab {
+    /// Caixas das janelinhas na tela agora.
+    pub boxes: Vec<HitBox>,
+    /// Uma janelinha está sendo arrastada (ou mudando de tamanho): o cursor pode sair da caixa.
+    pub dragging: bool,
+    /// Canto da janela do overlay (= da área do jogo) na tela.
+    pub origin: (i32, i32),
+}
+
+/// Com a tecla do placar segurada (fora do modo de ajuste, que já aceita o mouse na janela toda),
+/// o overlay aceita o mouse só com o cursor em cima de uma janelinha, ou enquanto arrasta uma. Fora
+/// delas o clique continua indo para o jogo (inclusive o Alt+clique dos feitiços).
+pub fn grabs_mouse(tab: bool, edit: bool, cursor: Option<(i32, i32)>, grab: &Grab) -> bool {
+    if edit || !tab {
+        return false;
+    }
+    if grab.dragging {
+        return true;
+    }
+    let Some((cx, cy)) = cursor else {
+        return false;
+    };
+    let (x, y) = (f64::from(cx - grab.origin.0), f64::from(cy - grab.origin.1));
+    grab.boxes
+        .iter()
+        .any(|b| x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)
+}
+
+/// Janela do overlay (0 = nenhuma): conta como o jogo em primeiro plano, se um clique nela a ativar.
+static OVERLAY_HWND: AtomicIsize = AtomicIsize::new(0);
+
+pub fn is_overlay(hwnd: isize) -> bool {
+    hwnd != 0 && OVERLAY_HWND.load(Ordering::Relaxed) == hwnd
 }
 
 /// De quem são as médias da comparação ao vivo: campeão, lane e elo da configuração.
@@ -292,6 +342,13 @@ impl OverlayState {
     }
     pub fn editing(&self) -> bool {
         self.edit.load(Ordering::Relaxed)
+    }
+
+    /// Caixas das janelinhas que a janela mostra agora e se uma está sendo arrastada.
+    pub fn set_grab(&self, boxes: Vec<HitBox>, dragging: bool) {
+        let mut g = lock(&self.grab);
+        g.boxes = boxes;
+        g.dragging = dragging;
     }
     /// Alt+clique no ponto (x, y) da tela: marca ou cancela o feitiço que está ali. Devolve as
     /// contagens de agora e o texto para copiar, ou `None` se não havia feitiço no ponto.
@@ -1282,7 +1339,9 @@ pub(crate) mod win {
                 y: p.y,
                 w: w.unsigned_abs(),
                 h: h.unsigned_abs(),
-                foreground: fg == hwnd || crate::web::is_ours(fg as isize),
+                foreground: fg == hwnd
+                    || crate::web::is_ours(fg as isize)
+                    || super::is_overlay(fg as isize),
             })
         }
     }
@@ -1441,6 +1500,11 @@ fn show_window(app: &AppHandle, r: GameRect, interactive: bool) {
             }
         }
     };
+    #[cfg(windows)]
+    OVERLAY_HWND.store(
+        win.hwnd().map(|h| h.0 as isize).unwrap_or(0),
+        Ordering::Relaxed,
+    );
     let _ = win.set_position(tauri::PhysicalPosition::new(r.x, r.y));
     let _ = win.set_size(tauri::PhysicalSize::new(r.w, r.h));
     let _ = win.set_focusable(interactive);
@@ -1459,6 +1523,7 @@ fn place_window(app: &AppHandle, r: GameRect, interactive: bool) {
 }
 
 fn destroy_window(app: &AppHandle) {
+    OVERLAY_HWND.store(0, Ordering::Relaxed);
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.destroy();
     }
@@ -1897,6 +1962,7 @@ async fn follow_game(
     st.clear_board();
     lock(&st.spells).clear();
     *lock(&st.versus) = None;
+    *lock(&st.grab) = Grab::default();
     let session = {
         let mut scout = lock(&st.scout);
         *scout = Scouting::default();
@@ -1910,11 +1976,29 @@ async fn follow_game(
             const LEFT_BUTTON: u32 = 0x01;
             const ALT: u32 = 0x12;
             let mut pressed = false;
+            // Última escolha aplicada à janela (`None` = não sabida: o modo de ajuste mexe nela).
+            let mut grabbing: Option<bool> = Some(false);
             while st.session.load(Ordering::SeqCst) == session {
                 let down = st.foreground.load(Ordering::Relaxed)
                     && win::key_down(st.key.load(Ordering::Relaxed));
                 if st.tab.swap(down, Ordering::Relaxed) != down {
                     let _ = app.emit_to(LABEL, "overlay-tab", down);
+                }
+                if st.editing() {
+                    grabbing = None;
+                } else {
+                    let want = grabs_mouse(down, false, win::cursor(), &lock(&st.grab));
+                    if grabbing != Some(want)
+                        && let Some(w) = app.get_webview_window(LABEL)
+                    {
+                        let _ = w.set_ignore_cursor_events(!want);
+                        grabbing = Some(want);
+                        // A janela não é focável; se um clique a ativou mesmo assim, o jogo volta
+                        // ao primeiro plano (só troca a janela ativa, nada de tecla ou clique).
+                        if !want && is_overlay(win::foreground()) {
+                            win::activate(win::game_window());
+                        }
+                    }
                 }
                 let was = std::mem::replace(&mut pressed, win::key_down(LEFT_BUTTON));
                 let alt = win::key_down(ALT);
@@ -2034,6 +2118,7 @@ async fn follow_game(
                     ..Default::default()
                 };
                 if let Some((r, view)) = loading {
+                    lock(&st.grab).origin = (r.x, r.y);
                     ensure_window(app, r, edit, &mut placed);
                     frame.width = f64::from(r.w);
                     frame.height = f64::from(r.h);
@@ -2051,6 +2136,7 @@ async fn follow_game(
             }
         };
         st.foreground.store(rect.foreground, Ordering::Relaxed);
+        lock(&st.grab).origin = (rect.x, rect.y);
         ensure_window(app, rect, edit, &mut placed);
         crate::web::sync(app, &settings, Some(rect), edit);
         if (settings.cards || settings.offered)
@@ -2283,6 +2369,37 @@ mod tests {
             players,
             events,
         }
+    }
+
+    #[test]
+    fn tab_grabs_the_mouse_only_over_a_widget() {
+        let grab = Grab {
+            boxes: vec![HitBox {
+                x: 100.0,
+                y: 50.0,
+                w: 80.0,
+                h: 40.0,
+            }],
+            dragging: false,
+            origin: (1000, 200),
+        };
+        // Em cima da janelinha (a janela do overlay começa em 1000, 200).
+        assert!(grabs_mouse(true, false, Some((1100, 250)), &grab));
+        assert!(grabs_mouse(true, false, Some((1179, 289)), &grab));
+        // Fora dela o clique vai para o jogo.
+        assert!(!grabs_mouse(true, false, Some((1180, 250)), &grab));
+        assert!(!grabs_mouse(true, false, Some((150, 100)), &grab));
+        assert!(!grabs_mouse(true, false, None, &grab));
+        // Sem a tecla, nunca; no modo de ajuste a janela toda já aceita o mouse.
+        assert!(!grabs_mouse(false, false, Some((1100, 250)), &grab));
+        assert!(!grabs_mouse(true, true, Some((1100, 250)), &grab));
+        // Arrastando, o cursor pode sair da caixa; soltar a tecla solta a janelinha.
+        let dragging = Grab {
+            dragging: true,
+            ..grab
+        };
+        assert!(grabs_mouse(true, false, Some((0, 0)), &dragging));
+        assert!(!grabs_mouse(false, false, Some((1100, 250)), &dragging));
     }
 
     #[test]

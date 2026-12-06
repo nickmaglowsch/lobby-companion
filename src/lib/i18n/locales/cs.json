@@ -273,6 +273,7 @@
   "settings.overlayGoldDiff": "Rozdíl zlata v předmětech podle linky (při držení klávesy tabulky skóre)",
   "settings.overlayGraph": "Graf zlata v předmětech týmů (při držení klávesy tabulky skóre)",
   "settings.overlayKey": "Klávesa tabulky skóre",
+  "settings.overlayKeyHint": "Během hry podržte klávesu, abyste mohli okénka přetahovat a měnit jejich velikost kolečkem myši.",
   "settings.overlayAdjust": "Upravit pozice",
   "settings.jungleTimers": "Časovače džungle na minimapě (volba samotné hry)",
   "settings.jungleTimersHint": "Vždy ukazuje hodnotu, kterou hra používá. Ke změně musí být klient otevřený a nesmí běžet hra.",

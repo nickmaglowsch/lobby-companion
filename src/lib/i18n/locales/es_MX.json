@@ -255,6 +255,7 @@
   "settings.overlayGoldDiff": "Diferencia de oro en objetos por línea (manteniendo la tecla del marcador)",
   "settings.overlayGraph": "Gráfica del oro en objetos de los equipos (manteniendo la tecla del marcador)",
   "settings.overlayKey": "Tecla del marcador",
+  "settings.overlayKeyHint": "En la partida, mantén presionada la tecla para arrastrar las ventanitas y cambiar su tamaño con la rueda del mouse.",
   "settings.overlayAdjust": "Ajustar posiciones",
   "settings.jungleTimers": "Temporizadores de la jungla en el minimapa (opción del propio juego)",
   "settings.jungleTimersHint": "Siempre muestra el valor que usa el juego. Para cambiarlo, el cliente debe estar abierto y sin partida en curso.",

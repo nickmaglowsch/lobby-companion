@@ -237,6 +237,7 @@
   "settings.overlayGoldDiff": "Chênh lệch vàng trang bị theo đường (khi giữ phím bảng điểm)",
   "settings.overlayGraph": "Biểu đồ vàng trang bị của hai đội (khi giữ phím bảng điểm)",
   "settings.overlayKey": "Phím bảng điểm",
+  "settings.overlayKeyHint": "Trong trận, giữ phím để kéo các cửa sổ nhỏ và đổi kích thước bằng con lăn chuột.",
   "settings.overlayAdjust": "Điều chỉnh vị trí",
   "settings.jungleTimers": "Bộ đếm giờ rừng trên bản đồ nhỏ (tùy chọn của trò chơi)",
   "settings.jungleTimersHint": "Luôn hiện giá trị trò chơi đang dùng. Để đổi, máy khách phải mở và không có trận đang diễn ra.",

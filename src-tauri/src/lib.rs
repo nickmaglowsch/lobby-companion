@@ -558,6 +558,17 @@ fn overlay_edit(app: AppHandle, on: bool) {
     overlay::set_edit(&app, on);
 }
 
+/// Com a tecla do placar segurada: caixas das janelinhas na tela (pixels físicos da janela do
+/// overlay) e se uma está sendo arrastada. O overlay aceita o mouse só em cima delas.
+#[tauri::command]
+fn overlay_grab(
+    state: State<'_, Arc<overlay::OverlayState>>,
+    boxes: Vec<overlay::HitBox>,
+    dragging: bool,
+) {
+    state.set_grab(boxes, dragging);
+}
+
 /// Posição de uma janelinha do overlay ("cs", "item", "cards", "spells", "scout" ou "goal"), em fração da tela do jogo.
 #[tauri::command]
 async fn save_overlay_pos(
@@ -746,6 +757,7 @@ pub fn run() {
             choose_runes,
             overlay_frame,
             overlay_edit,
+            overlay_grab,
             save_overlay_pos,
             save_overlay_size,
             web::web_state,
