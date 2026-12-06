@@ -297,11 +297,9 @@ pub struct Shared {
     build_gen: AtomicU64,
     /// Uma importação por vez: cliques rápidos não podem intercalar apagar/criar página.
     import_lock: Mutex<()>,
-    /// Geração da conta de bans.
     bans_gen: AtomicU64,
     /// Geração da sugestão de pick e da sinergia.
     picks_gen: AtomicU64,
-    /// Geração das cartas do campeão em tela.
     cards_gen: AtomicU64,
     /// Busca dos times da partida (`lineup.rs`): sobe ao começar uma e ao sair da partida.
     lineup_gen: AtomicU64,

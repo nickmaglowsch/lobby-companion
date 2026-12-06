@@ -344,7 +344,6 @@ fn client_season(a: &mut Account, stats: &Value, t: i64) {
     }
 }
 
-/// Uma conta.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Account {

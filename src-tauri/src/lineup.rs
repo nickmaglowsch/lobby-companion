@@ -19,14 +19,12 @@ use serde::Serialize;
 use serde_json::Value;
 use std::time::Duration;
 
-/// Um jogador da partida.
 #[derive(Clone, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Member {
     pub champion_id: i64,
     /// Lane do app ("top"…), quando a sessão diz.
     pub lane: Option<&'static str>,
-    /// É você.
     pub me: bool,
     /// "Nome#TAG", só de quem o jogo mostra e tem perfil público.
     pub name: Option<String>,
