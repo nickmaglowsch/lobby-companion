@@ -580,20 +580,29 @@ async fn wait_for_game(lcu: &Lcu, shared: &Shared, id: i64) -> Option<Line> {
     None
 }
 
-/// `--progresso`: os fatos das suas 20 últimas partidas do Rift e o progresso que sairia deles,
-/// com o foco que o app sugeriria. Só GET; nada é gravado.
-pub async fn progress_cli() {
+/// O cliente e a sua conta, para os comandos de terminal (só GET).
+async fn cli_account(store: &mut Store) -> Option<(Lcu, &mut profile::Account)> {
     let Some(lcu) = crate::lcu::discover().and_then(|c| Lcu::new(&c).ok()) else {
         println!("cliente: fechado (lockfile não encontrado)");
-        return;
+        return None;
     };
-    let mut store = Store::default();
     let me = lcu
         .get("/lol-summoner/v1/current-summoner")
         .await
         .unwrap_or_default();
     let Some(a) = store.log_in(&me) else {
-        return println!("conta: não lida");
+        println!("conta: não lida");
+        return None;
+    };
+    Some((lcu, a))
+}
+
+/// `--progresso`: os fatos das suas 20 últimas partidas do Rift e o progresso que sairia deles,
+/// com o foco que o app sugeriria. Só GET; nada é gravado.
+pub async fn progress_cli() {
+    let mut store = Store::default();
+    let Some((lcu, a)) = cli_account(&mut store).await else {
+        return;
     };
     let lines = profile::parse_history(&lcu.get(HISTORY).await.unwrap_or_default());
     for line in lines.into_iter().filter(|l| !l.remake && l.rift()) {
@@ -633,17 +642,9 @@ pub async fn progress_cli() {
 /// `--perfil`: o seu elo, o histórico e a comparação com o próximo elo. `--partida [id]`: a análise
 /// (da última, sem o id). Só GET; nada é gravado.
 pub async fn cli(id: Option<i64>, home: bool) {
-    let Some(lcu) = crate::lcu::discover().and_then(|c| Lcu::new(&c).ok()) else {
-        println!("cliente: fechado (lockfile não encontrado)");
-        return;
-    };
     let mut store = Store::default();
-    let me = lcu
-        .get("/lol-summoner/v1/current-summoner")
-        .await
-        .unwrap_or_default();
-    let Some(a) = store.log_in(&me) else {
-        return println!("conta: não lida");
+    let Some((lcu, a)) = cli_account(&mut store).await else {
+        return;
     };
     if let Ok(r) = lcu.get(RANKED).await {
         profile::record_ranks(a, &r, now());
