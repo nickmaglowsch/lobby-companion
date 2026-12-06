@@ -1041,5 +1041,7 @@
   "matchups.same": "{n} mit diesem Champion",
   "matchups.cs10": "CS bei 10 gegen ihn (Schnitt)",
   "matchups.gold15": "Gold bei 15 gegen ihn (Schnitt)",
-  "matchups.tip": "Deine gespeicherten Spiele gegen ihn als Lane-Gegner."
+  "matchups.tip": "Deine gespeicherten Spiele gegen ihn als Lane-Gegner.",
+  "plan.error": "Spielplan konnte nicht von lolalytics geladen werden. Neuer Versuch, wenn sich die Picks ändern.",
+  "matchups.none": "Noch keine gespeicherten Spiele von dir gegen sie als Lane-Gegner."
 }

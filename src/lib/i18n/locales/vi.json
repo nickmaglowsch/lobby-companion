@@ -1013,5 +1013,7 @@
   "matchups.same": "{n} với tướng này",
   "matchups.cs10": "CS phút 10 so với họ (trung bình)",
   "matchups.gold15": "Vàng phút 15 so với họ (trung bình)",
-  "matchups.tip": "Các trận đã lưu của bạn gặp họ là đối thủ cùng đường."
+  "matchups.tip": "Các trận đã lưu của bạn gặp họ là đối thủ cùng đường.",
+  "plan.error": "Không tải được kế hoạch trận đấu từ lolalytics. Sẽ thử lại khi lượt chọn thay đổi.",
+  "matchups.none": "Chưa có trận đã lưu nào bạn gặp họ là đối thủ cùng đường."
 }

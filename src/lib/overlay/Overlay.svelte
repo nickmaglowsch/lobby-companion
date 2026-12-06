@@ -882,8 +882,12 @@
   .item .label { color: var(--w-accent, var(--o-good)); font-size: calc(10px * var(--k)); text-transform: uppercase; }
   .item .amount { color: var(--o-gold); }
   /* Item contra a composição: linha própria embaixo do próximo item (ou sozinho). */
-  .item { flex-wrap: wrap; }
-  .item .counter { flex-basis: 100%; display: flex; align-items: center; gap: calc(6px * var(--k)); }
+  .item .counter { display: flex; align-items: center; gap: calc(6px * var(--k)); }
+  /* Em linha, o item contra vai embaixo do próximo item, nas mesmas colunas (ícone, nome, preço): com
+     flex-wrap a caixa ficava com a largura das duas linhas lado a lado. */
+  .item.row:has(.counter), .item.text:has(.counter) { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; }
+  .item.text:has(.counter) { grid-template-columns: repeat(2, auto); }
+  .item.row .counter, .item.text .counter { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
   .item:not(.only-counter) .counter { margin-top: calc(2px * var(--k)); padding-top: calc(4px * var(--k)); border-top: 1px solid color-mix(in srgb, var(--o-text) 18%, transparent); }
   .item .counter img { width: calc(24px * var(--k)); height: calc(24px * var(--k)); }
   .item .counter .label { color: var(--w-accent, var(--o-gold)); }

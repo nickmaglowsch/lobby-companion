@@ -1097,5 +1097,7 @@
   "matchups.same": "{n} tym bohaterem",
   "matchups.cs10": "CS w 10. min przeciw niemu (średnia)",
   "matchups.gold15": "Złoto w 15. min przeciw niemu (średnia)",
-  "matchups.tip": "Twoje zapisane gry przeciw niemu jako przeciwnikowi na linii."
+  "matchups.tip": "Twoje zapisane gry przeciw niemu jako przeciwnikowi na linii.",
+  "plan.error": "Nie udało się wczytać planu gry z lolalytics. Kolejna próba po zmianie wyborów.",
+  "matchups.none": "Brak jeszcze twoich zapisanych gier przeciw nim jako przeciwnikom na linii."
 }

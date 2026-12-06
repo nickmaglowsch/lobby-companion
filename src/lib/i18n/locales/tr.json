@@ -1041,5 +1041,7 @@
   "matchups.same": "Bu şampiyonla {n}",
   "matchups.cs10": "Ona karşı 10. dk CS (ortalama)",
   "matchups.gold15": "Ona karşı 15. dk altın (ortalama)",
-  "matchups.tip": "Koridor rakibin olduğu kayıtlı maçların."
+  "matchups.tip": "Koridor rakibin olduğu kayıtlı maçların.",
+  "plan.error": "Oyun planı lolalytics'ten yüklenemedi. Seçimler değişince yeniden denenir.",
+  "matchups.none": "Henüz koridor rakibin oldukları kayıtlı maçın yok."
 }

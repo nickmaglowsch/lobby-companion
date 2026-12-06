@@ -114,7 +114,7 @@
       {:else}
         <p class="muted empty">{t("vPhase.picksOff")}</p>
       {/if}
-      {#if app.composition || app.snap?.synergy?.lines.length || app.gamePlan || app.planBusy || app.matchups.length}
+      {#if app.composition || app.snap?.synergy?.lines.length || app.insights}
         <div class="bottom">
           {#if app.composition}<DamageMix columns />{/if}
           {#if app.snap?.synergy?.lines.length}
@@ -193,7 +193,7 @@
         </div>
         {#if app.composition?.need}<DamageMix mode="def" />{/if}
         </div>
-        {#if app.snap?.inChampSelect && (app.gamePlan || app.planBusy || app.matchups.length)}
+        {#if app.snap?.inChampSelect && app.insights}
           <div class="box lc-card"><DraftInsights compact /></div>
         {/if}
         {#if app.mode === "mayhem"}

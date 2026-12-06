@@ -63,8 +63,8 @@
         <h2>{t("views.damage")}</h2>
         <DamageMix mode="enemy" />
       {/if}
-      {#if app.snap?.inChampSelect && (app.gamePlan || app.planBusy || app.matchups.length)}
-        <DraftInsights compact />
+      {#if app.snap?.inChampSelect && app.insights}
+        <div class="insights"><DraftInsights compact /></div>
       {/if}
       {#if b}
         <h2>{t("team.title")}</h2>
@@ -162,6 +162,7 @@
   section.focus, section:hover { opacity: 1; }
   h2 { margin: 10px 0 6px; font-size: calc(var(--t-sm) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; gap: 6px; align-items: baseline; }
   h2 .muted { text-transform: none; letter-spacing: 0; font-weight: normal; font-size: var(--t-xs); }
+  .insights { margin-top: 10px; }
   section > h2:first-child { margin-top: 0; }
   .spells { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
   .spells img { width: 28px; height: 28px; border-radius: var(--r-icon); }

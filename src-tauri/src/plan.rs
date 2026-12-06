@@ -10,6 +10,7 @@
 //! WR do cabeçalho (`header.wr`); se nenhum fechar, o campeão fica de fora.
 
 use crate::assets::Assets;
+use crate::mode::Mode;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -136,6 +137,12 @@ pub fn plan(
     }
 }
 
+/// Plano e histórico no confronto só existem na seleção do Rift, com a opção ligada (nem ARAM, nem
+/// Desordem, nem Arena).
+pub fn allowed(on: bool, in_champ_select: bool, mode: Mode) -> bool {
+    on && in_champ_select && mode == Mode::Rift
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +151,16 @@ mod tests {
     /// Números inventados, com o formato da resposta.
     fn build(wr: f64, time: Value, win: Value) -> Value {
         json!({"header": {"wr": wr}, "sidebar": {"time": {"time": time, "timeWin": win}}})
+    }
+
+    #[test]
+    fn only_in_the_rift_champ_select_with_the_option_on() {
+        assert!(allowed(true, true, Mode::Rift));
+        assert!(!allowed(false, true, Mode::Rift));
+        assert!(!allowed(true, false, Mode::Rift));
+        for mode in [Mode::Aram, Mode::Mayhem, Mode::Other] {
+            assert!(!allowed(true, true, mode), "{mode:?}");
+        }
     }
 
     #[test]

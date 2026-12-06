@@ -1041,5 +1041,7 @@
   "matchups.same": "{n} ezzel a hőssel",
   "matchups.cs10": "CS a 10. percben ellene (átlag)",
   "matchups.gold15": "Arany a 15. percben ellene (átlag)",
-  "matchups.tip": "A mentett meccseid ellene, amikor ő volt az ellenfeled a sávban."
+  "matchups.tip": "A mentett meccseid ellene, amikor ő volt az ellenfeled a sávban.",
+  "plan.error": "Nem sikerült betölteni a játéktervet a lolalyticsről. Újra próbálja, ha változnak a választások.",
+  "matchups.none": "Még nincs mentett meccsed ellenük, amikor ők voltak az ellenfeleid a sávban."
 }

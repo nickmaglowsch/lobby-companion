@@ -1069,5 +1069,7 @@
   "matchups.same": "{n} s tímto šampionem",
   "matchups.cs10": "CS v 10. min proti němu (průměr)",
   "matchups.gold15": "Zlato v 15. min proti němu (průměr)",
-  "matchups.tip": "Tvoje uložené hry proti němu jako soupeři na lince."
+  "matchups.tip": "Tvoje uložené hry proti němu jako soupeři na lince.",
+  "plan.error": "Herní plán se nepodařilo načíst z lolalytics. Zkusí to znovu, až se změní výběry.",
+  "matchups.none": "Zatím žádné tvoje uložené hry proti nim jako soupeřům na lince."
 }

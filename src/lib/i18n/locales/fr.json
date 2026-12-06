@@ -1041,5 +1041,7 @@
   "matchups.same": "{n} avec ce champion",
   "matchups.cs10": "CS à 10 min face à lui (moyenne)",
   "matchups.gold15": "Or à 15 min face à lui (moyenne)",
-  "matchups.tip": "Vos parties enregistrées contre lui comme adversaire de voie."
+  "matchups.tip": "Vos parties enregistrées contre lui comme adversaire de voie.",
+  "plan.error": "Impossible de charger le plan de jeu depuis lolalytics. Nouvel essai quand les picks changent.",
+  "matchups.none": "Aucune partie enregistrée contre eux comme adversaire de voie pour l'instant."
 }

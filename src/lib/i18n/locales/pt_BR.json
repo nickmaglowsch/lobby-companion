@@ -1041,5 +1041,7 @@
   "matchups.same": "{n} com este campeão",
   "matchups.cs10": "CS aos 10 contra ele (média)",
   "matchups.gold15": "Ouro aos 15 contra ele (média)",
-  "matchups.tip": "Suas partidas guardadas contra ele como oponente de rota."
+  "matchups.tip": "Suas partidas guardadas contra ele como oponente de rota.",
+  "plan.error": "Não deu para carregar o plano de jogo do lolalytics. Tenta de novo quando os picks mudarem.",
+  "matchups.none": "Ainda sem partidas suas guardadas contra eles como oponente de rota."
 }

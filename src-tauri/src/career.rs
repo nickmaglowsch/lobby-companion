@@ -317,12 +317,16 @@ pub async fn same_tier(shared: &Shared, queue: i64) -> &'static str {
 }
 
 /// Seu histórico contra cada inimigo da seleção como oponente de rota (`matchups.rs`). Vazio com a
-/// opção desligada ou sem conta vista.
+/// opção desligada, fora da seleção do Rift ou sem conta vista.
 pub async fn matchups(shared: &Shared, enemies: &[i64]) -> Vec<crate::matchups::Record> {
-    if !shared.settings.lock().await.matchup_history {
+    let on = shared.settings.lock().await.matchup_history;
+    let (in_select, mode, mine) = {
+        let s = shared.snapshot.lock().await;
+        (s.in_champ_select, s.mode, s.champion_id)
+    };
+    if !crate::plan::allowed(on, in_select, mode) {
         return Vec::new();
     }
-    let mine = shared.snapshot.lock().await.champion_id;
     let store = shared.career.store.lock().await;
     store.current().map_or_else(Vec::new, |a| {
         crate::matchups::records(&a.games, enemies, mine)

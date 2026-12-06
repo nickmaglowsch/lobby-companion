@@ -1013,5 +1013,7 @@
   "matchups.same": "이 챔피언으로 {n}",
   "matchups.cs10": "10분 CS 차이 (평균)",
   "matchups.gold15": "15분 골드 차이 (평균)",
-  "matchups.tip": "라인 상대로 만난 저장된 게임입니다."
+  "matchups.tip": "라인 상대로 만난 저장된 게임입니다.",
+  "plan.error": "lolalytics에서 게임 플랜을 불러오지 못했습니다. 픽이 바뀌면 다시 시도합니다.",
+  "matchups.none": "라인 상대로 만난 저장된 게임이 아직 없습니다."
 }

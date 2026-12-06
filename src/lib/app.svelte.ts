@@ -9,6 +9,7 @@ import { mocked, query } from "./env";
 import { theme } from "./theme/theme.svelte";
 import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
+import { insightRequest } from "./views/parts/insights";
 
 export type Layout = "phase" | "grid" | "tabs" | "classic";
 /** Layouts com o nome no idioma da janela. */
@@ -39,7 +40,13 @@ class AppState {
   /** Na seleção: plano de jogo da composição (`planBusy` = buscando no lolalytics) e o seu histórico contra os inimigos. */
   gamePlan = $state<GamePlan | null>(null);
   planBusy = $state(false);
+  /** O plano não veio (erro no backend ou no lolalytics). */
+  planError = $state(false);
   matchups = $state<MatchupRecord[]>([]);
+  /** O histórico foi pedido (a opção vale agora): lista vazia = nenhuma partida sua contra eles. */
+  matchupsAsked = $state(false);
+  /** Algo do plano ou do histórico para mostrar (os layouts só abrem o bloco com isso). */
+  insights = $derived(!!this.gamePlan || this.planBusy || this.planError || this.matchups.length > 0);
   /** Páginas de runas próprias (todas); a do build em tela é `ownPage`. */
   ownPages = $state<OwnPage[]>([]);
   ownBusy = $state(false);
@@ -274,28 +281,27 @@ class AppState {
     this.refreshInsights();
   }
 
-  /** Plano de jogo e histórico contra os inimigos: só na seleção (fora do ARAM), quando mudam os campeões, o seu
-   *  campeão, as opções ou os filtros do lolalytics. O plano busca um build geral por campeão (cache de 6 h). */
+  /** Plano de jogo e histórico contra os inimigos: só na seleção do Rift, quando mudam os campeões, o seu campeão,
+   *  as opções ou os filtros do lolalytics (`insightRequest`). O plano busca um build geral por campeão (cache de 6 h). */
   refreshInsights() {
     const s = this.snap;
-    const st = this.settings;
-    const on = !!s?.inChampSelect && !this.aram && !!st;
-    const allies = s?.allyPicks ?? [];
-    const enemies = s?.enemyPicks ?? [];
-    const key = JSON.stringify([on, allies, enemies, s?.championId, st?.gamePlan, st?.matchupHistory, st?.tier, st?.region, st?.patch]);
-    if (key === this.insightKey) return;
-    this.insightKey = key;
+    const req = insightRequest({
+      inChampSelect: !!s?.inChampSelect,
+      mode: this.mode,
+      allies: s?.allyPicks ?? [],
+      enemies: s?.enemyPicks ?? [],
+      championId: s?.championId,
+      settings: this.settings,
+    });
+    if (req.key === this.insightKey) return;
+    this.insightKey = req.key;
     const mine = ++this.insightSeq;
     const fresh = () => mine === this.insightSeq;
-    if (!on || !enemies.length) {
-      this.gamePlan = null;
-      this.matchups = [];
-      this.planBusy = false;
-      return;
-    }
-    if (st!.matchupHistory) api.matchups(enemies).then((m) => { if (fresh()) this.matchups = m; }, () => { if (fresh()) this.matchups = []; });
+    this.matchupsAsked = req.matchups;
+    if (req.matchups) api.matchups(s!.enemyPicks).then((m) => { if (fresh()) this.matchups = m; }, () => { if (fresh()) this.matchups = []; });
     else this.matchups = [];
-    if (!st!.gamePlan || !allies.length) {
+    this.planError = false;
+    if (!req.plan) {
       this.gamePlan = null;
       this.planBusy = false;
       return;
@@ -303,7 +309,7 @@ class AppState {
     this.planBusy = true;
     api.gamePlan().then(
       (p) => { if (fresh()) this.gamePlan = p; },
-      () => { if (fresh()) this.gamePlan = null; },
+      () => { if (fresh()) { this.gamePlan = null; this.planError = true; } },
     ).finally(() => { if (fresh()) this.planBusy = false; });
   }
 

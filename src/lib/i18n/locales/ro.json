@@ -1069,5 +1069,7 @@
   "matchups.same": "{n} cu acest campion",
   "matchups.cs10": "CS la 10 contra lui (medie)",
   "matchups.gold15": "Aur la 15 contra lui (medie)",
-  "matchups.tip": "Meciurile tale salvate contra lui ca adversar de culoar."
+  "matchups.tip": "Meciurile tale salvate contra lui ca adversar de culoar.",
+  "plan.error": "Planul de joc nu s-a putut încărca de pe lolalytics. Se reîncearcă la schimbarea pickurilor.",
+  "matchups.none": "Încă nu ai meciuri salvate contra lor ca adversar de culoar."
 }

@@ -993,7 +993,7 @@
   "overlay.cannon": "Cannon",
   "overlay.counterAntiheal": "Anti-heal",
   "overlay.counterArmor": "{pct} fisik",
-  "overlay.counterMr": "{pct} magic",
+  "overlay.counterMr": "{pct} sihir",
   "plan.title": "Rencana permainan",
   "plan.early": "< 20 mnt",
   "plan.mid": "20–30 mnt",
@@ -1013,5 +1013,7 @@
   "matchups.same": "{n} dengan champion ini",
   "matchups.cs10": "CS menit 10 melawannya (rata-rata)",
   "matchups.gold15": "Gold menit 15 melawannya (rata-rata)",
-  "matchups.tip": "Game tersimpanmu melawannya sebagai lawan lane."
+  "matchups.tip": "Game tersimpanmu melawannya sebagai lawan lane.",
+  "plan.error": "Rencana permainan dari lolalytics gagal dimuat. Dicoba lagi saat pick berubah.",
+  "matchups.none": "Belum ada game tersimpanmu melawan mereka sebagai lawan lane."
 }

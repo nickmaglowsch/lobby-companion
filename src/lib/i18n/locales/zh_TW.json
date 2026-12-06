@@ -1013,5 +1013,7 @@
   "matchups.same": "使用此英雄 {n} 場",
   "matchups.cs10": "對他的 10 分鐘補兵差（平均）",
   "matchups.gold15": "對他的 15 分鐘金錢差（平均）",
-  "matchups.tip": "你儲存的、他作為對線對手的對戰。"
+  "matchups.tip": "你儲存的、他作為對線對手的對戰。",
+  "plan.error": "無法從 lolalytics 載入對戰規劃。選角變化時會重試。",
+  "matchups.none": "還沒有你儲存的、他們作為對線對手的對戰。"
 }

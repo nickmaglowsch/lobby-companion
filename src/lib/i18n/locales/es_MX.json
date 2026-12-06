@@ -1041,5 +1041,7 @@
   "matchups.same": "{n} con este campeón",
   "matchups.cs10": "CS a los 10 contra él (promedio)",
   "matchups.gold15": "Oro a los 15 contra él (promedio)",
-  "matchups.tip": "Tus partidas guardadas contra él como rival de línea."
+  "matchups.tip": "Tus partidas guardadas contra él como rival de línea.",
+  "plan.error": "No se pudo cargar el plan de juego de lolalytics. Lo intenta de nuevo cuando cambien los picks.",
+  "matchups.none": "Aún no hay partidas tuyas guardadas contra ellos como rival de línea."
 }

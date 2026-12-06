@@ -1041,5 +1041,7 @@
   "matchups.same": "{n} with this champion",
   "matchups.cs10": "CS at 10 against them (average)",
   "matchups.gold15": "Gold at 15 against them (average)",
-  "matchups.tip": "Your saved games against them as lane opponent."
+  "matchups.tip": "Your saved games against them as lane opponent.",
+  "plan.error": "Couldn't load the game plan from lolalytics. It tries again when the picks change.",
+  "matchups.none": "No saved games of yours against them as lane opponent yet."
 }

@@ -167,6 +167,10 @@
     <PickSuggest advice={snap.picks} synergy={snap.synergy} {assets} locked={snap.locked} canPick={snap.canPick} mine={snap.myChampion} onPick={(id, lane) => app.pick(id, lane)} />
   {/if}
 
+  {#if snap?.inChampSelect && app.insights}
+    <section class="card"><DraftInsights /></section>
+  {/if}
+
   {#if build && snap}
     <section class="hero">
       <img class="champ" src={championIcon(snap.championId)} alt={champ?.name} />
@@ -213,10 +217,6 @@
         <h2>{t("team.title")}</h2>
         <TeamList />
       </section>
-    {/if}
-
-    {#if snap.inChampSelect && (app.gamePlan || app.planBusy || app.matchups.length)}
-      <section class="card"><DraftInsights /></section>
     {/if}
 
     {#if !build.aram}

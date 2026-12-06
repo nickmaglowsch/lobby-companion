@@ -49,7 +49,7 @@
     <rect class="box" x="46" y="20" width="108" height="60" rx="5" />
     <rect class="item" x="53" y="26" width="20" height="20" rx="3" /><rect class="bar" x="80" y="30" width="44" height="6" rx="3" /><text class="gold" x="138" y="40">650</text>
     <path class="grid" d="M52 52H148" />
-    <rect class="item" x="53" y="56" width="20" height="20" rx="3" /><path class="bad" d="M58 66h10M63 61v10" /><rect class="bar" x="80" y="60" width="36" height="6" rx="3" /><text class="gold" x="138" y="70">800</text>
+    <rect class="item" x="53" y="56" width="20" height="20" rx="3" /><path class="cross" d="M58 66h10M63 61v10" /><rect class="bar" x="80" y="60" width="36" height="6" rx="3" /><text class="gold" x="138" y="70">800</text>
   {:else if id === "trinket"}
     <rect class="box warnbox" x="50" y="34" width="100" height="32" rx="5" /><circle class="warn" cx="66" cy="50" r="8" />
     <text class="onwarn" x="66" y="54">!</text><rect class="bar" x="80" y="47" width="60" height="6" rx="3" />
@@ -105,6 +105,7 @@
   .enemy { fill: var(--enemy); }
   .good { fill: var(--good); }
   .bad { fill: var(--bad); }
+  .cross { fill: none; stroke: var(--bad); stroke-width: 3; stroke-linecap: round; }
   .gold, .coin { fill: var(--card-gold); }
   .prism { fill: var(--prismatic); }
   .silver { fill: var(--card-silver); }

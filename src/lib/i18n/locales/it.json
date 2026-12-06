@@ -1041,5 +1041,7 @@
   "matchups.same": "{n} con questo campione",
   "matchups.cs10": "CS a 10 contro di lui (media)",
   "matchups.gold15": "Oro a 15 contro di lui (media)",
-  "matchups.tip": "Le tue partite salvate contro di lui come avversario di corsia."
+  "matchups.tip": "Le tue partite salvate contro di lui come avversario di corsia.",
+  "plan.error": "Impossibile caricare il piano di gioco da lolalytics. Riprova quando cambiano i pick.",
+  "matchups.none": "Ancora nessuna tua partita salvata contro di loro come avversario di corsia."
 }
