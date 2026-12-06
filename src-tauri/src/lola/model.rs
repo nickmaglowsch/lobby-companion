@@ -167,8 +167,7 @@ pub struct Build {
     /// Lane do inimigo → seu WR contra cada campeão (só no build geral; usado nos bans).
     #[serde(skip)]
     pub matchups: Vec<(String, Vec<Matchup>)>,
-    /// Núcleo: os 3 primeiros itens (com botas) na ordem de compra (`builtBootSet3`), por partidas;
-    /// a mesma combinação em outra ordem conta junto (`merge_orders`), com a ordem do mais jogado.
+    /// Núcleo: os 3 primeiros itens (com botas) na ordem de compra (`builtBootSet3`), por partidas.
     pub core: Vec<Combo>,
     /// Itens de maior WR (`winningItem`), do maior para o menor WR.
     pub winning_items: Vec<ItemStat>,
@@ -443,37 +442,6 @@ fn combo_list(v: Option<&Value>) -> Vec<Combo> {
     out
 }
 
-/// Junta os núcleos com os mesmos itens em outra ordem (o lolalytics separa A › B › C de
-/// B › A › C): partidas e pick rate somados, WR pelas partidas, e a ordem do mais jogado.
-fn merge_orders(list: Vec<Combo>) -> Vec<Combo> {
-    let key = |c: &Combo| {
-        let mut k = c.ids.clone();
-        k.sort_unstable();
-        k
-    };
-    let mut out: Vec<(Vec<String>, Combo)> = Vec::new();
-    for c in list {
-        let k = key(&c);
-        match out.iter_mut().find(|(o, _)| *o == k) {
-            Some((_, m)) => {
-                let n = m.n + c.n;
-                if n > 0 {
-                    m.wr = (m.wr * m.n as f64 + c.wr * c.n as f64) / n as f64;
-                }
-                if c.n > m.n {
-                    m.ids = c.ids;
-                }
-                m.pr += c.pr;
-                m.n = n;
-            }
-            None => out.push((k, c)),
-        }
-    }
-    let mut out: Vec<Combo> = out.into_iter().map(|(_, c)| c).collect();
-    out.sort_by_key(|a| std::cmp::Reverse(a.n));
-    out
-}
-
 fn rune_set(v: Option<&Value>) -> Option<RuneSet> {
     let r = v?;
     let set = r.get("set")?;
@@ -578,7 +546,7 @@ pub fn parse_build_full(v: &Value) -> Result<Build, String> {
             }),
         matchups: matchups(v.get("enemy")),
         core: {
-            let mut c = merge_orders(combo_list(v.get("builtBootSet3")));
+            let mut c = combo_list(v.get("builtBootSet3"));
             c.truncate(KEEP_CORE);
             c
         },
@@ -706,28 +674,6 @@ pub mod tests {
                 n: 1100
             }
         );
-    }
-
-    #[test]
-    fn same_core_in_another_order_counts_together() {
-        let c = |ids: &str, wr: f64, pr: f64, n: u64| Combo {
-            ids: ids.split('_').map(String::from).collect(),
-            wr,
-            pr,
-            n,
-        };
-        let out = merge_orders(vec![
-            c("3068_3047_2502", 60.0, 6.0, 300),
-            c("3084_3009_3742", 50.0, 5.0, 250),
-            c("3047_3068_2502", 50.0, 4.0, 200),
-            c("2502_3068_3047", 50.0, 2.0, 100),
-        ]);
-        assert_eq!(out.len(), 2);
-        assert_eq!(out[0].ids, vec!["3068", "3047", "2502"]);
-        assert_eq!(out[0].n, 600);
-        assert!((out[0].pr - 12.0).abs() < 1e-9);
-        assert!((out[0].wr - 55.0).abs() < 1e-9);
-        assert_eq!(out[1].n, 250);
     }
 
     #[test]

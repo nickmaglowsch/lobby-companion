@@ -10,7 +10,7 @@
   const assets = $derived(app.assets);
 
   const sets = $derived(app.coreOptions);
-  const many = $derived(app.canChooseCore);
+  const many = $derived(sets.length > 1);
   // WPA contra o núcleo típico (todos os núcleos guardados, pelo pick rate)
   const wpa = $derived(app.metric === "wpa" ? comboWpa(build.core ?? [], build.wr) : null);
   const scoreOf = (ids: string[]) => {

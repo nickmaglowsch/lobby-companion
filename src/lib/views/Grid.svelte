@@ -108,8 +108,8 @@
               <div class="icons">{#each app.firstBackItems.slice(0, 3) as it (it.id)}<img src={icon(item(it.id)?.icon)} alt="" title="{item(it.id)?.name} · {pct(it.wr)}" />{/each}</div>
             </div>
           {/if}
-          {#if app.canChooseCore}
-            <div class="irow stack">
+          {#if app.coreOptions.length > 1}
+            <div class="irow">
               <span class="lbl">{t("coreChoice.label")}</span>
               <CorePicker bare />
             </div>
@@ -166,8 +166,6 @@
      ícones continuam alinhados. */
   .items { display: grid; grid-template-columns: minmax(52px, min-content) minmax(0, 1fr); column-gap: 6px; }
   .irow { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); }
-  /* Escolha da build: com o ícone do item que separa duas do mesmo estilo, não cabe ao lado do rótulo. */
-  .irow.stack { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
   .rest { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; }
   .lbl { font-size: var(--t-xs); color: var(--muted); }
   .icons { display: flex; gap: 4px; }

@@ -2,7 +2,7 @@
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import { warmIcons } from "$lib/warm";
 import {
-  api, chosenCore, coreMark, coreOptions as coreChoices, hasCoreChoice, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot,
+  api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot,
   type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
 import { mocked, query } from "./env";
@@ -166,12 +166,12 @@ class AppState {
   };
 
   /** Nome de uma build na escolha: o estilo do núcleo (repetido ganha número) ou "Mista". */
-  /** A janela oferece a escolha só com builds de estilos diferentes (`hasCoreChoice`). */
-  canChooseCore = $derived(hasCoreChoice(this.coreOptions));
-  /** Nome da build pelo estilo ("Mista" sem estilo). */
-  coreName = (c: CoreSet) => (c.fit?.style ? t(`cards.style.${c.fit.style}`) : t("coreChoice.mixed"));
-  /** Com outra build do mesmo estilo na lista, o item que separa as duas (vai como ícone ao lado do nome). */
-  coreMark = (c: CoreSet) => coreMark(c, this.coreOptions.filter((x) => (x.fit?.style ?? "") === (c.fit?.style ?? "")));
+  coreName = (c: CoreSet) => {
+    const opts = this.coreOptions;
+    const name = (x: CoreSet) => (x.fit?.style ? t(`cards.style.${x.fit.style}`) : t("coreChoice.mixed"));
+    const same = opts.filter((x) => name(x) === name(c));
+    return same.length > 1 ? `${name(c)} ${same.indexOf(c) + 1}` : name(c);
+  };
 
   /** Escolhe a build pelo núcleo (o mais jogado volta a ser "nenhuma escolha"). */
   chooseCore(c: CoreSet) {
