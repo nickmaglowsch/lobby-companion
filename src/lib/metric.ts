@@ -61,6 +61,12 @@ export function itemWpa(list: ItemStat[], champWr: number, onePerGame: boolean):
   return new Map(list.map((it, i) => [it.id, w[i]]));
 }
 
+/**
+ * WPA (pp) do confronto: a chance contra o campeão escolhido (o WR do build contra ele, encolhido
+ * para o seu WR geral pela amostra, como nos itens) menos o seu WR geral.
+ */
+export const matchupWpa = (usualWr: number, wr: number, n: number) => shrunkProb(usualWr, wr, n) - usualWr;
+
 /** WPA de cada combinação (inícios, núcleos), na ordem da lista. */
 export const comboWpa = (list: Combo[], champWr: number) => listWpa(list, champWr, true);
 

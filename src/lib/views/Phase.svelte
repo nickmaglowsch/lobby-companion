@@ -14,7 +14,6 @@
   import RunePage from "./parts/RunePage.svelte";
   import Item from "./parts/Item.svelte";
   import ImportButton from "./parts/ImportButton.svelte";
-  import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
   import DraftInsights from "./parts/DraftInsights.svelte";
   import TeamList from "./parts/TeamList.svelte";
@@ -202,7 +201,6 @@
         {/if}
         <div class="foot">
           {#if app.mode === "mayhem"}<span class="muted small">{t("cards.aramBuild")}</span>{/if}
-          {#if !b.aram}<VsPicker size={26} />{/if}
           {#if app.snap?.pageUrl}<button class="link" onclick={() => api.openUrl(app.snap!.pageUrl!)}>lolalytics ↗</button>{/if}
         </div>
         <div class="team"><TeamList /></div>

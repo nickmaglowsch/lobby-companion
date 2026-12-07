@@ -707,6 +707,11 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     m.mockSnapshot.coreChoice = (args?.ids as string[] | null) ?? null;
     return undefined as T;
   }
+  if (cmd === "set_vs") {
+    m.mockVs((args?.vsChampionId as number | null) ?? null, (args?.vsLane as string | null) ?? null);
+    mockEmit("snapshot", m.mockSnapshot);
+    return undefined as T;
+  }
   if (cmd === "set_jungle_timers") {
     m.mockSnapshot.jungleTimers = !!args?.on;
     return undefined as T;
@@ -895,8 +900,19 @@ export const api = {
 };
 
 /** Evento do backend (no navegador, com o mock, nunca chega). */
+// No navegador (mock), os eventos do backend vêm de `mockEmit`.
+const mockListeners = new Map<string, Set<(payload: unknown) => void>>();
+function mockEmit(event: string, payload: unknown) {
+  for (const cb of mockListeners.get(event) ?? []) cb(JSON.parse(JSON.stringify(payload)));
+}
+
 function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
-  return mocked ? Promise.resolve(() => {}) : listen<T>(event, (e) => cb(e.payload));
+  if (!mocked) return listen<T>(event, (e) => cb(e.payload));
+  const set = mockListeners.get(event) ?? new Set();
+  mockListeners.set(event, set);
+  const f = cb as (payload: unknown) => void;
+  set.add(f);
+  return Promise.resolve(() => void set.delete(f));
 }
 
 /** Ícones servidos pelo backend a partir do cliente (protocolo `lcu`). */

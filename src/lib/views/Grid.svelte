@@ -15,7 +15,6 @@
   import SkillGrid from "./parts/SkillGrid.svelte";
   import Item from "./parts/Item.svelte";
   import ImportButton from "./parts/ImportButton.svelte";
-  import VsPicker from "./parts/VsPicker.svelte";
   import DamageMix from "./parts/DamageMix.svelte";
   import DraftInsights from "./parts/DraftInsights.svelte";
   import TeamList from "./parts/TeamList.svelte";
@@ -112,7 +111,7 @@
               <div class="icons">{#each app.firstBackItems.slice(0, 3) as it (it.id)}<img src={icon(item(it.id)?.icon)} alt="" title="{item(it.id)?.name} · {pct(it.wr)}" />{/each}</div>
             </div>
           {/if}
-          {#if app.coreOptions.length > 1}
+          {#if app.buildOptions.length > 1 || app.canVs}
             <div class="irow">
               <span class="lbl">{t("coreChoice.label")}</span>
               <CorePicker bare />
@@ -149,7 +148,6 @@
   <footer>
     <ImportButton />
     <span class="grow"></span>
-    {#if b && !b.aram}<VsPicker />{/if}
     {#if app.snap?.pageUrl}<button class="link" onclick={() => api.openUrl(app.snap!.pageUrl!)}>lolalytics ↗</button>{/if}
   </footer>
 </div>

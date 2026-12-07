@@ -210,7 +210,7 @@
       <div class="two">
         <section>
           <h2>{t("vTabs.buildVs")}</h2>
-          <VsPicker full size={40} />
+          <VsPicker size={40} />
         </section>
         <section class="scroll">
           {#if app.composition}<h2>{t("vTabs.composition")}</h2><DamageMix />{/if}
