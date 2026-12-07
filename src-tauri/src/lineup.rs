@@ -106,6 +106,20 @@ pub fn opgg_url(region: &str, name: &str, tag: &str) -> Option<String> {
     Some(url.into())
 }
 
+/// A página de uma partida sua no OP.GG (com os dez jogadores): o seu perfil + `matches/{id}/{fim}`.
+pub fn opgg_match_url(region: &str, name: &str, tag: &str, id: &str, end: i64) -> Option<String> {
+    if !crate::opgg::link_id(id) || end <= 0 {
+        return None;
+    }
+    let mut url = reqwest::Url::parse(&opgg_url(region, name, tag)?).ok()?;
+    url.path_segments_mut()
+        .ok()?
+        .push("matches")
+        .push(id)
+        .push(&end.to_string());
+    Some(url.into())
+}
+
 /// Nome#tag de uma resposta do cliente (sem nome, nada).
 fn riot_id(v: &Value) -> Option<(String, String)> {
     let (name, tag) = (text(v, "gameName").trim(), text(v, "tagLine").trim());
@@ -340,6 +354,19 @@ mod tests {
         );
         assert!(opgg_url("PBE", "a", "b").is_none());
         assert!(opgg_url("BR", "", "b").is_none());
+    }
+
+    #[test]
+    fn opgg_match_links() {
+        assert_eq!(
+            opgg_match_url("BR", "Nome Com Espaço", "BR1", "abc_-x=", 1_796_611_320_000).as_deref(),
+            Some(
+                "https://op.gg/lol/summoners/br/Nome%20Com%20Espa%C3%A7o-BR1/matches/abc_-x=/1796611320000"
+            )
+        );
+        assert!(opgg_match_url("BR", "a", "b", "../x", 1).is_none());
+        assert!(opgg_match_url("BR", "a", "b", "x", 0).is_none());
+        assert!(opgg_match_url("", "a", "b", "x", 1).is_none());
     }
 
     #[test]

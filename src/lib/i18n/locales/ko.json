@@ -528,6 +528,7 @@
   "review.nothing": "이번 게임에는 특이한 점이 없습니다.",
   "review.noBase": "비교할 비슷한 게임이 아직 없습니다(최소 5판).",
   "review.vs": "vs",
+  "review.opggTip": "이 경기를 OP.GG에서 열기 (10명 모두 표시)",
   "review.you": "나",
   "review.opponent": "라인 상대",
   "review.usual": "내 평균",

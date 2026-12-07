@@ -12,18 +12,29 @@
 
   const place = $derived(placing(r));
   let players = $state<MatchPlayer[] | null>(null);
+  /** Já chegaram elo e hábitos (antes, só os nomes). */
+  let full = $state(false);
   let failed = $state(false);
+  // Só a troca de partida busca de novo: a análise recarregada (PDL, elo da comparação) não apaga os
+  // jogadores da tela.
+  const matchId = $derived(r.id);
   $effect(() => {
-    const id = r.id;
+    const id = matchId;
     players = null;
+    full = false;
     failed = false;
-    api.matchPlayers(id).then((p) => r.id === id && (players = p)).catch(() => r.id === id && (failed = true));
+    // Os nomes primeiro (segundos); o elo e o histórico, que o cliente demora a dar, depois.
+    api.matchPlayers(id, true).then((p) => matchId === id && !full && (players = p)).catch(() => {});
+    api
+      .matchPlayers(id)
+      .then((p) => matchId === id && ((players = p), (full = true)))
+      .catch(() => matchId === id && (failed = true));
   });
   const who = (x: ReviewRow) => players?.find((p) => p.ally === x.ally && p.champion === x.champion) ?? null;
   /** Elo, WR (da solo quando o cliente dá as derrotas; senão das partidas recentes) e as marcas. */
   function about(p: MatchPlayer | null): { text: string; tip: string; tags: string[] } {
     const s = p?.scout;
-    if (!s) return { text: players || failed ? "" : "…", tip: "", tags: [] };
+    if (!s) return { text: full || failed || (players && !p?.name) ? "" : "…", tip: "", tags: [] };
     const elo = s.solo ? rankName(s.solo) : t("home.unranked");
     const round = (x: number) => `${Math.round(x)}%`;
     let wr = "";

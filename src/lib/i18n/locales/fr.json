@@ -556,6 +556,7 @@
   "review.nothing": "Rien d'inhabituel dans cette partie.",
   "review.noBase": "Pas encore assez de parties similaires pour comparer (minimum 5).",
   "review.vs": "vs",
+  "review.opggTip": "Ouvrir cette partie sur OP.GG, avec les dix joueurs",
   "review.you": "Vous",
   "review.opponent": "Adversaire de lane",
   "review.usual": "Votre moy.",

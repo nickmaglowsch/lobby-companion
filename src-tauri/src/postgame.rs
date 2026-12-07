@@ -11,6 +11,8 @@
 //!   `gameName`/`tagLine` na resposta, idem;
 //! - nomes e PUUIDs só em memória (`CACHE`, as últimas partidas abertas), sem `Debug`, log nem
 //!   arquivo; o `profile.json` continua sem nada dos outros. O link do OP.GG só abre com o clique.
+//!   Resposta em que alguém ficou escondido não entra no `CACHE`: o cliente pode só não ter
+//!   respondido (na partida ele demora), e o nome sumia até fechar o app.
 
 use crate::app::Shared;
 use crate::lineup::opgg_url;
@@ -47,7 +49,11 @@ impl std::fmt::Debug for MatchPlayer {
     }
 }
 
-static CACHE: LazyLock<Mutex<HashMap<i64, Vec<MatchPlayer>>>> = LazyLock::new(Mutex::default);
+type Cache = LazyLock<Mutex<HashMap<i64, Vec<MatchPlayer>>>>;
+/// Com elo e hábitos.
+static CACHE: Cache = LazyLock::new(Mutex::default);
+/// Só nomes e links (a primeira resposta, rápida).
+static NAMES: Cache = LazyLock::new(Mutex::default);
 
 /// Um participante, ainda com o PUUID (sem `Debug`).
 struct Who {
@@ -110,9 +116,18 @@ fn participants(details: &Value, my_puuid: &str, shown: Option<&[(bool, i64)]>) 
         .collect()
 }
 
-/// Os jogadores da partida `id`, da memória ou do cliente.
-pub async fn players(shared: &Arc<Shared>, id: i64) -> Result<Vec<MatchPlayer>, String> {
+/// Os jogadores da partida `id`, da memória ou do cliente. `quick` = só nome e link (o perfil
+/// público conferido, uma consulta por jogador): aparece em segundos, enquanto o elo e o histórico
+/// dos dez, que o cliente demora até um minuto para dar, chegam na chamada sem `quick`.
+pub async fn players(
+    shared: &Arc<Shared>,
+    id: i64,
+    quick: bool,
+) -> Result<Vec<MatchPlayer>, String> {
     if let Some(p) = CACHE.lock().ok().and_then(|c| c.get(&id).cloned()) {
+        return Ok(p);
+    }
+    if quick && let Some(p) = NAMES.lock().ok().and_then(|c| c.get(&id).cloned()) {
         return Ok(p);
     }
     let missing = || crate::t!("review.unavailable");
@@ -144,6 +159,9 @@ pub async fn players(shared: &Arc<Shared>, id: i64) -> Result<Vec<MatchPlayer>, 
     if who.is_empty() {
         return Err(missing());
     }
+    if quick {
+        return Ok(names(&lcu, id, who, &region).await);
+    }
     let rows: Mutex<Vec<(bool, i64, Row)>> = Mutex::new(Vec::new());
     let put = |ally: bool, champion: i64, change: Change| {
         if let Ok(mut rows) = rows.lock()
@@ -159,15 +177,7 @@ pub async fn players(shared: &Arc<Shared>, id: i64) -> Result<Vec<MatchPlayer>, 
     let mut fetches = Vec::new();
     for w in who {
         let usable = usable_puuid(&w.puuid);
-        let named = usable && !w.name.is_empty() && !w.tag.is_empty();
-        out.push(MatchPlayer {
-            champion: w.champion,
-            ally: w.ally,
-            me: w.me,
-            name: named.then(|| format!("{}#{}", w.name, w.tag)),
-            opgg: named.then(|| opgg_url(&region, &w.name, &w.tag)).flatten(),
-            scout: None,
-        });
+        out.push(player(&w, usable, &region));
         if usable {
             let seen = Seen {
                 ally: w.ally,
@@ -188,6 +198,8 @@ pub async fn players(shared: &Arc<Shared>, id: i64) -> Result<Vec<MatchPlayer>, 
     )
     .await;
     let rows = rows.into_inner().unwrap_or_default();
+    // Escondido pelo scout = perfil fechado **ou sem resposta**: abrir de novo tenta de novo.
+    let mut retry = false;
     for p in &mut out {
         let Some((_, _, row)) = rows
             .iter()
@@ -199,18 +211,63 @@ pub async fn players(shared: &Arc<Shared>, id: i64) -> Result<Vec<MatchPlayer>, 
         row.finish();
         // Perfil fechado: o scout escondeu; o nome também sai (você continua com o seu).
         if row.hidden && !p.me {
+            retry |= p.name.is_some();
             p.name = None;
             p.opgg = None;
         }
         p.scout = (!row.hidden).then_some(row);
     }
-    if let Ok(mut c) = CACHE.lock() {
+    if !retry {
+        remember(&CACHE, id, &out);
+    }
+    Ok(out)
+}
+
+/// A linha de um participante, com nome e link se o jogo o mostrava e o Riot ID veio.
+fn player(w: &Who, usable: bool, region: &str) -> MatchPlayer {
+    let named = usable && !w.name.is_empty() && !w.tag.is_empty();
+    MatchPlayer {
+        champion: w.champion,
+        ally: w.ally,
+        me: w.me,
+        name: named.then(|| format!("{}#{}", w.name, w.tag)),
+        opgg: named.then(|| opgg_url(region, &w.name, &w.tag)).flatten(),
+        scout: None,
+    }
+}
+
+/// Só os nomes: o perfil de cada um conferido (`privacy`, nada mais da resposta), em paralelo.
+async fn names(lcu: &crate::lcu::Lcu, id: i64, who: Vec<Who>, region: &str) -> Vec<MatchPlayer> {
+    let checks = who.iter().map(|w| async {
+        if w.me || !usable_puuid(&w.puuid) {
+            return Some(w.me);
+        }
+        let path = format!("/lol-summoner/v2/summoners/puuid/{}", w.puuid);
+        // `None` = o cliente não respondeu (não é o mesmo que perfil fechado).
+        scout::get(lcu, &path)
+            .await
+            .map(|s| text(&s, "privacy") == "PUBLIC")
+    });
+    let public = join_all(checks).await;
+    let unanswered = public.iter().any(Option::is_none);
+    let out: Vec<MatchPlayer> = who
+        .iter()
+        .zip(public)
+        .map(|(w, public)| player(w, usable_puuid(&w.puuid) && public == Some(true), region))
+        .collect();
+    if !unanswered {
+        remember(&NAMES, id, &out);
+    }
+    out
+}
+
+fn remember(cache: &Cache, id: i64, players: &[MatchPlayer]) {
+    if let Ok(mut c) = cache.lock() {
         if c.len() >= MAX_CACHED {
             c.clear();
         }
-        c.insert(id, out.clone());
+        c.insert(id, players.to_vec());
     }
-    Ok(out)
 }
 
 #[cfg(test)]
@@ -250,6 +307,31 @@ mod tests {
         assert_eq!(seen[1].name, "Aliado");
         // Sem saber quem é você, ninguém.
         assert!(participants(&details(), "", None).is_empty());
+    }
+
+    #[test]
+    fn names_come_first_and_only_for_public_profiles() {
+        use crate::testing::{FakeLcu, block_on};
+        let fake = FakeLcu::start();
+        let profile = |p: &str| format!("/lol-summoner/v2/summoners/puuid/{p}");
+        fake.get(&profile(OTHER), &json!({"privacy": "PUBLIC"}))
+            .get(&profile(THIRD), &json!({"privacy": "PRIVATE"}));
+        let who = participants(&details(), ME, None);
+        let out = block_on(names(&fake.lcu, 1, who, "BR"));
+        let named: Vec<_> = out.iter().map(|p| p.name.as_deref()).collect();
+        assert_eq!(named, [Some("Eu#BR1"), Some("Aliado#0001"), None]);
+        assert!(out[1].opgg.as_deref().unwrap().ends_with("/br/Aliado-0001"));
+        assert!(out.iter().all(|p| p.scout.is_none()));
+        // Você não é consultado; os outros, uma vez cada, só GET.
+        let asked: Vec<_> = fake
+            .requests()
+            .into_iter()
+            .map(|r| (r.method, r.path))
+            .collect();
+        assert_eq!(asked.len(), 2);
+        assert!(asked.iter().all(|(m, p)| m == "GET" && !p.contains(ME)));
+        // Todos responderam: fica guardado.
+        assert!(NAMES.lock().unwrap().contains_key(&1));
     }
 
     #[test]

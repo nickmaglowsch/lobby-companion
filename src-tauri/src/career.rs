@@ -34,7 +34,9 @@ const MAX_CACHED: usize = 12;
 /// Espera entre as partidas lidas em segundo plano.
 const GAP: Duration = Duration::from_millis(1500);
 /// A evolução no OP.GG muda a cada poucos dias: no máximo uma consulta a cada 30 min.
-const OPGG_EVERY: i64 = 30 * 60 * 1000;
+pub const OPGG_EVERY: i64 = 30 * 60 * 1000;
+/// Pedida na tela (botão de atualizar, partida aberta sem o link): no máximo a cada 2 min.
+pub const OPGG_ASKED: i64 = 2 * 60 * 1000;
 /// Partidas do Rift sem os fatos do progresso lidas de novo em segundo plano (as mais novas).
 const MAX_FACTS: usize = 40;
 /// Com tantas partidas com fatos, o app escolhe um foco sozinho (o jogador troca depois).
@@ -95,9 +97,11 @@ async fn busy(shared: &Shared) -> bool {
     )
 }
 
-/// Lê do cliente a conta, o elo e as 20 últimas partidas.
-pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>) {
+/// Lê do cliente a conta, o elo e as 20 últimas partidas e, com a opção ligada, o OP.GG (no
+/// máximo a cada `opgg_every` ms). Com o cliente fechado, só o OP.GG, pela conta da última conexão.
+pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>, opgg_every: i64) {
     let Some(lcu) = shared.lcu.read().await.clone() else {
+        opgg_sync(app, shared, opgg_every).await;
         return;
     };
     let Ok(me) = lcu.get("/lol-summoner/v1/current-summoner").await else {
@@ -105,9 +109,17 @@ pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>) {
     };
     let ranked = lcu.get(RANKED).await.ok();
     let history = lcu.get(HISTORY).await.ok();
+    let region = lcu.get("/riotclient/region-locale").await.ok();
     {
         let mut store = shared.career.store.lock().await;
         let Some(a) = store.log_in(&me) else { return };
+        if let Some(r) = region
+            .as_ref()
+            .map(|v| text(v, "region"))
+            .filter(|r| !r.is_empty())
+        {
+            a.region = r.to_string();
+        }
         if let Some(r) = &ranked {
             profile::record_ranks(a, r, now());
         }
@@ -123,60 +135,67 @@ pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>) {
     changed(app);
     let (app, shared) = (app.clone(), shared.clone());
     tauri::async_runtime::spawn(async move {
-        opgg_evolution(&app, &shared, &lcu, &me).await;
+        opgg_sync(&app, &shared, opgg_every).await;
         fill(&app, &shared, &lcu).await;
     });
 }
 
+/// Hora de consultar o OP.GG de novo? Marca a consulta (só uma passa por vez).
+fn opgg_due(at: &AtomicI64, every: i64, t: i64) -> bool {
+    let last = at.load(Ordering::SeqCst);
+    t - last >= every
+        && at
+            .compare_exchange(last, t, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+}
+
 /// Com a opção do OP.GG ligada, junta à evolução os registros que o OP.GG guardou (de antes do app,
-/// inclusive: o cliente não tem histórico de PDL), o pico da temporada e o fim e o pico das
-/// passadas, com as datas em que cada temporada acabou. Manda só o **seu** Riot ID.
-async fn opgg_evolution(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu, me: &Value) {
+/// inclusive: o cliente não tem histórico de PDL), o elo de agora, o pico da temporada e o fim e o
+/// pico das passadas, com as datas em que cada temporada acabou; e liga as suas partidas às do
+/// OP.GG (o link da página de cada uma). Manda só o **seu** Riot ID, com a região guardada: não
+/// precisa do cliente aberto. No máximo uma vez a cada `every` ms; nunca na seleção nem na partida.
+pub async fn opgg_sync(app: &AppHandle, shared: &Arc<Shared>, every: i64) {
     if !shared.settings.lock().await.overlay.opgg || busy(shared).await {
         return;
     }
-    let t = now();
-    let last = shared.career.opgg_at.load(Ordering::SeqCst);
-    if t - last < OPGG_EVERY
-        || shared
-            .career
-            .opgg_at
-            .compare_exchange(last, t, Ordering::SeqCst, Ordering::SeqCst)
-            .is_err()
-    {
+    let (key, id, region) = {
+        let store = shared.career.store.lock().await;
+        let Some(a) = store.current() else { return };
+        let id = RiotId {
+            name: a.name.clone(),
+            tag: a.tag.clone(),
+        };
+        (store.last.clone(), id, a.region.clone())
+    };
+    let Some(api) = OpGg::new(&region) else {
+        return;
+    };
+    if !opgg_due(&shared.career.opgg_at, every, now()) {
         return;
     }
-    let region = lcu.get("/riotclient/region-locale").await.ok();
-    let Some(api) = region.as_ref().and_then(|v| OpGg::new(text(v, "region"))) else {
-        return;
-    };
-    let key = profile::account_key(text(me, "puuid"));
-    let id = RiotId {
-        name: text(me, "gameName").into(),
-        tag: text(me, "tagLine").into(),
-    };
-    let Some(found) = api.evolution(id).await else {
-        return;
-    };
+    let found = api.evolution(id.clone()).await;
+    let games = api.matches(id).await;
     let mut store = shared.career.store.lock().await;
     // A conta pode ter trocado durante a consulta.
     if store.last != key {
         return;
     }
     let Some(a) = store.current_mut() else { return };
-    let mut changed_any = false;
-    for (ladder, list) in &found.ranks {
-        changed_any |= a.import_ranks(*ladder, list);
-    }
-    let ends: Vec<_> = found
-        .ends
-        .iter()
-        .map(|&(id, end)| profile::SeasonEnd { id, end })
-        .collect();
-    changed_any |= a.import_seasons(&ends);
-    if found.current > 0 && a.current_season != found.current {
-        a.current_season = found.current;
-        changed_any = true;
+    let mut changed_any = games.is_some_and(|g| a.link_opgg(&g));
+    if let Some(found) = found {
+        for (ladder, list) in &found.ranks {
+            changed_any |= a.import_ranks(*ladder, list);
+        }
+        let ends: Vec<_> = found
+            .ends
+            .iter()
+            .map(|&(id, end)| profile::SeasonEnd { id, end })
+            .collect();
+        changed_any |= a.import_seasons(&ends);
+        if found.current > 0 && a.current_season != found.current {
+            a.current_season = found.current;
+            changed_any = true;
+        }
     }
     if changed_any {
         shared.career.save(&mut store);
@@ -304,6 +323,26 @@ pub async fn own_line(shared: &Shared, id: i64) -> Option<crate::profile::Line> 
         .current()?
         .line(id)
         .cloned()
+}
+
+/// O link da partida `id` (sua) no OP.GG. Sem ele, e com a opção ligada, pergunta ao OP.GG pelas
+/// suas partidas recentes (no máximo a cada 2 min): a partida que acabou de terminar pode já estar lá.
+pub async fn match_opgg(app: &AppHandle, shared: &Arc<Shared>, id: i64) -> Option<String> {
+    let url = |store: &Store| store.current().and_then(|a| a.opgg_url(id));
+    let recent = {
+        let store = shared.career.store.lock().await;
+        if let Some(u) = url(&store) {
+            return Some(u);
+        }
+        // O OP.GG dá as 20 últimas: partida mais velha que as 20 guardadas não adianta pedir.
+        let a = store.current()?;
+        a.games.iter().take(20).any(|g| g.id == id)
+    };
+    if !recent {
+        return None;
+    }
+    opgg_sync(app, shared, OPGG_ASKED).await;
+    url(&*shared.career.store.lock().await)
 }
 
 /// Elo do lolalytics igual ao seu na fila (sem elo, prata).
@@ -525,7 +564,7 @@ pub async fn game_ended(app: AppHandle, shared: Arc<Shared>) {
     }
     let Some(line) = wait_for_game(&lcu, &shared, id).await else {
         eprintln!("[perfil] a partida não apareceu no cliente");
-        refresh(&app, &shared).await;
+        refresh(&app, &shared, OPGG_EVERY).await;
         return;
     };
     let (remake, ladder) = (line.remake, line.ladder());
@@ -564,7 +603,7 @@ pub async fn game_ended(app: AppHandle, shared: Arc<Shared>) {
         }
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
-    refresh(&app, &shared).await;
+    refresh(&app, &shared, OPGG_EVERY).await;
 }
 
 /// Espera a partida aparecer no cliente (até 2 min).
@@ -752,6 +791,16 @@ pub async fn cli(id: Option<i64>, home: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opgg_is_asked_at_most_once_per_interval() {
+        let at = AtomicI64::new(i64::MIN / 2);
+        assert!(opgg_due(&at, OPGG_EVERY, 1_000));
+        assert!(!opgg_due(&at, OPGG_EVERY, 1_000 + OPGG_ASKED));
+        // Pedida na tela, a espera é menor.
+        assert!(opgg_due(&at, OPGG_ASKED, 1_000 + OPGG_ASKED));
+        assert!(!opgg_due(&at, OPGG_ASKED, 1_000 + OPGG_ASKED + 1));
+    }
 
     fn lines(ids: &[i64]) -> Vec<Line> {
         ids.iter()

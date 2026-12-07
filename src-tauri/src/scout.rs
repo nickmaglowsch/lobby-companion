@@ -520,7 +520,7 @@ impl Scouting {
 }
 
 /// GET que descarta o erro (o texto dele traz o caminho, com o PUUID). Tenta 3 vezes.
-async fn get(lcu: &Lcu, path: &str) -> Option<Value> {
+pub(crate) async fn get(lcu: &Lcu, path: &str) -> Option<Value> {
     for wait in [0, 700, 2000] {
         if wait > 0 {
             tokio::time::sleep(Duration::from_millis(wait)).await;

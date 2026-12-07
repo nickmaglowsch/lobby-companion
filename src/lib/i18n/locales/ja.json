@@ -528,6 +528,7 @@
   "review.nothing": "この試合に特筆すべき点はありません。",
   "review.noBase": "比較できる似た試合がまだありません（最低5試合）。",
   "review.vs": "vs",
+  "review.opggTip": "この試合を OP.GG で開く（10 人全員を表示）",
   "review.you": "あなた",
   "review.opponent": "レーン相手",
   "review.usual": "平均",
