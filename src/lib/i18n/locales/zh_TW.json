@@ -528,6 +528,7 @@
   "review.nothing": "這場對戰沒有特別異常的地方。",
   "review.noBase": "還沒有足夠的類似對戰可供比較（至少 5 場）。",
   "review.vs": "vs",
+  "review.opggTip": "在 OP.GG 上開啟這場對戰，顯示全部十名玩家",
   "review.you": "你",
   "review.opponent": "對線對手",
   "review.usual": "你的平均",

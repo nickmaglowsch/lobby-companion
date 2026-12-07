@@ -556,6 +556,7 @@
   "review.nothing": "Nothing out of the ordinary in this game.",
   "review.noBase": "Not enough similar games to compare yet (minimum 5).",
   "review.vs": "vs",
+  "review.opggTip": "Open this match on OP.GG, with all ten players",
   "review.you": "You",
   "review.opponent": "Lane opponent",
   "review.usual": "Your avg.",

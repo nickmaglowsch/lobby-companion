@@ -533,7 +533,9 @@ pub async fn worker(app: AppHandle) {
         {
             // Elo e histórico em segundo plano (o histórico do cliente leva alguns segundos).
             let (app, shared) = (app.clone(), shared.clone());
-            tauri::async_runtime::spawn(async move { crate::career::refresh(&app, &shared).await });
+            tauri::async_runtime::spawn(async move {
+                crate::career::refresh(&app, &shared, crate::career::OPGG_EVERY).await
+            });
         }
         if phase == "ChampSelect"
             && let Ok(sess) = client.get("/lol-champ-select/v1/session").await

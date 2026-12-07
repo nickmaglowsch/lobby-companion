@@ -32,6 +32,15 @@
   // Destaques curtos no topo: só o que é um número seu ("58% Part. em abates").
   const badges = $derived((r?.highlights ?? []).filter((x) => ["cs", "damage", "kp", "vision"].includes(x.id)).slice(0, 2));
   const bans = $derived(r ? [r.mine.bans, r.theirs.bans] : []);
+  // A partida no OP.GG, onde estão os dez jogadores (o link fica guardado no perfil).
+  let opgg = $state<{ id: number; url: string | null } | null>(null);
+  const reviewId = $derived(r?.id ?? 0);
+  $effect(() => {
+    const id = reviewId;
+    if (!id || opgg?.id === id) return;
+    opgg = { id, url: null };
+    api.matchOpgg(id).then((url) => opgg?.id === id && (opgg = { id, url })).catch(() => {});
+  });
 
   // ----- mortes: o custo de cada uma e o mapa -----
   /** A morte escolhida no mapa ou na lista; sem escolha, a que mais mexeu na chance de vitória. */
@@ -102,6 +111,7 @@
       </div>
       {#if me}<div class="kda"><b dir="ltr">{me.kills} / <span class="down">{me.deaths}</span> / {me.assists}</b><span class="small">{kda(me.kills, me.deaths, me.assists)} KDA</span></div>{/if}
       {#if r.opponent}<div class="foe"><span class="small">{t("review.vs")}</span><img src={championIcon(r.opponent)} alt={app.champName(r.opponent)} title={app.champName(r.opponent)} /></div>{/if}
+      {#if opgg?.id === r.id && opgg.url}<button class="opgg" title={t("review.opggTip")} onclick={() => api.openUrl(opgg!.url!)}>OP.GG ↗</button>{/if}
     </header>
     <div class="tabs {look.tabStyle}" role="tablist" data-ui="match-tabs">
       {#each tabs as x (x)}<button role="tab" aria-selected={shown === x} class:on={shown === x} onclick={() => (tab = x)}>{t(`review.${x}`)}</button>{/each}
@@ -231,6 +241,8 @@
   .kda b { font-size: var(--t-xl); line-height: 1.2; }
   .foe { display: flex; align-items: center; gap: 8px; }
   .foe img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--enemy); box-sizing: border-box; }
+  .opgg { flex: none; font-size: var(--t-xs); font-weight: 600; padding: 3px 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line); color: var(--text); white-space: nowrap; }
+  .opgg:hover { border-color: var(--gold-dim); color: var(--gold); }
   .tabs, .filters { display: flex; gap: 2px; align-items: center; }
   .tabs { padding: 0 14px; border-bottom: 1px solid var(--line); }
   .tabs button, .filters button { border: none; background: none; color: var(--muted); padding: 8px 10px; border-radius: 0; white-space: nowrap; }

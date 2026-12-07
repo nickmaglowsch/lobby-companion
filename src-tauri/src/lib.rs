@@ -620,12 +620,24 @@ async fn get_home(shared: State<'_, Arc<Shared>>) -> Result<Option<profile::Home
     Ok(career::home(&shared).await)
 }
 
-/// Lê de novo do cliente (só GET) o elo e o histórico; a janela é avisada pelo evento `career`.
+/// Lê de novo do cliente (só GET) o elo e o histórico e, com a opção ligada, o OP.GG (também com o
+/// cliente fechado); a janela é avisada pelo evento `career`.
 #[tauri::command]
 async fn refresh_home(app: AppHandle, shared: State<'_, Arc<Shared>>) -> Result<(), String> {
     let shared = shared.inner().clone();
-    career::refresh(&app, &shared).await;
+    career::refresh(&app, &shared, career::OPGG_ASKED).await;
     Ok(())
+}
+
+/// O link da página de uma partida sua no OP.GG (`None` = não se sabe ou a opção está desligada).
+#[tauri::command]
+async fn match_opgg(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+    id: i64,
+) -> Result<Option<String>, String> {
+    let shared = shared.inner().clone();
+    Ok(career::match_opgg(&app, &shared, id).await)
 }
 
 /// Você contra o próximo elo numa fila (médias do lolalytics).
@@ -686,13 +698,15 @@ async fn set_focus(
     career::set_focus(&app, &shared, &pillars).await
 }
 
-/// Os jogadores do placar de uma partida sua (`postgame.rs`), só quando o placar abre.
+/// Os jogadores do placar de uma partida sua (`postgame.rs`), só quando o placar abre. `quick` =
+/// só nomes e links (rápido); sem ele, com elo e hábitos.
 #[tauri::command]
 async fn match_players(
     shared: State<'_, Arc<Shared>>,
     id: i64,
+    quick: Option<bool>,
 ) -> Result<Vec<postgame::MatchPlayer>, String> {
-    postgame::players(shared.inner(), id).await
+    postgame::players(shared.inner(), id, quick.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -745,6 +759,13 @@ pub fn run() {
             let shared = Arc::new(Shared::new(config_dir.join("settings.json"), cache_dir));
             app.manage(shared.overlay.clone());
             app.manage(Arc::new(web::Webs::default()));
+            {
+                // A evolução do OP.GG não espera o cliente abrir (conta da última conexão).
+                let (handle, shared) = (app.handle().clone(), shared.clone());
+                tauri::async_runtime::spawn(async move {
+                    career::opgg_sync(&handle, &shared, career::OPGG_EVERY).await;
+                });
+            }
             app.manage(shared);
             create_tray(app.handle())?;
             show_main(app.handle());
@@ -788,6 +809,7 @@ pub fn run() {
             store::store_items,
             store::official_themes,
             match_players,
+            match_opgg,
             store::store_theme,
             store::store_image,
             themes::active_theme,

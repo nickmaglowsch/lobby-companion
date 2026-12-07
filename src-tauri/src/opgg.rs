@@ -15,6 +15,11 @@
 //!   `lp_histories` só tem os registros de quando alguém atualizou o perfil no site (2 em 7 dias), e
 //!   nenhuma ferramenta do servidor dá a curva da temporada (`lol_list_summoner_matches` vai até 20
 //!   partidas, sem PDL). As datas das temporadas são as do registro de fim (`rank_info.created_at`).
+//!   Junto vem o elo de agora (`league_stats`, na data em que o OP.GG o atualizou): assim a evolução
+//!   anda mesmo com o cliente fechado.
+//! - O id do OP.GG das **suas** partidas (`lol_list_summoner_matches`, só id, fim e duração): vira o
+//!   link da partida no site (`lineup::opgg_match_url`), onde aparecem os dez jogadores. Nada dos
+//!   outros passa pelo app.
 
 use crate::lola::USER_AGENT;
 use crate::profile::Ladder;
@@ -33,7 +38,7 @@ const REGIONS: [&str; 34] = [
     "VN", "ME", "SEA", "KR1", "JP1", "NA1", "EUW1", "EUN1", "OC1", "BR1", "LA2", "LA1", "TR1",
     "PH2", "SG2", "TH2", "TW2", "VN2", "ME1",
 ];
-const LP_FIELDS: [&str; 9] = [
+const LP_FIELDS: [&str; 11] = [
     "data.summoner.lp_histories[].tier_info.{tier,division,lp}",
     "data.summoner.lp_histories[].created_at",
     "data.summoner.previous_season_tiers[].season_id",
@@ -43,7 +48,13 @@ const LP_FIELDS: [&str; 9] = [
     "data.summoner.current_season_high_tiers.season_id",
     "data.summoner.current_season_high_tiers.rank_entries[].game_type",
     "data.summoner.current_season_high_tiers.rank_entries[].high_rank_info.{created_at,division,lp,tier}",
+    "data.summoner.league_stats[].{game_type,win,lose,updated_at}",
+    "data.summoner.league_stats[].tier_info.{tier,division,lp}",
 ];
+/// Das suas partidas, só o que liga cada uma à do cliente.
+const MATCH_FIELDS: [&str; 1] = ["data.game_history[].{created_at,game_length_second,id}"];
+/// Partidas pedidas (o máximo do servidor).
+const MATCH_LIMIT: u32 = 20;
 /// Elos que o app conhece (os outros nomes ficam de fora).
 const TIERS: [&str; 10] = [
     "IRON",
@@ -63,6 +74,7 @@ const FIELDS: [&str; 2] = [
 ];
 
 /// Sem `Debug` de propósito.
+#[derive(Clone)]
 pub struct RiotId {
     pub name: String,
     pub tag: String,
@@ -115,15 +127,33 @@ impl OpGg {
         season(&self.call(id, &FIELDS, allowed).await?, champion_id)
     }
 
-    /// O **seu** elo que o OP.GG guardou (registros, pico da temporada, fim e pico das passadas),
-    /// para as telas inicial e do elo. Só com a opção ligada.
+    /// O **seu** elo que o OP.GG guardou (registros, pico da temporada, fim e pico das passadas, o
+    /// de agora), para as telas inicial e do elo. Só com a opção ligada.
     pub async fn evolution(&self, me: RiotId) -> Option<Evolution> {
         evolution(&self.call(me, &LP_FIELDS, || true).await?)
+    }
+
+    /// As **suas** partidas recentes no OP.GG (id, fim e duração), para o link de cada uma.
+    pub async fn matches(&self, me: RiotId) -> Option<Vec<OpGgGame>> {
+        let tool = ("lol_list_summoner_matches", Some(MATCH_LIMIT));
+        games(&self.request(tool, me, &MATCH_FIELDS, || true).await?)
     }
 
     /// Uma consulta ao `lol_get_summoner_profile`, com 1 s entre elas. O corpo da resposta, se veio.
     async fn call(
         &self,
+        id: RiotId,
+        fields: &[&str],
+        allowed: impl Fn() -> bool,
+    ) -> Option<String> {
+        let tool = ("lol_get_summoner_profile", None);
+        self.request(tool, id, fields, allowed).await
+    }
+
+    /// Uma consulta a uma ferramenta do servidor (`(nome, limite)`), com 1 s entre elas.
+    async fn request(
+        &self,
+        (tool, limit): (&str, Option<u32>),
         id: RiotId,
         fields: &[&str],
         allowed: impl Fn() -> bool,
@@ -141,13 +171,17 @@ impl OpGg {
         if !allowed() {
             return None;
         }
+        let mut args = json!({
+            "game_name": id.name, "tag_line": id.tag, "region": self.region,
+            "desired_output_fields": fields,
+            "client_app": USER_AGENT,
+        });
+        if let Some(n) = limit {
+            args["limit"] = n.into();
+        }
         let body = json!({
             "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": {"name": "lol_get_summoner_profile", "arguments": {
-                "game_name": id.name, "tag_line": id.tag, "region": self.region,
-                "desired_output_fields": fields,
-                "client_app": USER_AGENT,
-            }}
+            "params": {"name": tool, "arguments": args}
         });
         let resp = self
             .http
@@ -249,6 +283,27 @@ fn evolution(body: &str) -> Option<Evolution> {
         let t = h["created_at"].as_str().and_then(epoch_ms);
         push(Ladder::Solo, t.zip(rank_of(&h["tier_info"])));
     }
+    // O elo de agora, na data em que o OP.GG o atualizou (com vitórias e derrotas).
+    for q in list(&summoner["league_stats"]) {
+        let (Some(l), Some(t)) = (
+            ladder_of(&q["game_type"]),
+            q["updated_at"].as_str().and_then(epoch_ms),
+        ) else {
+            continue;
+        };
+        let count = |k: &str| q[k].as_u64().and_then(|n| u32::try_from(n).ok());
+        push(
+            l,
+            rank_of(&q["tier_info"]).map(|r| {
+                let rank = Rank {
+                    wins: count("win").unwrap_or(0),
+                    losses: count("lose").unwrap_or(0),
+                    ..r
+                };
+                (t, rank)
+            }),
+        );
+    }
     let current = &summoner["current_season_high_tiers"];
     for e in list(&current["rank_entries"]) {
         if let Some(l) = ladder_of(&e["game_type"]) {
@@ -285,6 +340,44 @@ fn evolution(body: &str) -> Option<Evolution> {
         ends,
         current: current["season_id"].as_i64().unwrap_or(0),
     })
+}
+
+/// Uma partida sua no OP.GG. Nada aqui identifica outro jogador.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpGgGame {
+    /// O id do OP.GG (não é o `gameId` do cliente).
+    pub id: String,
+    /// Fim da partida (ms), o `created_at` do OP.GG; vai no link.
+    pub end: i64,
+    /// Segundos.
+    pub duration: i64,
+}
+
+/// Id que pode ir num link: o formato que o próprio servidor aceita (`^[A-Za-z0-9_=%-]+$`).
+pub(crate) fn link_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_=%-".contains(c))
+}
+
+/// As partidas da resposta do `lol_list_summoner_matches`.
+fn games(body: &str) -> Option<Vec<OpGgGame>> {
+    let data = data(body)?;
+    let list = data["game_history"].as_array()?;
+    Some(
+        list.iter()
+            .filter_map(|g| {
+                let id = g["id"].as_str().filter(|id| link_id(id))?;
+                Some(OpGgGame {
+                    id: id.to_string(),
+                    end: epoch_ms(g["created_at"].as_str()?)?,
+                    duration: g["game_length_second"].as_i64().filter(|d| *d > 0)?,
+                })
+            })
+            .collect(),
+    )
 }
 
 /// `2026-11-28T01:43:46+09:00` (ou com `Z` e fração de segundo) → milissegundos desde 1970.
@@ -501,7 +594,7 @@ pub async fn diag(champion_id: i64) {
             println!("cliente, {q}: {}", picked.join(" "));
         }
         // `--opgg elo`: o que o OP.GG tem do seu elo (registros e temporadas), sem nomes.
-        match api.evolution(id).await {
+        match api.evolution(id.clone()).await {
             Some(e) => {
                 println!("temporada atual no OP.GG: {}", e.current);
                 for (id, end) in &e.ends {
@@ -515,6 +608,16 @@ pub async fn diag(champion_id: i64) {
                 }
             }
             None => println!("sem resposta"),
+        }
+        // E as suas partidas, com o que liga cada uma à do cliente.
+        match api.matches(id).await {
+            Some(list) => {
+                println!("partidas no OP.GG: {}", list.len());
+                for g in &list {
+                    println!("  fim {} duração {} s", g.end, g.duration);
+                }
+            }
+            None => println!("partidas: sem resposta"),
         }
         return;
     }
@@ -611,6 +714,53 @@ LolGetSummonerProfile(Data(Summoner(CurrentSeasonHighTiers([RankEntrie(\"SOLORAN
             "fim e pico das passadas e o pico da atual, na ordem do tempo (a divisão V de 2018 fica)"
         );
         assert_eq!(e.ranks[1].1.len(), 2);
+    }
+
+    #[test]
+    fn reads_the_current_rank() {
+        // Formato do servidor (conferido em 2026-12-07), números inventados.
+        let text = "class LolGetSummonerProfile: data
+class Data: summoner
+class Summoner: league_stats
+class LeagueStat: game_type,win,lose,updated_at,tier_info
+class TierInfo: tier,division,lp
+
+LolGetSummonerProfile(Data(Summoner([LeagueStat(\"SOLORANKED\",30,25,\"2026-12-07T11:50:00+09:00\",TierInfo(\"GOLD\",2,84)),LeagueStat(\"FLEXRANKED\",3,4,null,TierInfo(\"SILVER\",1,10)),LeagueStat(\"ARENA\",1,1,\"2026-12-07T11:50:00+09:00\",null)])))";
+        let e = evolution(&body(text)).unwrap();
+        let solo = &e.ranks[0].1;
+        assert_eq!(solo.len(), 1);
+        assert_eq!(solo[0].0, epoch_ms("2026-12-07T11:50:00+09:00").unwrap());
+        let r = &solo[0].1;
+        assert_eq!(
+            (r.tier.as_str(), r.division, r.lp, r.wins, r.losses),
+            ("GOLD", 2, 84, 30, 25)
+        );
+        assert!(
+            e.ranks[1].1.is_empty(),
+            "sem a data da atualização fica de fora"
+        );
+    }
+
+    #[test]
+    fn reads_my_matches() {
+        // Formato do servidor (conferido em 2026-12-07), ids inventados.
+        let text = "class LolListSummonerMatches: data
+class Data: game_history
+class GameHistory: id,created_at,game_length_second
+
+LolListSummonerMatches(Data([GameHistory(\"abcDEF012_-xyz=\",\"2026-12-07T11:42:00+09:00\",2004),GameHistory(\"<script>\",\"2026-12-03T10:50:24+09:00\",1789),GameHistory(\"ok\",null,10),GameHistory(\"zero\",\"2026-12-03T10:50:24+09:00\",0)]))";
+        let list = games(&body(text)).unwrap();
+        assert_eq!(
+            list,
+            [OpGgGame {
+                id: "abcDEF012_-xyz=".into(),
+                end: epoch_ms("2026-12-07T11:42:00+09:00").unwrap(),
+                duration: 2004,
+            }],
+            "id fora do formato, sem data ou sem duração fica de fora"
+        );
+        assert_eq!(games("{}"), None);
+        assert!(!link_id("") && !link_id("a/b") && !link_id(&"a".repeat(129)));
     }
 
     #[test]

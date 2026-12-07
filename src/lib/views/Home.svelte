@@ -99,7 +99,7 @@
         <div class="me" data-ui="home-profile">
           <img src={icon(`/lol-game-data/assets/v1/profile-icons/${home.icon}.jpg`)} alt="" />
           <div class="who"><b>{home.name}</b> <span class="muted">#{home.tag}</span><div class="muted small">{t("home.level", { n: num(home.level) })}</div></div>
-          <button class="refresh" title={t("home.refresh")} aria-label={t("home.refresh")} disabled={busy || !app.snap?.connected} onclick={refresh}>⟳</button>
+          <button class="refresh" title={t("home.refresh")} aria-label={t("home.refresh")} disabled={busy || !(app.snap?.connected || app.settings?.overlay.opgg)} onclick={refresh}>⟳</button>
         </div>
         {:else if part === "ranks"}
         <div class="ladders {look.ranks}" data-ui="home-ranks">

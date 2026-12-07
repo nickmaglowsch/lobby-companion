@@ -528,6 +528,7 @@
   "review.nothing": "这局没有特别异常的地方。",
   "review.noBase": "还没有足够的类似对局可供对比（至少 5 场）。",
   "review.vs": "vs",
+  "review.opggTip": "在 OP.GG 上打开这场对局，显示全部十名玩家",
   "review.you": "你",
   "review.opponent": "对线对手",
   "review.usual": "你的平均",

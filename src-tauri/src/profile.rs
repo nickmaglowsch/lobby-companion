@@ -136,7 +136,20 @@ pub struct Line {
     pub sub_style: i64,
     pub lp: Option<LpChange>,
     pub detail: Option<Detail>,
+    /// A mesma partida no OP.GG (com a opção ligada), para o link da página dela.
+    pub opgg: Option<OpGgLink>,
 }
+
+/// O que leva à página de uma partida sua no OP.GG: o id dele e o fim da partida (ms), como ele dá.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct OpGgLink {
+    pub id: String,
+    pub end: i64,
+}
+
+/// Diferença máxima entre o fim da partida no cliente (início + duração) e no OP.GG.
+const SAME_END: i64 = 15_000;
 
 impl Line {
     fn new(id: i64, p: &Player) -> Self {
@@ -349,6 +362,8 @@ fn client_season(a: &mut Account, stats: &Value, t: i64) {
 pub struct Account {
     pub name: String,
     pub tag: String,
+    /// Região do cliente ("BR"): o OP.GG é consultado com ela também com o cliente fechado.
+    pub region: String,
     pub icon: i64,
     pub level: i64,
     /// Elo lido por fila, do mais velho para o mais novo (só quando muda).
@@ -450,6 +465,7 @@ impl Account {
         match self.games.iter_mut().find(|g| g.id == line.id) {
             Some(old) => {
                 line.lp = line.lp.or_else(|| old.lp.clone());
+                line.opgg = line.opgg.or_else(|| old.opgg.clone());
                 // O histórico do cliente não tem o detalhe, e a lane dele é um palpite.
                 if line.detail.is_none() && old.detail.is_some() {
                     line.detail.clone_from(&old.detail);
@@ -476,6 +492,40 @@ impl Account {
 
     pub fn line(&self, id: i64) -> Option<&Line> {
         self.games.iter().find(|g| g.id == id)
+    }
+
+    /// Liga as suas partidas às do OP.GG pelo fim e pela duração (o id dele não é o do cliente).
+    /// Uma partida do OP.GG vai para uma só daqui; as que já têm o link ficam como estão.
+    pub fn link_opgg(&mut self, found: &[crate::opgg::OpGgGame]) -> bool {
+        let mut changed = false;
+        for f in found {
+            let taken = self
+                .games
+                .iter()
+                .any(|g| g.opgg.as_ref().is_some_and(|o| o.id == f.id));
+            if taken {
+                continue;
+            }
+            let same = |g: &&mut Line| {
+                g.opgg.is_none()
+                    && (g.created + g.duration * 1000 - f.end).abs() <= SAME_END
+                    && (g.duration - f.duration).abs() <= 3
+            };
+            if let Some(g) = self.games.iter_mut().find(same) {
+                g.opgg = Some(OpGgLink {
+                    id: f.id.clone(),
+                    end: f.end,
+                });
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// O link da partida no OP.GG (precisa da região, que vem do cliente uma vez).
+    pub fn opgg_url(&self, id: i64) -> Option<String> {
+        let link = self.line(id)?.opgg.as_ref()?;
+        crate::lineup::opgg_match_url(&self.region, &self.name, &self.tag, &link.id, link.end)
     }
 
     /// Elo que vale para a partida: o da fila dela; nas outras filas, o da solo e depois o da flex.
@@ -952,6 +1002,58 @@ mod tests {
         assert!(h[1].remake && !h[0].remake);
         assert!(!serde_json::to_string(&h).unwrap().contains("segredo"));
         assert!(parse_history(&json!({"games": {"gameIndexBegin": 20, "games": []}})).is_empty());
+    }
+
+    #[test]
+    fn links_games_to_opgg_by_end_and_duration() {
+        use crate::opgg::OpGgGame;
+        let mut a = Account {
+            name: "Eu".into(),
+            tag: "BR1".into(),
+            region: "BR".into(),
+            ..Default::default()
+        };
+        // Fins conferidos em 2026-12-07: o `created_at` do OP.GG é o início + a duração (±1 s).
+        let start = 1_796_609_316_686;
+        a.merge(Line {
+            created: start,
+            duration: 2004,
+            ..line(1, true)
+        });
+        a.merge(Line {
+            created: start - 4_000_000,
+            duration: 71,
+            ..line(2, false)
+        });
+        let opgg = |id: &str, end: i64, duration: i64| OpGgGame {
+            id: id.into(),
+            end,
+            duration,
+        };
+        let found = [
+            opgg("abc=", 1_796_611_320_000, 2004),
+            // Mesma hora de fim, outra duração: outra partida.
+            opgg("outra", start - 4_000_000 + 71_000, 1500),
+        ];
+        assert!(a.link_opgg(&found));
+        assert_eq!(a.line(1).unwrap().opgg.as_ref().unwrap().id, "abc=");
+        assert!(a.line(2).unwrap().opgg.is_none());
+        assert!(!a.link_opgg(&found), "nada muda da segunda vez");
+        assert_eq!(
+            a.opgg_url(1).as_deref(),
+            Some("https://op.gg/lol/summoners/br/Eu-BR1/matches/abc=/1796611320000")
+        );
+        assert_eq!(a.opgg_url(2), None);
+        // O histórico do cliente lido de novo não apaga o link.
+        a.merge(Line {
+            created: start,
+            duration: 2004,
+            ..line(1, true)
+        });
+        assert!(a.line(1).unwrap().opgg.is_some());
+        // Sem a região (o cliente nunca abriu nesta versão), sem link.
+        a.region.clear();
+        assert_eq!(a.opgg_url(1), None);
     }
 
     #[test]

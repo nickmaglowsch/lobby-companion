@@ -735,6 +735,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     Object.assign(m.mockSnapshot, { championId: args?.championId });
     return undefined as T;
   }
+  if (cmd === "match_opgg") return `https://op.gg/lol/summoners/br/Exemplo-BR1/matches/exemplo=/${args?.id}` as T;
   if (["get_home", "get_compare", "get_review", "match_players"].includes(cmd)) {
     const p = await import("./mockProfile");
     if (cmd === "get_home") return p.mockHome as T;
@@ -843,8 +844,11 @@ export const api = {
   setFocus: (pillars: Pillar[]) => call<Progress | null>("set_focus", { pillars }),
   /** `tier`: elo da comparação ("diamond"); null = o próximo do seu. */
   review: (id: number, tier: string | null = null) => call<Review>("get_review", { id, tier }),
-  /** Nome, elo e hábitos dos jogadores de uma partida sua; só quando o placar abre. */
-  matchPlayers: (id: number) => call<MatchPlayer[]>("match_players", { id }),
+  /** Nome, elo e hábitos dos jogadores de uma partida sua; só quando o placar abre. `quick` = só
+   * nomes e links (em segundos; o elo e o histórico dos dez levam até um minuto no cliente). */
+  matchPlayers: (id: number, quick = false) => call<MatchPlayer[]>("match_players", { id, quick }),
+  /** A página da partida no OP.GG (com os dez jogadores); null = sem o link ou com o OP.GG desligado. */
+  matchOpgg: (id: number) => call<string | null>("match_opgg", { id }),
   onCareer: (cb: () => void) => on("career", cb),
   /** Último quadro do overlay (depois chegam pelo `onOverlay`). */
   overlayFrame: () => call<OverlayFrame | null>("overlay_frame"),
