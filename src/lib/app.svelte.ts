@@ -10,6 +10,7 @@ import { theme } from "./theme/theme.svelte";
 import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
 import { insightRequest } from "./views/parts/insights";
+import { generalOf } from "./vs";
 
 export type Layout = "phase" | "grid" | "tabs" | "classic";
 /** Layouts com o nome no idioma da janela. */
@@ -34,6 +35,9 @@ class AppState {
   importError = $state<string | null>(null);
   /** Lane do confronto escolhida na janela (null = a do snapshot/build). */
   vsLaneChoice = $state<string | null>(null);
+  /** O último build geral (sem confronto) que veio do backend: com um inimigo escolhido, as builds
+   *  dele continuam na escolha (o build do confronto não traz núcleos). */
+  private lastGeneral = $state.raw<Build | null>(null);
   settingsOpen = $state(false);
   updateCheck = $state<string | null>(null);
   composition = $state<Composition | null>(null);
@@ -149,6 +153,14 @@ class AppState {
   core = $derived(chosenCore(this.cores, this.snap?.coreChoice));
   /** Builds para escolher (uma por estilo primeiro); com menos de 2, não há escolha. */
   coreOptions = $derived(coreChoices(this.cores));
+  /** O build geral do campeão em tela (o próprio, sem confronto; o último geral, com um). */
+  generalBuild = $derived(generalOf(this.build, this.lastGeneral));
+  /** Builds da escolha (`CorePicker`): as do build geral, mesmo com um confronto escolhido. */
+  buildOptions = $derived(
+    this.generalBuild ? coreChoices(coreSets(this.generalBuild, this.assets, minGamesFor(this.generalBuild, this.settings?.minGames ?? 200))) : [],
+  );
+  /** Dá para escolher o build contra um inimigo (só no Rift). */
+  canVs = $derived(!!this.build && !this.build.aram);
   firstBackItems = $derived(this.build ? firstBack(this.build, this.assets, this.minGames) : []);
   situational = $derived(this.build ? situationalItems(this.build, this.assets, this.minGames, this.metric, this.core) : []);
   /** Itens de uma posição como vão para o conjunto: os que combinam com a build na frente, sem os de outra. */
@@ -171,7 +183,7 @@ class AppState {
 
   /** Número de um núcleo (WR ou WPA contra o núcleo típico). */
   coreText = (c: Combo) => {
-    const b = this.build;
+    const b = this.generalBuild ?? this.build;
     if (!b) return "";
     const list = b.core ?? [];
     const k = list.findIndex((x) => x.ids.join() === c.ids.join());
@@ -180,7 +192,7 @@ class AppState {
 
   /** Nome de uma build na escolha: o estilo do núcleo (repetido ganha número) ou "Mista". */
   coreName = (c: CoreSet) => {
-    const opts = this.coreOptions;
+    const opts = this.buildOptions;
     const name = (x: CoreSet) => (x.fit?.style ? t(`cards.style.${x.fit.style}`) : t("coreChoice.mixed"));
     const same = opts.filter((x) => name(x) === name(c));
     // Pelos itens, não pelo objeto: fora de um efeito, `coreOptions` é recalculado e vem com objetos novos.
@@ -188,11 +200,15 @@ class AppState {
     return same.length > 1 ? `${name(c)} ${at + 1}` : name(c);
   };
 
-  /** Escolhe a build pelo núcleo (o mais jogado volta a ser "nenhuma escolha"). */
-  chooseCore(c: CoreSet) {
-    const ids = c === this.cores[0] ? null : c.combo.ids;
+  /** Escolhe a build pelo núcleo (o mais jogado volta a ser "nenhuma escolha"); com um confronto
+   *  escolhido, volta ao build geral com essa build. */
+  async chooseCore(c: CoreSet) {
+    const first = this.buildOptions[0];
+    const ids = first && c.combo.ids.join() === first.combo.ids.join() ? null : c.combo.ids;
+    const vs = !!this.snap?.vsChampionId;
     if (this.snap) this.snap.coreChoice = ids;
-    return api.setCore(ids);
+    await api.setCore(ids);
+    if (vs) this.chooseVs(null);
   }
 
   /** Onde o build vale: a lane ou, no ARAM, o modo. */
@@ -244,6 +260,7 @@ class AppState {
         api.snapshot(), api.settings(), api.version(), api.ownPages(),
       ]);
       if (!live) {
+        if (snap.build && !snap.build.vs) this.lastGeneral = snap.build;
         this.snap = snap;
         this.followPhase(null, snap);
       }
@@ -275,6 +292,7 @@ class AppState {
     // Idioma trocado (configuração ou cliente aberto em outro idioma): carrega e só então mostra.
     setLocale(s.locale);
     this.followPhase(this.snap, s);
+    if (s.build && !s.build.vs) this.lastGeneral = s.build;
     this.snap = s;
     if (s.connected) this.refreshAssets();
     this.refreshComposition();
