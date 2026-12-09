@@ -1,10 +1,10 @@
 // Textos e contas das telas inicial e de fim de partida (`profile.ts`), com os textos reais do `en.json`.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Averages, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
+import type { Averages, MatchLine, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
 import { i18n, setLocale } from "$lib/i18n/index.svelte";
 import { mockReview } from "$lib/mockProfile";
 import {
-  against, ago, at, clock, compact, chanceText, dayName, expected, fullDate, date, goldText, habitFor, habitName, habitText, kda, lossParts, objectiveList, placing,
+  against, ago, at, championPool, clock, compact, chanceText, dayName, expected, fullDate, date, goldText, habitFor, habitName, habitText, kda, lossParts, objectiveList, placing,
   pointsName, pointsShort, pointsTier, queueName, rankName, rankPoints, statValue, textWidth, tierName, tipText, zoneName,
 } from "./profile";
 
@@ -451,6 +451,66 @@ describe("textWidth", () => {
     expect(textWidth([], 11)).toBe(0);
     stub({}, false);
     expect(textWidth(["Diamond IV"], 11)).toBe(0);
+  });
+});
+
+const line = (over: Partial<MatchLine>): MatchLine => ({
+  id: 1, created: 1_000_000, queue: 420, map: 11, duration: 1800, patch: "16.23", remake: false, win: true, champion: 31, lane: "jungle",
+  kills: 5, deaths: 5, assists: 5, cs: 180, gold: 0, damage: 0, taken: 0, vision: 0, level: 0, items: [], spells: [], keystone: 0, subStyle: 0,
+  lp: null, detail: null, ...over,
+});
+
+describe("championPool", () => {
+  it("agrupa por campeão e rota e esconde quem tem menos de 3 partidas", () => {
+    const games = [
+      ...[1, 2, 3].map((id) => line({ id })),
+      ...[4, 5].map((id) => line({ id, champion: 64 })),
+      // Mesmo campeão em outra rota: outra linha.
+      ...[6, 7, 8].map((id) => line({ id, lane: "top", win: false })),
+    ];
+    const { rows, all } = championPool(games, 420, null, null);
+    expect(rows.map((r) => [r.champion, r.lane, r.games, r.wins, r.losses])).toEqual([[31, "jungle", 3, 3, 0], [31, "top", 3, 0, 3]]);
+    // A média é de todas as partidas, inclusive as das linhas escondidas.
+    expect(all.games).toBe(8);
+    expect(all.wr).toBeCloseTo(5 / 8);
+    expect(rows[0].kda).toBe(2);
+    expect(rows[0].csMin).toBe(6);
+  });
+  it("só a fila pedida, no Rift, sem refeitas e dentro das datas", () => {
+    const games = [
+      line({ id: 1 }), line({ id: 2, queue: 440 }), line({ id: 3, remake: true }), line({ id: 4, map: 12, lane: "" }),
+      line({ id: 5, created: 5_000_000 }), line({ id: 6, created: 9_000_000 }),
+    ];
+    expect(championPool(games, 420, null, null).all.games).toBe(3);
+    expect(championPool(games, 440, null, null).all.games).toBe(1);
+    // Pelo fim da partida (início + duração): de `from` (fora) até `to` (dentro).
+    const end = (created: number) => created + 1800 * 1000;
+    expect(championPool(games, 420, end(1_000_000), end(5_000_000)).all.games).toBe(1);
+    expect(championPool(games, 420, null, end(1_000_000)).all.games).toBe(1);
+    expect(championPool([], 420, null, null)).toEqual({ rows: [], all: { games: 0, wins: 0, losses: 0, wr: 0, kda: 0, csMin: 0, lp: null } });
+  });
+  it("KDA sem mortes não divide por zero", () => {
+    const { rows } = championPool([1, 2, 3].map((id) => line({ id, deaths: 0, kills: 4, assists: 2 })), 420, null, null);
+    expect(rows[0].kda).toBe(18);
+  });
+  it("soma o PdL só das partidas com o aviso", () => {
+    const lp = (delta: number) => ({ delta, tier: "GOLD", division: 2, lp: 50 });
+    const { rows } = championPool([line({ id: 1, lp: lp(22) }), line({ id: 2, lp: lp(-19) }), line({ id: 3 })], 420, null, null);
+    expect(rows[0].lp).toBe(3);
+    expect(championPool([1, 2, 3].map((id) => line({ id })), 420, null, null).rows[0].lp).toBeNull();
+  });
+  it("só colore com 5 partidas e 12% de diferença da sua média", () => {
+    const good = [1, 2, 3, 4, 5].map((id) => line({ id, cs: 240 }));
+    const rest = [6, 7, 8, 9, 10].map((id) => line({ id, champion: 64, win: false, cs: 150 }));
+    const { rows } = championPool([...good, ...rest], 420, null, null);
+    expect(rows[0].tone).toEqual({ wr: "up", kda: "", csMin: "up" });
+    expect(rows[1].tone).toEqual({ wr: "down", kda: "", csMin: "down" });
+    // Com 4 partidas, a mesma diferença fica sem cor.
+    const few = championPool([...good.slice(0, 4), ...rest.slice(0, 4)], 420, null, null);
+    expect(few.rows.every((r) => !r.tone.wr && !r.tone.csMin)).toBe(true);
+    // 10% de diferença: sem cor.
+    const close = championPool([...[1, 2, 3, 4, 5].map((id) => line({ id, cs: 190 })), ...[6, 7, 8, 9, 10].map((id) => line({ id, champion: 64, cs: 156 }))], 420, null, null);
+    expect(close.rows.map((r) => r.tone.csMin)).toEqual(["", ""]);
   });
 });
 
