@@ -35,11 +35,11 @@ const pillars: PillarStat[] = [
 
 const focus: Goal[] = [
   {
-    pillar: "farm", metric: "cs10", lowerBetter: false, target: 62, start: 55, step: 2, suggested: false,
+    pillar: "farm", metric: "cs10", lowerBetter: false, target: 62, start: 55, step: 2, suggested: false, lane: "jungle",
     tries: [58, 63, 61, 60, 66].map((value, i) => ({ game: 5 - i, value, hit: value >= 62 })),
   },
   {
-    pillar: "vision", metric: "visionMin", lowerBetter: false, target: 1.2, start: 1.0, step: 1, suggested: true,
+    pillar: "vision", metric: "visionMin", lowerBetter: false, target: 1.2, start: 1.0, step: 1, suggested: true, lane: "jungle",
     tries: [1.0, 1.31, 1.25].map((value, i) => ({ game: 3 - i, value, hit: value >= 1.2 })),
   },
 ];
@@ -111,7 +111,7 @@ export function mockSetFocus(list: Pillar[]): Progress {
     const s = pillars.find((x) => x.id === p)!;
     const start = s.now ?? 0;
     const target = Number((s.lowerBetter ? start * 0.85 : start > 0 ? start * 1.1 : start + 3).toFixed(2));
-    return { pillar: p, metric: s.metric, lowerBetter: s.lowerBetter, target, start, step: 1, tries: [], suggested: false };
+    return { pillar: p, metric: s.metric, lowerBetter: s.lowerBetter, target, start, step: 1, tries: [], suggested: false, lane: "jungle" };
   });
   mockProgress.focus = [...keep, ...add].slice(0, 2);
   return { ...mockProgress };

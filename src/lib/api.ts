@@ -468,6 +468,8 @@ export interface Goal {
   tries: { game: number; value: number; hit: boolean }[];
   /** Sugerida pelo app (o pilar seu mais abaixo do próximo elo); senão escolhida por você. */
   suggested: boolean;
+  /** Rota da meta (a mais jogada quando o foco foi escolhido): em outra, a partida não é tentativa. null = todas. */
+  lane: string | null;
 }
 /** 0 = ainda não; 1 bronze, 2 prata, 3 ouro. */
 export type Medal = 0 | 1 | 2 | 3;

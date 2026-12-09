@@ -1,7 +1,7 @@
 <script lang="ts">
   // Uma meta do foco: o número a bater, as 5 últimas tentativas e quanto falta para ela subir.
   import type { Goal } from "$lib/api";
-  import { t } from "$lib/i18n/index.svelte";
+  import { laneName, t } from "$lib/i18n/index.svelte";
   import { goalText, pillarName, value } from "./progress";
 
   let { goal, compact = false }: { goal: Goal; compact?: boolean } = $props();
@@ -13,7 +13,7 @@
 
 <div class="goal" class:compact data-ui="progress-goal">
   <div class="top">
-    <span class="lc-label">{pillarName(goal.pillar)}</span>
+    <span class="lc-label">{pillarName(goal.pillar)}{#if goal.lane}{" · "}{laneName(goal.lane)}{/if}</span>
     {#if goal.suggested}<span class="pill" title={t("progress.suggestedTip")}>{t("progress.suggested")}</span>{/if}
     {#if !compact}<span class="muted small start">{t("progress.start", { value: value(goal.metric, goal.start) })}</span>{/if}
   </div>

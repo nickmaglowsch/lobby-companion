@@ -496,6 +496,7 @@ pub async fn progress(shared: &Shared) -> Option<Progress> {
         pillar: progress::suggest(&p.pillars),
         since: t,
         suggested: true,
+        lane: progress::main_lane(&a.games),
     }];
     p = progress::compute(&a.games, &a.focus, reference, t).0;
     shared.career.save(&mut store);
@@ -525,7 +526,8 @@ pub async fn set_focus(
         let a = store
             .current_mut()
             .ok_or_else(|| crate::t!("err.clientClosed"))?;
-        a.focus = progress::choose(&a.focus, pillars, now());
+        let lane = progress::main_lane(&a.games);
+        a.focus = progress::choose(&a.focus, pillars, now(), lane.as_deref());
         shared.career.save(&mut store);
     }
     changed(app);
@@ -685,6 +687,7 @@ pub async fn progress_cli() {
             pillar: p.suggested,
             since: now() - 7 * 86_400_000,
             suggested: true,
+            lane: progress::main_lane(&a.games),
         }];
         p = progress::compute(&a.games, &a.focus, None, now()).0;
         println!(

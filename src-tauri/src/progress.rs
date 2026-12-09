@@ -510,6 +510,10 @@ pub struct FocusChoice {
     pub since: i64,
     /// Escolhido pelo app (o jogador não mexeu).
     pub suggested: bool,
+    /// Rota da meta (a mais jogada nas 20 últimas do Rift quando o foco foi escolhido): a base vem
+    /// das partidas nela, e uma partida em outra rota não é tentativa. `None` (arquivos de antes) =
+    /// todas as rotas.
+    pub lane: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -545,6 +549,8 @@ pub struct Goal {
     pub step: u32,
     pub tries: Vec<Try>,
     pub suggested: bool,
+    /// Rota da meta (`FocusChoice::lane`).
+    pub lane: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -666,11 +672,22 @@ struct GoalRun {
 impl GoalRun {
     fn new(choice: &FocusChoice, list: &[(&Line, &Facts)]) -> Self {
         let metric = choice.pillar.goal_metric();
-        let prior: Vec<f64> = list
+        let before: Vec<_> = list
             .iter()
             .filter(|(g, _)| g.created < choice.since)
-            .filter_map(|(_, f)| metric.of(f))
             .collect();
+        let values = |same_lane: bool| -> Vec<f64> {
+            before
+                .iter()
+                .filter(|(g, _)| !same_lane || choice.lane.as_ref() == Some(&g.lane))
+                .filter_map(|(_, f)| metric.of(f))
+                .collect()
+        };
+        // Com a rota, a base é a das partidas nela; com menos de 3, todas.
+        let mut prior = values(choice.lane.is_some());
+        if prior.len() < MIN_MEDIAN {
+            prior = values(false);
+        }
         let start = median(&prior[prior.len().saturating_sub(WINDOW)..]);
         Self {
             choice: choice.clone(),
@@ -686,6 +703,10 @@ impl GoalRun {
     /// serviu de base porque ainda não havia mediana).
     fn play(&mut self, line: &Line, f: &Facts) -> Option<GameGoal> {
         if line.created < self.choice.since {
+            return None;
+        }
+        // Em outra rota a meta não se aplica: não é tentativa nem mexe na sequência.
+        if self.choice.lane.as_ref().is_some_and(|l| *l != line.lane) {
             return None;
         }
         let value = self.metric.of(f)?;
@@ -728,6 +749,7 @@ impl GoalRun {
             step: self.step,
             tries: self.tries[self.tries.len().saturating_sub(RAISE_OF)..].to_vec(),
             suggested: self.choice.suggested,
+            lane: self.choice.lane.clone(),
         })
     }
 }
@@ -791,13 +813,29 @@ pub fn compute(
                 }
             }
         }
-        let earlier = &list[i.saturating_sub(WINDOW)..i];
+        // Contra as partidas de antes na mesma rota (uma de suporte não se compara com as medianas
+        // de quem joga no meio); com menos de 3 nela, as 20 de antes em todas.
+        let same: Vec<&Facts> = list[..i]
+            .iter()
+            .rev()
+            .filter(|(g, _)| g.lane == line.lane)
+            .take(WINDOW)
+            .map(|(_, g)| *g)
+            .collect();
+        let earlier: Vec<&Facts> = if same.len() >= MIN_MEDIAN {
+            same
+        } else {
+            list[i.saturating_sub(WINDOW)..i]
+                .iter()
+                .map(|(_, g)| *g)
+                .collect()
+        };
         out.pillars = Pillar::ALL
             .iter()
             .filter_map(|p| {
                 let metric = p.metric();
                 let value = metric.of(f)?;
-                let prior: Vec<f64> = earlier.iter().filter_map(|(_, g)| metric.of(g)).collect();
+                let prior: Vec<f64> = earlier.iter().filter_map(|g| metric.of(g)).collect();
                 let median = median(&prior)?;
                 Some(GamePillar {
                     id: *p,
@@ -924,8 +962,31 @@ pub fn suggest(pillars: &[PillarStat]) -> Pillar {
         .map_or(Pillar::Vision, |(_, p)| p)
 }
 
-/// Foco novo: os pilares que ficam guardam desde quando valem; os novos começam agora.
-pub fn choose(old: &[FocusChoice], pillars: &[Pillar], now: i64) -> Vec<FocusChoice> {
+/// A rota mais jogada nas 20 últimas do Rift (`games` da mais nova para a mais velha; empate: a
+/// mais recente).
+pub fn main_lane(games: &[Line]) -> Option<String> {
+    let mut count: Vec<(&str, usize)> = Vec::new();
+    for g in games.iter().filter(|g| !g.remake && g.rift()).take(WINDOW) {
+        match count.iter_mut().find(|(l, _)| *l == g.lane) {
+            Some(c) => c.1 += 1,
+            None => count.push((&g.lane, 1)),
+        }
+    }
+    let top = count.iter().map(|c| c.1).max()?;
+    count
+        .iter()
+        .find(|c| c.1 == top)
+        .map(|(l, _)| (*l).to_string())
+}
+
+/// Foco novo: os pilares que ficam guardam desde quando valem (e a rota); os novos começam agora,
+/// na rota `lane`.
+pub fn choose(
+    old: &[FocusChoice],
+    pillars: &[Pillar],
+    now: i64,
+    lane: Option<&str>,
+) -> Vec<FocusChoice> {
     let mut out: Vec<FocusChoice> = Vec::new();
     for p in pillars {
         if out.iter().any(|c| c.pillar == *p) || out.len() >= MAX_FOCUS {
@@ -940,6 +1001,7 @@ pub fn choose(old: &[FocusChoice], pillars: &[Pillar], now: i64) -> Vec<FocusCho
                 pillar: *p,
                 since: now,
                 suggested: false,
+                lane: lane.map(str::to_string),
             },
         });
     }
@@ -979,6 +1041,8 @@ pub struct LiveToast {
 #[derive(Debug, Clone, Default)]
 pub struct LivePlan {
     goals: Vec<(Metric, f64)>,
+    /// Rota de cada meta que tem uma (`scout::lane_index`): em outra, ela não aparece nem fecha.
+    lanes: HashMap<Metric, usize>,
     /// Conquistas que acendem na partida: id → (valor, medalha, degraus).
     achievements: HashMap<&'static str, (f64, u8, [f64; 3])>,
     best_cs10: Option<f64>,
@@ -988,6 +1052,11 @@ impl LivePlan {
     pub fn of(p: &Progress) -> Self {
         Self {
             goals: p.focus.iter().map(|g| (g.metric, g.target)).collect(),
+            lanes: p
+                .focus
+                .iter()
+                .filter_map(|g| Some((g.metric, crate::scout::lane_index(g.lane.as_deref()?)?)))
+                .collect(),
             achievements: p
                 .achievements
                 .iter()
@@ -1077,8 +1146,19 @@ impl Live {
         }
     }
 
-    fn close(&mut self, metric: Metric, time: f64, value: f64) {
-        if self.closed.contains_key(&metric) {
+    /// A meta vale nesta partida: sem rota, ou a posição bate com ela (sem posição, vale).
+    fn applies(&self, metric: Metric, position: &str) -> bool {
+        match (
+            self.plan.lanes.get(&metric),
+            crate::scout::lane_index(position),
+        ) {
+            (Some(goal), Some(now)) => *goal == now,
+            _ => true,
+        }
+    }
+
+    fn close(&mut self, metric: Metric, time: f64, value: f64, position: &str) {
+        if self.closed.contains_key(&metric) || !self.applies(metric, position) {
             return;
         }
         let Some(target) = self.plan.goals.iter().find(|g| g.0 == metric).map(|g| g.1) else {
@@ -1140,11 +1220,11 @@ impl Live {
                     value: cs,
                 });
             }
-            self.close(Metric::Cs10, t, cs);
+            self.close(Metric::Cs10, t, cs, &me.position);
             if let Some(foe) = i.foe {
                 let d = cs - f64::from(foe.cs);
                 self.cs_diff10 = Some(d);
-                self.close(Metric::CsDiff10, t, d);
+                self.close(Metric::CsDiff10, t, d, &me.position);
             }
         }
         // Sem abates do time não há participação (como no pós-jogo, `Facts::kp14`).
@@ -1153,7 +1233,7 @@ impl Live {
         if t >= 840.0 && start < 840.0 && !self.seen14 {
             self.seen14 = true;
             if let Some(kp) = kp {
-                self.close(Metric::Kp14, t, kp);
+                self.close(Metric::Kp14, t, kp, &me.position);
             }
         }
         if t >= 900.0 && start < 900.0 && !self.clean15 {
@@ -1195,6 +1275,9 @@ impl Live {
         let minutes = (t / 60.0).max(1.0);
         let me = i.me;
         for &(metric, target) in &self.plan.goals {
+            if !self.applies(metric, &me.position) {
+                continue;
+            }
             let lower_better = metric.lower_better();
             // `pace` = `None`: cedo demais para projetar (nem "à frente" nem "atrás").
             let (value, pace, until) = match metric {
@@ -1474,6 +1557,7 @@ mod tests {
             pillar: Pillar::Farm,
             since: 5500,
             suggested: false,
+            lane: None,
         }];
         let (p, per) = compute(&list, &focus, None, 20_000);
         let g = &p.focus[0];
@@ -1488,6 +1572,96 @@ mod tests {
             g.tries.iter().map(|t| t.hit).collect::<Vec<_>>(),
             [true, true]
         );
+    }
+
+    /// Da mais nova para a mais velha: (rota, CS aos 10) na ordem em que foram jogadas.
+    fn in_lanes(values: &[(&str, f64)]) -> Vec<Line> {
+        let mut out: Vec<Line> = values
+            .iter()
+            .enumerate()
+            .map(|(i, (lane, v))| Line {
+                lane: (*lane).into(),
+                ..line(i as i64 + 1, (i as i64 + 1) * 1000, cs(*v))
+            })
+            .collect();
+        out.reverse();
+        out
+    }
+
+    #[test]
+    fn game_pillars_compare_with_same_lane() {
+        let (m, s) = ("middle", "support");
+        let list = in_lanes(&[
+            (m, 70.0),
+            (m, 70.0),
+            (m, 70.0),
+            (s, 20.0),
+            (s, 20.0),
+            (s, 20.0),
+            (s, 20.0),
+            (s, 20.0),
+            (m, 66.0),
+        ]);
+        let (_, per) = compute(&list, &[], None, 20_000);
+        let farm = |id: i64| {
+            per[&id]
+                .pillars
+                .iter()
+                .find(|p| p.id == Pillar::Farm)
+                .unwrap()
+                .median
+        };
+        // A primeira de suporte não tem 3 de suporte antes: contra todas (as do meio).
+        assert_eq!(farm(4), 7.0);
+        // Com 3 de suporte antes, só contra elas.
+        assert_eq!(farm(7), 2.0);
+        // A do meio contra as do meio (todas juntas dariam 2,0).
+        assert_eq!(farm(9), 7.0);
+    }
+
+    /// Três do meio e duas de suporte antes do foco (6000); depois, meio, suporte, meio.
+    fn mixed() -> Vec<Line> {
+        let (m, s) = ("middle", "support");
+        in_lanes(&[
+            (m, 48.0),
+            (s, 10.0),
+            (m, 50.0),
+            (s, 12.0),
+            (m, 52.0),
+            (m, 54.0),
+            (s, 10.0),
+            (m, 55.0),
+        ])
+    }
+
+    #[test]
+    fn off_role_game_is_not_a_try() {
+        let list = mixed();
+        assert_eq!(main_lane(&list).as_deref(), Some("middle"));
+        let focus = choose(&[], &[Pillar::Farm], 5500, main_lane(&list).as_deref());
+        let (p, per) = compute(&list, &focus, None, 20_000);
+        let g = &p.focus[0];
+        // Base: as do meio (mediana 50; com as de suporte seria 48). Meta 53: as duas do meio batem.
+        assert_eq!((g.start, g.lane.as_deref()), (50.0, Some("middle")));
+        assert_eq!(g.tries.len(), 2);
+        // A de suporte não é tentativa nem mexe na sequência.
+        assert!(per[&7].goals.is_empty());
+        assert_eq!((per[&6].streak, per[&7].streak, per[&8].streak), (1, 1, 2));
+        assert_eq!(p.weeks.iter().map(|w| w.tried).sum::<u32>(), 2);
+    }
+
+    #[test]
+    fn old_focus_without_lane_counts_every_lane() {
+        // Como estava no `profile.json` antes da rota.
+        let old: FocusChoice =
+            serde_json::from_str(r#"{"pillar":"farm","since":5500,"suggested":true}"#).unwrap();
+        assert_eq!(old.lane, None);
+        let (p, per) = compute(&mixed(), &[old], None, 20_000);
+        // Base de todas as rotas (48) e a de suporte é tentativa errada, que quebra a sequência.
+        assert_eq!(p.focus[0].start, 48.0);
+        assert_eq!(p.focus[0].tries.len(), 3);
+        assert!(!per[&7].goals[0].hit);
+        assert_eq!(p.streak, 1);
     }
 
     #[test]
@@ -1593,8 +1767,9 @@ mod tests {
             pillar: Pillar::Farm,
             since: 10,
             suggested: true,
+            lane: None,
         }];
-        let out = choose(&old, &[Pillar::Farm, Pillar::Vision, Pillar::Map], 99);
+        let out = choose(&old, &[Pillar::Farm, Pillar::Vision, Pillar::Map], 99, None);
         assert_eq!(out.len(), 2);
         assert_eq!(
             (out[0].pillar, out[0].since, out[0].suggested),
@@ -1632,6 +1807,7 @@ mod tests {
             .into_iter()
             .collect(),
             best_cs10: Some(64.0),
+            ..Default::default()
         }
     }
 
@@ -1697,6 +1873,25 @@ mod tests {
         // Sem a posição (treino, personalizada): a reta de antes.
         assert_eq!(at("", 300.0, 28), ("behind", 56.0));
         assert_eq!(at("", 180.0, 14), ("behind", 47.0));
+    }
+
+    #[test]
+    fn live_goal_only_in_its_lane() {
+        let lane_plan = || LivePlan {
+            lanes: [(Metric::Cs10, 1)].into_iter().collect(),
+            ..plan()
+        };
+        // Meta da selva numa partida de suporte: nem aparece nem fecha.
+        let mut sup = me(40, 0, 0);
+        sup.position = "UTILITY".into();
+        let mut l = Live::new(lane_plan());
+        assert!(l.tick(&input(300.0, &sup, 500.0)).0.is_none());
+        sup.cs = 66;
+        l.tick(&input(600.0, &sup, 500.0));
+        assert!(l.closed.is_empty());
+        // Na selva, vale.
+        let mut l = Live::new(lane_plan());
+        assert!(l.tick(&input(300.0, &me(40, 0, 0), 500.0)).0.is_some());
     }
 
     #[test]
