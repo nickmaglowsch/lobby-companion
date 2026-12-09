@@ -303,7 +303,8 @@
 
     <section class="card">
       <h2>{t("common.items")} <small class="muted">{itemsSub(app.metric)}</small> <MetricToggle /></h2>
-      {#each build.startSets.slice(0, 2) as s, i (i)}
+      <!-- O alternativo só com a amostra mínima, como no conjunto de itens importado. -->
+      {#each build.startSets.slice(0, 2).filter((s, i) => i === 0 || s.n >= minGames) as s, i (i)}
         <div class="start">
           <span class="label">{i === 0 ? t("common.start") : t("vClassic.alt")}</span>
           <div class="combo">
