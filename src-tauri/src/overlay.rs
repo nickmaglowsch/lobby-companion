@@ -2358,7 +2358,7 @@ async fn follow_game(
                 let me = lock(&st.me);
                 frame.versus = me
                     .find(&game)
-                    .and_then(|p| versus::view(p, game.time, &reference));
+                    .and_then(|p| versus::live_view(p, game.time, &reference));
             } else if versus_asked
                 .as_ref()
                 .is_none_or(|(k, at)| *k != key || ticks.wrapping_sub(*at) >= RETRY)
