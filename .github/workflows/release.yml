@@ -67,6 +67,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # O rust-cache apaga o config.json do índice do crates.io (só guarda arquivos com nome de
+      # pacote) e, sem ele, o cargo baixava o índice de novo a cada job (~20 s de "Updating").
+      - name: Índice do crates.io sem baixar de novo
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for d in "${CARGO_HOME:-$HOME/.cargo}"/registry/index/index.crates.io-*/; do
+            [ -f "$d/config.json" ] || printf '{"dl":"https://static.crates.io/crates","api":"https://crates.io"}' > "$d/config.json"
+          done
       - run: npm ci
       - run: npm run check
       - run: npm test
@@ -99,6 +108,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # O rust-cache apaga o config.json do índice do crates.io (só guarda arquivos com nome de
+      # pacote) e, sem ele, o cargo baixava o índice de novo a cada job (~20 s de "Updating").
+      - name: Índice do crates.io sem baixar de novo
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for d in "${CARGO_HOME:-$HOME/.cargo}"/registry/index/index.crates.io-*/; do
+            [ -f "$d/config.json" ] || printf '{"dl":"https://static.crates.io/crates","api":"https://crates.io"}' > "$d/config.json"
+          done
       - run: npm ci
 
       - name: Tag sem a chave do atualizador

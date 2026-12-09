@@ -53,6 +53,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # O rust-cache apaga o config.json do índice do crates.io (só guarda arquivos com nome de
+      # pacote) e, sem ele, o cargo baixava o índice de novo a cada job (~20 s de "Updating").
+      - name: Índice do crates.io sem baixar de novo
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for d in "${CARGO_HOME:-$HOME/.cargo}"/registry/index/index.crates.io-*/; do
+            [ -f "$d/config.json" ] || printf '{"dl":"https://static.crates.io/crates","api":"https://crates.io"}' > "$d/config.json"
+          done
       - name: cargo fmt
         working-directory: src-tauri
         run: cargo fmt --check
@@ -71,6 +80,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # O rust-cache apaga o config.json do índice do crates.io (só guarda arquivos com nome de
+      # pacote) e, sem ele, o cargo baixava o índice de novo a cada job (~20 s de "Updating").
+      - name: Índice do crates.io sem baixar de novo
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for d in "${CARGO_HOME:-$HOME/.cargo}"/registry/index/index.crates.io-*/; do
+            [ -f "$d/config.json" ] || printf '{"dl":"https://static.crates.io/crates","api":"https://crates.io"}' > "$d/config.json"
+          done
       # --all-targets: todos os testes, sem os doctests (não há nenhum e só a busca levava ~4 s).
       - name: cargo test
         working-directory: src-tauri
@@ -103,6 +121,15 @@ jobs:
         with:
           workspaces: src-tauri
           key: coverage
+      # O rust-cache apaga o config.json do índice do crates.io (só guarda arquivos com nome de
+      # pacote) e, sem ele, o cargo baixava o índice de novo a cada job (~20 s de "Updating").
+      - name: Índice do crates.io sem baixar de novo
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for d in "${CARGO_HOME:-$HOME/.cargo}"/registry/index/index.crates.io-*/; do
+            [ -f "$d/config.json" ] || printf '{"dl":"https://static.crates.io/crates","api":"https://crates.io"}' > "$d/config.json"
+          done
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov
