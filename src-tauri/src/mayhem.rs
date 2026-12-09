@@ -413,6 +413,12 @@ impl Data {
             .collect();
         avoid.sort_unstable();
         avoid.dedup();
+        // Combo com uma carta da lista "evite" não é recomendado (a mesma carta não pode ser as duas
+        // coisas), nem dá selo de combo às parceiras dela.
+        let good: Vec<&Combo> = good
+            .into_iter()
+            .filter(|c| !c.augs.iter().any(|i| avoid.contains(i)))
+            .collect();
         let mut in_combo: HashMap<usize, Tag> = HashMap::new();
         for c in &good {
             let tag = match c.kind {
@@ -496,12 +502,10 @@ impl Data {
                     }),
             )
             .collect();
-        // Combo com uma carta da lista "evite" não é recomendado: a mesma carta não pode ser as duas coisas.
         let mut lines: Vec<&Combo> = good
             .iter()
             .copied()
             .filter(|c| (2..=MAX_COMBO_SIZE).contains(&c.augs.len()))
-            .filter(|c| !c.augs.iter().any(|i| avoid.contains(i)))
             .collect();
         // Os que combinam com a build primeiro; depois os fortes; entre iguais, o combo menor (mais
         // fácil de completar).
@@ -792,6 +796,9 @@ pub mod tests {
         assert_eq!(names(&vex.avoid), ["BAIT"]);
         assert_eq!(vex.combos.len(), 1);
         assert_eq!(names(&vex.combos[0].cards), ["PARTNER", "PIECE"]);
+        // A parceira não leva o selo do combo forte que saiu: fica só o do combo que aparece.
+        let partner = vex.gold.iter().find(|c| c.name == "PARTNER").unwrap();
+        assert_eq!(partner.tag, Tag::Combo);
     }
 
     #[test]
