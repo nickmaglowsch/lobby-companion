@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { devBrowser, mocked, preview, query } from "./env";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { cdragonUrl } from "./mockIcons";
-import { itemWpa, type Metric } from "./metric";
+import { itemWpa, shrunkProb, type Metric } from "./metric";
 import { t } from "./i18n/index.svelte";
 
 export interface ItemStat { id: number; wr: number; pr: number; n: number }
@@ -83,6 +83,33 @@ export interface VsInfo { championId: number; lane: string; usualWr: number }
 /** Mesma regra de `Build::min_games` (Rust): no confronto o corte acompanha a amostra. */
 export function minGamesFor(build: Build, configured: number): number {
   return build.vs ? Math.min(configured, Math.max(10, Math.floor(build.n / 20))) : configured;
+}
+
+/**
+ * "Maior WR" (mesma regra de `own_runes::win_page`): a página de maior WR só com `minGames`
+ * partidas e o WR encolhido pela amostra (a partir do WR do campeão) acima do da mais jogada;
+ * senão, a mais jogada. Sem a mais jogada, a única que há.
+ */
+export function winRuneSet(build: Build, minGames: number): RuneSet | null {
+  const { runesPick: pick, runesWin: win } = build;
+  if (pick && win) {
+    const s = (r: RuneSet) => shrunkProb(build.wr, r.wr, r.n);
+    return win.n < minGames || s(win) <= s(pick) ? pick : win;
+  }
+  return win ?? pick;
+}
+
+/**
+ * Caminho de habilidades "melhor" que o mais jogado (`top`): entre os com `minGames` partidas, o
+ * de maior WR encolhido pela amostra (a partir do WR do campeão), se for outro, passar o do mais
+ * jogado e ganhar dele por ao menos 1 ponto de WR.
+ */
+export function bestSkillPath(list: Combo[], champWr: number, minGames: number): Combo | null {
+  const top = list[0];
+  if (!top) return null;
+  const s = (c: Combo) => shrunkProb(champWr, c.wr, c.n);
+  const best = list.filter((c) => c.n >= minGames).reduce<Combo | null>((a, c) => (!a || s(c) > s(a) ? c : a), null);
+  return best && best !== top && s(best) > s(top) && best.wr - top.wr >= 1 ? best : null;
 }
 
 export interface Ally { championId: number; lane: string | null; me: boolean }
@@ -1035,8 +1062,9 @@ export function firstBack(build: Build, assets: Assets | null, minGames: number)
 }
 
 /**
- * Situacionais, fora dos escolhidos (slots, botas, núcleo), sem botas e sem itens de outra build. WR: maior WR com amostra
- * mínima. WPA: maior WPA contra o WR do campeão (sem corte de amostra), só os positivos.
+ * Situacionais, fora dos escolhidos (slots, botas, núcleo), sem botas e sem itens de outra build. WR: com amostra
+ * mínima, pelo WR encolhido pela amostra (a partir do WR do campeão). WPA: maior WPA contra o WR do campeão (sem corte
+ * de amostra), só os positivos.
  */
 export function situationalItems(build: Build, assets: Assets | null, minGames: number, metric: Metric, core?: CoreSet): ItemStat[] {
   const fit = core?.fit;
@@ -1044,7 +1072,13 @@ export function situationalItems(build: Build, assets: Assets | null, minGames: 
   core?.ids.forEach((id) => usual.add(id));
   const open = (i: ItemStat) => !usual.has(i.id) && isBuildItem(assets, i.id) && !itemHas(assets, i.id, "Boots") && fitRank(fit, i.id) < 2;
   const list = build.winningItems ?? [];
-  if (metric === "wr") return list.filter((i) => i.n >= minGames && open(i)).slice(0, EXTRA_ITEMS);
+  if (metric === "wr") {
+    const w = (i: ItemStat) => shrunkProb(build.wr, i.wr, i.n);
+    return list
+      .filter((i) => i.n >= minGames && open(i))
+      .sort((a, b) => w(b) - w(a) || a.id - b.id)
+      .slice(0, EXTRA_ITEMS);
+  }
   const score = itemWpa(list, build.wr, false);
   const s = (i: ItemStat) => score.get(i.id) ?? 0;
   return list

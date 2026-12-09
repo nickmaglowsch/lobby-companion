@@ -2079,6 +2079,8 @@ async fn run_import_scoped(
             build.runes_pick.as_ref(),
             build.runes_win.as_ref(),
             own.as_ref(),
+            build.wr,
+            build.min_games(settings.min_games),
         ) {
             Chosen::None => Err(lang.t("import.noRunes")),
             Chosen::Lola(set) => {
@@ -2873,6 +2875,39 @@ mod tests {
                 .iter()
                 .any(|w| w.path.starts_with("/lol-item-sets/"))
         );
+    }
+
+    #[test]
+    fn invalid_rune_page_never_deletes_the_players_page() {
+        let dir = TempDir::new("import-bad-runes");
+        let fake = client((420, "CLASSIC", 11));
+        // Sem espaço: com "substituir a página atual" ligado, a do usuário seria apagada.
+        fake.get(
+            "/lol-perks/v1/inventory",
+            &json!({"canAddCustomPage": false}),
+        );
+        let shared = with_build(&dir, &fake, |s| {
+            s.replace_current_page = true;
+            s.rune_choice = "pick".into();
+        });
+        // Lolalytics fora de sintonia com o cliente (patch): runas fora da fileira.
+        block_on(async {
+            let mut s = shared.snapshot.lock().await;
+            let mut b = (**s.build.as_ref().unwrap()).clone();
+            let set = b.runes_pick.as_mut().unwrap();
+            set.primary.swap(1, 2);
+            s.build = Some(Arc::new(b));
+        });
+        let rep = block_on(run_import_scoped(&shared, Scope::RUNES, |_| true))
+            .unwrap()
+            .unwrap();
+        assert!(!rep.runes.unwrap().ok);
+        assert!(
+            !fake.requests().iter().any(|w| w.method == "DELETE"),
+            "{:?}",
+            fake.requests()
+        );
+        assert!(fake.writes().is_empty(), "{:?}", fake.writes());
     }
 
     #[test]

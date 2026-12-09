@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   championIcon, championSplash, chosenCore, coreOptions, coreSets, firstBack, icon, itemHas, minGamesFor, ownRuneSet, patches, perkStat,
-  regions, runeDiffs, runeTrees, situationalItems, slotItems, tiers,
+  regions, runeDiffs, runeTrees, situationalItems, slotItems, tiers, winRuneSet, bestSkillPath,
   type Build, type Combo, type CoreFit, type CoreSet, type ItemStat, type OwnPage, type RuneSet, type RuneStats,
 } from "./api";
 import { mockAssets } from "./mock";
@@ -137,9 +137,56 @@ describe("situationalItems", () => {
     // O 6665 tem poucas partidas (fica de fora no WR), mas o WR alto dele ganha no WPA mesmo encolhido.
     expect(ids(situationalItems(b, A, 100, "wpa"))).toEqual([6665, 3075, 2502, 4401]);
   });
+  it("WR: pelo WR encolhido pela amostra (75% em 30 partidas não passa na frente de 58% em milhares)", () => {
+    const small = build({ wr: 52, winningItems: [it_(3075, 30, 75), it_(2502, 5000, 58), it_(4401, 5000, 57)] });
+    expect(ids(situationalItems(small, A, 10, "wr"))).toEqual([2502, 4401, 3075]);
+    const big = build({ wr: 52, winningItems: [it_(3075, 20_000, 75), it_(2502, 5000, 58)] });
+    expect(ids(situationalItems(big, A, 10, "wr"))).toEqual([3075, 2502]);
+  });
   it("WPA: só os que ganham", () => {
     const worse = build({ wr: 54, winningItems: [it_(3075, 1000, 56), it_(2502, 1000, 53), it_(3068, 1000, 50)] });
     expect(ids(situationalItems(worse, A, 100, "wpa"))).toEqual([3075]);
+  });
+});
+
+describe("winRuneSet", () => {
+  const rs = (key: number, wr: number, n: number): RuneSet => ({ primary: [key, 8126, 8140, 8106], secondary: [8224, 8234], shards: [5008, 5010, 5011], wr, n });
+  const pick = rs(9923, 52, 10_000);
+  it("amostra grande e WR encolhido maior: a de maior WR", () => {
+    const win = rs(8112, 55, 3000);
+    expect(winRuneSet(build({ wr: 51, runesPick: pick, runesWin: win }), 200)).toBe(win);
+  });
+  it("abaixo do corte ou sem passar a mais jogada depois de encolher: a mais jogada", () => {
+    expect(winRuneSet(build({ wr: 51, runesPick: pick, runesWin: rs(8112, 70, 150) }), 200)).toBe(pick);
+    expect(winRuneSet(build({ wr: 51, runesPick: pick, runesWin: rs(8112, 53, 250) }), 200)).toBe(pick);
+    // o corte menor do confronto vale do mesmo jeito
+    const win = rs(8112, 70, 150);
+    expect(winRuneSet(build({ wr: 51, runesPick: pick, runesWin: win }), 100)).toBe(win);
+  });
+  it("só uma das duas: ela", () => {
+    const win = rs(8112, 70, 5);
+    expect(winRuneSet(build({ runesPick: null, runesWin: win }), 200)).toBe(win);
+    expect(winRuneSet(build({ runesPick: pick, runesWin: null }), 200)).toBe(pick);
+    expect(winRuneSet(build(), 200)).toBeNull();
+  });
+});
+
+describe("bestSkillPath", () => {
+  const top = combo([1, 2, 3], 8000, 52);
+  it("ordena pelo WR encolhido: 60% em 12 partidas não vence 55% em 3000", () => {
+    const tiny = combo([3, 2, 1], 12, 60);
+    const solid = combo([2, 1, 3], 3000, 55);
+    expect(bestSkillPath([top, tiny, solid], 52, 10)).toBe(solid);
+  });
+  it("nada quando o melhor é o mais jogado, fica abaixo do corte ou ganha por menos de 1 ponto", () => {
+    expect(bestSkillPath([top, combo([3, 2, 1], 5, 70)], 52, 10)).toBeNull();
+    expect(bestSkillPath([top, combo([3, 2, 1], 5000, 52.5)], 52, 10)).toBeNull();
+    expect(bestSkillPath([combo([1, 2, 3], 8000, 56), combo([3, 2, 1], 3000, 55)], 52, 10)).toBeNull();
+    expect(bestSkillPath([], 52, 10)).toBeNull();
+  });
+  it("WR alto com pouca amostra que não passa o mais jogado depois de encolher: nada", () => {
+    // 58% em 40 partidas: cru é +6, encolhido (~52,7%) fica abaixo dos 53% em 8000
+    expect(bestSkillPath([combo([1, 2, 3], 8000, 53), combo([3, 2, 1], 40, 58)], 52, 10)).toBeNull();
   });
 });
 

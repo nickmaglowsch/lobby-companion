@@ -2,7 +2,7 @@
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import { warmIcons } from "$lib/warm";
 import {
-  api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot,
+  api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot, winRuneSet,
   type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type GamePlan, type MatchupRecord, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
 import { mocked, query } from "./env";
@@ -136,14 +136,15 @@ class AppState {
   runeTab = $derived<RuneChoice>(this.ownPage ? `own:${this.ownPage.id}` : this.settings?.runeChoice ?? "pick");
   /** Métrica escolhida (o botão); os números de bans e picks vêm com a métrica de cada conta (`bans.metric`). */
   metric = $derived<Metric>(this.settings?.metric ?? "wpa");
+  minGames = $derived(
+    this.build ? minGamesFor(this.build, this.settings?.minGames ?? 200) : this.settings?.minGames ?? 200,
+  );
+  /** A página em tela: a sua, a Mais jogada ou a Maior WR (com amostra: `winRuneSet`, a mesma da importação). */
   runeSet = $derived(
     !this.build ? null
     : this.ownPage ? ownRuneSet(this.ownPage)
-    : this.runeTab === "win" ? this.build.runesWin ?? this.build.runesPick
+    : this.runeTab === "win" ? winRuneSet(this.build, this.minGames)
     : this.build.runesPick,
-  );
-  minGames = $derived(
-    this.build ? minGamesFor(this.build, this.settings?.minGames ?? 200) : this.settings?.minGames ?? 200,
   );
   /** Lanes do build com ao menos 1% das partidas (o menu de troca de lane). */
   lanes = $derived(this.build?.lanes.filter(([, p]) => p >= 1) ?? []);

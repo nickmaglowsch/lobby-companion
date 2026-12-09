@@ -35,7 +35,8 @@ const logit = (p100: number) => {
   return Math.log(p / (1 - p));
 };
 const prob = (x: number) => 100 / (1 + Math.exp(-x));
-const shrunkProb = (base: number, wr: number, n: number) => {
+/** Chance (%) de `wr` com o efeito em log-odds encolhido pela amostra, a partir de `base` (`metric::shrunk_prob`). */
+export const shrunkProb = (base: number, wr: number, n: number) => {
   const b = logit(base);
   return prob(b + (logit(wr) - b) * (n / (n + ITEM_SHRINK)));
 };

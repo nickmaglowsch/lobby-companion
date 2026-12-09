@@ -4,7 +4,7 @@
 use crate::assets::Assets;
 use crate::lcu::Lcu;
 use crate::lola::model::RuneSet;
-use crate::own_runes::OwnPage;
+use crate::own_runes::{OwnPage, page_is_valid};
 use serde_json::{Value, json};
 
 pub const PREFIX: &str = "LC:";
@@ -30,7 +30,14 @@ pub fn page_body(name: &str, set: &RuneSet, assets: &Assets) -> Result<Value, St
     let sub = assets
         .secondary_style(&set.secondary, primary)
         .ok_or_else(|| crate::t!("runes.unknownSecondary"))?;
-    Ok(body(name, primary, sub, &set.selected_perk_ids()))
+    let perks = set.selected_perk_ids();
+    // A página inteira com as regras do cliente (as mesmas das páginas próprias): depois de um
+    // patch o lolalytics pode vir fora de sintonia, e o cliente recusaria o POST com a página
+    // antiga já apagada em `apply`. Página que não passa não sai daqui.
+    if !page_is_valid(assets, primary, sub, &perks) {
+        return Err(crate::t!("runes.incomplete"));
+    }
+    Ok(body(name, primary, sub, &perks))
 }
 
 /// A página própria do jogador (`own_runes`): as árvores vêm salvas junto, sem deduzir.
@@ -182,6 +189,36 @@ mod tests {
         assert_eq!(body["selectedPerkIds"].as_array().unwrap().len(), 9);
         let win = page_body("x", b.runes_win.as_ref().unwrap(), &sample_assets()).unwrap();
         assert_eq!(win["subStyleId"], 8400);
+    }
+
+    /// Página do lolalytics com as runas da `sample_assets` (Dominação + Feitiçaria).
+    fn lola_set(primary: [i64; 4], shards: [i64; 3]) -> RuneSet {
+        RuneSet {
+            primary: primary.to_vec(),
+            secondary: vec![8224, 8234],
+            shards: shards.to_vec(),
+            wr: 52.0,
+            n: 1000,
+        }
+    }
+
+    #[test]
+    fn lola_body_follows_the_client_rules() {
+        let assets = sample_assets();
+        let ok = lola_set([9923, 8126, 8140, 8106], [5008, 5010, 5011]);
+        assert!(page_body("x", &ok, &assets).is_ok());
+        // runa na fileira errada (as duas do meio trocadas): o cliente recusaria
+        let rows = lola_set([9923, 8140, 8126, 8106], [5008, 5010, 5011]);
+        assert!(page_body("x", &rows, &assets).is_err());
+        // fragmento de ataque na fileira de defesa
+        let shard = lola_set([9923, 8126, 8140, 8106], [5008, 5010, 5005]);
+        assert!(page_body("x", &shard, &assets).is_err());
+        // duas secundárias da mesma fileira
+        let sub = RuneSet {
+            secondary: vec![8224, 8226],
+            ..ok
+        };
+        assert!(page_body("x", &sub, &assets).is_err());
     }
 
     #[test]

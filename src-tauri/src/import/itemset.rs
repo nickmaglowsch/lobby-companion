@@ -235,7 +235,8 @@ pub fn first_back<'a>(build: &'a Build, assets: &Assets, min_games: u64) -> Vec<
 
 /// Situacionais: fora dos escolhidos dos slots, das botas e do núcleo (botas ficam de fora: já
 /// têm bloco próprio), sem consumíveis e sem itens de outra build (`Plan`).
-/// - WR: os de maior WR (`winningItem`) com amostra mínima;
+/// - WR: os de `winningItem` com amostra mínima, pelo WR encolhido pela amostra
+///   (`metric::shrunk_prob`, a partir do WR do campeão);
 /// - WPA: os de maior WPA contra o WR do campeão (a amostra pequena já pesa pouco, sem corte),
 ///   só os positivos.
 ///
@@ -264,13 +265,20 @@ pub fn situational<'a>(
             && !plan.is_off(i.id)
     };
     match metric {
-        Metric::Wr => build
-            .winning_items
-            .iter()
-            .filter(|i| i.n >= min_games)
-            .filter(open)
-            .take(EXTRA_ITEMS)
-            .collect(),
+        // Pelo WR encolhido pela amostra (a partir do WR do campeão): um 75% em 30 partidas
+        // não passa na frente de um 56% em milhares.
+        Metric::Wr => {
+            let s = |i: &ItemStat| metric::shrunk_prob(build.wr, i.wr, i.n);
+            let mut c: Vec<&ItemStat> = build
+                .winning_items
+                .iter()
+                .filter(|i| i.n >= min_games)
+                .filter(open)
+                .collect();
+            c.sort_by(|a, b| s(b).total_cmp(&s(a)).then(a.id.cmp(&b.id)));
+            c.truncate(EXTRA_ITEMS);
+            c
+        }
         Metric::Wpa => {
             let score = item_wpa(&build.winning_items, build.wr, false);
             let s = |i: &ItemStat| score.get(&i.id).copied().unwrap_or(0.0);
@@ -339,7 +347,7 @@ pub fn build_item_set(
             HashMap::new()
         }
     };
-    // Inícios: o mais jogado e uma alternativa.
+    // Inícios: o mais jogado e uma alternativa, essa só com a amostra mínima do build.
     for (i, (start, wpa)) in build
         .start_sets
         .iter()
@@ -347,6 +355,7 @@ pub fn build_item_set(
         .filter(|(s, _)| s.n >= 1)
         .take(2)
         .enumerate()
+        .filter(|(i, (s, _))| *i == 0 || s.n >= min_games)
     {
         let mut counts: Vec<(i64, u32)> = Vec::new();
         for id in start.ids.iter().filter_map(|s| s.parse::<i64>().ok()) {
@@ -735,6 +744,62 @@ mod tests {
             .map(|i| i.id)
             .collect();
         assert_eq!(sit, vec![3075, 3065]);
+    }
+
+    #[test]
+    fn alternate_start_needs_min_games() {
+        let mut b = parse_build_full(&fixture()).unwrap();
+        let assets = sample_assets();
+        let titles = |b: &Build, min: u64| -> Vec<String> {
+            build_item_set(
+                b,
+                31,
+                "Cho'Gath",
+                "Selva",
+                &assets,
+                min,
+                PT,
+                Metric::Wr,
+                None,
+            )["blocks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x["type"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert!(titles(&b, 200).iter().any(|t| t.starts_with("Início alt.")));
+        b.start_sets[1].n = 150;
+        let t = titles(&b, 200);
+        assert!(!t.iter().any(|t| t.starts_with("Início alt.")), "{t:?}");
+        // o mais jogado entra mesmo abaixo do corte (é o início de quase todo mundo)
+        assert!(t[0].starts_with("Início ·"), "{t:?}");
+        b.start_sets[0].n = 150;
+        assert!(titles(&b, 200)[0].starts_with("Início ·"));
+    }
+
+    #[test]
+    fn situational_by_wr_weighs_the_sample() {
+        let mut b = parse_build_full(&fixture()).unwrap();
+        let assets = sample_assets();
+        let stat = |id: i64, wr: f64, n: u64| ItemStat { id, wr, pr: 1.0, n };
+        // corte de confronto (10 partidas): 75% em 30 partidas vinha primeiro pelo WR cru
+        b.winning_items = vec![
+            stat(3075, 75.0, 30),
+            stat(3065, 58.0, 5000),
+            stat(2003, 57.0, 5000),
+        ];
+        let sit = |b: &Build| -> Vec<i64> {
+            let plan = Plan::new(b, &assets, 10, None);
+            situational(b, &assets, 10, Metric::Wr, &plan)
+                .iter()
+                .map(|i| i.id)
+                .collect()
+        };
+        assert_eq!(sit(&b), vec![3065, 3075]);
+        // com amostra de verdade, o WR alto volta para a frente
+        b.winning_items[0].n = 20_000;
+        assert_eq!(sit(&b), vec![3075, 3065]);
     }
 
     #[test]
