@@ -187,7 +187,7 @@
           </div>
           {#if points.length}
             <p class="muted small note">
-              {firstApp ? t("elo.sourceApp", { date: date(firstApp) }) : ""}
+              {firstApp ? t("elo.sourceApp", { date: date(firstApp).replace(/\.$/, "") }) : ""}
               {fromOpgg ? t("elo.sourceOpgg") : ""}
               {points.length > 1 && gaps(points).some(Boolean) ? t("elo.dashed") : ""}
             </p>
@@ -239,7 +239,8 @@
   .bar i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 2px; }
   .bar .peak { width: 2px; inset-block: -2px; background: var(--text); opacity: 0.7; transform: translateX(-1px); }
   .hint { margin: 2px 2px 0; }
-  .detail { display: flex; flex-direction: column; gap: 8px; }
+  /* Janela baixa (720×636): o gráfico fica com a altura mínima e a coluna rola até "Seus campeões". */
+  .detail { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-gutter: stable; }
   h2 { margin: 0; font-size: calc(var(--t-sm) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
   h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
   .tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
@@ -257,10 +258,10 @@
   /* Crédito (`data-lc-safe`; o que se herda é fixado em `+page.svelte`): cor e fonte fixas, sem `var()` do tema. */
   p.credit { margin: 0; text-align: end; font: 400 max(11px, var(--t-xs)) / 1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #898d94; }
   .small { font-size: var(--t-xs); }
-  /* Seus campeões: a lista rola dentro do cartão, o gráfico fica com o resto da altura. */
-  .pool { flex: 0 1 auto; min-height: 120px; max-height: 42vh; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; }
+  /* Seus campeões: até 5 linhas à vista; além disso a lista rola dentro do cartão. */
+  .pool { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; }
   .pool p { margin: 2px 0 0; }
-  .prows { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; display: grid; align-content: start; }
+  .prows { max-height: 150px; overflow-y: auto; scrollbar-gutter: stable; display: grid; align-content: start; }
   .prow { display: grid; grid-template-columns: minmax(0, 1fr) 64px 48px 44px 48px 44px; gap: 6px; align-items: center; font-size: var(--t-sm); padding-block: 2px; }
   .phead, .ptotal { overflow: hidden; scrollbar-gutter: stable; }
   .phead { font-size: var(--t-2xs); }
