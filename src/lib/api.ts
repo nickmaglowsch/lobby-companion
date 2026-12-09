@@ -670,7 +670,7 @@ export interface LiveGoal {
   metric: string; lowerBetter: boolean; target: number; value: number; until: number | null;
   /** Projeção no ritmo de agora (ou o valor final, quando fechou). */
   pace: number;
-  state: "ahead" | "behind" | "hit" | "missed";
+  state: "ahead" | "behind" | "hit" | "missed" | "early";
 }
 export interface LiveToast { kind: "achievement" | "record" | "goal"; id: string; medal: Medal; value: number }
 

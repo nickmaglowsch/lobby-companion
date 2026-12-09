@@ -477,7 +477,7 @@
       {@const g = f.goal}
       <div class="widget goal {w.goal.variant} {skin(w.goal)}" class:movable={movable("goal")} data-ui="o-goal" style="{at('goal')}{vars(w.goal, "goal")}" use:inside={at('goal') + vars(w.goal, "goal")} role="presentation" onpointerdown={(e) => down(e, "goal")} onwheel={(e) => wheel(e, "goal")}>
         {#if g}
-          {@const tone = g.state === "ahead" || g.state === "hit" ? "good" : "bad"}
+          {@const tone = g.state === "ahead" || g.state === "hit" ? "good" : g.state === "early" ? "wait" : "bad"}
           <span class="h">{t("overlay.focus")} · {metricName(g.metric)}</span>
           <span class="gl">
             <b class={g.state === "hit" || g.state === "missed" ? tone : ""}>{g.state === "hit" ? "✓ " : g.state === "missed" ? "✗ " : ""}{stat(g.metric, g.value)}</b><span class="muted">/{stat(g.metric, g.target)}</span>
@@ -763,6 +763,8 @@
   .goal .pace { margin-inline-start: calc(6px * var(--k)); font-size: calc(11px * var(--k)); }
   .goal .meter { --c: var(--o-bad); width: 100%; height: calc(4px * var(--k)); border-radius: 99px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
   .goal .meter.good { --c: var(--o-good); }
+  /* Cedo demais para projetar: nem bom nem ruim. */
+  .goal .meter.wait { --c: var(--hi); }
   .goal .meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); }
   /* O aviso pendura embaixo da meta, alinhado pela direita (a meta fica no canto direito da tela). */
   .toast {

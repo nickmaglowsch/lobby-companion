@@ -958,9 +958,9 @@ pub struct LiveGoal {
     pub value: f64,
     /// Segundos em que a meta fecha (CS aos 10 = 600); `None` = no fim da partida.
     pub until: Option<f64>,
-    /// Projeção no ritmo de agora (o valor final, quando fechou).
+    /// Projeção no ritmo de agora (o valor final, quando fechou; o valor de agora, sem projeção).
     pub pace: f64,
-    /// "ahead" | "behind" | "hit" | "missed".
+    /// "ahead" | "behind" | "hit" | "missed" | "early" (cedo demais para projetar).
     pub state: &'static str,
 }
 
@@ -1196,33 +1196,36 @@ impl Live {
         let me = i.me;
         for &(metric, target) in &self.plan.goals {
             let lower_better = metric.lower_better();
+            // `pace` = `None`: cedo demais para projetar (nem "à frente" nem "atrás").
             let (value, pace, until) = match metric {
                 Metric::Cs10 => {
                     let cs = f64::from(me.cs);
-                    (cs, cs / minutes * 10.0, Some(600.0))
+                    (cs, cs10_pace(cs, t, &me.position), Some(600.0))
                 }
                 Metric::CsDiff10 => {
+                    // A diferença entre dois na mesma curva erra para os dois lados (não puxa para
+                    // "atrás" como o CS sozinho): a reta desde o zero fica.
                     let Some(foe) = i.foe else { continue };
                     let d = f64::from(me.cs) - f64::from(foe.cs);
-                    (d, d * 600.0 / t.max(60.0), Some(600.0))
+                    (d, Some(d * 600.0 / t.max(60.0)), Some(600.0))
                 }
                 Metric::CsMin => {
                     let v = f64::from(me.cs) / minutes;
-                    (v, v, None)
+                    (v, Some(v), None)
                 }
                 Metric::VisionMin => {
                     let v = me.ward_score / minutes;
-                    (v, v, None)
+                    (v, Some(v), None)
                 }
                 Metric::Kp14 => {
                     // Fechada, o valor vem de `closed`; antes disso, sem abates não há o que mostrar.
                     let Some(kp) = kp else { continue };
-                    (kp, kp, Some(840.0))
+                    (kp, Some(kp), Some(840.0))
                 }
                 Metric::DeathsLate => {
                     let Some(at25) = self.deaths25 else { continue };
                     let v = f64::from(me.deaths - at25);
-                    (v, v, None)
+                    (v, Some(v), None)
                 }
                 _ => continue,
             };
@@ -1244,19 +1247,37 @@ impl Live {
                     state: if hit { "hit" } else { "missed" },
                 });
             }
-            let ahead = metric.hit(pace, target);
             return Some(LiveGoal {
                 metric,
                 lower_better,
                 target,
                 value,
                 until,
-                pace,
-                state: if ahead { "ahead" } else { "behind" },
+                pace: pace.unwrap_or(value),
+                state: match pace {
+                    None => "early",
+                    Some(p) if metric.hit(p, target) => "ahead",
+                    Some(_) => "behind",
+                },
             });
         }
         None
     }
+}
+
+/// CS aos 10 no ritmo de agora. Ninguém tem CS no primeiro minuto e pouco, e a reta desde o zero
+/// dizia "atrás" para quem estava no caminho: a projeção segue a curva medida da rota
+/// (`versus::cs_share`). Antes do primeiro ponto medido (`versus::START`) a curva não diz nada e não
+/// há projeção (`None`); sem a posição (treino, personalizada), a reta de antes.
+fn cs10_pace(cs: f64, t: f64, position: &str) -> Option<f64> {
+    let m = t / 60.0;
+    let Some(lane) = crate::scout::lane_index(position) else {
+        return Some(cs / m.max(1.0) * 10.0);
+    };
+    if m < crate::versus::START {
+        return None;
+    }
+    Some(cs * crate::versus::cs_share(lane, 10.0) / crate::versus::cs_share(lane, m))
 }
 
 /// Nome da medida como na janela ("cs10").
@@ -1639,8 +1660,8 @@ mod tests {
         let p = me(40, 0, 0);
         let (g, toast) = l.tick(&input(300.0, &p, 1000.0));
         let g = g.unwrap();
-        // 40 CS em 5 min: ritmo de 80 aos 10.
-        assert_eq!((g.state, g.pace), ("ahead", 80.0));
+        // 40 CS em 5 min na selva: ritmo de 81 aos 10 (pela curva da rota).
+        assert_eq!((g.state, g.pace.round()), ("ahead", 81.0));
         assert!(toast.is_none());
         // Aos 10 min, levando dano: meta batida, conquista e recorde na fila, nada na tela.
         let p = me(66, 0, 0);
@@ -1657,6 +1678,25 @@ mod tests {
         // A meta fechada some da tela depois de um minuto.
         let (g, _) = l.tick(&input(700.0, &p, 900.0));
         assert!(g.is_none());
+    }
+
+    #[test]
+    fn cs_pace_follows_the_lane_curve() {
+        let at = |position: &str, time: f64, cs: u32| {
+            let mut p = me(cs, 0, 0);
+            p.position = position.into();
+            let g = Live::new(plan()).tick(&input(time, &p, 500.0)).0.unwrap();
+            (g.state, g.pace.round())
+        };
+        // Topo, 28 CS aos 5: no caminho de 64 aos 10 (a reta desde o zero dizia 56, "atrás").
+        assert_eq!(at("TOP", 300.0, 28), ("ahead", 64.0));
+        // Antes do primeiro ponto medido da curva não há projeção: nem atrás nem à frente.
+        assert_eq!(at("TOP", 180.0, 14).0, "early");
+        // Atrás de verdade continua atrás: 30 CS aos 7 no topo dão 46 aos 10.
+        assert_eq!(at("TOP", 420.0, 30), ("behind", 46.0));
+        // Sem a posição (treino, personalizada): a reta de antes.
+        assert_eq!(at("", 300.0, 28), ("behind", 56.0));
+        assert_eq!(at("", 180.0, 14), ("behind", 47.0));
     }
 
     #[test]
