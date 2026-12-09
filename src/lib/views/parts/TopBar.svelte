@@ -55,7 +55,12 @@
     el.dataset.measuring = "";
     delete el.dataset.chip;
     if (getComputedStyle(el).flexDirection !== "column") {
+      // A fase não pode custar largura à busca: com ela, a busca tem que ficar do tamanho que teria sem.
+      const box = el.querySelector<HTMLElement>("[data-ui=search]");
+      el.dataset.fit = "0";
+      const alone = box?.getBoundingClientRect().width ?? 0;
       if (chip) el.dataset.chip = "";
+      if (box && box.getBoundingClientRect().width < alone - 0.5) delete el.dataset.chip;
       for (level = 0; level < MAX_FIT; level++) {
         el.dataset.fit = String(level);
         if (fits(el, nav)) break;
