@@ -730,7 +730,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Pending::default())
-        .on_window_event(main_window::hide_on_close)
+        .on_window_event(|window, event| {
+            main_window::hide_on_close(window, event);
+            update::on_window_event(window, event);
+        })
         .register_asynchronous_uri_scheme_protocol("lcu", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
             let path = request.uri().path().to_string();

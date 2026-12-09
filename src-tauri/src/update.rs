@@ -1,7 +1,8 @@
 //! Atualização pelo GitHub Releases (`tauri-plugin-updater`).
 //!
-//! Procura versão nova uns segundos depois de abrir e a cada 6 h (configuração `checkUpdates`),
-//! avisa na janela (evento `update-available`) e no menu da bandeja, e **só instala quando o
+//! Procura versão nova uns segundos depois de abrir, a cada 15 min e quando a janela ganha foco
+//! (no máximo uma vez a cada 2 min; configuração `checkUpdates`), para o aviso aparecer logo que a
+//! release sai. Avisa na janela (evento `update-available`) e no menu da bandeja, e **só instala quando o
 //! usuário clica**. O instalador baixado é conferido pela assinatura do updater (chave pública em
 //! `tauri.conf.json`, a privada fica só no secret do GitHub Actions) antes de rodar. No Windows o
 //! plugin roda o instalador em modo `passive` (barra de progresso, sem perguntas), fecha o app e o
@@ -13,13 +14,15 @@ use crate::app::Shared;
 use serde::Serialize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tokio::sync::Mutex;
 
 const FIRST_CHECK: Duration = Duration::from_secs(8);
-const EVERY: Duration = Duration::from_secs(6 * 3600);
+const EVERY: Duration = Duration::from_secs(15 * 60);
+/// Foco na janela consulta de novo, mas não mais que uma vez neste intervalo.
+const ON_FOCUS_AFTER: Duration = Duration::from_secs(2 * 60);
 const RELEASES: &str = "https://github.com/nickmaglowsch/lobby-companion/releases";
 
 #[derive(Debug, Serialize)]
@@ -46,6 +49,25 @@ pub struct Pending {
     update: Mutex<Option<Update>>,
     /// Um download por vez: dois cliques não rodam dois instaladores.
     installing: AtomicBool,
+    /// Quando foi a última consulta (para o foco não repetir a do laço).
+    last_check: std::sync::Mutex<Option<Instant>>,
+}
+
+/// Já passou tempo suficiente desde a última consulta?
+fn due(last: Option<Instant>, now: Instant, min: Duration) -> bool {
+    last.is_none_or(|t| now.saturating_duration_since(t) >= min)
+}
+
+/// Marca a consulta agora, se já for hora (assim duas chamadas juntas não consultam duas vezes).
+fn claim(pending: &Pending, min: Duration) -> bool {
+    let mut last = pending.last_check.lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    if due(*last, now, min) {
+        *last = Some(now);
+        true
+    } else {
+        false
+    }
 }
 
 pub fn release_url(version: &str) -> String {
@@ -63,6 +85,10 @@ fn info(u: &Update) -> UpdateInfo {
 
 /// Consulta o GitHub agora. Guarda o resultado, avisa a janela e a bandeja.
 pub async fn check(app: &AppHandle) -> Result<Option<UpdateInfo>, String> {
+    *app.state::<Pending>()
+        .last_check
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
     let update = app
         .updater()
         .map_err(|e| e.to_string())?
@@ -87,22 +113,41 @@ pub async fn pending(app: &AppHandle) -> Option<UpdateInfo> {
         .map(info)
 }
 
-/// Laço da bandeja: consulta ao abrir e a cada 6 h, se a configuração deixar. Erro de rede é
+async fn enabled(app: &AppHandle) -> bool {
+    app.state::<Arc<Shared>>()
+        .settings
+        .lock()
+        .await
+        .check_updates
+}
+
+/// Laço da bandeja: consulta ao abrir e a cada 15 min, se a configuração deixar. Erro de rede é
 /// silencioso (tenta de novo na próxima volta).
 pub async fn watcher(app: AppHandle) {
     tokio::time::sleep(FIRST_CHECK).await;
     loop {
-        let enabled = app
-            .state::<Arc<Shared>>()
-            .settings
-            .lock()
-            .await
-            .check_updates;
-        if enabled {
+        if enabled(&app).await {
             let _ = check(&app).await;
         }
         tokio::time::sleep(EVERY).await;
     }
+}
+
+/// A janela principal ganhou foco: consulta de novo se a última foi há mais de `ON_FOCUS_AFTER`,
+/// para quem volta ao app ver a versão que acabou de sair.
+pub fn on_window_event(window: &Window, event: &WindowEvent) {
+    if window.label() != crate::main_window::MAIN || !matches!(event, WindowEvent::Focused(true)) {
+        return;
+    }
+    let app = window.app_handle().clone();
+    if app.try_state::<Arc<Shared>>().is_none() {
+        return; // ainda iniciando: o laço faz a primeira consulta
+    }
+    tauri::async_runtime::spawn(async move {
+        if enabled(&app).await && claim(&app.state::<Pending>(), ON_FOCUS_AFTER) {
+            let _ = check(&app).await;
+        }
+    });
 }
 
 /// Baixa, confere a assinatura e roda o instalador. No Windows o processo termina aqui
@@ -149,5 +194,25 @@ mod tests {
             "https://github.com/nickmaglowsch/lobby-companion/releases/tag/v0.4.0"
         );
         assert_eq!(release_url("v0.4.0"), release_url("0.4.0"));
+    }
+
+    #[test]
+    fn focus_checks_again_only_after_the_interval() {
+        let now = Instant::now();
+        assert!(due(None, now, ON_FOCUS_AFTER));
+        assert!(!due(Some(now), now, ON_FOCUS_AFTER));
+        assert!(due(Some(now), now + ON_FOCUS_AFTER, ON_FOCUS_AFTER));
+    }
+
+    #[test]
+    fn two_claims_at_once_check_only_once() {
+        let p = Pending::default();
+        assert!(claim(&p, ON_FOCUS_AFTER));
+        assert!(!claim(&p, ON_FOCUS_AFTER));
+    }
+
+    #[test]
+    fn new_versions_are_noticed_within_minutes() {
+        assert!(EVERY <= Duration::from_secs(15 * 60));
     }
 }
