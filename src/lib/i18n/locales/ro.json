@@ -522,7 +522,6 @@
   "home.vsTierInfo": "Ultimele {n} meciuri ranked față de media lolalytics pentru aceiași campioni.",
   "home.vsTierTip": "Ajustat după durata meciului. Linia subțire este marja de eroare (95%); barele gri sunt în interiorul ei.",
   "home.vsTierFew": "Nu sunt destule meciuri ranked recente pentru comparație (minimum 5).",
-  "home.vsTierSpread": "Meciurile tale ranked recente sunt împărțite pe prea mulți campioni pentru comparație.",
   "home.gapSure": "Diferență constantă",
   "home.gapNoise": "În limita variației normale dintre meciuri",
   "home.habitIn": "În {n} din ultimele tale {total} meciuri",

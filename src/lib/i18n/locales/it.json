@@ -494,7 +494,6 @@
   "home.vsTierInfo": "Ultime {n} partite classificate vs la media di lolalytics con gli stessi campioni.",
   "home.vsTierTip": "Corretto per la durata della partita. La linea sottile è il margine d'errore (95%); le barre grigie sono entro il margine.",
   "home.vsTierFew": "Poche partite classificate recenti per confrontare (minimo 5).",
-  "home.vsTierSpread": "Le tue classificate recenti sono divise tra troppi campioni per confrontare.",
   "home.gapSure": "Differenza costante",
   "home.gapNoise": "Entro la normale variazione tra partite",
   "home.habitIn": "In {n} delle tue ultime {total} partite",

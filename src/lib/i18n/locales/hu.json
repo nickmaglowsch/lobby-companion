@@ -494,7 +494,6 @@
   "home.vsTierInfo": "Az utolsó {n} rangsorolt meccs vs a lolalytics átlaga ugyanazokkal a bajnokokkal.",
   "home.vsTierTip": "A meccs hosszához igazítva. A vékony vonal a hibahatár (95%); a szürke oszlopok ezen belül vannak.",
   "home.vsTierFew": "Nincs elég friss rangsorolt meccs az összehasonlításhoz (legalább 5).",
-  "home.vsTierSpread": "A friss rangsorolt meccseid túl sok hős között oszlanak meg az összehasonlításhoz.",
   "home.gapSure": "Állandó különbség",
   "home.gapNoise": "A meccsek közti szokásos ingadozáson belül",
   "home.habitIn": "Az utolsó {total} meccsedből {n} alkalommal",

@@ -494,7 +494,6 @@
   "home.vsTierInfo": "Last {n} ranked games vs the lolalytics average for the same champions.",
   "home.vsTierTip": "Adjusted for game length. The thin line is the margin of error (95%); gray bars are within it.",
   "home.vsTierFew": "Not enough recent ranked games to compare (minimum 5).",
-  "home.vsTierSpread": "Your recent ranked games are spread over too many champions to compare.",
   "home.gapSure": "Consistent difference",
   "home.gapNoise": "Within the normal variation between games",
   "home.habitIn": "In {n} of your last {total} games",

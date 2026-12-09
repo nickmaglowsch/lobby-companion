@@ -79,8 +79,7 @@ export const mockHome: Home = {
 
 export const mockCompare = (ladder: Ladder): Compare =>
   ladder === "flex"
-    ? // Partidas o bastante, mas com campeões demais: o aviso de "espalhadas".
-      { tier: "gold", games: 9, used: 3, gaps: [], spread: true }
+    ? { tier: "gold", games: 4, used: 4, gaps: [] }
     : {
         tier: "platinum", games: 12, used: 12,
         gaps: [

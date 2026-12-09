@@ -550,7 +550,6 @@
   "home.vsTierInfo": "Ostatnie {n} gier rankingowych vs średnia z lolalytics dla tych samych bohaterów.",
   "home.vsTierTip": "Skorygowano o długość gry. Cienka linia to margines błędu (95%); szare słupki mieszczą się w nim.",
   "home.vsTierFew": "Za mało ostatnich gier rankingowych do porównania (minimum 5).",
-  "home.vsTierSpread": "Twoje ostatnie gry rankingowe są rozłożone na zbyt wielu bohaterów, by porównać.",
   "home.gapSure": "Stała różnica",
   "home.gapNoise": "W granicach normalnej zmienności między grami",
   "home.habitIn": "W {n} z ostatnich {total} gier",

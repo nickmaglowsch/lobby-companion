@@ -494,7 +494,6 @@
   "home.vsTierInfo": "Letzte {n} Ranglistenspiele vs lolalytics-Durchschnitt mit denselben Champions.",
   "home.vsTierTip": "An die Spieldauer angepasst. Die dünne Linie ist die Fehlermarge (95 %); graue Balken liegen darin.",
   "home.vsTierFew": "Zu wenige aktuelle Ranglistenspiele zum Vergleichen (mindestens 5).",
-  "home.vsTierSpread": "Deine letzten Ranglistenspiele verteilen sich auf zu viele Champions zum Vergleichen.",
   "home.gapSure": "Stabiler Unterschied",
   "home.gapNoise": "Im normalen Schwankungsbereich zwischen Spielen",
   "home.habitIn": "In {n} deiner letzten {total} Spiele",

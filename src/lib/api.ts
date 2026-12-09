@@ -520,8 +520,7 @@ export interface GameProgress {
 
 /** Uma métrica sua contra o próximo elo: taxas por minuto, diferença em fração e o erro padrão dela. */
 export interface Gap { id: string; mine: number; reference: number; diff: number; error: number; lowerBetter: boolean; sure: boolean }
-/** `spread`: partidas o bastante, mas espalhadas por campeões × rotas demais para a comparação. */
-export interface Compare { tier: string; games: number; used: number; gaps: Gap[]; spread?: boolean }
+export interface Compare { tier: string; games: number; used: number; gaps: Gap[] }
 
 export type Verdict = "good" | "even" | "bad";
 export interface ReviewMetric {

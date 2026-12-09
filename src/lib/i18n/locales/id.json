@@ -466,7 +466,6 @@
   "home.vsTierInfo": "{n} game ranked terakhir vs rata-rata lolalytics untuk champion yang sama.",
   "home.vsTierTip": "Disesuaikan dengan durasi game. Garis tipis adalah margin kesalahan (95%); batang abu-abu ada di dalamnya.",
   "home.vsTierFew": "Game ranked terbaru belum cukup untuk dibandingkan (minimal 5).",
-  "home.vsTierSpread": "Game ranked terbarumu tersebar di terlalu banyak champion untuk dibandingkan.",
   "home.gapSure": "Selisih konsisten",
   "home.gapNoise": "Dalam variasi normal antar game",
   "home.habitIn": "Di {n} dari {total} game terakhirmu",

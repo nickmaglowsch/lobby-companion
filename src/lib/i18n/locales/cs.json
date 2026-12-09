@@ -522,7 +522,6 @@
   "home.vsTierInfo": "Posledních {n} žebříčkových zápasů vs průměr lolalytics se stejnými šampiony.",
   "home.vsTierTip": "Upraveno podle délky zápasu. Tenká čára je rozpětí chyby (95 %); šedé sloupce jsou v něm.",
   "home.vsTierFew": "Málo nedávných žebříčkových zápasů pro srovnání (minimum 5).",
-  "home.vsTierSpread": "Tvé nedávné hodnocené zápasy jsou rozložené mezi příliš mnoho šampionů pro srovnání.",
   "home.gapSure": "Stálý rozdíl",
   "home.gapNoise": "V rámci běžného kolísání mezi zápasy",
   "home.habitIn": "V {n} z posledních {total} zápasů",

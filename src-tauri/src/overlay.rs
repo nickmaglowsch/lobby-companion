@@ -763,9 +763,10 @@ pub fn next_item(path: &[i64], me: &Player, gold: f64, assets: &Assets) -> Optio
         });
     }
     // Na fonte, só com o berloque e consumíveis: o ouro é do item de início, não de um componente.
-    let started = me.items.iter().any(|(id, _)| {
-        !assets.item_has(*id, "Trinket") && !assets.item_has(*id, "Consumable")
-    });
+    let started = me
+        .items
+        .iter()
+        .any(|(id, _)| !assets.item_has(*id, "Trinket") && !assets.item_has(*id, "Consumable"));
     if !started {
         return None;
     }

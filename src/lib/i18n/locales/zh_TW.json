@@ -466,7 +466,6 @@
   "home.vsTierInfo": "最近 {n} 場積分對戰與 lolalytics 同英雄平均值的比較。",
   "home.vsTierTip": "已依對戰時長校正。細線為誤差範圍（95%），灰色長條位於誤差範圍內。",
   "home.vsTierFew": "最近的積分對戰場數不足，無法比較（至少 5 場）。",
-  "home.vsTierSpread": "最近的積分對戰分散在太多英雄上，無法比較。",
   "home.gapSure": "穩定的差距",
   "home.gapNoise": "在對戰間的正常波動範圍內",
   "home.habitIn": "最近 {total} 場中有 {n} 場",

@@ -466,7 +466,6 @@
   "home.vsTierInfo": "최근 랭크 게임 {n}판과 같은 챔피언의 lolalytics 평균 비교.",
   "home.vsTierTip": "게임 시간에 맞춰 보정했습니다. 가는 선은 오차 범위(95%)이며, 회색 막대는 오차 범위 안입니다.",
   "home.vsTierFew": "비교할 최근 랭크 게임이 부족합니다(최소 5판).",
-  "home.vsTierSpread": "최근 랭크 게임이 너무 많은 챔피언에 나뉘어 있어 비교할 수 없습니다.",
   "home.gapSure": "뚜렷한 차이",
   "home.gapNoise": "게임마다 있는 통상적인 변동 범위 안",
   "home.habitIn": "최근 {total}판 중 {n}판",

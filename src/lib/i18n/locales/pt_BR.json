@@ -494,7 +494,6 @@
   "home.vsTierInfo": "Últimas {n} ranqueadas contra a média do lolalytics nos mesmos campeões.",
   "home.vsTierTip": "Ajustado pela duração das partidas. A linha fina é a margem de erro (95%); as barras cinza estão dentro dela.",
   "home.vsTierFew": "Poucas ranqueadas recentes para comparar (mínimo 5).",
-  "home.vsTierSpread": "Suas ranqueadas recentes estão espalhadas por campeões demais para comparar.",
   "home.gapSure": "Diferença consistente",
   "home.gapNoise": "Dentro da variação normal entre partidas",
   "home.habitIn": "Em {n} das suas últimas {total} partidas",

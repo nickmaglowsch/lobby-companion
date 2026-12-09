@@ -418,10 +418,7 @@ pub async fn compare(shared: &Shared, ladder: Ladder) -> Result<Compare, String>
     let store = shared.career.store.lock().await;
     Ok(store
         .current()
-        .map(|a| Compare {
-            spread: a.spread(ladder, MAX_COMBOS),
-            ..a.compare(ladder, &refs)
-        })
+        .map(|a| a.compare(ladder, &refs))
         .unwrap_or_default())
 }
 
