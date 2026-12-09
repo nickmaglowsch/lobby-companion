@@ -387,7 +387,8 @@
   {#if movable(p)}<span class="grip" role="presentation" onpointerdown={(e) => grab(e, p)} ondblclick={() => resetSize(p)}></span>{/if}
 {/snippet}
 
-<svelte:window onpointermove={move} onpointerup={up} />
+<!-- Sem o menu do WebView2 (Voltar, Atualizar, Imprimir…) no botão direito: atrapalha no jogo. -->
+<svelte:window onpointermove={move} onpointerup={up} oncontextmenu={(e) => e.preventDefault()} />
 
 {#if frame && frame.visible && s && (s.enabled || editing)}
   {@const f = frame}
