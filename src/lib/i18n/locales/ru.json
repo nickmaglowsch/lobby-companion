@@ -462,6 +462,7 @@
   "cards.silver": "Серебряные",
   "cards.combos": "Комбинации",
   "cards.avoid": "Избегать",
+  "cards.avoidTip": "Ловушка для чемпиона {champ} по данным arammayhem.com",
   "cards.tagStrong": "сильная комбинация с этим чемпионом",
   "cards.tagCombo": "комбинация с этим чемпионом",
   "cards.tagClass": "подходит классу чемпиона",

@@ -406,6 +406,7 @@
   "cards.silver": "Argento",
   "cards.combos": "Combo",
   "cards.avoid": "Da evitare",
+  "cards.avoidTip": "Segnalata come trappola per {champ} da arammayhem.com",
   "cards.tagStrong": "combo forte con questo campione",
   "cards.tagCombo": "combo con questo campione",
   "cards.tagClass": "adatto alla classe del campione",

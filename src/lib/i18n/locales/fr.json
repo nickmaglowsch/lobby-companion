@@ -406,6 +406,7 @@
   "cards.silver": "Argent",
   "cards.combos": "Combos",
   "cards.avoid": "À éviter",
+  "cards.avoidTip": "Signalée comme piège pour {champ} par arammayhem.com",
   "cards.tagStrong": "combo fort avec ce champion",
   "cards.tagCombo": "combo avec ce champion",
   "cards.tagClass": "convient à la classe du champion",

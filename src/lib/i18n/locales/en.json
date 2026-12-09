@@ -406,6 +406,7 @@
   "cards.silver": "Silver",
   "cards.combos": "Combos",
   "cards.avoid": "Avoid",
+  "cards.avoidTip": "Marked as a trap for {champ} by arammayhem.com",
   "cards.tagStrong": "strong combo with this champion",
   "cards.tagCombo": "combo with this champion",
   "cards.tagClass": "fits the champion's class",

@@ -406,6 +406,7 @@
   "cards.silver": "Gümüş",
   "cards.combos": "Kombolar",
   "cards.avoid": "Uzak dur",
+  "cards.avoidTip": "arammayhem.com bunu {champ} için tuzak olarak işaretliyor",
   "cards.tagStrong": "bu şampiyonla güçlü kombo",
   "cards.tagCombo": "bu şampiyonla kombo",
   "cards.tagClass": "şampiyonun sınıfına uygun",

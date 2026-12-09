@@ -406,6 +406,7 @@
   "cards.silver": "Ασημένιες",
   "cards.combos": "Συνδυασμοί",
   "cards.avoid": "Αποφύγετε",
+  "cards.avoidTip": "Το arammayhem.com τη σημειώνει ως παγίδα για: {champ}",
   "cards.tagStrong": "δυνατός συνδυασμός με αυτόν τον ήρωα",
   "cards.tagCombo": "συνδυασμός με αυτόν τον ήρωα",
   "cards.tagClass": "ταιριάζει στην κλάση του ήρωα",

@@ -13,6 +13,8 @@
   const TAG = { strong: "cards.tagStrong", combo: "cards.tagCombo", build: "cards.tagBuild", class: "cards.tagClass", popular: "cards.tagPopular" } as const;
   const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   const tip = (a: Augment) => `${a.name}\n${t(a.off ? "cards.offBuild" : TAG[a.tag])} · ${t("cards.pickRate", { pr: pct(a.pickRate) })}`;
+  // "Evite": o porquê é da base (combo de uma carta só marcado como armadilha para o campeão).
+  const avoidTip = (a: Augment) => `${a.name}\n${t("cards.avoidTip", { champ: advice ? app.champName(advice.championId) : "" })}`;
 </script>
 
 {#snippet pic(a: Augment)}
@@ -73,7 +75,7 @@
     {#if cards.avoid.length}
       <div>
         <h3 class="down">{t("cards.avoid")}</h3>
-        {#each cards.avoid as a (a.name)}<div class="combo-line"><span class="piece {a.rarity}">{@render pic(a)}{a.name}</span></div>{/each}
+        {#each cards.avoid as a (a.name)}<div class="combo-line"><span class="piece {a.rarity}" title={avoidTip(a)}>{@render pic(a)}{a.name}</span></div>{/each}
       </div>
     {/if}
   </div>

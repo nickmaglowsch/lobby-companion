@@ -406,6 +406,7 @@
   "cards.silver": "Prata",
   "cards.combos": "Combos",
   "cards.avoid": "Evite",
+  "cards.avoidTip": "Marcada como armadilha para {champ} pelo arammayhem.com",
   "cards.tagStrong": "combo forte com esse campeão",
   "cards.tagCombo": "combo com esse campeão",
   "cards.tagClass": "combina com a classe do campeão",

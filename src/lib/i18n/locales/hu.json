@@ -406,6 +406,7 @@
   "cards.silver": "Ezüst",
   "cards.combos": "Kombók",
   "cards.avoid": "Kerüld",
+  "cards.avoidTip": "Az arammayhem.com csapdának jelöli ehhez: {champ}",
   "cards.tagStrong": "erős kombó ezzel a hőssel",
   "cards.tagCombo": "kombó ezzel a hőssel",
   "cards.tagClass": "illik a hős osztályához",

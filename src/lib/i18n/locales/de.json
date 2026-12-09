@@ -406,6 +406,7 @@
   "cards.silver": "Silber",
   "cards.combos": "Kombos",
   "cards.avoid": "Meiden",
+  "cards.avoidTip": "Von arammayhem.com als Falle für {champ} markiert",
   "cards.tagStrong": "starke Kombo mit diesem Champion",
   "cards.tagCombo": "Kombo mit diesem Champion",
   "cards.tagClass": "passt zur Klasse des Champions",

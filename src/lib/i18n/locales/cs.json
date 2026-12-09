@@ -434,6 +434,7 @@
   "cards.silver": "Stříbrné",
   "cards.combos": "Komba",
   "cards.avoid": "Vyhni se",
+  "cards.avoidTip": "Podle arammayhem.com past pro: {champ}",
   "cards.tagStrong": "silné kombo s tímto šampionem",
   "cards.tagCombo": "kombo s tímto šampionem",
   "cards.tagClass": "hodí se k třídě šampiona",

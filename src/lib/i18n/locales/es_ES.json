@@ -406,6 +406,7 @@
   "cards.silver": "Plata",
   "cards.combos": "Combos",
   "cards.avoid": "Evita",
+  "cards.avoidTip": "Marcada como trampa para {champ} por arammayhem.com",
   "cards.tagStrong": "combo fuerte con este campeón",
   "cards.tagCombo": "combo con este campeón",
   "cards.tagClass": "encaja con la clase del campeón",

@@ -378,6 +378,7 @@
   "cards.silver": "白银",
   "cards.combos": "组合",
   "cards.avoid": "避免",
+  "cards.avoidTip": "arammayhem.com 将其标为{champ}的陷阱",
   "cards.tagStrong": "与该英雄的强力组合",
   "cards.tagCombo": "与该英雄的组合",
   "cards.tagClass": "适合该英雄的定位",

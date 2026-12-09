@@ -462,6 +462,7 @@
   "cards.silver": "Srebrne",
   "cards.combos": "Kombinacje",
   "cards.avoid": "Unikaj",
+  "cards.avoidTip": "arammayhem.com oznacza ją jako pułapkę dla: {champ}",
   "cards.tagStrong": "mocna kombinacja z tym bohaterem",
   "cards.tagCombo": "kombinacja z tym bohaterem",
   "cards.tagClass": "pasuje do klasy bohatera",

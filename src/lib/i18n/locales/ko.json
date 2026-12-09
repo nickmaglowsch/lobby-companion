@@ -378,6 +378,7 @@
   "cards.silver": "실버",
   "cards.combos": "조합",
   "cards.avoid": "피하기",
+  "cards.avoidTip": "arammayhem.com에서 {champ}의 함정으로 표시됨",
   "cards.tagStrong": "이 챔피언과 강력한 조합",
   "cards.tagCombo": "이 챔피언과의 조합",
   "cards.tagClass": "챔피언 역할군에 어울림",

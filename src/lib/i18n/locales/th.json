@@ -378,6 +378,7 @@
   "cards.silver": "เงิน",
   "cards.combos": "คอมโบ",
   "cards.avoid": "ควรเลี่ยง",
+  "cards.avoidTip": "arammayhem.com ระบุว่าเป็นกับดักสำหรับ {champ}",
   "cards.tagStrong": "คอมโบแรงกับแชมเปี้ยนนี้",
   "cards.tagCombo": "คอมโบกับแชมเปี้ยนนี้",
   "cards.tagClass": "เข้ากับคลาสของแชมเปี้ยน",

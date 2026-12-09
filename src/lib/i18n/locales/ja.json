@@ -378,6 +378,7 @@
   "cards.silver": "シルバー",
   "cards.combos": "コンボ",
   "cards.avoid": "避ける",
+  "cards.avoidTip": "arammayhem.com で{champ}の地雷とされています",
   "cards.tagStrong": "このチャンピオンの強力なコンボ",
   "cards.tagCombo": "このチャンピオンのコンボ",
   "cards.tagClass": "チャンピオンのクラスに合う",
