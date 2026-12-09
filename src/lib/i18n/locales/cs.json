@@ -446,6 +446,7 @@
   "cards.aramBuild": "Build z běžného ARAMu",
   "bench.title": "Dostupní šampioni",
   "bench.hint": "Kliknutí jen zobrazí build: výměna se dělá v klientu.",
+  "bench.diff": "Rozdíl oproti tvému šampionovi: {d}",
   "bench.none": "Zatím žádný dostupný šampion.",
   "settings.overlayCards": "Augmenty v ARAM: Mela (s klávesou tabulky skóre)",
   "settings.overlayOffered": "Seřadit nabízené augmenty v ARAM: Mela (čte obrazovku)",

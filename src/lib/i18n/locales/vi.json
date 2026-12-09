@@ -390,6 +390,7 @@
   "cards.aramBuild": "Build của ARAM thường",
   "bench.title": "Tướng có thể chọn",
   "bench.hint": "Nhấp chỉ hiện build: đổi tướng trong client.",
+  "bench.diff": "Chênh lệch so với tướng của bạn: {d}",
   "bench.none": "Chưa có tướng nào.",
   "settings.overlayCards": "Lõi nâng cấp trong ARAM: Hỗn Loạn (giữ phím bảng điểm)",
   "settings.overlayOffered": "Xếp hạng lõi nâng cấp được đưa ra trong ARAM: Hỗn Loạn (đọc màn hình)",

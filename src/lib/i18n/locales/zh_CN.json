@@ -390,6 +390,7 @@
   "cards.aramBuild": "普通极地大乱斗的出装",
   "bench.title": "可用英雄",
   "bench.hint": "点击只显示出装: 更换英雄请在客户端操作。",
+  "bench.diff": "与你的英雄相差: {d}",
   "bench.none": "暂无可用英雄。",
   "settings.overlayCards": "海克斯大乱斗的强化符文 (按住计分板键)",
   "settings.overlayOffered": "为海克斯大乱斗中出现的强化符文排序 (读取屏幕)",

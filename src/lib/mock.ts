@@ -389,7 +389,9 @@ let aramDone = false;
 export async function mockAram(mode: "aram" | "mayhem") {
   if (aramDone) return;
   aramDone = true;
-  const ids = [31, 99, 19, 254, 266, 412, 222];
+  // ARAM: um do banco acima do seu (Cho'Gath) e os outros abaixo, um deles por menos de 1 ponto.
+  const ids = mode === "aram" ? [99, 31, 19, 254, 266, 412, 222] : [31, 99, 19, 254, 266, 412, 222];
+  const wrs = [53.6, 52.3, 51.9, 50.8, 49.6, 48.7, 47.2];
   Object.assign(mockSnapshot, {
     mode, banning: false, canBan: false, bans: null, picks: null, synergy: null, enemyPicks: [], lane: null,
     allyPicks: [31, 99, 19, 254, 266],
@@ -398,7 +400,7 @@ export async function mockAram(mode: "aram" | "mayhem") {
     bench: {
       loading: false, note: null, pageUrl: mode === "aram" ? "https://lolalytics.com/lol/tierlist/aram/?tier=all" : null,
       options: ids.map((championId, i) => ({
-        championId, mine: i === 0, wr: mode === "aram" ? 53.4 - i : null, games: mode === "aram" ? 40000 - i * 4100 : 0,
+        championId, mine: championId === 31, wr: mode === "aram" ? wrs[i] : null, games: mode === "aram" ? 40000 - i * 4100 : 0,
         combos: mode === "mayhem" ? [4, 6, 2, 1, 1, 0, 0][i] : 0, strong: mode === "mayhem" && i < 2,
       })),
     },

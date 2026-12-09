@@ -418,6 +418,7 @@
   "cards.aramBuild": "Build aus dem normalen ARAM",
   "bench.title": "Verfügbare Champions",
   "bench.hint": "Ein Klick zeigt nur den Build: getauscht wird im Client.",
+  "bench.diff": "Unterschied zu deinem Champion: {d}",
   "bench.none": "Noch kein Champion verfügbar.",
   "settings.overlayCards": "Augments in ARAM: Chaos (mit der Punktestand-Taste)",
   "settings.overlayOffered": "Angebotene Augments in ARAM: Chaos einstufen (liest den Bildschirm)",

@@ -390,6 +390,7 @@
   "cards.aramBuild": "일반 무작위 총력전 빌드",
   "bench.title": "선택 가능한 챔피언",
   "bench.hint": "클릭하면 빌드만 표시됩니다. 교체는 클라이언트에서 하세요.",
+  "bench.diff": "내 챔피언과의 차이: {d}",
   "bench.none": "아직 선택 가능한 챔피언이 없습니다.",
   "settings.overlayCards": "무작위 총력전: 아수라장 증강 (점수판 키)",
   "settings.overlayOffered": "무작위 총력전: 아수라장에서 제시된 증강 순위 표시 (화면을 읽음)",

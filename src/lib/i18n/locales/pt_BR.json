@@ -418,6 +418,7 @@
   "cards.aramBuild": "Build do ARAM comum",
   "bench.title": "Campeões disponíveis",
   "bench.hint": "Clicar só mostra o build: a troca é no cliente.",
+  "bench.diff": "Diferença para o seu campeão: {d}",
   "bench.none": "Nenhum campeão disponível ainda.",
   "settings.overlayCards": "Cartas no ARAM: Desordem (com a tecla do placar)",
   "settings.overlayOffered": "Marcar as cartas oferecidas no ARAM: Desordem (lê a tela)",

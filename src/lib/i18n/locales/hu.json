@@ -418,6 +418,7 @@
   "cards.aramBuild": "Build a sima ARAM-ból",
   "bench.title": "Elérhető hősök",
   "bench.hint": "A kattintás csak a buildet mutatja: cserélni a kliensben lehet.",
+  "bench.diff": "Eltérés a hősödtől: {d}",
   "bench.none": "Még nincs elérhető hős.",
   "settings.overlayCards": "Fejlesztések az ARAM: Káoszban (az eredményjelző gombjával)",
   "settings.overlayOffered": "A felkínált fejlesztések rangsorolása az ARAM: Káoszban (olvassa a képernyőt)",

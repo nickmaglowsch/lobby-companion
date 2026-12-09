@@ -418,6 +418,7 @@
   "cards.aramBuild": "Build from regular ARAM",
   "bench.title": "Available champions",
   "bench.hint": "Clicking only shows the build: swap in the client.",
+  "bench.diff": "Difference from your champion: {d}",
   "bench.none": "No champion available yet.",
   "settings.overlayCards": "Augments in ARAM: Mayhem (hold the scoreboard key)",
   "settings.overlayOffered": "Rank the augments offered in ARAM: Mayhem (reads the screen)",

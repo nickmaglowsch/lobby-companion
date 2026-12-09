@@ -418,6 +418,7 @@
   "cards.aramBuild": "Build dell'ARAM normale",
   "bench.title": "Campioni disponibili",
   "bench.hint": "Il clic mostra solo la build: lo scambio si fa nel client.",
+  "bench.diff": "Differenza dal tuo campione: {d}",
   "bench.none": "Ancora nessun campione disponibile.",
   "settings.overlayCards": "Potenziamenti in ARAM: Pandemonio (con il tasto del tabellone)",
   "settings.overlayOffered": "Classifica i potenziamenti offerti in ARAM: Pandemonio (legge lo schermo)",

@@ -390,6 +390,7 @@
   "cards.aramBuild": "บิลด์จาก ARAM ปกติ",
   "bench.title": "แชมเปี้ยนที่เลือกได้",
   "bench.hint": "การคลิกแสดงแค่บิลด์ การสลับตัวทำในไคลเอนต์",
+  "bench.diff": "ต่างจากแชมเปี้ยนของคุณ: {d}",
   "bench.none": "ยังไม่มีแชมเปี้ยนให้เลือก",
   "settings.overlayCards": "ออกเมนต์ใน ARAM: Mayhem (กดปุ่มสกอร์บอร์ดค้าง)",
   "settings.overlayOffered": "จัดอันดับออกเมนต์ที่เสนอใน ARAM: Mayhem (อ่านหน้าจอ)",

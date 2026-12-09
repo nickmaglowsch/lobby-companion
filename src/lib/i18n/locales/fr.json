@@ -418,6 +418,7 @@
   "cards.aramBuild": "Build de l'ARAM classique",
   "bench.title": "Champions disponibles",
   "bench.hint": "Cliquer affiche seulement le build : l'échange se fait dans le client.",
+  "bench.diff": "Écart avec votre champion : {d}",
   "bench.none": "Aucun champion disponible pour l'instant.",
   "settings.overlayCards": "Optimisations en ARAM du chaos (touche du tableau des scores)",
   "settings.overlayOffered": "Classer les optimisations proposées en ARAM du chaos (lit l'écran)",

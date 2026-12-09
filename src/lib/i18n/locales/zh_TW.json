@@ -390,6 +390,7 @@
   "cards.aramBuild": "一般隨機單中的出裝",
   "bench.title": "可用英雄",
   "bench.hint": "點擊只會顯示出裝: 更換英雄請在用戶端操作。",
+  "bench.diff": "與你的英雄相差: {d}",
   "bench.none": "尚無可用英雄。",
   "settings.overlayCards": "隨機單中：大混戰的增幅裝置 (按住計分板鍵)",
   "settings.overlayOffered": "為隨機單中：大混戰中出現的增幅裝置排序 (讀取螢幕)",

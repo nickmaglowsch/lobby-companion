@@ -474,6 +474,7 @@
   "cards.aramBuild": "Build ze zwykłego ARAM-u",
   "bench.title": "Dostępni bohaterowie",
   "bench.hint": "Kliknięcie tylko pokazuje build: zamiana odbywa się w kliencie.",
+  "bench.diff": "Różnica względem twojego bohatera: {d}",
   "bench.none": "Brak dostępnych bohaterów.",
   "settings.overlayCards": "Ulepszenia w ARAM: Chaos (z klawiszem tabeli wyników)",
   "settings.overlayOffered": "Oceniaj proponowane ulepszenia w ARAM: Chaos (czyta ekran)",

@@ -446,6 +446,7 @@
   "cards.aramBuild": "Build din ARAM-ul obișnuit",
   "bench.title": "Campioni disponibili",
   "bench.hint": "Clicul arată doar build-ul: schimbul se face în client.",
+  "bench.diff": "Diferența față de campionul tău: {d}",
   "bench.none": "Încă niciun campion disponibil.",
   "settings.overlayCards": "Augmentări în ARAM: Haos (cu tasta tabelei de scor)",
   "settings.overlayOffered": "Clasează augmentările oferite în ARAM: Haos (citește ecranul)",

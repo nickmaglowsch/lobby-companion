@@ -418,6 +418,7 @@
   "cards.aramBuild": "Normal ARAM dizilimi",
   "bench.title": "Kullanılabilir şampiyonlar",
   "bench.hint": "Tıklamak yalnızca dizilimi gösterir: değişim istemcide yapılır.",
+  "bench.diff": "Şampiyonuna göre fark: {d}",
   "bench.none": "Henüz kullanılabilir şampiyon yok.",
   "settings.overlayCards": "ARAM: Şamata'da eklentiler (skor tablosu tuşuyla)",
   "settings.overlayOffered": "ARAM: Şamata'da sunulan eklentileri sırala (ekranı okur)",

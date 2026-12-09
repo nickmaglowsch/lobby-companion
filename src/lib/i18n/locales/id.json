@@ -390,6 +390,7 @@
   "cards.aramBuild": "Build dari ARAM biasa",
   "bench.title": "Champion yang tersedia",
   "bench.hint": "Klik hanya menampilkan build: tukar di client.",
+  "bench.diff": "Selisih dengan champion-mu: {d}",
   "bench.none": "Belum ada champion yang tersedia.",
   "settings.overlayCards": "Augment di ARAM: Mayhem (tahan tombol papan skor)",
   "settings.overlayOffered": "Urutkan augment yang ditawarkan di ARAM: Mayhem (membaca layar)",
