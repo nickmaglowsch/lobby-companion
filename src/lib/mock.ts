@@ -118,27 +118,28 @@ export const mockSnapshot: Snapshot = {
     metric: "wpa",
     enemies: [234, 122],
     allies: [{ championId: 99, lane: "middle", me: false }],
+    blind: false,
     note: null,
     pageUrl: "https://lolalytics.com/lol/tierlist/?tier=emerald_plus&lane=jungle",
     suggestions: [
-      { championId: 19, total: 3.1, base: 1.4, wr: 53.1, games: 30000, mastery: 98000, parts: [
+      { championId: 19, total: 3.1, base: 1.4, wr: 53.1, games: 30000, mastery: 98000, adds: null, parts: [
         { kind: "counter", championId: 234, lane: "jungle", delta: 1.2, wr: 52.4, n: 1500 },
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.6, wr: 55.0, n: 300 },
         { kind: "counter", championId: 122, lane: "top", delta: -0.1, wr: 50.2, n: 400 },
       ] },
-      { championId: 31, total: 2.2, base: 1.9, wr: 53.5, games: 60000, mastery: 580000, parts: [
+      { championId: 31, total: 2.2, base: 1.9, wr: 53.5, games: 60000, mastery: 580000, adds: "magic", parts: [
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.5, wr: 56.1, n: 420 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.2, wr: 50.8, n: 1200 },
       ] },
-      { championId: 121, total: 1.1, base: 1.0, wr: 52.6, games: 41000, mastery: 45000, parts: [
+      { championId: 121, total: 1.1, base: 1.0, wr: 52.6, games: 41000, mastery: 45000, adds: null, parts: [
         { kind: "counter", championId: 122, lane: "top", delta: 0.3, wr: 51.9, n: 900 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.2, wr: 50.1, n: 2000 },
       ] },
-      { championId: 254, total: 0.8, base: 1.1, wr: 52.7, games: 52000, mastery: 30000, parts: [
+      { championId: 254, total: 0.8, base: 1.1, wr: 52.7, games: 52000, mastery: 30000, adds: null, parts: [
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.2, wr: 53.8, n: 700 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.5, wr: 49.6, n: 2300 },
       ] },
-      { championId: 60, total: 0.4, base: 1.3, wr: 52.9, games: 39000, mastery: 12000, parts: [
+      { championId: 60, total: 0.4, base: 1.3, wr: 52.9, games: 39000, mastery: 12000, adds: "magic", parts: [
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.9, wr: 49.0, n: 1700 },
       ] },
     ],
@@ -226,8 +227,10 @@ export const mockMatchups: MatchupRecord[] = [
 
 /** Plano de jogo do mock: o seu time é mais forte cedo, o inimigo escala (números inventados). */
 export const mockGamePlan: GamePlan = {
-  allies: [1.8, 0.4, -1.6], enemies: [-1.2, 0.1, 1.9], allyCount: 2, enemyCount: 4, best: "early", worst: "late", allyTanks: 1, enemyTanks: 0,
+  allies: [1.8, 0.4, -1.6], enemies: [-1.2, 0.1, 1.9], allyCount: 3, enemyCount: 4, best: "early", worst: "late", preliminary: false, allyTanks: 1, enemyTanks: 0,
 };
+/** Com poucos campeões (`&plano=preliminar`): só os números, sem conselho. */
+export const mockGamePlanPreliminary: GamePlan = { ...mockGamePlan, allyCount: 2, best: null, worst: null, preliminary: true };
 
 export const mockSettings: Settings = {
   tier: "emerald_plus", region: "all", patch: "", autoImport: true, importRunes: true, importItems: true,

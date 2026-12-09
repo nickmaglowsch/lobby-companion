@@ -5,7 +5,7 @@ import { insightRequest, phaseDiff, phaseScale, recordTone, tone, verdictKey } f
 const settings = { gamePlan: true, matchupHistory: true, tier: "emerald_plus", region: "all", patch: "" } as const;
 const base = { inChampSelect: true, mode: "rift" as const, allies: [31, 99], enemies: [234], championId: 31, settings };
 const plan = (o: Partial<GamePlan> = {}): GamePlan => ({
-  allies: [2, 0, -1], enemies: [-1, null, 1], allyCount: 2, enemyCount: 1, best: "early", worst: null, allyTanks: 1, enemyTanks: 0, ...o,
+  allies: [2, 0, -1], enemies: [-1, null, 1], allyCount: 2, enemyCount: 1, best: "early", worst: null, preliminary: false, allyTanks: 1, enemyTanks: 0, ...o,
 });
 
 describe("insightRequest", () => {
@@ -44,6 +44,9 @@ describe("plano", () => {
     expect(verdictKey(plan())).toBe("plan.best.early");
     expect(verdictKey(plan({ best: null, worst: "late" }))).toBe("plan.worst.late");
     expect(verdictKey(plan({ best: null }))).toBe("plan.even");
+  });
+  it("com poucos campeões, preliminar em vez de conselho", () => {
+    expect(verdictKey(plan({ preliminary: true, best: null, worst: null }))).toBe("plan.preliminary");
   });
 });
 

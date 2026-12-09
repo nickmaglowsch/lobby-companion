@@ -139,12 +139,16 @@ export interface PickPart { kind: "counter" | "synergy"; championId: number; lan
 export interface PickSuggestion {
   championId: number; total: number; base: number; wr: number; games: number;
   mastery: number | null; parts: PickPart[];
+  /** Traz o tipo de dano que falta ao seu time (só rótulo, `composition::balances`). */
+  adds: DamageType | null;
 }
 export interface PickAdvice {
   loading: boolean; lane: string | null;
   /** "mastery" = seu pool; "tier" = tier list da lane. */
   pool: string;
   suggestions: PickSuggestion[]; enemies: number[]; allies: Ally[]; note: string | null; pageUrl: string | null;
+  /** Nenhum inimigo visível na sua lane: as sugestões não contam o confronto (`picks::blind`). */
+  blind: boolean;
   /** Métrica de `total`/`base`/`delta`. */
   metric: Metric;
 }
@@ -610,6 +614,8 @@ export interface GamePlan {
   enemyCount: number;
   best: GamePhase | null;
   worst: GamePhase | null;
+  /** Menos de 3 campeões com dado em algum time: só os números, sem conselho. */
+  preliminary: boolean;
   allyTanks: number;
   enemyTanks: number;
 }
@@ -746,6 +752,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   // ?offline=1: só a janela aberta, sem o cliente do League (montar a página no app).
   if (q.get("offline") === "1") Object.assign(m.mockSnapshot, { connected: false, phase: "None", inChampSelect: false, canBan: false });
   // &jogo=1: a partida começou (os times com nomes inventados, `lineup.rs`).
+  // &cegas=1: o oponente da sua lane ainda não apareceu (aviso nas sugestões de pick).
+  if (q.get("cegas") === "1" && m.mockSnapshot.picks) m.mockSnapshot.picks.blind = true;
   if (q.get("jogo") === "1") Object.assign(m.mockSnapshot, { phase: "InProgress", inChampSelect: false, canBan: false, canPick: false, banning: false, lineup: m.mockLineup });
   if (["get_own_pages", "save_own_runes", "save_own_runes_page", "delete_own_runes", "choose_runes"].includes(cmd)) {
     return m.mockOwnCommand(cmd, args ?? {}) as T;
@@ -785,7 +793,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     reimport: m.mockSnapshot.import,
     get_composition: m.mockComposition,
     get_matchups: m.mockMatchups,
-    get_game_plan: m.mockGamePlan,
+    // &plano=preliminar: o plano com poucos campeões (só os números, sem conselho).
+    get_game_plan: q.get("plano") === "preliminar" ? m.mockGamePlanPreliminary : m.mockGamePlan,
     // Aviso de versão nova só com ?update=1 (os prints da landing page saem sem ele).
     get_update: q.get("update") === "1" ? m.mockUpdate : null,
     check_update: m.mockUpdate,

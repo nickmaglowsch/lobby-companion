@@ -31,8 +31,10 @@ export function phaseScale(p: GamePlan | null): number {
   return Math.max(2, ...PHASES.map((_, i) => Math.abs(phaseDiff(p, i) ?? 0)));
 }
 
-/** Chave do texto do plano: a melhor fase do seu time, senão a pior, senão "parelho". */
+/** Chave do texto do plano: com poucos campeões, "preliminar"; senão a melhor fase do seu time, senão a
+ *  pior, senão "parelho". */
 export function verdictKey(p: GamePlan): string {
+  if (p.preliminary) return "plan.preliminary";
   return p.best ? `plan.best.${p.best}` : p.worst ? `plan.worst.${p.worst}` : "plan.even";
 }
 

@@ -10,6 +10,7 @@
 //! WR do cabeçalho (`header.wr`); se nenhum fechar, o campeão fica de fora.
 
 use crate::assets::Assets;
+use crate::metric::shrink_factor;
 use crate::mode::Mode;
 use serde::Serialize;
 use serde_json::Value;
@@ -24,8 +25,11 @@ const MIN_PHASE: f64 = 100.0;
 const TOLERANCE: f64 = 2.0;
 /// Diferença entre os times (pontos de WR) a partir da qual uma fase é "do seu time".
 pub const EDGE: f64 = 1.0;
+/// Campeões com dado em **cada** time para dar o conselho; abaixo disso, só os números (preliminar).
+pub const MIN_TEAM: usize = 3;
 
-/// WR do campeão em cada fase menos o WR dele em geral (pontos); `None` = pouca amostra.
+/// WR do campeão em cada fase menos o WR dele em geral (pontos), encolhido pela amostra da fase
+/// (`metric::shrink_factor`, o mesmo de bans e picks); `None` = pouca amostra.
 pub type Phases = [Option<f64>; 3];
 
 /// Lê as fases do `build-full`. `None` = sem dado ou num formato que não fecha com o cabeçalho.
@@ -61,8 +65,11 @@ pub fn phases(v: &Value) -> Option<Phases> {
     let base = overall(&wr);
     Some(PHASES.map(|ks| {
         let games: f64 = ks.iter().map(|k| n[k - 1]).sum();
-        (games >= MIN_PHASE)
-            .then(|| ks.iter().map(|k| wr[k - 1] * n[k - 1]).sum::<f64>() / games - base)
+        // Fase com poucas partidas fica perto de zero (o mesmo encolhimento do resto do draft).
+        (games >= MIN_PHASE).then(|| {
+            (ks.iter().map(|k| wr[k - 1] * n[k - 1]).sum::<f64>() / games - base)
+                * shrink_factor(games as u64)
+        })
     }))
 }
 
@@ -79,6 +86,8 @@ pub struct GamePlan {
     /// fase em que mais perde.
     pub best: Option<String>,
     pub worst: Option<String>,
+    /// Menos de `MIN_TEAM` campeões com dado em algum time: sem conselho, só os números.
+    pub preliminary: bool,
     /// Campeões com a classe "tank" no cliente, em cada time.
     pub ally_tanks: u32,
     pub enemy_tanks: u32,
@@ -113,7 +122,13 @@ pub fn plan(
     let known = |v: &[(i64, Option<Phases>)]| v.iter().filter_map(|(_, p)| *p).collect::<Vec<_>>();
     let (a, e) = (known(allies), known(enemies));
     let (ta, te) = (team(&a), team(&e));
-    let diffs: Vec<(usize, f64)> = (0..3).filter_map(|i| Some((i, ta[i]? - te[i]?))).collect();
+    // Com poucos campeões, a média de um time é ruído: nada de conselho.
+    let preliminary = a.len() < MIN_TEAM || e.len() < MIN_TEAM;
+    let diffs: Vec<(usize, f64)> = if preliminary {
+        Vec::new()
+    } else {
+        (0..3).filter_map(|i| Some((i, ta[i]? - te[i]?))).collect()
+    };
     let best = diffs
         .iter()
         .max_by(|x, y| x.1.total_cmp(&y.1))
@@ -132,6 +147,7 @@ pub fn plan(
         enemy_count: u32::try_from(e.len()).unwrap_or(0),
         best,
         worst,
+        preliminary,
         ally_tanks: tanks(&ids(allies), assets),
         enemy_tanks: tanks(&ids(enemies), assets),
     }
@@ -168,15 +184,16 @@ mod tests {
         let time = json!({"1": 100, "2": 300, "3": 400, "4": 300, "5": 200, "6": 100, "7": 50});
         // Vitórias: cedo 220/400 = 55%, meio 350/700 = 50%, fim 150/350 ≈ 42,9%; geral 720/1450.
         let wins = json!({"1": 55, "2": 165, "3": 200, "4": 150, "5": 90, "6": 40, "7": 20});
+        // A diferença de cada fase vem encolhida pela amostra dela: n/(n + 300).
         let overall = 720.0 / 1450.0 * 100.0;
         let p = phases(&build(overall, time.clone(), wins)).unwrap();
-        assert!((p[0].unwrap() - (55.0 - overall)).abs() < 1e-9);
-        assert!((p[1].unwrap() - (50.0 - overall)).abs() < 1e-9);
+        assert!((p[0].unwrap() - (55.0 - overall) * 400.0 / 700.0).abs() < 1e-9);
+        assert!((p[1].unwrap() - (50.0 - overall) * 700.0 / 1000.0).abs() < 1e-9);
         assert!(p[2].unwrap() < 0.0);
         // Em %: o mesmo resultado.
         let pct = json!({"1": 55, "2": 55, "3": 50, "4": 50, "5": 45, "6": 40, "7": 40});
         let p2 = phases(&build(overall, time.clone(), pct)).unwrap();
-        assert!((p2[0].unwrap() - (55.0 - overall)).abs() < 1e-9);
+        assert!((p2[0].unwrap() - (55.0 - overall) * 400.0 / 700.0).abs() < 1e-9);
         // Não fecha com o cabeçalho: fora.
         assert_eq!(phases(&build(60.0, time.clone(), json!({"1": 55}))), None);
         // Sem as faixas, ou com pouca amostra: fora.
@@ -196,24 +213,60 @@ mod tests {
         let early: Phases = [Some(2.0), Some(0.0), Some(-2.0)];
         let late: Phases = [Some(-2.0), Some(0.0), Some(2.0)];
         let p = plan(
-            &[(1, Some(early)), (2, Some(early)), (3, None)],
-            &[(4, Some(late))],
+            &[
+                (1, Some(early)),
+                (2, Some(early)),
+                (3, Some(early)),
+                (5, None),
+            ],
+            &[(4, Some(late)), (6, Some(late)), (7, Some(late))],
             None,
         );
-        assert_eq!((p.ally_count, p.enemy_count), (2, 1));
+        assert_eq!((p.ally_count, p.enemy_count), (3, 3));
+        assert!(!p.preliminary);
         assert_eq!(p.best.as_deref(), Some("early"));
         assert_eq!(p.worst.as_deref(), Some("late"));
         assert_eq!(p.allies[0], Some(2.0));
         // Times parecidos: nenhuma fase.
+        let near: Phases = [Some(1.5), Some(0.0), Some(-1.5)];
         let even = plan(
-            &[(1, Some(early))],
-            &[(4, Some([Some(1.5), Some(0.0), Some(-1.5)]))],
+            &[(1, Some(early)), (2, Some(early)), (3, Some(early))],
+            &[(4, Some(near)), (6, Some(near)), (7, Some(near))],
             None,
         );
         assert_eq!((even.best, even.worst), (None, None));
         // Um time sem dado: sem comparação.
         let none = plan(&[(1, Some(early))], &[(4, None)], None);
         assert_eq!((none.best, none.enemy_count), (None, 0));
+    }
+
+    #[test]
+    fn fewer_than_three_per_side_is_only_preliminary() {
+        let early: Phases = [Some(4.0), Some(0.0), Some(-4.0)];
+        let late: Phases = [Some(-4.0), Some(0.0), Some(4.0)];
+        // 3 aliados, 2 inimigos (um sem dado não conta): números sim, conselho não.
+        let p = plan(
+            &[(1, Some(early)), (2, Some(early)), (3, Some(early))],
+            &[(4, Some(late)), (5, Some(late)), (6, None)],
+            None,
+        );
+        assert!(p.preliminary);
+        assert_eq!((p.best, p.worst), (None, None));
+        assert_eq!((p.allies[0], p.enemies[0]), (Some(4.0), Some(-4.0)));
+        // 1 contra 1, mesmo com diferença grande: preliminar.
+        assert!(plan(&[(1, Some(early))], &[(4, Some(late))], None).preliminary);
+    }
+
+    #[test]
+    fn small_phases_shrink_toward_zero() {
+        // Fim com 100 partidas a 70% (campeão a ~50%): encolhe para 1/4 da diferença.
+        let time = json!({"1": 3000, "2": 3000, "3": 3000, "4": 3000, "5": 100});
+        let win = json!({"1": 1500, "2": 1500, "3": 1500, "4": 1500, "5": 70});
+        let overall = 6070.0 / 12100.0 * 100.0;
+        let p = phases(&build(overall, time, win)).unwrap();
+        let raw = 70.0 - overall;
+        assert!((p[2].unwrap() - raw * 100.0 / 400.0).abs() < 1e-9);
+        assert!(p[2].unwrap() < raw / 3.0);
     }
 
     #[test]

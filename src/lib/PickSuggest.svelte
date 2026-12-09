@@ -10,6 +10,7 @@
   import { t } from "./i18n/index.svelte";
   import MetricToggle from "./views/parts/MetricToggle.svelte";
   import { gainText, pickExplain } from "./metric";
+  import { addsKey, orderParts } from "./pickParts";
 
   let { advice, synergy, assets, locked, canPick, mine, onPick }: {
     advice: PickAdvice | null;
@@ -56,7 +57,9 @@
     </div>
   {/if}
   {#if showList}
+    {#if advice?.blind && advice.suggestions.length}<p class="muted small">{t("pickSuggest.blind")}</p>{/if}
     {#each advice?.suggestions ?? [] as s (s.championId)}
+      {@const tag = addsKey(s.adds)}
       <button class="pick" data-ui="pick-card" onclick={() => onPick(s.championId, advice?.lane ?? null)} title={t(canPick ? "pickList.select" : "pickSuggest.viewBuild", { name: name(s.championId) })} class:mine={mine === s.championId} aria-pressed={mine === s.championId}>
         <img class="pick-icon" src={championIcon(s.championId)} alt={name(s.championId)} />
         <div class="body">
@@ -64,9 +67,11 @@
             <b>{mine === s.championId ? "✓ " : ""}{name(s.championId)}</b>
             <span class="total" class:up={s.total >= 0} class:down={s.total < 0}>{gainText(advice?.metric, pts(s.total))}</span>
             {#if s.mastery !== null}<span class="muted small">· {t("pickSuggest.mastery", { points: s.mastery })}</span>{/if}
+            {#if tag}<span class="chip">{t(tag)}</span>{/if}
           </div>
           <div class="part muted small">{t("pickSuggest.base", { base: pts(s.base), wr: pct(s.wr), count: s.games })}</div>
-          {#each s.parts.slice(0, 4) as p (p.kind + p.championId)}
+          <!-- O confronto da sua lane sempre aparece (primeiro); o resto pelo tamanho. -->
+          {#each orderParts(s.parts, advice?.lane).slice(0, 4) as p (p.kind + p.championId)}
             <div class="part muted small">
               <span class:up={p.delta >= 0.5} class:down={p.delta <= -0.5}>{pts(p.delta)}</span>
               {partText(p)} · {pct(p.wr)} · {t("common.games", { count: p.n })}
@@ -101,5 +106,6 @@
   .body { display: grid; gap: 1px; }
   .total { font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .part { font-variant-numeric: tabular-nums; }
+  .chip { font-size: var(--t-xs); padding: 1px 6px; border: 1px solid var(--gold-dim); border-radius: var(--r-pill); color: var(--gold); white-space: nowrap; }
   button.link { border: none; background: none; color: var(--gold); cursor: pointer; padding: 0 4px; font: inherit; }
 </style>
