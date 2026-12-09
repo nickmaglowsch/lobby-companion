@@ -413,6 +413,12 @@ impl Data {
             .collect();
         avoid.sort_unstable();
         avoid.dedup();
+        // Combo com uma carta da lista "evite" não é recomendado (a mesma carta não pode ser as duas
+        // coisas), nem dá selo de combo às parceiras dela.
+        let good: Vec<&Combo> = good
+            .into_iter()
+            .filter(|c| !c.augs.iter().any(|i| avoid.contains(i)))
+            .collect();
         let mut in_combo: HashMap<usize, Tag> = HashMap::new();
         for c in &good {
             let tag = match c.kind {
@@ -767,6 +773,32 @@ pub mod tests {
         );
         assert_eq!(data().combo_count("vex"), (3, true));
         assert_eq!(data().combo_count("Annie"), (0, false));
+    }
+
+    /// Carta marcada como armadilha do campeão não aparece num combo recomendado.
+    #[test]
+    fn no_combo_line_with_an_avoided_card() {
+        let augments = json!({"schemaVersion": 1, "meta": {}, "rows": [
+            aug("bait", "gold", 30.0), aug("partner", "gold", 20.0), aug("piece", "silver", 25.0)
+        ]});
+        let combos = json!({"schemaVersion": 1, "rows": [
+            combo("Vex", &["bait"], &["trap"]),
+            combo("Vex", &["bait", "partner"], &["strong"]),
+            combo("Vex", &["partner", "piece"], &[])
+        ]});
+        let a = assets();
+        let vex = Data::parse(&augments, &combos).unwrap().rank(
+            &a.champions[&7],
+            &a,
+            Lang { locale: "en_US" },
+            None,
+        );
+        assert_eq!(names(&vex.avoid), ["BAIT"]);
+        assert_eq!(vex.combos.len(), 1);
+        assert_eq!(names(&vex.combos[0].cards), ["PARTNER", "PIECE"]);
+        // A parceira não leva o selo do combo forte que saiu: fica só o do combo que aparece.
+        let partner = vex.gold.iter().find(|c| c.name == "PARTNER").unwrap();
+        assert_eq!(partner.tag, Tag::Combo);
     }
 
     #[test]

@@ -453,7 +453,7 @@ pub async fn review(
         drop(store);
         changed(app);
     }
-    let (line, usual, target) = {
+    let (line, usual, target, habits) = {
         let store = shared.career.store.lock().await;
         let a = store.accounts.get(&key).ok_or_else(missing)?;
         let line = a.line(id).cloned().unwrap_or(line);
@@ -461,7 +461,12 @@ pub async fn review(
             .as_deref()
             .and_then(averages::known_tier)
             .unwrap_or_else(|| averages::next_tier(a.tier_for(line.queue)));
-        (line.clone(), a.usual(&line), target)
+        (
+            line.clone(),
+            a.usual(&line),
+            target,
+            review::recurring(&a.games),
+        )
     };
     let reference = match slug(shared, line.champion).await {
         Some(slug) if line.rift() => averages::fetch(&shared.lola, &slug, &line.lane, target)
@@ -470,7 +475,9 @@ pub async fn review(
             .flatten(),
         _ => None,
     };
-    Ok(review::review(&game, me, &line, reference, usual.as_ref()))
+    let mut r = review::review(&game, me, &line, reference, usual.as_ref());
+    r.recurring = habits;
+    Ok(r)
 }
 
 // ---------------------------------------------------------------- progresso
@@ -496,6 +503,7 @@ pub async fn progress(shared: &Shared) -> Option<Progress> {
         pillar: progress::suggest(&p.pillars),
         since: t,
         suggested: true,
+        lane: progress::main_lane(&a.games),
     }];
     p = progress::compute(&a.games, &a.focus, reference, t).0;
     shared.career.save(&mut store);
@@ -525,7 +533,8 @@ pub async fn set_focus(
         let a = store
             .current_mut()
             .ok_or_else(|| crate::t!("err.clientClosed"))?;
-        a.focus = progress::choose(&a.focus, pillars, now());
+        let lane = progress::main_lane(&a.games);
+        a.focus = progress::choose(&a.focus, pillars, now(), lane.as_deref());
         shared.career.save(&mut store);
     }
     changed(app);
@@ -592,12 +601,12 @@ pub async fn game_ended(app: AppHandle, shared: Arc<Shared>) {
         if let Ok(v) = lcu.get(LP).await
             && let Some(lp) = profile::parse_lp(&v, id)
         {
+            // Grava já: o `refresh` abaixo não grava com o cliente fechado, e o aviso não volta.
             let mut store = shared.career.store.lock().await;
-            if let Some(g) = store
-                .current_mut()
-                .and_then(|a| a.games.iter_mut().find(|g| g.id == id))
-            {
-                g.lp = Some(lp);
+            if store.current_mut().is_some_and(|a| a.set_lp(id, lp)) {
+                shared.career.save(&mut store);
+                drop(store);
+                changed(&app);
             }
             break;
         }
@@ -685,6 +694,7 @@ pub async fn progress_cli() {
             pillar: p.suggested,
             since: now() - 7 * 86_400_000,
             suggested: true,
+            lane: progress::main_lane(&a.games),
         }];
         p = progress::compute(&a.games, &a.focus, None, now()).0;
         println!(

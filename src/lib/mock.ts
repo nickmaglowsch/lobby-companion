@@ -118,27 +118,28 @@ export const mockSnapshot: Snapshot = {
     metric: "wpa",
     enemies: [234, 122],
     allies: [{ championId: 99, lane: "middle", me: false }],
+    blind: false,
     note: null,
     pageUrl: "https://lolalytics.com/lol/tierlist/?tier=emerald_plus&lane=jungle",
     suggestions: [
-      { championId: 19, total: 3.1, base: 1.4, wr: 53.1, games: 30000, mastery: 98000, parts: [
+      { championId: 19, total: 3.1, base: 1.4, wr: 53.1, games: 30000, mastery: 98000, adds: null, parts: [
         { kind: "counter", championId: 234, lane: "jungle", delta: 1.2, wr: 52.4, n: 1500 },
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.6, wr: 55.0, n: 300 },
         { kind: "counter", championId: 122, lane: "top", delta: -0.1, wr: 50.2, n: 400 },
       ] },
-      { championId: 31, total: 2.2, base: 1.9, wr: 53.5, games: 60000, mastery: 580000, parts: [
+      { championId: 31, total: 2.2, base: 1.9, wr: 53.5, games: 60000, mastery: 580000, adds: null, parts: [
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.5, wr: 56.1, n: 420 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.2, wr: 50.8, n: 1200 },
       ] },
-      { championId: 121, total: 1.1, base: 1.0, wr: 52.6, games: 41000, mastery: 45000, parts: [
+      { championId: 121, total: 1.1, base: 1.0, wr: 52.6, games: 41000, mastery: 45000, adds: "physical", parts: [
         { kind: "counter", championId: 122, lane: "top", delta: 0.3, wr: 51.9, n: 900 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.2, wr: 50.1, n: 2000 },
       ] },
-      { championId: 254, total: 0.8, base: 1.1, wr: 52.7, games: 52000, mastery: 30000, parts: [
+      { championId: 254, total: 0.8, base: 1.1, wr: 52.7, games: 52000, mastery: 30000, adds: "physical", parts: [
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.2, wr: 53.8, n: 700 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.5, wr: 49.6, n: 2300 },
       ] },
-      { championId: 60, total: 0.4, base: 1.3, wr: 52.9, games: 39000, mastery: 12000, parts: [
+      { championId: 60, total: 0.4, base: 1.3, wr: 52.9, games: 39000, mastery: 12000, adds: null, parts: [
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.9, wr: 49.0, n: 1700 },
       ] },
     ],
@@ -226,8 +227,10 @@ export const mockMatchups: MatchupRecord[] = [
 
 /** Plano de jogo do mock: o seu time é mais forte cedo, o inimigo escala (números inventados). */
 export const mockGamePlan: GamePlan = {
-  allies: [1.8, 0.4, -1.6], enemies: [-1.2, 0.1, 1.9], allyCount: 2, enemyCount: 4, best: "early", worst: "late", allyTanks: 1, enemyTanks: 0,
+  allies: [1.8, 0.4, -1.6], enemies: [-1.2, 0.1, 1.9], allyCount: 3, enemyCount: 4, best: "early", worst: "late", preliminary: false, allyTanks: 1, enemyTanks: 0,
 };
+/** Com poucos campeões (`&plano=preliminar`): só os números, sem conselho. */
+export const mockGamePlanPreliminary: GamePlan = { ...mockGamePlan, allyCount: 2, best: null, worst: null, preliminary: true };
 
 export const mockSettings: Settings = {
   tier: "emerald_plus", region: "all", patch: "", autoImport: true, importRunes: true, importItems: true,
@@ -252,7 +255,8 @@ export const mockOverlay: OverlayFrame = {
   minimap: { x: 1654.5, y: 812.7, w: 254.7, h: 254.7 },
   scoreboard: { x: 380.4, y: 235.8, w: 1157.4, h: 465.3 },
   inhibitors: [{ x: 1853.4, y: 867.3, seconds: 154, ally: false }],
-  nextItem: { id: 3068, cost: 650 },
+  // 671 de ouro não pagam a Égide: o lembrete sugere o componente mais caro que dá (Cristal de Rubi).
+  nextItem: { id: 3068, cost: 400, part: 1028 },
   nextSkill: { key: "Q", order: ["Q", "E", "W"] },
   // 14:18: o Arauto nasce aos 15:00 e a próxima onda com canhão, a das 14:25 (a cada 2 ondas depois dos 14:00).
   objectives: [{ kind: "dragon", seconds: 48, soon: true }, { kind: "herald", seconds: 42, soon: true }, { kind: "baron", seconds: 215, soon: false }, { kind: "cannon", seconds: 7, soon: false }],
@@ -389,7 +393,9 @@ let aramDone = false;
 export async function mockAram(mode: "aram" | "mayhem") {
   if (aramDone) return;
   aramDone = true;
-  const ids = [31, 99, 19, 254, 266, 412, 222];
+  // ARAM: um do banco acima do seu (Cho'Gath) e os outros abaixo, um deles por menos de 1 ponto.
+  const ids = mode === "aram" ? [99, 31, 19, 254, 266, 412, 222] : [31, 99, 19, 254, 266, 412, 222];
+  const wrs = [53.6, 52.3, 51.9, 50.8, 49.6, 48.7, 47.2];
   Object.assign(mockSnapshot, {
     mode, banning: false, canBan: false, bans: null, picks: null, synergy: null, enemyPicks: [], lane: null,
     allyPicks: [31, 99, 19, 254, 266],
@@ -398,7 +404,7 @@ export async function mockAram(mode: "aram" | "mayhem") {
     bench: {
       loading: false, note: null, pageUrl: mode === "aram" ? "https://lolalytics.com/lol/tierlist/aram/?tier=all" : null,
       options: ids.map((championId, i) => ({
-        championId, mine: i === 0, wr: mode === "aram" ? 53.4 - i : null, games: mode === "aram" ? 40000 - i * 4100 : 0,
+        championId, mine: championId === 31, wr: mode === "aram" ? wrs[i] : null, games: mode === "aram" ? 40000 - i * 4100 : 0,
         combos: mode === "mayhem" ? [4, 6, 2, 1, 1, 0, 0][i] : 0, strong: mode === "mayhem" && i < 2,
       })),
     },

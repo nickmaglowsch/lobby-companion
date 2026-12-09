@@ -5,7 +5,8 @@
   import { api, championIcon, LANE_IDS, laneName, tiers, type TierEntry } from "$lib/api";
   import { app, type TierSort } from "$lib/app.svelte";
   import { theme } from "$lib/theme/theme.svelte";
-  import { compare, lower, num, pct, pts, t } from "$lib/i18n/index.svelte";
+  import { compare, num, pct, pts, t } from "$lib/i18n/index.svelte";
+  import { matches } from "$lib/champSearch";
   import TopBar from "./parts/TopBar.svelte";
 
   /** Faixa do lolalytics: 1 = S+, 2 = S, 3 = S−, 4 = A+ … 15 = D−. */
@@ -30,8 +31,9 @@
   // De volta de um build: a lista continua onde estava.
   onMount(() => void (box.scrollTop = app.tierScroll));
   const rows = $derived.by(() => {
-    const q = lower(app.tierFilter.trim());
-    const out = (list?.entries ?? []).filter((e) => !q || lower(app.champName(e.id)).includes(q));
+    // A mesma busca da lupa (acentos, nome interno, iniciais e apelidos).
+    const champ = (id: number) => app.assets?.champions[id] ?? { name: app.champName(id), alias: "" };
+    const out = (list?.entries ?? []).filter((e) => matches(champ(e.id), app.tierFilter));
     const key = app.tierSort;
     const value = (e: TierEntry) => (key === "delta" ? e.wr : key === "name" ? 0 : e[key]);
     out.sort((a, b) => (key === "name" ? compare(app.champName(a.id), app.champName(b.id)) : value(a) - value(b)) || a.rank - b.rank);

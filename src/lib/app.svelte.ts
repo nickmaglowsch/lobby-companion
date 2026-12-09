@@ -2,12 +2,13 @@
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import { warmIcons } from "$lib/warm";
 import {
-  api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot,
+  api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot, winRuneSet,
   type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type GamePlan, type MatchupRecord, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
+import { findChampion } from "./champSearch";
 import { mocked, query } from "./env";
 import { theme } from "./theme/theme.svelte";
-import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
+import { compare, laneName, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
 import { insightRequest } from "./views/parts/insights";
 import { generalOf } from "./vs";
@@ -136,14 +137,15 @@ class AppState {
   runeTab = $derived<RuneChoice>(this.ownPage ? `own:${this.ownPage.id}` : this.settings?.runeChoice ?? "pick");
   /** Métrica escolhida (o botão); os números de bans e picks vêm com a métrica de cada conta (`bans.metric`). */
   metric = $derived<Metric>(this.settings?.metric ?? "wpa");
+  minGames = $derived(
+    this.build ? minGamesFor(this.build, this.settings?.minGames ?? 200) : this.settings?.minGames ?? 200,
+  );
+  /** A página em tela: a sua, a Mais jogada ou a Maior WR (com amostra: `winRuneSet`, a mesma da importação). */
   runeSet = $derived(
     !this.build ? null
     : this.ownPage ? ownRuneSet(this.ownPage)
-    : this.runeTab === "win" ? this.build.runesWin ?? this.build.runesPick
+    : this.runeTab === "win" ? winRuneSet(this.build, this.minGames)
     : this.build.runesPick,
-  );
-  minGames = $derived(
-    this.build ? minGamesFor(this.build, this.settings?.minGames ?? 200) : this.settings?.minGames ?? 200,
   );
   /** Lanes do build com ao menos 1% das partidas (o menu de troca de lane). */
   lanes = $derived(this.build?.lanes.filter(([, p]) => p >= 1) ?? []);
@@ -225,13 +227,9 @@ class AppState {
 
   champName = (id: number) => this.assets?.champions[id]?.name ?? `#${id}`;
 
+  /** A mesma busca da lupa (`champSearch`): acentos, nome interno, iniciais e apelidos. */
   findChampion(text: string): Champion | undefined {
-    const q = lower(text.trim());
-    if (!q) return undefined;
-    return (
-      this.champions.find((c) => lower(c.name) === q) ??
-      this.champions.find((c) => lower(c.name).startsWith(q))
-    );
+    return findChampion(this.champions, text);
   }
 
   /** Carrega tudo e passa a ouvir o backend. Devolve a função que para de ouvir. */

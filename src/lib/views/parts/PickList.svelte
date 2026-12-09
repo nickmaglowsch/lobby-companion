@@ -6,6 +6,7 @@
   import { t } from "$lib/i18n/index.svelte";
   import { signed } from "./fmt";
   import { gainText, pickExplain } from "$lib/metric";
+  import { addsKey, orderParts } from "$lib/pickParts";
 
   let { variant = "rows", max = 5 }: { variant?: "rows" | "detailed" | "cards"; max?: number } = $props();
   const advice = $derived(app.snap?.picks ?? null);
@@ -19,7 +20,8 @@
       ...(app.snap?.canPick ? [t("pickList.select", { name: app.champName(s.championId) }), ""] : []),
       t("metric.total", { value: gainText(advice?.metric, signed(s.total)) }),
       t("pickList.base", { delta: signed(s.base), wr: pct(s.wr), count: s.games }),
-      ...s.parts.map(partText),
+      ...orderParts(s.parts, advice?.lane).map(partText),
+      ...(addsKey(s.adds) ? [t(addsKey(s.adds)!)] : []),
       "",
       pickExplain(advice?.metric),
     ].join("\n");
@@ -32,7 +34,9 @@
   <p class="muted small">{t("common.calculating")}</p>
 {:else if !list.length}
   <p class="muted small">{advice?.note ?? t("pickList.none")}</p>
-{:else if variant === "cards"}
+{:else}
+  {#if advice?.blind}<p class="muted small blind">{t("pickSuggest.blind")}</p>{/if}
+  {#if variant === "cards"}
   <div class="cards">
     {#each list as s, i (s.championId)}
       <button class="card" data-ui="pick-card" class:top={i === 0} class:mine={mine(s.championId)} aria-pressed={mine(s.championId)} onclick={() => pick(s.championId)} title={why(s)}>
@@ -40,25 +44,27 @@
         <b>{mine(s.championId) ? "✓ " : ""}{app.champName(s.championId)}</b>
         <span class="score" class:up={s.total >= 0} class:down={s.total < 0}>{signed(s.total)}</span>
         <span class="muted small">{pct(s.wr)}{s.mastery !== null ? ` · ${t("pickList.mastery", { k: Math.round(s.mastery / 1000) })}` : ""}</span>
+        {#if addsKey(s.adds)}<span class="chip">{t(addsKey(s.adds)!)}</span>{/if}
         <span class="parts">
-          {#each s.parts.slice(0, 3) as p, j (j)}
+          {#each orderParts(s.parts, advice?.lane).slice(0, 3) as p, j (j)}
             <span class:up={p.delta > 0} class:down={p.delta < 0}><img src={championIcon(p.championId)} alt="" />{signed(p.delta)}</span>
           {/each}
         </span>
       </button>
     {/each}
   </div>
-{:else}
+  {:else}
   {#each list as s (s.championId)}
     {@const b = best(s)}
     <button class="row" data-ui="pick-card" class:mine={mine(s.championId)} aria-pressed={mine(s.championId)} onclick={() => pick(s.championId)} title={why(s)}>
       <img src={championIcon(s.championId)} alt="" />
       <span class="txt">
         <span><b>{mine(s.championId) ? "✓ " : ""}{app.champName(s.championId)}</b> <span class:up={s.total >= 0} class:down={s.total < 0}>{signed(s.total)}</span>
-          {#if variant === "detailed"}<span class="muted small">{pct(s.wr)}</span>{/if}</span>
+          {#if variant === "detailed"}<span class="muted small">{pct(s.wr)}</span>{/if}
+          {#if addsKey(s.adds)}<span class="chip">{t(addsKey(s.adds)!)}</span>{/if}</span>
         {#if variant === "detailed"}
           <span class="parts inline">
-            {#each s.parts.slice(0, 3) as p, j (j)}
+            {#each orderParts(s.parts, advice?.lane).slice(0, 3) as p, j (j)}
               <span class:up={p.delta > 0} class:down={p.delta < 0}><img src={championIcon(p.championId)} alt="" />{signed(p.delta)}</span>
             {/each}
           </span>
@@ -68,6 +74,7 @@
       </span>
     </button>
   {/each}
+  {/if}
 {/if}
 
 <style>
@@ -89,5 +96,7 @@
   .parts span { display: flex; align-items: center; gap: 4px; justify-content: center; }
   .parts img { width: 14px; height: 14px; border-radius: 2px; }
   .small { font-size: var(--t-xs); }
+  .chip { font-size: var(--t-xs); padding: 1px 6px; border: 1px solid var(--gold-dim); border-radius: var(--r-pill); color: var(--gold); white-space: nowrap; }
+  .blind { margin-bottom: 4px; }
   p { margin: 0; }
 </style>

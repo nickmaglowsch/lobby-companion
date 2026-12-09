@@ -81,8 +81,8 @@
           <button role="tab" id="tab-pick" aria-selected="false" aria-controls="painel-pick tela-pick" tabindex="-1">Pick</button>
           <button role="tab" id="tab-build" aria-selected="false" aria-controls="painel-build tela-build" tabindex="-1">Build</button>
         </div>
-        <div role="tabpanel" id="painel-bans" aria-labelledby="tab-bans"><p>Duas listas de 5: quem mais derruba o win rate do seu time e quem vai bem contra o seu pick. Na sua vez de banir, um clique bane.</p></div>
-        <div role="tabpanel" id="painel-pick" aria-labelledby="tab-pick" hidden><p>Do seu pool ou da tier list, com o counter contra cada inimigo e a sinergia com cada aliado. Clicar marca o campeão, sem travar. Embaixo, o plano de jogo (em que fase da partida cada time costuma ser mais forte e quantos tanques cada lado tem) e o seu histórico contra cada inimigo como oponente de rota.</p></div>
+        <div role="tabpanel" id="painel-bans" aria-labelledby="tab-bans"><p>Duas listas de 5: quem mais derruba o win rate do seu time e quem vai bem contra o seu pick. O campeão que um aliado já está marcando para banir sai da lista. Na sua vez de banir, um clique bane.</p></div>
+        <div role="tabpanel" id="painel-pick" aria-labelledby="tab-pick" hidden><p>Do seu pool ou da tier list, com o counter contra cada inimigo e a sinergia com cada aliado. O confronto da sua rota vem sempre primeiro; se o seu oponente ainda não escolheu, a janela avisa, e quando o time está puxado para um tipo de dano a sugestão que equilibra ganha a etiqueta. Clicar marca o campeão, sem travar. Embaixo, o plano de jogo (em que fase da partida cada time costuma ser mais forte e quantos tanques cada lado tem) e o seu histórico contra cada inimigo como oponente de rota.</p></div>
         <div role="tabpanel" id="painel-build" aria-labelledby="tab-build" hidden><p>Ao travar, a página de runas, os feitiços e o conjunto de itens entram no cliente, com o win rate de cada item. Campeão com mais de uma build viável: escolha a build na janela, vendo o win rate de cada uma (ou quanto ela muda a sua chance de vitória), e os itens se ajustam a ela.</p></div>
       </div>
       <div class="shot">
@@ -107,7 +107,7 @@
         </article>
         <article class="lc-card feature">
           <h3>Análise no fim da partida</h3>
-          <p>A janela abre sozinha com CS, ouro, dano e mortes contra o próximo elo, ajustados à duração. Cada ponto a melhorar diz quanto custou em ouro e em chance de vitória, e cada morte aparece no mapa com o que entregou. No placar, a colocação de MVP a 10º e o nome, o elo e o WR de cada jogador, com o link do OP.GG; com o OP.GG ligado, um botão abre a partida inteira no site, com os dez jogadores.</p>
+          <p>A janela abre sozinha com CS, ouro, dano e mortes contra o próximo elo, ajustados à duração. Cada ponto a melhorar diz quanto custou em ouro e em chance de vitória e, quando se repete, em quantas das suas últimas partidas aconteceu; cada morte aparece no mapa com o que entregou. No placar, a colocação de MVP a 10º e o nome, o elo e o WR de cada jogador, com o link do OP.GG; com o OP.GG ligado, um botão abre a partida inteira no site, com os dez jogadores.</p>
           <div class="art"><img src="img/s/fim-1440.jpg" srcset="img/s/fim-800.jpg 800w, img/s/fim-1440.jpg 1440w" sizes="(max-width: 899px) 100vw, 550px" width="1440" height="1272" alt="Fim de partida: cartões de combate, economia e mapa contra a média do próximo elo" loading="lazy"></div>
         </article>
         <article class="lc-card feature">
@@ -117,7 +117,7 @@
         </article>
         <article class="lc-card feature">
           <h3>Elo, histórico e a temporada inteira</h3>
-          <p>Na tela inicial, o elo da solo e da flex com um ponto por ranqueada, você contra a média do próximo elo e o histórico por dia. Um clique no gráfico abre a temporada no eixo do tempo; com o OP.GG ligado (desligado por padrão), também as passadas, e a evolução se atualiza mesmo com o cliente do LoL fechado.</p>
+          <p>Na tela inicial, o elo da solo e da flex com um ponto por ranqueada, você contra a média do próximo elo, os hábitos que mais se repetem e o histórico por dia, com o saldo da sessão de agora. Um clique no gráfico abre a temporada no eixo do tempo, com o seu desempenho por campeão e rota contra a sua própria média; com o OP.GG ligado (desligado por padrão), também as passadas, e a evolução se atualiza mesmo com o cliente do LoL fechado.</p>
           <div class="art"><img src="img/s/inicio-1440.jpg" srcset="img/s/inicio-800.jpg 800w, img/s/inicio-1440.jpg 1440w" sizes="(max-width: 899px) 100vw, 550px" width="1440" height="1272" alt="Tela inicial: elo da solo e da flex, foco da semana, gráfico da evolução e histórico por dia" loading="lazy"></div>
         </article>
       </div>
@@ -134,7 +134,7 @@
       <div class="grid cols-2">
         <article class="lc-card feature">
           <h3>Lembra o próximo item do build</h3>
-          <p>Quando o ouro dá, já descontando os componentes que você tem, e da build que você está comprando. No minimapa, a volta de cada inibidor.</p>
+          <p>Quando o ouro dá, já descontando os componentes que você tem, e da build que você está comprando. Se ainda não dá o item inteiro, o Tab mostra o componente mais caro dele que o ouro já compra. No minimapa, a volta de cada inibidor.</p>
           <div class="art left"><img src="img/overlay-mapa.jpg" width="840" height="300" alt="Lembrete de comprar o próximo item acima do inventário e o timer de um inibidor no minimapa" loading="lazy"></div>
         </article>
         <article class="lc-card feature">
@@ -195,7 +195,7 @@
         </article>
         <article class="lc-card feature" id="aram">
           <h3>Importa o build do ARAM</h3>
-          <p>Runas e itens das partidas de ARAM, no mapa certo, e o banco com o win rate de cada um.</p>
+          <p>Runas e itens das partidas de ARAM, no mapa certo, e o banco ao lado da build, com o win rate de cada um e a diferença para o seu campeão.</p>
           <div class="art"><img src="img/s/aram-1440.jpg" srcset="img/s/aram-800.jpg 800w, img/s/aram-1440.jpg 1440w" sizes="(max-width: 899px) 100vw, 360px" width="1440" height="1272" alt="ARAM: o seu campeão e os do banco com o win rate no modo" loading="lazy"></div>
         </article>
         <article class="lc-card feature" id="temas">

@@ -1,11 +1,11 @@
 // Textos e contas das telas inicial e de fim de partida (`profile.ts`), com os textos reais do `en.json`.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Averages, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
+import type { Averages, MatchLine, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
 import { i18n, setLocale } from "$lib/i18n/index.svelte";
-import { mockReview } from "$lib/mockProfile";
+import { mockHome, mockReview } from "$lib/mockProfile";
 import {
-  against, ago, at, clock, compact, chanceText, dayName, expected, fullDate, date, goldText, kda, lossParts, objectiveList, placing,
-  pointsName, pointsShort, pointsTier, queueName, rankName, rankPoints, statValue, textWidth, tierName, tipText, zoneName,
+  against, ago, at, championPool, clock, compact, chanceText, dayName, expected, fullDate, date, goldText, habitFor, habitName, habitText, kda, lossParts, objectiveList, placing,
+  pointsName, pointsShort, pointsTier, queueName, rankName, rankPoints, session, statValue, textWidth, tierName, tipText, zoneName,
 } from "./profile";
 
 const rank = (tier: string, division: number, lp = 0) => ({ tier, division, lp });
@@ -451,6 +451,127 @@ describe("textWidth", () => {
     expect(textWidth([], 11)).toBe(0);
     stub({}, false);
     expect(textWidth(["Diamond IV"], 11)).toBe(0);
+  });
+});
+
+const line = (over: Partial<MatchLine>): MatchLine => ({
+  id: 1, created: 1_000_000, queue: 420, map: 11, duration: 1800, patch: "16.23", remake: false, win: true, champion: 31, lane: "jungle",
+  kills: 5, deaths: 5, assists: 5, cs: 180, gold: 0, damage: 0, taken: 0, vision: 0, level: 0, items: [], spells: [], keystone: 0, subStyle: 0,
+  lp: null, detail: null, ...over,
+});
+
+describe("championPool", () => {
+  it("agrupa por campeão e rota e esconde quem tem menos de 3 partidas", () => {
+    const games = [
+      ...[1, 2, 3].map((id) => line({ id })),
+      ...[4, 5].map((id) => line({ id, champion: 64 })),
+      // Mesmo campeão em outra rota: outra linha.
+      ...[6, 7, 8].map((id) => line({ id, lane: "top", win: false })),
+    ];
+    const { rows, all } = championPool(games, 420, null, null);
+    expect(rows.map((r) => [r.champion, r.lane, r.games, r.wins, r.losses])).toEqual([[31, "jungle", 3, 3, 0], [31, "top", 3, 0, 3]]);
+    // A média é de todas as partidas, inclusive as das linhas escondidas.
+    expect(all.games).toBe(8);
+    expect(all.wr).toBeCloseTo(5 / 8);
+    expect(rows[0].kda).toBe(2);
+    expect(rows[0].csMin).toBe(6);
+  });
+  it("só a fila pedida, no Rift, sem refeitas e dentro das datas", () => {
+    const games = [
+      line({ id: 1 }), line({ id: 2, queue: 440 }), line({ id: 3, remake: true }), line({ id: 4, map: 12, lane: "" }),
+      line({ id: 5, created: 5_000_000 }), line({ id: 6, created: 9_000_000 }),
+    ];
+    expect(championPool(games, 420, null, null).all.games).toBe(3);
+    expect(championPool(games, 440, null, null).all.games).toBe(1);
+    // Pelo fim da partida (início + duração): de `from` (fora) até `to` (dentro).
+    const end = (created: number) => created + 1800 * 1000;
+    expect(championPool(games, 420, end(1_000_000), end(5_000_000)).all.games).toBe(1);
+    expect(championPool(games, 420, null, end(1_000_000)).all.games).toBe(1);
+    expect(championPool([], 420, null, null)).toEqual({ rows: [], all: { games: 0, wins: 0, losses: 0, wr: 0, kda: 0, csMin: 0, lp: null } });
+  });
+  it("KDA sem mortes não divide por zero", () => {
+    const { rows } = championPool([1, 2, 3].map((id) => line({ id, deaths: 0, kills: 4, assists: 2 })), 420, null, null);
+    expect(rows[0].kda).toBe(18);
+  });
+  it("soma o PdL só das partidas com o aviso", () => {
+    const lp = (delta: number) => ({ delta, tier: "GOLD", division: 2, lp: 50 });
+    const { rows } = championPool([line({ id: 1, lp: lp(22) }), line({ id: 2, lp: lp(-19) }), line({ id: 3 })], 420, null, null);
+    expect(rows[0].lp).toBe(3);
+    expect(championPool([1, 2, 3].map((id) => line({ id })), 420, null, null).rows[0].lp).toBeNull();
+  });
+  it("só colore com 5 partidas e 12% de diferença da sua média", () => {
+    const good = [1, 2, 3, 4, 5].map((id) => line({ id, cs: 240 }));
+    const rest = [6, 7, 8, 9, 10].map((id) => line({ id, champion: 64, win: false, cs: 150 }));
+    const { rows } = championPool([...good, ...rest], 420, null, null);
+    expect(rows[0].tone).toEqual({ wr: "up", kda: "", csMin: "up" });
+    expect(rows[1].tone).toEqual({ wr: "down", kda: "", csMin: "down" });
+    // Com 4 partidas, a mesma diferença fica sem cor.
+    const few = championPool([...good.slice(0, 4), ...rest.slice(0, 4)], 420, null, null);
+    expect(few.rows.every((r) => !r.tone.wr && !r.tone.csMin)).toBe(true);
+    // 10% de diferença: sem cor.
+    const close = championPool([...[1, 2, 3, 4, 5].map((id) => line({ id, cs: 190 })), ...[6, 7, 8, 9, 10].map((id) => line({ id, champion: 64, cs: 156 }))], 420, null, null);
+    expect(close.rows.map((r) => r.tone.csMin)).toEqual(["", ""]);
+  });
+});
+
+describe("session", () => {
+  const MIN = 60_000;
+  // Partida de 30 min que começou `start` minutos depois de T.
+  const T = new Date(2026, 11, 8, 22, 0).getTime();
+  const at = (id: number, start: number, over: Partial<MatchLine> = {}) => line({ id, created: T + start * MIN, duration: 1800, ...over });
+  const lp = (delta: number) => ({ delta, tier: "GOLD", division: 2, lp: 50 });
+
+  it("atravessa a meia-noite enquanto as partidas estão perto uma da outra", () => {
+    // 22:00, 22:40, 23:20, 00:05 (do dia seguinte); a última acabou às 00:35.
+    const games = [at(4, 125, { lp: lp(-18), win: false }), at(3, 80, { lp: lp(22) }), at(2, 40, { win: false }), at(1, 0)];
+    const s = session(games, T + 150 * MIN)!;
+    expect(s.games.map((g) => g.id)).toEqual([4, 3, 2, 1]);
+    expect([s.wins, s.losses, s.lp]).toEqual([2, 2, 4]);
+  });
+  it("um intervalo de 60 min encerra a sessão; acabada há 60 min, não há sessão", () => {
+    // A 2 acabou aos 30 min; a 3 começou aos 90 (60 min depois): outra sessão.
+    const games = [at(3, 90), at(2, 0), at(1, -40)];
+    expect(session(games, T + 130 * MIN)!.games.map((g) => g.id)).toEqual([3]);
+    expect(session(games, T + 180 * MIN)).toBeNull();
+    expect(session(games, T + 179 * MIN)).not.toBeNull();
+    expect(session([], T)).toBeNull();
+  });
+  it("a sequência de derrotas conta só ranqueadas, sem refeitas", () => {
+    const games = [
+      at(6, 200, { win: false }), at(5, 160, { win: false, queue: 450, map: 12 }), at(4, 120, { win: false, remake: true }),
+      at(3, 80, { win: false, queue: 440 }), at(2, 40, { win: false }), at(1, 0, { win: true }),
+    ];
+    const s = session(games, T + 240 * MIN)!;
+    expect(s.streak).toBe(3);
+    // A refeita não conta no W–L; a normal (ARAM) conta.
+    expect([s.wins, s.losses]).toEqual([1, 4]);
+    expect(session(games.slice(0, 1).concat(at(9, 160, { win: true })), T + 240 * MIN)!.streak).toBe(1);
+  });
+  it("o perfil de exemplo tem uma sessão com 3 derrotas seguidas (`?tela=inicio`)", () => {
+    const s = session(mockHome.games, Date.now())!;
+    expect([s.games.length, s.wins, s.losses, s.streak]).toEqual([3, 0, 3, 3]);
+  });
+  it("sessão só de refeitas não aparece", () => {
+    expect(session([at(1, 0, { remake: true })], T + 40 * MIN)).toBeNull();
+  });
+});
+
+describe("hábitos", () => {
+  const list = [{ id: "earlyDeaths", games: 6, total: 15 }, { id: "laneCs", games: 3, total: 9 }];
+  it("acha o hábito do mesmo ponto da análise", () => {
+    expect(habitFor(list, "laneCs")).toEqual({ id: "laneCs", games: 3, total: 9 });
+    expect(habitFor(list, "caught")).toBeUndefined();
+    expect(habitFor(undefined, "laneCs")).toBeUndefined();
+    expect(habitFor([{ id: "caught", games: 0, total: 5 }], "caught")).toBeUndefined();
+  });
+  it("diz em quantas das últimas partidas ele apareceu", () => {
+    expect(habitText(list[0])).toBe("In 6 of your last 15 games");
+    expect(habitName("laneCs")).toBe("Behind in CS at 10 min");
+  });
+  it("a análise de exemplo marca o ponto que se repete", () => {
+    const r = mockReview(2);
+    const marked = r.tips.filter((x) => habitFor(r.recurring, x.id)).map((x) => x.id);
+    expect(marked).toEqual(["laneCs"]);
   });
 });
 

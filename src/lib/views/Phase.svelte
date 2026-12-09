@@ -19,6 +19,7 @@
   import TeamList from "./parts/TeamList.svelte";
   import BenchList from "./parts/BenchList.svelte";
   import CardList from "./parts/CardList.svelte";
+  import { benchOnBuild, stepDone } from "./parts/bench";
 
   // ARAM: sem bans. Desordem: as cartas são mais uma etapa, também fora da seleção.
   const STEPS = $derived<[Stage, string][]>([
@@ -43,6 +44,8 @@
   const bans = $derived(app.snap?.bans ?? null);
   const item = (id: number | string) => app.assets?.items[String(id)];
   const me = $derived(bans?.laneFor ?? null);
+  // ARAM: o campeão vem atribuído e a seleção cai no build, mas a troca pelo banco ainda é do jogador.
+  const benchHere = $derived(benchOnBuild(app.mode, !!app.snap?.inChampSelect, app.snap?.bench?.options.length ?? 0));
 </script>
 
 <div class="phase-layout" data-ui="draft">
@@ -50,8 +53,9 @@
   {#snippet steps()}
       <ol class={theme.t.draft.steps as string} data-ui="draft-steps">
         {#each STEPS as [id, label], i (id)}
-          <li class:on={step === id} class:done={stageIndex > i}>
-            <button onclick={() => (chosen = id)}><span class="n" class:hide={id === "cards"}>{stageIndex > i ? "✓" : i + 1}</span>{t(label)}</button>
+          {@const done = stepDone(id, i, stageIndex, app.aram, !!app.snap?.inChampSelect)}
+          <li class:on={step === id} class:done>
+            <button onclick={() => (chosen = id)}><span class="n" class:hide={id === "cards"}>{done ? "✓" : i + 1}</span>{t(label)}</button>
           </li>
         {/each}
       </ol>
@@ -160,6 +164,13 @@
         <ImportButton big />
       </section>
       <section class="right">
+        <!-- ARAM: a troca pelo banco é a decisão que sobra; em cima, para não ficar escondida pela rolagem. -->
+        {#if benchHere}
+          <div class="box lc-card">
+            <h2>{t("bench.title")} <button class="link small" onclick={() => (chosen = "picks")}>{t("vPhase.view")}</button></h2>
+            <BenchList variant="compact" />
+          </div>
+        {/if}
         <div class="box lc-card">
         <h2>{t("vPhase.path")} <MetricToggle /></h2>
         <CorePicker />

@@ -127,8 +127,23 @@ pub struct Draft {
     pub taken: Vec<i64>,
     /// Ainda há ban por fazer (ou a fase de declarar, antes dos bans): a janela mostra os bans.
     pub banning: bool,
+    /// Bans em andamento de aliados (o campeão que o aliado marcou para banir, que a tela mostra):
+    /// sugerir o mesmo seria um ban perdido. Só ids; não entra em `unavailable` (o seu clique em
+    /// "Banir" continua valendo, o aliado pode trocar).
+    pub ally_ban_hovers: Vec<i64>,
     /// ARAM: campeões do banco (a faixa de cima da tela), na ordem do cliente.
     pub bench: Vec<i64>,
+}
+
+impl Draft {
+    /// O que a sugestão de bans deixa de fora: `unavailable` + os bans que os aliados já marcaram.
+    pub fn ban_excluded(&self) -> Vec<i64> {
+        let mut v = self.unavailable.clone();
+        v.extend(&self.ally_ban_hovers);
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
 }
 
 /// Ids de campeão de uma lista do cliente (`[12, 34]` ou `[{"championId": 12}, …]`).
@@ -183,6 +198,12 @@ pub fn parse_draft(session: &Value) -> Option<Draft> {
         }
     }
     let mut banning = false;
+    let mut ally_ban_hovers: Vec<i64> = Vec::new();
+    let ally_cells: Vec<i64> = list(session, "myTeam")
+        .iter()
+        .filter_map(|m| m.get("cellId")?.as_i64())
+        .filter(|c| *c != cell)
+        .collect();
     for a in actions(session) {
         if completed(a) {
             // A sua escolha travada é sua; o seu ban, não.
@@ -190,6 +211,10 @@ pub fn parse_draft(session: &Value) -> Option<Draft> {
             if own_pick { &mut mine } else { &mut taken }.push(i(a.get("championId")));
         } else if is(a, "type", "ban") {
             banning = true;
+            // Ban marcado por um aliado e ainda não travado (0 ou sem o campo: nada).
+            if ally_cells.contains(&i(a.get("actorCellId"))) {
+                ally_ban_hovers.push(i(a.get("championId")));
+            }
         }
     }
     let clean = |v: &mut Vec<i64>| {
@@ -201,12 +226,14 @@ pub fn parse_draft(session: &Value) -> Option<Draft> {
     let mut unavailable = taken.clone();
     unavailable.extend(mine);
     clean(&mut unavailable);
+    clean(&mut ally_ban_hovers);
     Some(Draft {
         allies,
         enemies,
         unavailable,
         taken,
         banning,
+        ally_ban_hovers,
         bench: session
             .get("benchChampions")
             .map(champion_ids)
@@ -364,6 +391,33 @@ mod tests {
         // às cegas: sem ações de ban
         s["actions"] = json!([[{"actorCellId": 2, "type": "pick", "completed": false}]]);
         assert!(!parse_draft(&s).unwrap().banning);
+    }
+
+    #[test]
+    fn ally_ban_hover_is_not_suggested() {
+        let mut s = session(false, "BAN_PICK");
+        s["actions"] = json!([[
+            {"actorCellId": 1, "type": "ban", "completed": false, "isInProgress": true, "championId": 157},
+            {"actorCellId": 2, "type": "ban", "completed": false, "isInProgress": true, "championId": 84},
+            {"actorCellId": 7, "type": "ban", "completed": false, "isInProgress": true, "championId": 238},
+            {"actorCellId": 1, "type": "pick", "completed": false, "championId": 55}
+        ]]);
+        let d = parse_draft(&s).unwrap();
+        // só o ban marcado pelo aliado; o seu e o do outro time não
+        assert_eq!(d.ally_ban_hovers, vec![157]);
+        assert!(d.ban_excluded().contains(&157));
+        assert!(!d.ban_excluded().contains(&84));
+        assert!(!d.ban_excluded().contains(&238));
+        // não vira indisponível para o clique nem para os picks
+        assert!(!d.unavailable.contains(&157) && !d.taken.contains(&157));
+        // campo 0 ou ausente: nada
+        s["actions"][0][0]["championId"] = json!(0);
+        assert!(parse_draft(&s).unwrap().ally_ban_hovers.is_empty());
+        s["actions"][0][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("championId");
+        assert!(parse_draft(&s).unwrap().ally_ban_hovers.is_empty());
     }
 
     #[test]

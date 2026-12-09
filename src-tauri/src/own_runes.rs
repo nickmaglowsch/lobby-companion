@@ -105,32 +105,11 @@ impl OwnPage {
 
     /// Confere a página contra as runas do cliente (um patch pode trocar runas).
     pub fn check(&self, assets: &Assets) -> Result<(), String> {
-        let stale = || crate::t!("own.stale");
-        let style = |id: i64| assets.styles.iter().find(|s| s.id == id);
-        let (Some(pri), Some(sub)) = (style(self.primary_style), style(self.sub_style)) else {
-            return Err(stale());
-        };
-        if self.perks.len() != 9 || pri.id == sub.id {
-            return Err(stale());
+        if page_is_valid(assets, self.primary_style, self.sub_style, &self.perks) {
+            Ok(())
+        } else {
+            Err(crate::t!("own.stale"))
         }
-        // Primária: keystone e uma runa de cada fileira, na ordem.
-        let primary_ok =
-            (0..4).all(|i| pri.slots.get(i).is_some_and(|r| r.contains(&self.perks[i])));
-        // Secundária: duas runas de fileiras diferentes, sem a dos keystones.
-        let row = |p: i64| sub.slots.iter().position(|r| r.contains(&p));
-        let secondary_ok = matches!(
-            (row(self.perks[4]), row(self.perks[5])),
-            (Some(a), Some(b)) if a > 0 && b > 0 && a != b
-        );
-        let shards_ok = self.perks[6..]
-            .iter()
-            .zip(&assets.shard_slots)
-            .all(|(p, row)| row.contains(p))
-            && assets.shard_slots.len() >= 3;
-        if !primary_ok || !secondary_ok || !shards_ok {
-            return Err(stale());
-        }
-        Ok(())
     }
 
     /// Mesmo formato das páginas do lolalytics (para a janela e as comparações), sem WR/amostra.
@@ -144,6 +123,35 @@ impl OwnPage {
             n: 0,
         }
     }
+}
+
+/// A página inteira segue as regras do cliente? Árvores que existem e são diferentes, 9 runas:
+/// keystone e uma de cada fileira da primária, na ordem; duas da secundária de fileiras
+/// diferentes e sem keystone; um fragmento de cada fileira. Vale para as páginas próprias
+/// (`OwnPage::check`) e para as do lolalytics (`runes::page_body`): o cliente recusa a página
+/// que não segue, e isso precisa ser visto antes de apagar qualquer página.
+pub fn page_is_valid(assets: &Assets, primary_style: i64, sub_style: i64, perks: &[i64]) -> bool {
+    let style = |id: i64| assets.styles.iter().find(|s| s.id == id);
+    let (Some(pri), Some(sub)) = (style(primary_style), style(sub_style)) else {
+        return false;
+    };
+    if perks.len() != 9 || pri.id == sub.id {
+        return false;
+    }
+    // Primária: keystone e uma runa de cada fileira, na ordem.
+    let primary_ok = (0..4).all(|i| pri.slots.get(i).is_some_and(|r| r.contains(&perks[i])));
+    // Secundária: duas runas de fileiras diferentes, sem a dos keystones.
+    let row = |p: i64| sub.slots.iter().position(|r| r.contains(&p));
+    let secondary_ok = matches!(
+        (row(perks[4]), row(perks[5])),
+        (Some(a), Some(b)) if a > 0 && b > 0 && a != b
+    );
+    let shards_ok = perks[6..]
+        .iter()
+        .zip(&assets.shard_slots)
+        .all(|(p, row)| row.contains(p))
+        && assets.shard_slots.len() >= 3;
+    primary_ok && secondary_ok && shards_ok
 }
 
 /// As páginas de um campeão e a escolhida (`None` = segue Mais jogada/Maior WR).
@@ -345,16 +353,35 @@ pub fn choose<'a>(
     runes_pick: Option<&'a RuneSet>,
     runes_win: Option<&'a RuneSet>,
     active_own: Option<&'a OwnPage>,
+    champ_wr: f64,
+    min_games: u64,
 ) -> Chosen<'a> {
     if let Some(p) = active_own {
         return Chosen::Own(p);
     }
     let set = if rune_choice == "win" {
-        runes_win.or(runes_pick)
+        win_page(runes_pick, runes_win, champ_wr, min_games)
     } else {
         runes_pick
     };
     set.map_or(Chosen::None, Chosen::Lola)
+}
+
+/// "Maior WR": a página de maior WR só quando a amostra dela sustenta o número — ao menos
+/// `min_games` partidas (`Build::min_games`) e o WR encolhido pela amostra (`metric::shrunk_prob`,
+/// a partir do WR do campeão) acima do da mais jogada. Senão, a mais jogada.
+/// Mesma regra na janela (`winRuneSet` em `api.ts`).
+pub fn win_page<'a>(
+    runes_pick: Option<&'a RuneSet>,
+    runes_win: Option<&'a RuneSet>,
+    champ_wr: f64,
+    min_games: u64,
+) -> Option<&'a RuneSet> {
+    let shrunk = |s: &RuneSet| crate::metric::shrunk_prob(champ_wr, s.wr, s.n);
+    match (runes_pick, runes_win) {
+        (Some(pick), Some(win)) if win.n < min_games || shrunk(win) <= shrunk(pick) => Some(pick),
+        (pick, win) => win.or(pick),
+    }
 }
 
 pub fn now_secs() -> u64 {
@@ -593,7 +620,13 @@ mod tests {
     #[test]
     fn choice_prefers_the_chosen_own_page() {
         let (pick, win) = (rs([9923, 8126, 8140, 8106]), rs([8112, 8126, 8140, 8106]));
+        let win = RuneSet {
+            wr: 55.0,
+            n: 5000,
+            ..win
+        };
         let own = page();
+        let choose = |c, p, w, o| choose(c, p, w, o, 51.0, 200);
         assert_eq!(
             choose("pick", Some(&pick), Some(&win), Some(&own)),
             Chosen::Own(&own)
@@ -606,5 +639,39 @@ mod tests {
         let got = choose("win", Some(&pick), None, None);
         assert!(matches!(got, Chosen::Lola(s) if s.primary[0] == 9923));
         assert_eq!(choose("pick", None, Some(&win), None), Chosen::None);
+    }
+
+    #[test]
+    fn highest_wr_needs_a_real_sample() {
+        // mais jogada: 52% em 10 mil; campeão 51%
+        let pick = RuneSet {
+            wr: 52.0,
+            n: 10_000,
+            ..rs([9923, 8126, 8140, 8106])
+        };
+        let win = |wr: f64, n: u64| RuneSet {
+            wr,
+            n,
+            ..rs([8112, 8126, 8140, 8106])
+        };
+        let got = |w: &RuneSet, min: u64| match choose("win", Some(&pick), Some(w), None, 51.0, min)
+        {
+            Chosen::Lola(s) => s.primary[0],
+            _ => 0,
+        };
+        // amostra grande e WR maior: a de maior WR
+        assert_eq!(got(&win(55.0, 3000), 200), 8112);
+        // abaixo do corte: a mais jogada, por maior que seja o WR
+        assert_eq!(got(&win(70.0, 150), 200), 9923);
+        // acima do corte, mas o WR encolhido não passa o da mais jogada: 53% em 250 partidas
+        // anda só 250/(250+300) do caminho a partir de 51% (≈ 51,9%), contra ≈ 52% da outra
+        assert_eq!(got(&win(53.0, 250), 200), 9923);
+        // corte do confronto (menor) vale do mesmo jeito
+        assert_eq!(got(&win(70.0, 150), 100), 8112);
+        // sem a mais jogada, a única que há
+        assert!(matches!(
+            choose("win", None, Some(&win(70.0, 5)), None, 51.0, 200),
+            Chosen::Lola(s) if s.primary[0] == 8112
+        ));
     }
 }

@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Averages, DeathKind, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
+import type { Averages, DeathKind, Habit, MatchLine, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
@@ -147,17 +147,112 @@ export function tipText(r: Review, tip: ReviewTip, good: boolean): [string, stri
   }
 }
 
+/** Partidas a menos que isto uma da outra são a mesma sessão; acabada há mais que isto, ela já passou. */
+export const SESSION_GAP = 60 * 60_000;
+/** Derrotas ranqueadas seguidas na sessão que já levam à sugestão de pausa. */
+export const STREAK_MIN = 3;
+const RANKED_QUEUES = [420, 440];
+/** A sessão de agora: W–L (sem refeitas), saldo de PdL (das que têm o aviso) e as derrotas ranqueadas seguidas no fim dela. */
+export interface Session { games: MatchLine[]; wins: number; losses: number; lp: number | null; streak: number }
+
+/** A sessão de agora: as partidas mais novas em que cada uma começou menos de `SESSION_GAP` depois
+ *  do fim da anterior, se a última acabou há menos que isso (atravessa a meia-noite, ao contrário
+ *  dos dias do histórico). `null` = não há sessão agora. Só os seus números, sem nota. */
+export function session(games: MatchLine[], now: number): Session | null {
+  const end = (g: MatchLine) => g.created + g.duration * 1000;
+  const sorted = games.toSorted((a, b) => b.created - a.created);
+  if (!sorted.length || now - end(sorted[0]) >= SESSION_GAP) return null;
+  const list = [sorted[0]];
+  for (const g of sorted.slice(1)) {
+    if (list.at(-1)!.created - end(g) >= SESSION_GAP) break;
+    list.push(g);
+  }
+  const played = list.filter((g) => !g.remake);
+  if (!played.length) return null;
+  const wins = played.filter((g) => g.win).length;
+  const withLp = played.filter((g) => g.lp);
+  let streak = 0;
+  for (const g of played.filter((x) => RANKED_QUEUES.includes(x.queue))) {
+    if (g.win) break;
+    streak++;
+  }
+  return { games: list, wins, losses: played.length - wins, lp: withLp.length ? withLp.reduce((a, g) => a + g.lp!.delta, 0) : null, streak };
+}
+
+/** Hábitos na tela inicial: os mais frequentes (`review::recurring` já manda em ordem). */
+export const HOME_HABITS = 2;
+/** O hábito do mesmo tipo de um ponto da análise: o ponto se repete nas últimas partidas. */
+export const habitFor = (list: Habit[] | undefined, id: string) => list?.find((h) => h.id === id && h.games > 0);
+/** "Em 6 das suas últimas 15 partidas". */
+export const habitText = (h: Habit) => t("home.habitIn", { n: h.games, total: h.total });
+export const habitName = (id: string) => t(`home.habit.${id}`);
+
 /** 12.345 → "12,3k"; até 999, o número inteiro. */
 export const compact = (v: number) => (Math.abs(v) < 1000 ? num(Math.round(v)) : `${fixed(v / 1000, Math.abs(v) < 100000 ? 1 : 0)}k`);
 
 export type Base = "reference" | "opponent" | "usual";
+/** Diferença (em fração) que já conta, a mesma de `review.rs` (`MARGIN`). */
+export const MARGIN = 0.12;
 /** Diferença que já conta, a mesma de `review.rs` (12%; nas mortes, também mais de 1,5). */
 export function against(m: ReviewMetric, base: Base): "good" | "even" | "bad" {
   const other = m[base];
   if (other === null || other <= 0) return "even";
   if (m.id === "deaths" && Math.abs(m.mine - other) < 1.5) return "even";
   const gain = (m.mine / other - 1) * (m.lowerBetter ? -1 : 1);
-  return gain >= 0.12 ? "good" : gain <= -0.12 ? "bad" : "even";
+  return gain >= MARGIN ? "good" : gain <= -MARGIN ? "bad" : "even";
+}
+
+/** Seus campeões: linha com menos partidas que isto fica de fora; cor só a partir de `POOL_COLOR`. */
+export const POOL_MIN = 3;
+export const POOL_COLOR = 5;
+/** Números de um grupo de partidas suas. `wr` de 0 a 1; `lp` = saldo das que têm o aviso de PdL. */
+export interface PoolStats { games: number; wins: number; losses: number; wr: number; kda: number; csMin: number; lp: number | null }
+/** Um campeão numa rota, com a cor de cada número contra a sua média nas mesmas partidas. */
+export interface PoolRow extends PoolStats { champion: number; lane: string; tone: Record<"wr" | "kda" | "csMin", "up" | "down" | "">; }
+
+function poolStats(list: MatchLine[]): PoolStats {
+  const sum = (f: (g: MatchLine) => number) => list.reduce((a, g) => a + f(g), 0);
+  const wins = list.filter((g) => g.win).length;
+  const withLp = list.filter((g) => g.lp);
+  return {
+    games: list.length, wins, losses: list.length - wins, wr: list.length ? wins / list.length : 0,
+    // Sem mortes, divide por 1 (como o `kda` da janela).
+    kda: (sum((g) => g.kills) + sum((g) => g.assists)) / Math.max(1, sum((g) => g.deaths)),
+    csMin: sum((g) => g.cs) / Math.max(1, sum((g) => g.duration) / 60),
+    lp: withLp.length ? withLp.reduce((a, g) => a + g.lp!.delta, 0) : null,
+  };
+}
+
+/** Cor de um número contra a sua média: só com `POOL_COLOR` partidas e `MARGIN` de diferença. */
+function poolTone(mine: number, all: number, games: number): "up" | "down" | "" {
+  if (games < POOL_COLOR || all <= 0) return "";
+  const gain = mine / all - 1;
+  return gain >= MARGIN ? "up" : gain <= -MARGIN ? "down" : "";
+}
+
+/** Seus campeões × rota nas ranqueadas guardadas da fila (Rift, sem refeitas), das que acabaram
+ *  entre `from` (exclusive) e `to` (null = sem limite). Cada número contra a sua média nas mesmas
+ *  partidas (`all`): você contra você mesmo, nada de nota. Das mais jogadas para as menos. */
+export function championPool(games: MatchLine[], queue: number, from: number | null, to: number | null): { rows: PoolRow[]; all: PoolStats } {
+  const list = games.filter((g) => {
+    const end = g.created + g.duration * 1000;
+    return g.queue === queue && !g.remake && g.map === 11 && !!g.lane && (from === null || end > from) && (to === null || end <= to);
+  });
+  const all = poolStats(list);
+  const by = new Map<string, MatchLine[]>();
+  for (const g of list) {
+    const key = `${g.champion}:${g.lane}`;
+    by.set(key, [...(by.get(key) ?? []), g]);
+  }
+  const rows = [...by.values()]
+    .filter((x) => x.length >= POOL_MIN)
+    .map((x): PoolRow => {
+      const s = poolStats(x);
+      const tone = (k: "wr" | "kda" | "csMin") => poolTone(s[k], all[k], s.games);
+      return { ...s, champion: x[0].champion, lane: x[0].lane, tone: { wr: tone("wr"), kda: tone("kda"), csMin: tone("csMin") } };
+    })
+    .sort((a, b) => b.games - a.games || b.wins - a.wins || a.champion - b.champion);
+  return { rows, all };
 }
 
 /** Quanto cada total cresce com a duração (`Stat::growth` em `lola/averages.rs`): total ∝ minutos^expoente. */

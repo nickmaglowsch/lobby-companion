@@ -2,13 +2,13 @@
   // Tela do elo (clique na evolução da inicial): a temporada inteira no eixo do tempo e as passadas,
   // na solo ou na flex. Os pontos são os elos lidos do cliente, o PdL de cada ranqueada e, com o OP.GG
   // ligado, os registros dele (inclusive o fim e o pico das temporadas passadas).
-  import type { Ladder, Rank } from "$lib/api";
+  import { championIcon, type Ladder, type Rank } from "$lib/api";
   import { app } from "$lib/app.svelte";
-  import { num, pct, pts, t } from "$lib/i18n/index.svelte";
+  import { fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
-  import { date, day, fullDate, rankName, rankPoints, textWidth } from "./parts/profile";
-  import { gaps, ladderShare, monthTicks, rankAxis, seasonList, seasonName, seasonPeak, seasonPoints, tierColor, type EloRank, type Season } from "./parts/seasons";
+  import { championPool, date, day, fullDate, POOL_COLOR, POOL_MIN, rankName, rankPoints, textWidth, type PoolStats } from "./parts/profile";
+  import { QUEUES, gaps, ladderShare, monthTicks, rankAxis, seasonList, seasonName, seasonPeak, seasonPoints, tierColor, type EloRank, type Season } from "./parts/seasons";
 
   const LADDERS: Ladder[] = ["solo", "flex"];
   const DAY = 86_400_000;
@@ -93,7 +93,26 @@
   const left = $derived(Math.max(24, textWidth(axis.ticks.map((x) => x.label), 10) + 10));
   const color = (r: { tier: string } | null | undefined) => (r ? tierColor(r.tier) : "var(--muted)");
   const fill = (r: Rank | EloRank) => ladderShare(rankPoints(r));
+
+  // Seus campeões na fila: as ranqueadas guardadas pelo app, dentro da temporada escolhida quando se
+  // sabem as datas dela (a passada só do cliente não tem). Você contra a sua média, nada de nota.
+  // A passada que só o cliente conta não tem datas: sem elas, as partidas guardadas são de agora.
+  // Temporada encerrada sem campeão com partidas suficientes: o bloco some ("jogue 3" não cabe nela).
+  const pool = $derived.by(() => {
+    if (!home || !season || season.client) return null;
+    const p = championPool(home.games, QUEUES[app.ladder], season.from, season.to);
+    return season.current || p.rows.length ? p : null;
+  });
+  const arrow = (tone: string) => (tone === "up" ? "▲ " : tone === "down" ? "▼ " : "");
 </script>
+
+{#snippet poolCells(p: PoolStats, tone: Record<string, string> | null)}
+  <span class="n" title={t("home.record", { wins: p.wins, losses: p.losses })}>{num(p.games)} <small class="muted">{p.wins}–{p.losses}</small></span>
+  <span class="n {tone?.wr ?? ''}">{arrow(tone?.wr ?? "")}{pct(p.wr * 100)}</span>
+  <span class="n {tone?.kda ?? ''}">{arrow(tone?.kda ?? "")}{fixed(p.kda, 2)}</span>
+  <span class="n {tone?.csMin ?? ''}">{arrow(tone?.csMin ?? "")}{fixed(p.csMin, 1)}</span>
+  <span class="n">{p.lp === null ? "—" : pts(p.lp, 0)}</span>
+{/snippet}
 
 <div class="page" data-ui="rank">
   <TopBar />
@@ -174,12 +193,31 @@
           </div>
           {#if points.length}
             <p class="muted small note">
-              {firstApp ? t("elo.sourceApp", { date: date(firstApp) }) : ""}
+              {firstApp ? t("elo.sourceApp", { date: date(firstApp).replace(/\.$/, "") }) : ""}
               {fromOpgg ? t("elo.sourceOpgg") : ""}
               {points.length > 1 && gaps(points).some(Boolean) ? t("elo.dashed") : ""}
             </p>
           {/if}
           {#if opgg}<p class="credit small muted" data-lc-safe>OP.GG</p>{/if}
+          {#if pool}
+            <div class="card pool">
+              <span class="lc-label">{t("elo.pool")}</span>
+              {#if pool.rows.length}
+                <!-- Cabeçalho e total reservam o vão da barra da lista: as colunas ficam alinhadas. -->
+                <div class="prow phead muted"><span>{t("scout.champion")}</span><span class="n">{t("elo.games")}</span><span class="n">WR</span><span class="n">KDA</span><span class="n">{t("stat.cs")}</span><span class="n">{t("home.lpShort")}</span></div>
+                <div class="prows">
+                  {#each pool.rows as p (`${p.champion}:${p.lane}`)}
+                    {@const name = `${app.champName(p.champion)} · ${laneName(p.lane)}`}
+                    <div class="prow"><span class="who" title={name}><img src={championIcon(p.champion)} alt="" /><span>{app.champName(p.champion)} <small class="muted">{laneName(p.lane)}</small></span></span>{@render poolCells(p, p.tone)}</div>
+                  {/each}
+                </div>
+                <div class="prow ptotal"><span class="who">{t("home.all")}</span>{@render poolCells(pool.all, null)}</div>
+                <p class="muted small">{t("elo.poolNote", { min: POOL_MIN, color: POOL_COLOR })}</p>
+              {:else}
+                <p class="muted small">{t("elo.poolEmpty", { min: POOL_MIN })}</p>
+              {/if}
+            </div>
+          {/if}
         </section>
       {/if}
     </main>
@@ -207,7 +245,8 @@
   .bar i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 2px; }
   .bar .peak { width: 2px; inset-block: -2px; background: var(--text); opacity: 0.7; transform: translateX(-1px); }
   .hint { margin: 2px 2px 0; }
-  .detail { display: flex; flex-direction: column; gap: 8px; }
+  /* Janela baixa (720×636): o gráfico fica com a altura mínima e a coluna rola até "Seus campeões". */
+  .detail { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-gutter: stable; }
   h2 { margin: 0; font-size: calc(var(--t-sm) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
   h2 .small { text-transform: none; letter-spacing: 0; font-weight: normal; }
   .tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
@@ -225,6 +264,21 @@
   /* Crédito (`data-lc-safe`; o que se herda é fixado em `+page.svelte`): cor e fonte fixas, sem `var()` do tema. */
   p.credit { margin: 0; text-align: end; font: 400 max(11px, var(--t-xs)) / 1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #898d94; }
   .small { font-size: var(--t-xs); }
+  /* Seus campeões: até 5 linhas à vista; além disso a lista rola dentro do cartão. */
+  .pool { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; }
+  .pool p { margin: 2px 0 0; }
+  .prows { max-height: 150px; overflow-y: auto; scrollbar-gutter: stable; display: grid; align-content: start; }
+  .prow { display: grid; grid-template-columns: minmax(0, 1fr) 64px 48px 44px 48px 44px; gap: 6px; align-items: center; font-size: var(--t-sm); padding-block: 2px; }
+  .phead, .ptotal { overflow: hidden; scrollbar-gutter: stable; }
+  .phead { font-size: var(--t-2xs); }
+  .ptotal { border-top: 1px solid var(--line); padding-top: 4px; font-weight: 600; }
+  .prow > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .n { text-align: end; font-variant-numeric: tabular-nums; }
+  .n small { font-size: var(--t-2xs); }
+  .who { display: flex; align-items: center; gap: 6px; }
+  .who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .who small { font-size: var(--t-xs); }
+  .who img { width: 26px; height: 26px; border-radius: var(--r-icon); flex: none; }
   .empty { padding: 60px 24px; text-align: center; }
   @media (max-width: 640px) {
     .page { overflow-y: auto; height: auto; min-height: 100vh; }

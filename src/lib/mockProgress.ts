@@ -12,8 +12,12 @@ const walk = (from: number, to: number, wiggle: number, digits = 2) =>
     return Number(v.toFixed(digits));
   });
 
+/** Passo da meta de cada medida (`Metric::step` no `progress.rs`). */
+const STEP: Record<string, number> = {
+  csMin: 0.3, csDiff10: 4, visionMin: 0.1, mapControl: 1, epicShare: 0.05, kp14: 0.05, goldMid: 200, deathsLate: 1, laneTakedowns15: 1, caught: 1,
+};
 const pillar = (id: Pillar, metric: string, now_: number | null, before: number | null, reference: number | null, series: number[], lowerBetter = false): PillarStat =>
-  ({ id, metric, lowerBetter, now: now_, before, reference, series });
+  ({ id, metric, lowerBetter, now: now_, before, reference, series, step: STEP[metric] ?? 1 });
 
 const pillars: PillarStat[] = [
   pillar("farm", "csMin", 6.9, 6.2, 7.4, walk(6.1, 7.1, 0.5, 1)),
@@ -31,11 +35,11 @@ const pillars: PillarStat[] = [
 
 const focus: Goal[] = [
   {
-    pillar: "farm", metric: "cs10", lowerBetter: false, target: 62, start: 55, step: 2, suggested: false,
+    pillar: "farm", metric: "cs10", lowerBetter: false, target: 62, start: 55, step: 2, suggested: false, lane: "jungle",
     tries: [58, 63, 61, 60, 66].map((value, i) => ({ game: 5 - i, value, hit: value >= 62 })),
   },
   {
-    pillar: "vision", metric: "visionMin", lowerBetter: false, target: 1.2, start: 1.0, step: 1, suggested: true,
+    pillar: "vision", metric: "visionMin", lowerBetter: false, target: 1.2, start: 1.0, step: 1, suggested: true, lane: "jungle",
     tries: [1.0, 1.31, 1.25].map((value, i) => ({ game: 3 - i, value, hit: value >= 1.2 })),
   },
 ];
@@ -96,7 +100,7 @@ export function mockGameProgress(id: number): GameProgress {
     ],
     unlocked: fresh ? [{ id: "cs10", medal: 1 }, { id: "cleanLane", medal: 2 }, { id: "gankKills", medal: 2 }] : [],
     records: fresh ? [records[4]] : [],
-    pillars: pillars.map((p) => ({ id: p.id, metric: p.metric, lowerBetter: p.lowerBetter, value: p.series.at(-1)!, median: p.now! })),
+    pillars: pillars.map((p) => ({ id: p.id, metric: p.metric, lowerBetter: p.lowerBetter, value: p.series.at(-1)!, median: p.now!, step: p.step })),
     streak: fresh ? 3 : 0,
   };
 }
@@ -107,7 +111,7 @@ export function mockSetFocus(list: Pillar[]): Progress {
     const s = pillars.find((x) => x.id === p)!;
     const start = s.now ?? 0;
     const target = Number((s.lowerBetter ? start * 0.85 : start > 0 ? start * 1.1 : start + 3).toFixed(2));
-    return { pillar: p, metric: s.metric, lowerBetter: s.lowerBetter, target, start, step: 1, tries: [], suggested: false };
+    return { pillar: p, metric: s.metric, lowerBetter: s.lowerBetter, target, start, step: 1, tries: [], suggested: false, lane: "jungle" };
   });
   mockProgress.focus = [...keep, ...add].slice(0, 2);
   return { ...mockProgress };

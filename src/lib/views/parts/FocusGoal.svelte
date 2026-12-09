@@ -1,8 +1,8 @@
 <script lang="ts">
   // Uma meta do foco: o número a bater, as 5 últimas tentativas e quanto falta para ela subir.
   import type { Goal } from "$lib/api";
-  import { t } from "$lib/i18n/index.svelte";
-  import { goalText, pillarName, value } from "./progress";
+  import { laneName, t } from "$lib/i18n/index.svelte";
+  import { goalText, metricName, pillarName, value } from "./progress";
 
   let { goal, compact = false }: { goal: Goal; compact?: boolean } = $props();
   const RAISE = 3;
@@ -13,11 +13,12 @@
 
 <div class="goal" class:compact data-ui="progress-goal">
   <div class="top">
-    <span class="lc-label">{pillarName(goal.pillar)}</span>
+    <span class="lc-label">{pillarName(goal.pillar)}{#if goal.lane}{" · "}{laneName(goal.lane)}{/if}</span>
     {#if goal.suggested}<span class="pill" title={t("progress.suggestedTip")}>{t("progress.suggested")}</span>{/if}
     {#if !compact}<span class="muted small start">{t("progress.start", { value: value(goal.metric, goal.start) })}</span>{/if}
   </div>
-  <b class="text" title={goalText(goal.metric, goal.target, goal.lowerBetter)}>{goalText(goal.metric, goal.target, goal.lowerBetter)}</b>
+  <!-- O nome encolhe com reticências; o número a bater nunca some (nome longo cortava o "≥ +600" em 720 px). -->
+  <b class="text" title={goalText(goal.metric, goal.target, goal.lowerBetter)}><span class="name">{metricName(goal.metric)}</span> <span class="aim">{goal.lowerBetter ? "≤" : "≥"} {value(goal.metric, goal.target)}</span></b>
   <div class="tries" role="list" aria-label={t("progress.tries", { hit: hits, n: last.length })}>
     {#each slots as x, i (i)}
       {#if x}
@@ -40,7 +41,9 @@
   .top { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .start { margin-inline-start: auto; white-space: nowrap; }
   .pill { font-size: var(--t-2xs); font-weight: 600; padding: 0 6px; border-radius: var(--r-pill); color: var(--gold); border: 1px solid var(--gold-dim); white-space: nowrap; }
-  .text { font-size: var(--t-lg); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .text { display: flex; gap: 0.3em; min-width: 0; font-size: var(--t-lg); line-height: 1.2; white-space: nowrap; }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .aim { flex: none; }
   .compact .text { font-size: var(--t-base); }
   .tries { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .try { display: grid; justify-items: center; gap: 2px; }

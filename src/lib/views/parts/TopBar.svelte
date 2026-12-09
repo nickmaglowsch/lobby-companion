@@ -17,6 +17,9 @@
   let { children, sub = false, search = true }: { children?: Snippet; sub?: boolean; search?: boolean } = $props();
   const status = $derived(app.snap?.connected ? phaseName(app.snap.phase) : t("common.clientClosed"));
   const conn = $derived(app.snap?.connected ? `${t("topBar.connected")} · ${status}` : t("common.clientClosedLong"));
+  // Fora da seleção, a fase (na fila, partida encontrada, em jogo, cliente fechado) em texto ao lado
+  // da marca. Na seleção, a segunda linha já mostra as etapas; sem `children`, ela já mostra a fase.
+  const chip = $derived(!app.snap?.inChampSelect && !(sub && !children));
 
   // Quando o menu não cabe (janela estreita, botões da janela, idioma de palavras longas, tema de
   // letra maior), a barra se aperta por etapas até ele caber, sem cortar aba nenhuma:
@@ -24,6 +27,8 @@
   // 3 = as abas fora da atual ficam só com o ícone (nome na dica), 4 = reticências na atual.
   // Antes disso (0) a busca encolhe até 100 px. Sempre medido de novo a partir do 0: a janela pode
   // ter crescido. Com o menu ao lado (barra em coluna) não há etapa (`data-fit` some).
+  // A fase ao lado da marca (`chip`) é a primeira a sair: no 0, se não couber com ela, tenta sem ela
+  // (`data-chip` some); dali em diante, fica sem.
   let bar = $state<HTMLDivElement>();
   let fit = $state(0);
   const MAX_FIT = 4;
@@ -36,6 +41,8 @@
     const end = r.right - parseFloat(cs.paddingRight) + 0.5;
     return [...el.children].every((k) => {
       const b = k.getBoundingClientRect();
+      // Escondido (a fase sem `data-chip`) não ocupa lugar.
+      if (!b.width && !b.height) return true;
       return b.left >= start && b.right <= end;
     });
   }
@@ -46,16 +53,33 @@
     let level = -1;
     // Sem transição enquanto mede (um tema pode animar o tamanho das abas): a medida é a final.
     el.dataset.measuring = "";
+    delete el.dataset.chip;
     if (getComputedStyle(el).flexDirection !== "column") {
+      // A fase não pode custar largura à busca: com ela, a busca tem que ficar do tamanho que teria sem.
+      const box = el.querySelector<HTMLElement>("[data-ui=search]");
+      el.dataset.fit = "0";
+      const alone = box?.getBoundingClientRect().width ?? 0;
+      if (chip) el.dataset.chip = "";
+      if (box && box.getBoundingClientRect().width < alone - 0.5) delete el.dataset.chip;
       for (level = 0; level < MAX_FIT; level++) {
         el.dataset.fit = String(level);
         if (fits(el, nav)) break;
+        if (level === 0 && el.dataset.chip !== undefined) {
+          delete el.dataset.chip;
+          if (fits(el, nav)) break;
+        }
       }
       el.dataset.fit = String(level);
     } else delete el.dataset.fit;
     delete el.dataset.measuring;
     fit = level;
   }
+  // A fase muda de texto (ou aparece) sem a barra mudar de tamanho: mede de novo.
+  $effect(() => {
+    void chip;
+    void status;
+    measure();
+  });
   onMount(() => {
     const el = bar;
     const nav = el?.querySelector<HTMLElement>("[data-ui=nav]");
@@ -86,6 +110,7 @@
     <span class="logo" data-ui="logo" data-off={app.snap?.connected ? undefined : ""} role="img" aria-label={conn} title={conn}>
       {#if theme.t.effects.logo === "none"}<img src={logo} alt="" draggable="false" />{/if}
     </span>
+    {#if chip}<span class="state" title={conn}>{status}</span>{/if}
     <Nav compact={fit >= 3} />
     <span class="grow"></span>
     {#if search}<Search width={150} />{/if}
@@ -112,6 +137,9 @@
   .logo[data-off] { filter: grayscale(1); opacity: 0.5; }
   .phase { color: var(--muted); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .grow { flex: 1; }
+  /* Fase ao lado da marca: só com `data-chip` (a medida da barra tira quando aperta). */
+  .state { display: none; flex: none; max-width: 11em; color: var(--muted); font-size: var(--t-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar:global([data-chip]) .state { display: block; }
   :global([data-ui="topbar"][data-measuring]), :global([data-ui="topbar"][data-measuring] *) { transition: none !important; }
   .icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; font-size: var(--t-lg); flex: none; }
   /* Menu ao lado: a barra vira uma coluna fixa e a página recua (na janela estreita continua em cima). */

@@ -134,7 +134,7 @@
             <div class="row"><h2>{t("progress.pillars")}</h2><span class="muted small" title={t("progress.pillarsTip")}>{t("progress.pillarsHint")}</span></div>
             <div class="list">
               {#each p.pillars as s (s.id)}
-                {@const up = s.now !== null && s.before !== null ? better(s.now, s.before, s.lowerBetter) : null}
+                {@const up = s.now !== null && s.before !== null ? better(s.now, s.before, s.lowerBetter, s.step) : null}
                 {@const focus = p.focus.some((g) => g.pillar === s.id)}
                 <div class="pillar" class:focus>
                   <div class="name">

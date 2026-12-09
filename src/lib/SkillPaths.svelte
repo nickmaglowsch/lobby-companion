@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { pct, num, type Build, type Combo } from "./api";
+  import { bestSkillPath, pct, num, type Build, type Combo } from "./api";
   import { t } from "./i18n/index.svelte";
 
-  // Habilidades até o nível 6 e até o 10: a mais jogada e, se for outra, a de maior WR com amostra.
+  // Habilidades até o nível 6 e até o 10: a mais jogada e, se for outra, a de maior WR com amostra
+  // (pelo WR encolhido pela amostra, `bestSkillPath`).
   let { build, minGames }: { build: Build; minGames: number } = $props();
 
   function rows(list: Combo[]): { top: Combo; best: Combo | null } | null {
     const top = list[0];
     if (!top) return null;
-    const best = list.filter((c) => c.n >= minGames).reduce<Combo | null>((a, c) => (!a || c.wr > a.wr ? c : a), null);
-    return { top, best: best && best !== top && best.wr - top.wr >= 1 ? best : null };
+    return { top, best: bestSkillPath(list, build.wr, minGames) };
   }
 
   const lines = $derived(

@@ -491,7 +491,8 @@ mod tests {
                 {"type": "kMixedRegularSplashable", "perks": [8236, 8237]}]},
             {"id": 8400, "name": "Determinação", "iconPath": "", "slots": [
                 {"type": "kKeyStone", "perks": [8437]},
-                {"type": "kMixedRegularSplashable", "perks": [8242, 8446]}]},
+                {"type": "kMixedRegularSplashable", "perks": [8446]},
+                {"type": "kMixedRegularSplashable", "perks": [8242]}]},
         ]});
         let champs = json!([{"id": -1, "name": "Nenhum", "alias": "None"},
             {"id": 31, "name": "Cho'Gath", "alias": "Chogath"},

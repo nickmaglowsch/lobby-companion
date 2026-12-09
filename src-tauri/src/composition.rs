@@ -110,23 +110,43 @@ pub enum Defense {
     MagicResist,
 }
 
-/// A partir de quantos campeões inimigos conhecidos vale sugerir.
+/// A partir de quantos campeões conhecidos de um time vale dizer que ele puxa para um lado.
 const MIN_KNOWN: u32 = 3;
-/// Parte do dano inimigo de um tipo para destacar a defesa contra ele.
+/// Parte do dano do time de um tipo para dizer que ele puxa para esse lado.
 const SHARE: f64 = 0.6;
 
-/// Time inimigo com ≥ 60% do dano de um tipo (e pelo menos 3 campeões conhecidos)?
-pub fn defense_need(enemies: &TeamMix) -> Option<Defense> {
-    if enemies.physical + enemies.magic + enemies.mixed < MIN_KNOWN {
+/// Time com ≥ 60% do dano de um tipo (e pelo menos 3 campeões conhecidos): o tipo dominante.
+pub fn dominant(team: &TeamMix) -> Option<DamageType> {
+    if team.physical + team.magic + team.mixed < MIN_KNOWN {
         return None;
     }
-    if enemies.physical_share >= SHARE {
-        Some(Defense::Armor)
-    } else if enemies.magic_share >= SHARE {
-        Some(Defense::MagicResist)
+    if team.physical_share >= SHARE {
+        Some(DamageType::Physical)
+    } else if team.magic_share >= SHARE {
+        Some(DamageType::Magic)
     } else {
         None
     }
+}
+
+/// Time inimigo com ≥ 60% do dano de um tipo (e pelo menos 3 campeões conhecidos)?
+pub fn defense_need(enemies: &TeamMix) -> Option<Defense> {
+    dominant(enemies).map(|t| match t {
+        DamageType::Physical => Defense::Armor,
+        _ => Defense::MagicResist,
+    })
+}
+
+/// Sugestão de pick que equilibra o dano do seu time (só rótulo, nunca muda a nota): com os
+/// aliados puxando para um lado (a mesma regra de [`dominant`]), o candidato do outro tipo puro
+/// traz o que falta. Misto ou desconhecido: nada.
+pub fn balances(allies: &TeamMix, candidate: Option<DamageType>) -> Option<DamageType> {
+    let wanted = match dominant(allies)? {
+        DamageType::Physical => DamageType::Magic,
+        DamageType::Magic => DamageType::Physical,
+        DamageType::Mixed => return None,
+    };
+    (candidate == Some(wanted)).then_some(wanted)
 }
 
 /// O item dá essa defesa? (categorias do `items.json`: "Armor"; "SpellBlock"/"MagicResist").
@@ -309,6 +329,23 @@ mod tests {
         // poucos campeões conhecidos: ainda não dá para dizer
         let few = team_mix(&[Some(Physical), Some(Physical), None]);
         assert_eq!(defense_need(&few), None);
+    }
+
+    #[test]
+    fn balancing_pick_only_with_a_lopsided_team() {
+        let phys = team_mix(&[Some(Physical), Some(Physical), Some(Mixed)]);
+        // 3 conhecidos, 83% físico: quem traz dano mágico equilibra
+        assert_eq!(balances(&phys, Some(Magic)), Some(Magic));
+        assert_eq!(balances(&phys, Some(Physical)), None);
+        assert_eq!(balances(&phys, Some(Mixed)), None);
+        assert_eq!(balances(&phys, None), None);
+        let magic = team_mix(&[Some(Magic), Some(Magic), Some(Magic), Some(Physical)]);
+        assert_eq!(balances(&magic, Some(Physical)), Some(Physical));
+        // parelho, ou poucos conhecidos: nada
+        let even = team_mix(&[Some(Magic), Some(Physical), Some(Mixed)]);
+        assert_eq!(balances(&even, Some(Magic)), None);
+        let few = team_mix(&[Some(Physical), Some(Physical), None]);
+        assert_eq!(balances(&few, Some(Magic)), None);
     }
 
     #[test]

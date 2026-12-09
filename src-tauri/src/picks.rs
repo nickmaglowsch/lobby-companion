@@ -20,9 +20,11 @@
 
 use crate::bans::BanPick;
 use crate::champselect::Ally;
+use crate::composition::{self, DamageType};
 use crate::lola::extra::{Counters, PairStat, Team, TierEntry, TierList};
 use crate::metric::{self, Metric, SHRINK};
 use serde::Serialize;
+use std::collections::HashMap;
 
 /// Candidatos considerados (do seu pool ou da tier list).
 pub const POOL_SIZE: usize = 15;
@@ -80,6 +82,8 @@ pub struct PickSuggestion {
     pub mastery: Option<u64>,
     /// Counters e sinergias, do maior efeito (em módulo) para o menor.
     pub parts: Vec<PickPart>,
+    /// Traz o tipo de dano que falta ao seu time (só rótulo; [`tag_damage`]).
+    pub adds: Option<DamageType>,
 }
 
 /// Um inimigo visível, a lane que usamos para ele e o `ep=counter` dele contra a sua lane.
@@ -103,6 +107,32 @@ pub fn enemy_lane(list: &TierList, id: i64, my_lane: &str) -> String {
         .map(|e| e.default_lane.clone())
         .filter(|l| !l.is_empty())
         .unwrap_or_else(|| my_lane.to_string())
+}
+
+/// Às cegas na lane: nenhum inimigo visível está na sua lane (pela mesma [`enemy_lane`] da conta).
+/// Aí as sugestões são só força na lane e sinergia, sem o confronto direto.
+pub fn blind(list: &TierList, enemies: &[i64], my_lane: &str) -> bool {
+    !enemies
+        .iter()
+        .any(|&e| enemy_lane(list, e, my_lane) == my_lane)
+}
+
+/// Marca as sugestões que equilibram o dano dos aliados (`composition::balances`). `allies` = os
+/// aliados escolhidos ou declarados, sem você; `types` = o tipo de dano do cliente. Não muda a ordem.
+pub fn tag_damage(
+    suggestions: &mut [PickSuggestion],
+    allies: &[i64],
+    types: &HashMap<i64, DamageType>,
+) {
+    let mix = composition::team_mix(
+        &allies
+            .iter()
+            .map(|id| types.get(id).copied())
+            .collect::<Vec<_>>(),
+    );
+    for s in suggestions {
+        s.adds = composition::balances(&mix, types.get(&s.champion_id).copied());
+    }
 }
 
 /// Até `max` campeões do seu pool (mais pontos de maestria primeiro) que jogam a lane.
@@ -299,6 +329,7 @@ pub fn suggest(
                 games: entry.games,
                 mastery: mastery.iter().find(|(m, _)| *m == id).map(|(_, p)| *p),
                 parts,
+                adds: None,
             })
         })
         .collect();
@@ -585,6 +616,51 @@ mod tests {
         assert_eq!(enemy_lane(&l, 14, "jungle"), "top");
         assert_eq!(enemy_lane(&l, 234, "jungle"), "jungle");
         assert_eq!(enemy_lane(&l, 4242, "jungle"), "jungle");
+    }
+
+    #[test]
+    fn blind_when_no_enemy_is_in_my_lane() {
+        let l = parse_list(&list_fixture()).unwrap();
+        // ninguém visível ainda
+        assert!(blind(&l, &[], "jungle"));
+        // Sion joga top: o seu oponente de selva ainda não apareceu
+        assert!(blind(&l, &[14], "jungle"));
+        // Viego joga selva: confronto conhecido
+        assert!(!blind(&l, &[14, 234], "jungle"));
+        // sem dado da lane, a conta supõe a sua: não é às cegas
+        assert!(!blind(&l, &[4242], "jungle"));
+    }
+
+    #[test]
+    fn damage_tag_is_only_a_label() {
+        use DamageType::*;
+        let l = parse_list(&list_fixture()).unwrap();
+        let mut picks = suggest("jungle", &l, &[31, 64, 234], &[], &[], &[], 5, Metric::Wr);
+        let order: Vec<i64> = picks.iter().map(|p| p.champion_id).collect();
+        let types: HashMap<i64, DamageType> = [
+            (1, Physical),
+            (2, Physical),
+            (3, Physical),
+            (31, Magic),
+            (64, Magic),
+            (234, Physical),
+        ]
+        .into_iter()
+        .collect();
+        tag_damage(&mut picks, &[1, 2, 3], &types);
+        let adds = |id: i64| picks.iter().find(|p| p.champion_id == id).unwrap().adds;
+        assert_eq!(
+            (adds(31), adds(64), adds(234)),
+            (Some(Magic), Some(Magic), None)
+        );
+        // a ordem não muda
+        assert_eq!(
+            picks.iter().map(|p| p.champion_id).collect::<Vec<_>>(),
+            order
+        );
+        // só 2 aliados conhecidos: nada
+        tag_damage(&mut picks, &[1, 2, 99], &types);
+        assert!(picks.iter().all(|p| p.adds.is_none()));
     }
 
     #[test]

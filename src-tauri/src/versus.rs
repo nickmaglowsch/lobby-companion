@@ -175,6 +175,19 @@ fn verdict(stat: Stat, mine: f64, mean: f64) -> Verdict {
     }
 }
 
+/// Posição do suporte na API da partida.
+const SUPPORT: &str = "UTILITY";
+
+/// A comparação que o overlay mostra: a de `view`, mas o suporte não é medido pelo CS (ter mais
+/// que a média costuma ser o farm do atirador); abates + assistências e mortes ficam.
+pub fn live_view(me: &Player, seconds: f64, reference: &Reference) -> Option<View> {
+    let mut v = view(me, seconds, reference)?;
+    if me.position == SUPPORT {
+        v.lines.retain(|l| l.id != "cs");
+    }
+    (!v.lines.is_empty()).then_some(v)
+}
+
 /// Você agora contra a média. `None` = cedo demais ou sem rota.
 pub fn view(me: &Player, seconds: f64, reference: &Reference) -> Option<View> {
     let minute = seconds / 60.0;
@@ -339,6 +352,19 @@ mod tests {
         assert_eq!(verdicts(85, [3, 0, 2]), [Good, Good, Good]);
         // Nas mortes, mais é pior.
         assert_eq!(verdicts(50, [0, 3, 0]), [Bad, Bad, Bad]);
+    }
+
+    #[test]
+    fn support_is_not_judged_on_cs() {
+        let ids = |pos| {
+            let v = live_view(&me(pos, 120, [1, 1, 6]), 900.0, &reference()).unwrap();
+            v.lines.iter().map(|l| l.id).collect::<Vec<_>>()
+        };
+        assert_eq!(ids("UTILITY"), ["takedowns", "deaths"]);
+        // As outras rotas continuam com o CS.
+        for pos in ["TOP", "JUNGLE", "MIDDLE", "BOTTOM"] {
+            assert_eq!(ids(pos), ["cs", "takedowns", "deaths"], "{pos}");
+        }
     }
 
     #[test]

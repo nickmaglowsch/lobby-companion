@@ -15,7 +15,7 @@
   import SummaryCards from "./parts/SummaryCards.svelte";
   import MatchProgress from "./parts/MatchProgress.svelte";
   import DeathMap from "./parts/DeathMap.svelte";
-  import { ago, at, chanceText, clock, DEATH_TIPS, deathKindName, goldText, kda, lossParts, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
+  import { ago, at, chanceText, clock, DEATH_TIPS, deathKindName, goldText, habitFor, habitText, kda, lossParts, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
   type Tab = "progress" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
   /** "performance" era a aba do desempenho, hoje dentro do resumo: temas antigos ainda a listam. */
@@ -133,7 +133,10 @@
             {#each r.tips as x (x.id)}
               {@const [title, hint] = tipText(r, x, false)}
               {@const d = tipDeath(x)}
+              {@const habit = habitFor(r.recurring, x.id)}
               <div class="tip bad {look.tips}" data-ui="match-tip"><i>▼</i><div><b>{title}</b>{#if hint}<span class="muted">{hint}</span>{/if}
+                <!-- O mesmo ponto em outras partidas recentes: é hábito, não uma partida ruim. -->
+                {#if habit}<span class="loss">{habitText(habit)}</span>{/if}
                 {#if d}<span class="loss">{[d.kind !== "executed" && x.id !== "costlyDeath" ? deathKindName(d.kind) : "", ...lossParts(d)].filter(Boolean).join(" · ")}</span>{/if}
                 {#if r.rift && DEATH_TIPS.includes(x.id) && x.times.length}<button class="link more" onclick={() => openDeath(x)}>{t("review.onMap")}</button>{/if}
               </div>{@render cost(x)}</div>
@@ -261,7 +264,8 @@
   .summary, .timeline { display: grid; gap: calc(10px * var(--gap)); align-content: start; }
   .graphs { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
   .graphs .panel { display: grid; padding: 10px 12px 8px; backdrop-filter: var(--backdrop); }
-  .board { display: grid; gap: 10px; align-content: start; }
+  /* Linhas pelo conteúdo: time com `overflow: hidden` encolhia e cortava a 5ª linha em vez de o painel rolar. */
+  .board { display: grid; gap: 8px; align-content: start; grid-auto-rows: max-content; padding-bottom: 10px; }
   .panel { min-width: 0; padding: 6px 8px; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
   .cols.mirror section:first-child { order: 1; }

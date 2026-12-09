@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { devBrowser, mocked, preview, query } from "./env";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { cdragonUrl } from "./mockIcons";
-import { itemWpa, type Metric } from "./metric";
+import { itemWpa, shrunkProb, type Metric } from "./metric";
 import { t } from "./i18n/index.svelte";
 
 export interface ItemStat { id: number; wr: number; pr: number; n: number }
@@ -85,6 +85,33 @@ export function minGamesFor(build: Build, configured: number): number {
   return build.vs ? Math.min(configured, Math.max(10, Math.floor(build.n / 20))) : configured;
 }
 
+/**
+ * "Maior WR" (mesma regra de `own_runes::win_page`): a página de maior WR só com `minGames`
+ * partidas e o WR encolhido pela amostra (a partir do WR do campeão) acima do da mais jogada;
+ * senão, a mais jogada. Sem a mais jogada, a única que há.
+ */
+export function winRuneSet(build: Build, minGames: number): RuneSet | null {
+  const { runesPick: pick, runesWin: win } = build;
+  if (pick && win) {
+    const s = (r: RuneSet) => shrunkProb(build.wr, r.wr, r.n);
+    return win.n < minGames || s(win) <= s(pick) ? pick : win;
+  }
+  return win ?? pick;
+}
+
+/**
+ * Caminho de habilidades "melhor" que o mais jogado (`top`): entre os com `minGames` partidas, o
+ * de maior WR encolhido pela amostra (a partir do WR do campeão), se for outro, passar o do mais
+ * jogado e ganhar dele por ao menos 1 ponto de WR.
+ */
+export function bestSkillPath(list: Combo[], champWr: number, minGames: number): Combo | null {
+  const top = list[0];
+  if (!top) return null;
+  const s = (c: Combo) => shrunkProb(champWr, c.wr, c.n);
+  const best = list.filter((c) => c.n >= minGames).reduce<Combo | null>((a, c) => (!a || s(c) > s(a) ? c : a), null);
+  return best && best !== top && s(best) > s(top) && best.wr - top.wr >= 1 ? best : null;
+}
+
 export interface Ally { championId: number; lane: string | null; me: boolean }
 export interface BanReason { allyChampionId: number; lane: string; wr: number; baseWr: number; n: number }
 /** Um campeão na tier list de uma lane (lolalytics `ep=list`). */
@@ -112,12 +139,16 @@ export interface PickPart { kind: "counter" | "synergy"; championId: number; lan
 export interface PickSuggestion {
   championId: number; total: number; base: number; wr: number; games: number;
   mastery: number | null; parts: PickPart[];
+  /** Traz o tipo de dano que falta ao seu time (só rótulo, `composition::balances`). */
+  adds: DamageType | null;
 }
 export interface PickAdvice {
   loading: boolean; lane: string | null;
   /** "mastery" = seu pool; "tier" = tier list da lane. */
   pool: string;
   suggestions: PickSuggestion[]; enemies: number[]; allies: Ally[]; note: string | null; pageUrl: string | null;
+  /** Nenhum inimigo visível na sua lane: as sugestões não contam o confronto (`picks::blind`). */
+  blind: boolean;
   /** Métrica de `total`/`base`/`delta`. */
   metric: Metric;
 }
@@ -403,7 +434,11 @@ export interface Home {
   currentSeason: number;
   season: ClientSeason;
   lpGames: LpGame[];
+  /** Pontos da análise que se repetem nas suas últimas partidas do Rift (do mais frequente). */
+  recurring?: Habit[];
 }
+/** Um ponto da análise (`ReviewTip.id`) em `games` das `total` partidas recentes em que a regra vale (`review::recurring`). */
+export interface Habit { id: string; games: number; total: number }
 // ----- progresso (gamificação, `progress.rs`; no navegador, `mockProgress.ts`) -----
 /** Pilar que o jogador treina. Skillshots e comunicação ficaram de fora: nenhuma fonte traz (decisão do usuário em 2026-12-02). */
 export type Pillar = "farm" | "lane" | "vision" | "control" | "objectives" | "early" | "mid" | "late" | "ganks" | "map";
@@ -420,6 +455,8 @@ export interface PillarStat {
   reference: number | null;
   /** Um valor por partida, da mais velha para a mais nova. */
   series: number[];
+  /** Quanto a meta desta medida anda de cada vez: menos de meio passo é "igual". */
+  step: number;
 }
 /** Meta do foco: um número concreto, calibrado pela sua mediana. Sobe ao bater 3 das 5 últimas. */
 export interface Goal {
@@ -435,6 +472,8 @@ export interface Goal {
   tries: { game: number; value: number; hit: boolean }[];
   /** Sugerida pelo app (o pilar seu mais abaixo do próximo elo); senão escolhida por você. */
   suggested: boolean;
+  /** Rota da meta (a mais jogada quando o foco foi escolhido): em outra, a partida não é tentativa. null = todas. */
+  lane: string | null;
 }
 /** 0 = ainda não; 1 bronze, 2 prata, 3 ouro. */
 export type Medal = 0 | 1 | 2 | 3;
@@ -475,7 +514,7 @@ export interface GameProgress {
   unlocked: { id: string; medal: Medal }[];
   records: PersonalBest[];
   /** Cada pilar nesta partida contra a sua mediana. */
-  pillars: { id: Pillar; metric: string; lowerBetter: boolean; value: number; median: number }[];
+  pillars: { id: Pillar; metric: string; lowerBetter: boolean; value: number; median: number; step: number }[];
   streak: number;
 }
 
@@ -535,6 +574,7 @@ export interface Review {
   marks: { t: number; kind: Objective; ally: boolean }[];
   kills: number[]; deaths: ReviewDeath[]; swings: ReviewSwing[]; rows: ReviewRow[];
   mine: ReviewSide; theirs: ReviewSide;
+  recurring: Habit[];
 }
 
 /** Um jogador no scout (`scout::Row`): nada que o identifique além do campeão. */
@@ -583,6 +623,8 @@ export interface GamePlan {
   enemyCount: number;
   best: GamePhase | null;
   worst: GamePhase | null;
+  /** Menos de 3 campeões com dado em algum time: só os números, sem conselho. */
+  preliminary: boolean;
   allyTanks: number;
   enemyTanks: number;
 }
@@ -602,7 +644,8 @@ export interface OverlayFrame {
   minimap: Rect | null;
   scoreboard: Rect | null;
   inhibitors: { x: number; y: number; seconds: number; ally: boolean }[];
-  nextItem: { id: number; cost: number } | null;
+  /** `part`: componente que o ouro já compra quando o item todo não dá (`cost` é o dele). */
+  nextItem: { id: number; cost: number; part?: number } | null;
   /** Próxima habilidade pela ordem do build (`order` = prioridade de maximizar). */
   nextSkill: { key: string; order: string[] } | null;
   /** Volta do dragão/Barão depois de abatidos, nascimento das Vastilarvas e do Arauto e a próxima onda com
@@ -635,7 +678,7 @@ export interface LiveGoal {
   metric: string; lowerBetter: boolean; target: number; value: number; until: number | null;
   /** Projeção no ritmo de agora (ou o valor final, quando fechou). */
   pace: number;
-  state: "ahead" | "behind" | "hit" | "missed";
+  state: "ahead" | "behind" | "hit" | "missed" | "early";
 }
 export interface LiveToast { kind: "achievement" | "record" | "goal"; id: string; medal: Medal; value: number }
 
@@ -719,6 +762,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   // ?offline=1: só a janela aberta, sem o cliente do League (montar a página no app).
   if (q.get("offline") === "1") Object.assign(m.mockSnapshot, { connected: false, phase: "None", inChampSelect: false, canBan: false });
   // &jogo=1: a partida começou (os times com nomes inventados, `lineup.rs`).
+  // &cegas=1: o oponente da sua lane ainda não apareceu (aviso nas sugestões de pick).
+  if (q.get("cegas") === "1" && m.mockSnapshot.picks) m.mockSnapshot.picks.blind = true;
   if (q.get("jogo") === "1") Object.assign(m.mockSnapshot, { phase: "InProgress", inChampSelect: false, canBan: false, canPick: false, banning: false, lineup: m.mockLineup });
   if (["get_own_pages", "save_own_runes", "save_own_runes_page", "delete_own_runes", "choose_runes"].includes(cmd)) {
     return m.mockOwnCommand(cmd, args ?? {}) as T;
@@ -758,7 +803,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     reimport: m.mockSnapshot.import,
     get_composition: m.mockComposition,
     get_matchups: m.mockMatchups,
-    get_game_plan: m.mockGamePlan,
+    // &plano=preliminar: o plano com poucos campeões (só os números, sem conselho).
+    get_game_plan: q.get("plano") === "preliminar" ? m.mockGamePlanPreliminary : m.mockGamePlan,
     // Aviso de versão nova só com ?update=1 (os prints da landing page saem sem ele).
     get_update: q.get("update") === "1" ? m.mockUpdate : null,
     check_update: m.mockUpdate,
@@ -1035,8 +1081,9 @@ export function firstBack(build: Build, assets: Assets | null, minGames: number)
 }
 
 /**
- * Situacionais, fora dos escolhidos (slots, botas, núcleo), sem botas e sem itens de outra build. WR: maior WR com amostra
- * mínima. WPA: maior WPA contra o WR do campeão (sem corte de amostra), só os positivos.
+ * Situacionais, fora dos escolhidos (slots, botas, núcleo), sem botas e sem itens de outra build. WR: com amostra
+ * mínima, pelo WR encolhido pela amostra (a partir do WR do campeão). WPA: maior WPA contra o WR do campeão (sem corte
+ * de amostra), só os positivos.
  */
 export function situationalItems(build: Build, assets: Assets | null, minGames: number, metric: Metric, core?: CoreSet): ItemStat[] {
   const fit = core?.fit;
@@ -1044,7 +1091,13 @@ export function situationalItems(build: Build, assets: Assets | null, minGames: 
   core?.ids.forEach((id) => usual.add(id));
   const open = (i: ItemStat) => !usual.has(i.id) && isBuildItem(assets, i.id) && !itemHas(assets, i.id, "Boots") && fitRank(fit, i.id) < 2;
   const list = build.winningItems ?? [];
-  if (metric === "wr") return list.filter((i) => i.n >= minGames && open(i)).slice(0, EXTRA_ITEMS);
+  if (metric === "wr") {
+    const w = (i: ItemStat) => shrunkProb(build.wr, i.wr, i.n);
+    return list
+      .filter((i) => i.n >= minGames && open(i))
+      .sort((a, b) => w(b) - w(a) || a.id - b.id)
+      .slice(0, EXTRA_ITEMS);
+  }
   const score = itemWpa(list, build.wr, false);
   const s = (i: ItemStat) => score.get(i.id) ?? 0;
   return list

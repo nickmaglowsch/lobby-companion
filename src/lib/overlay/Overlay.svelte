@@ -191,8 +191,8 @@
     return {
       time: f.loading ? null : mmss(f.gameTime),
       "cs.total": s.csPerMin && f.cs ? num(f.cs.total) : null, "cs.perMin": s.csPerMin && f.cs ? fixed(f.cs.perMin, 1) : null,
-      "item.name": s.nextItem && f.nextItem ? (assets?.items[String(f.nextItem.id)]?.name ?? `#${f.nextItem.id}`) : null,
-      "item.cost": s.nextItem && f.nextItem ? num(f.nextItem.cost) : null,
+      "item.name": s.nextItem && nextItem ? (assets?.items[String(buyNow(nextItem))]?.name ?? `#${buyNow(nextItem)}`) : null,
+      "item.cost": s.nextItem && nextItem ? num(nextItem.cost) : null,
       "versus.tier": v ? tierName(v.tier) : null,
       "versus.cs.mine": show(stat("cs")?.mine, 0), "versus.cs.reference": show(stat("cs")?.reference, 0),
       "versus.takedowns.mine": show(stat("takedowns")?.mine, 0), "versus.takedowns.reference": show(stat("takedowns")?.reference, 1),
@@ -206,7 +206,7 @@
     const f = frame;
     const stat = (id: string) => f?.versus?.lines.find((l) => l.id === id);
     return {
-      "cs.total": f?.cs?.total ?? 0, "cs.perMin": f?.cs?.perMin ?? 0, "item.cost": f?.nextItem?.cost ?? 0,
+      "cs.total": f?.cs?.total ?? 0, "cs.perMin": f?.cs?.perMin ?? 0, "item.cost": nextItem?.cost ?? 0,
       ...Object.fromEntries(["cs", "takedowns", "deaths"].flatMap((id) => [[`versus.${id}.mine`, stat(id)?.mine ?? 0], [`versus.${id}.reference`, stat(id)?.reference ?? 0]])),
       "inhib.next": f?.inhibitors.length ? Math.min(...f.inhibitors.map((i) => i.seconds)) : 0,
       "gold.diff": Math.abs(f?.graph?.points.at(-1)?.[1] ?? 0),
@@ -226,6 +226,9 @@
   /** Linhas dos objetivos ligadas e itens contra a composição: os prontos (o ouro dá) sempre, os outros com a tecla do placar. */
   const objectives = $derived(frame?.objectives.filter((o) => objectiveOn(o.kind)) ?? []);
   const counters = $derived(s?.counterItems && frame ? frame.counters.filter((c) => c.ready || showTab) : []);
+  /** Próximo item: quando o ouro dá o item inteiro, sempre (é o sinal de voltar à base); o componente
+   *  que o ouro já compra, só com a tecla do placar, como o item contra o time que ainda não dá. */
+  const nextItem = $derived(frame?.nextItem && (!frame.nextItem.part || showTab) ? frame.nextItem : null);
   const COUNTER = { antiheal: "overlay.counterAntiheal", armor: "overlay.counterArmor", magicResist: "overlay.counterMr" } as const;
   /** Inteiro com sinal ("+12", "−450"). */
   const signed = (x: number) => pts(x, 0);
@@ -235,6 +238,8 @@
     const c = assets && Object.values(assets.champions).find((x) => x.alias.toLowerCase() === alias.toLowerCase());
     return c ? championIcon(c.id) : "";
   };
+  /** O que comprar agora: o componente (`part`) quando o item todo ainda não dá, senão o item. */
+  const buyNow = (n: { id: number; part?: number }) => n.part ?? n.id;
   const mmss = (sec: number) => {
     const x = Math.max(0, Math.ceil(sec));
     return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
@@ -438,7 +443,8 @@
     {#if ((s.csPerMin && f.cs) || (s.versus && f.versus)) && w.cs.show}
       <div class="widget cs {skin(w.cs)}" class:movable={movable("cs")} data-ui="o-cs" style="{at('cs')}{vars(w.cs, "cs")}" use:inside={at('cs') + vars(w.cs, "cs")} role="presentation" onpointerdown={(e) => down(e, "cs")} onwheel={(e) => wheel(e, "cs")}>
         {#if s.csPerMin && f.cs}
-          {@const total = !(s.versus && f.versus)}
+          <!-- O total sai daqui quando a comparação já mostra o CS (o suporte não tem essa linha). -->
+          {@const total = !(s.versus && f.versus?.lines.some((l) => l.id === "cs"))}
           {#if w.cs.variant === "stack"}
             <span class="stack"><b>{fixed(f.cs.perMin, 1)}</b><span class="lbl">{t("overlay.csPerMin")}{#if total} · {num(f.cs.total)}{/if}</span></span>
           {:else if w.cs.variant === "ring"}
@@ -477,7 +483,7 @@
       {@const g = f.goal}
       <div class="widget goal {w.goal.variant} {skin(w.goal)}" class:movable={movable("goal")} data-ui="o-goal" style="{at('goal')}{vars(w.goal, "goal")}" use:inside={at('goal') + vars(w.goal, "goal")} role="presentation" onpointerdown={(e) => down(e, "goal")} onwheel={(e) => wheel(e, "goal")}>
         {#if g}
-          {@const tone = g.state === "ahead" || g.state === "hit" ? "good" : "bad"}
+          {@const tone = g.state === "ahead" || g.state === "hit" ? "good" : g.state === "early" ? "wait" : "bad"}
           <span class="h">{t("overlay.focus")} · {metricName(g.metric)}</span>
           <span class="gl">
             <b class={g.state === "hit" || g.state === "missed" ? tone : ""}>{g.state === "hit" ? "✓ " : g.state === "missed" ? "✗ " : ""}{stat(g.metric, g.value)}</b><span class="muted">/{stat(g.metric, g.target)}</span>
@@ -503,18 +509,22 @@
     {/if}
 
     <!-- Próximo item do build e, embaixo, o item contra a composição inimiga (quando o ouro dá ou com a tecla do placar). -->
-    {#if ((s.nextItem && f.nextItem) || counters.length) && w.item.show}
-      <div class="widget item {w.item.variant} {skin(w.item)}" class:movable={movable("item")} class:only-counter={!(s.nextItem && f.nextItem)} data-ui="o-item" style="{at('item')}{vars(w.item, "item")}" use:inside={at('item') + vars(w.item, "item")} role="presentation" onpointerdown={(e) => down(e, "item")} onwheel={(e) => wheel(e, "item")}>
-        {#if s.nextItem && f.nextItem}
-          {@const it = assets?.items[String(f.nextItem.id)]}
-          {#if it?.icon && w.item.variant !== "text"}<img src={icon(it.icon)} alt="" />{/if}
+    {#if ((s.nextItem && nextItem) || counters.length) && w.item.show}
+      <div class="widget item {w.item.variant} {skin(w.item)}" class:movable={movable("item")} class:only-counter={!(s.nextItem && nextItem)} data-ui="o-item" style="{at('item')}{vars(w.item, "item")}" use:inside={at('item') + vars(w.item, "item")} role="presentation" onpointerdown={(e) => down(e, "item")} onwheel={(e) => wheel(e, "item")}>
+        {#if s.nextItem && nextItem}
+          {@const it = assets?.items[String(buyNow(nextItem))]}
+          {@const goal = nextItem.part ? assets?.items[String(nextItem.id)] : undefined}
+          <!-- Com `part`, o componente que o ouro compra e, pequeno no canto, o item do build. -->
+          {#if it?.icon && w.item.variant !== "text"}
+            <span class="pic" title={goal?.name ?? ""}><img src={icon(it.icon)} alt="" />{#if goal?.icon}<img class="for" src={icon(goal.icon)} alt="" />{/if}</span>
+          {/if}
           {#if w.item.variant !== "icon"}
             <span class="txt">
               <span class="label">{t("overlay.buy")}</span>
-              <span class="name">{it?.name ?? `#${f.nextItem.id}`}</span>
+              <span class="name">{it?.name ?? `#${buyNow(nextItem)}`}</span>
             </span>
           {/if}
-          <span class="amount">{num(f.nextItem.cost)}</span>
+          <span class="amount">{num(nextItem.cost)}</span>
         {/if}
         {#each counters as c (c.kind)}
           {@const it = assets?.items[String(c.item)]}
@@ -590,7 +600,7 @@
     {#each look.custom as c (c.id)}
       {#if customShown(c)}
         <div class="widget custom {skin(c.style)}" class:movable={movable(`custom:${c.id}`)} data-ui="o-custom" data-id={c.id} style="{at(`custom:${c.id}`)}{vars(c.style, `custom:${c.id}`)}" use:inside={at(`custom:${c.id}`) + vars(c.style, `custom:${c.id}`)} role="presentation" onpointerdown={(e) => down(e, `custom:${c.id}`)} onwheel={(e) => wheel(e, `custom:${c.id}`)}>
-          <NodeView n={c.node} {data} {numbers} itemIcon={f.nextItem ? icon(assets?.items[String(f.nextItem.id)]?.icon) : ""} points={f.graph?.points ?? []} />
+          <NodeView n={c.node} {data} {numbers} itemIcon={nextItem ? icon(assets?.items[String(buyNow(nextItem))]?.icon) : ""} points={f.graph?.points ?? []} />
           {@render grip(`custom:${c.id}`)}
         </div>
       {/if}
@@ -763,6 +773,8 @@
   .goal .pace { margin-inline-start: calc(6px * var(--k)); font-size: calc(11px * var(--k)); }
   .goal .meter { --c: var(--o-bad); width: 100%; height: calc(4px * var(--k)); border-radius: 99px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
   .goal .meter.good { --c: var(--o-good); }
+  /* Cedo demais para projetar: nem bom nem ruim. */
+  .goal .meter.wait { --c: var(--hi); }
   .goal .meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); }
   /* O aviso pendura embaixo da meta, alinhado pela direita (a meta fica no canto direito da tela). */
   .toast {
@@ -876,6 +888,8 @@
   .item { --edge: var(--w-border, var(--o-good)); }
   .item:not(.skin-flat, .skin-bare, .skin-edge) { box-shadow: 0 0 calc(8px * var(--k)) color-mix(in srgb, var(--edge) 50%, transparent); }
   .item img { width: calc(30px * var(--k)); height: calc(30px * var(--k)); border-radius: 3px; }
+  .item .pic { position: relative; display: inline-flex; }
+  .item .pic img.for { position: absolute; right: calc(-4px * var(--k)); bottom: calc(-4px * var(--k)); width: 45%; height: 45%; border: 1px solid var(--o-gold); border-radius: 2px; }
   .item.stack { flex-direction: column; text-align: center; padding: calc(8px * var(--k)) calc(10px * var(--k)); }
   .item.stack img, .item.icon img { width: calc(40px * var(--k)); height: calc(40px * var(--k)); }
   .item.icon { flex-direction: column; gap: 0; padding: calc(3px * var(--k)); }

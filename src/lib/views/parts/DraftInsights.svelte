@@ -25,7 +25,8 @@
           {#if app.planBusy}<span class="muted small">{t("common.calculating")}</span>{/if}
         </div>
         {#if p && p.allyCount && p.enemyCount}
-          <p class="verdict" title={t("plan.tip")}>{t(verdictKey(p))}</p>
+          <!-- Com poucos campeões, só os números e o aviso de preliminar (sem conselho). -->
+          <p class="verdict" class:muted={p.preliminary} title={t("plan.tip")}>{t(verdictKey(p))}</p>
           {#if !compact}
             <div class="phases" title={t("plan.tip")}>
               {#each PHASES as ph, i (ph)}

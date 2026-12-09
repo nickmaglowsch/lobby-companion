@@ -206,6 +206,8 @@ pub struct PickAdvice {
     /// Inimigos e aliados usados na conta.
     pub enemies: Vec<i64>,
     pub allies: Vec<Ally>,
+    /// Nenhum inimigo visível na sua lane (`picks::blind`): as sugestões não contam o confronto.
+    pub blind: bool,
     pub note: Option<String>,
     /// Tier list da lane no lolalytics (atribuição).
     pub page_url: Option<String>,
@@ -1132,7 +1134,7 @@ pub async fn refresh_bans(app: &AppHandle, shared: &Arc<Shared>) {
     let (allies, unavailable, my_lane) = {
         let sel = shared.select.lock().await;
         let (allies, unavailable) = match &sel.draft {
-            Some(d) if in_select => (d.allies.clone(), d.unavailable.clone()),
+            Some(d) if in_select => (d.allies.clone(), d.ban_excluded()),
             _ if !in_select && champion_id > 0 => (
                 vec![Ally {
                     champion_id,
@@ -1351,7 +1353,7 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
         (s.in_champ_select, s.mode)
     };
     if !settings.suggest_picks || !in_select || mode.is_aram() {
-        let bench = settings.suggest_picks && in_select && mode.is_aram();
+        let bench = bench_wanted(in_select, mode);
         update_if(app, shared, current, generation, |s| {
             s.picks = None;
             s.synergy = None;
@@ -1390,10 +1392,10 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
         .collect();
     let enemies: Vec<i64> = draft.enemies.iter().take(5).copied().collect();
     update_if(app, shared, current, generation, |s| {
-        let (prev, metric) = s
+        let (prev, metric, blind) = s
             .picks
             .take()
-            .map(|p| (p.suggestions, p.metric))
+            .map(|p| (p.suggestions, p.metric, p.blind))
             .unwrap_or_default();
         s.picks = Some(PickAdvice {
             loading: true,
@@ -1401,6 +1403,7 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
             pool: settings.pick_pool.clone(),
             suggestions: prev,
             metric,
+            blind,
             enemies: enemies.clone(),
             allies: mates.clone(),
             ..Default::default()
@@ -1535,7 +1538,7 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
         })
         .collect();
     let metric = Metric::from_setting(&settings.metric);
-    let suggestions = picks::suggest(
+    let mut suggestions = picks::suggest(
         &lane,
         &list,
         &candidates,
@@ -1545,6 +1548,8 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
         picks::TOP,
         metric,
     );
+    tag_damage_mix(shared, &draft, &mut suggestions).await;
+    let blind = picks::blind(&list, &enemies, &lane);
     update_if(app, shared, current, generation, |s| {
         s.picks = Some(PickAdvice {
             loading: false,
@@ -1554,11 +1559,36 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
             metric,
             enemies,
             allies: mates,
+            blind,
             note: (!notes.is_empty()).then(|| notes.join("; ")),
             page_url: Some(list_q.page_url()),
         })
     })
     .await;
+}
+
+/// Rótulo "traz dano mágico/físico" nas sugestões mostradas (`picks::tag_damage`). O tipo de dano
+/// dos aliados (escolhidos ou declarados, sem você) e só das sugestões mostradas vem do cliente
+/// (GET local, cache em memória em `composition.rs`); nada no lolalytics. Com menos de 3 aliados,
+/// nem pergunta.
+async fn tag_damage_mix(shared: &Shared, draft: &Draft, suggestions: &mut [PickSuggestion]) {
+    let allies: Vec<i64> = draft
+        .allies
+        .iter()
+        .filter(|a| !a.me)
+        .map(|a| a.champion_id)
+        .collect();
+    if allies.len() < 3 || suggestions.is_empty() {
+        return;
+    }
+    let lcu = shared.lcu.read().await.clone();
+    let ids: Vec<i64> = allies
+        .iter()
+        .copied()
+        .chain(suggestions.iter().map(|s| s.champion_id))
+        .collect();
+    let types = crate::composition::damage_types(lcu.as_ref(), &ids).await;
+    picks::tag_damage(suggestions, &allies, &types);
 }
 
 /// Plano de jogo da composição (`plan.rs`): o WR por duração de cada campeão da seleção (aliados
@@ -1607,6 +1637,12 @@ pub async fn game_plan(shared: &Shared) -> Option<plan::GamePlan> {
         enemies.push(get(e, None).await);
     }
     Some(plan::plan(&allies, &enemies, assets.as_deref()))
+}
+
+/// O banco do ARAM aparece? Só na seleção de um modo ARAM; não depende de "Sugerir picks" (essa opção
+/// fala dos picks da sua posição, que o ARAM não tem).
+fn bench_wanted(in_select: bool, mode: Mode) -> bool {
+    in_select && mode.is_aram()
 }
 
 /// Ordem do banco: com WR (ARAM), do maior para o menor; sem WR (Desordem), quem tem combo forte,
@@ -2079,6 +2115,8 @@ async fn run_import_scoped(
             build.runes_pick.as_ref(),
             build.runes_win.as_ref(),
             own.as_ref(),
+            build.wr,
+            build.min_games(settings.min_games),
         ) {
             Chosen::None => Err(lang.t("import.noRunes")),
             Chosen::Lola(set) => {
@@ -2876,6 +2914,39 @@ mod tests {
     }
 
     #[test]
+    fn invalid_rune_page_never_deletes_the_players_page() {
+        let dir = TempDir::new("import-bad-runes");
+        let fake = client((420, "CLASSIC", 11));
+        // Sem espaço: com "substituir a página atual" ligado, a do usuário seria apagada.
+        fake.get(
+            "/lol-perks/v1/inventory",
+            &json!({"canAddCustomPage": false}),
+        );
+        let shared = with_build(&dir, &fake, |s| {
+            s.replace_current_page = true;
+            s.rune_choice = "pick".into();
+        });
+        // Lolalytics fora de sintonia com o cliente (patch): runas fora da fileira.
+        block_on(async {
+            let mut s = shared.snapshot.lock().await;
+            let mut b = (**s.build.as_ref().unwrap()).clone();
+            let set = b.runes_pick.as_mut().unwrap();
+            set.primary.swap(1, 2);
+            s.build = Some(Arc::new(b));
+        });
+        let rep = block_on(run_import_scoped(&shared, Scope::RUNES, |_| true))
+            .unwrap()
+            .unwrap();
+        assert!(!rep.runes.unwrap().ok);
+        assert!(
+            !fake.requests().iter().any(|w| w.method == "DELETE"),
+            "{:?}",
+            fake.requests()
+        );
+        assert!(fake.writes().is_empty(), "{:?}", fake.writes());
+    }
+
+    #[test]
     fn spells_only_for_your_own_champion() {
         let dir = TempDir::new("import-spells");
         let fake = client((420, "CLASSIC", 11));
@@ -3113,5 +3184,14 @@ mod tests {
         ];
         sort_bench(&mut mayhem);
         assert_eq!(ids(&mayhem), [3, 1, 2]);
+    }
+
+    #[test]
+    fn bench_does_not_depend_on_suggest_picks() {
+        assert!(bench_wanted(true, Mode::Aram));
+        assert!(bench_wanted(true, Mode::Mayhem));
+        assert!(!bench_wanted(false, Mode::Aram), "fora da seleção");
+        assert!(!bench_wanted(true, Mode::Rift));
+        assert!(!bench_wanted(true, Mode::Other));
     }
 }
