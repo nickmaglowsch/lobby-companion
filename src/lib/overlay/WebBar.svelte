@@ -68,6 +68,9 @@
   } as const;
 </script>
 
+<!-- Sem o menu do WebView2 no botão direito, como no overlay. -->
+<svelte:window oncontextmenu={(e) => e.preventDefault()} />
+
 {#if s}
   <div class="bar" class:on={s.hover || s.edit} data-lc-safe dir="ltr">
     <span class="drag" data-tauri-drag-region="deep" title={`${t("web.drag")}\n${s.url}`}>

@@ -2013,7 +2013,10 @@ async fn follow_game(
     st: &Arc<OverlayState>,
     http: &reqwest::Client,
 ) {
-    // Nada da partida anterior: gráfico, tecla segurada, primeiro plano.
+    // Nada da partida anterior: gráfico, tecla segurada, primeiro plano. O modo de ajuste aberto
+    // antes da partida também sai: com ele a janela pega o mouse na tela toda e o clique não chega
+    // ao jogo (na partida, ele só liga pela bandeja ou pelas configurações).
+    st.edit.store(false, Ordering::Relaxed);
     lock(&st.history).clear();
     st.tab.store(false, Ordering::Relaxed);
     st.foreground.store(false, Ordering::Relaxed);
