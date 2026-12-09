@@ -183,9 +183,37 @@ pub struct Build {
     /// Cada núcleo de `core` como build (estilo, o que combina e o que não): preenchido pelo app
     /// com os dados do cliente (`Build::fit_cores`); vazio no parser.
     pub core_fit: Vec<CoreFit>,
+    /// Só no build do confronto, que não traz núcleos: as builds do geral do mesmo campeão e lane,
+    /// para a escolha da build na janela continuar com elas (`Build::with_general`).
+    pub general: Option<GeneralCores>,
+}
+
+/// Núcleos do build geral, levados junto no build do confronto (a janela mostra as builds e o
+/// número de cada uma contra o núcleo típico do geral).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GeneralCores {
+    pub wr: f64,
+    pub n: u64,
+    pub core: Vec<Combo>,
+    pub core_fit: Vec<CoreFit>,
 }
 
 impl Build {
+    /// O build do confronto com as builds (núcleos) do geral: o lolalytics não manda o
+    /// `builtBootSet3` no confronto, e sem isto a escolha da build some com um inimigo escolhido.
+    pub fn with_general(mut self, general: &Build) -> Self {
+        if self.vs.is_some() && general.vs.is_none() {
+            self.general = Some(GeneralCores {
+                wr: general.wr,
+                n: general.n,
+                core: general.core.clone(),
+                core_fit: general.core_fit.clone(),
+            });
+        }
+        self
+    }
+
     /// Preenche `core_fit`: cada núcleo contra os itens das posições e os situacionais.
     pub fn fit_cores(&mut self, assets: &Assets) {
         let mut items: Vec<i64> = self
@@ -567,6 +595,7 @@ pub fn parse_build_full(v: &Value) -> Result<Build, String> {
         trend: trend(v.get("graph")),
         damage: damage(header.get("damage")),
         core_fit: Vec::new(),
+        general: None,
     })
 }
 
@@ -675,6 +704,30 @@ pub mod tests {
                 n: 1100
             }
         );
+    }
+
+    #[test]
+    fn matchup_build_carries_the_general_cores() {
+        // Como no lolalytics: o confronto vem sem `builtBootSet3`.
+        let mut v = fixture_vs();
+        v.as_object_mut().unwrap().remove("builtBootSet3");
+        let vs = parse_build_full(&v).unwrap();
+        assert!(vs.core.is_empty() && vs.general.is_none());
+        let geral = parse_build_full(&fixture()).unwrap();
+        assert!(!geral.core.is_empty());
+        let vs = vs.with_general(&geral);
+        let g = vs.general.as_ref().unwrap();
+        assert_eq!((g.wr, g.n), (geral.wr, geral.n));
+        assert_eq!(
+            g.core.iter().map(|c| &c.ids).collect::<Vec<_>>(),
+            geral.core.iter().map(|c| &c.ids).collect::<Vec<_>>()
+        );
+        // O próprio núcleo do confronto e os outros números não mudam.
+        assert!(vs.core.is_empty());
+        assert_eq!(vs.n, 600);
+        // Só o confronto leva, e só de um build geral (outro confronto não troca o que já tem).
+        assert!(geral.clone().with_general(&geral).general.is_none());
+        assert_eq!(vs.clone().with_general(&vs).general.unwrap().n, geral.n);
     }
 
     #[test]

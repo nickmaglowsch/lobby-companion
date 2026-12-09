@@ -60,9 +60,13 @@ export interface Build {
   damage: Damage | null;
   /** Cada núcleo de `core` como build (`fit.rs`, `CoreFit`): estilo, o que combina e o que não. */
   coreFit?: CoreFit[];
+  /** Só no build do confronto (que não traz núcleos): as builds do geral (`Build::with_general`). */
+  general?: GeneralCores | null;
 }
 
 /** Um núcleo visto como build: `fit` = itens que combinam; `off` = de dano de outra build. */
+/** Núcleos do build geral levados no build do confronto (`GeneralCores`). */
+export interface GeneralCores { wr: number; n: number; core: Combo[]; coreFit: CoreFit[] }
 export interface CoreFit { style: BuildStyle | null; fit: number[]; off: number[] }
 
 /** `pr` = % das partidas com a runa; `wr` = win rate com ela. */

@@ -28,10 +28,12 @@ export function vsOptions(enemyPicks: number[], champions: Champion[], own: numb
 
 /**
  * O build geral do campeão em tela, para as builds da escolha: o próprio build sem confronto; com
- * um, o último geral do mesmo campeão, lane e modo (senão nenhum: as builds somem até ele chegar).
+ * um, os núcleos do geral que vêm nele (`general`) ou, sem eles, o último geral do mesmo campeão,
+ * lane e modo (senão nenhum: as builds somem até ele chegar).
  */
 export function generalOf(build: Build | null, last: Build | null): Build | null {
   if (!build) return null;
   if (!build.vs) return build;
+  if (build.general) return { ...build, ...build.general, vs: null, general: null };
   return last && !last.vs && last.slug === build.slug && last.lane === build.lane && last.aram === build.aram ? last : null;
 }
