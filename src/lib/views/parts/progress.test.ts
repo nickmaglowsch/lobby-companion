@@ -36,19 +36,28 @@ describe("change", () => {
 });
 
 describe("better", () => {
-  it("ignora menos de 3% de diferença", () => {
-    expect(better(6.0, 6.1, false)).toBeNull();
-    expect(better(0, 0, false)).toBeNull();
+  it("ignora menos de meio passo da meta", () => {
+    expect(better(6.0, 6.1, false, 0.3)).toBeNull();
+    expect(better(0, 0, false, 1)).toBeNull();
   });
   it("diz se melhorou, conforme o lado bom", () => {
-    expect(better(6.5, 6.0, false)).toBe(true);
-    expect(better(5.5, 6.0, false)).toBe(false);
-    expect(better(3, 5, true)).toBe(true);
-    expect(better(5, 3, true)).toBe(false);
+    expect(better(6.5, 6.0, false, 0.3)).toBe(true);
+    expect(better(5.5, 6.0, false, 0.3)).toBe(false);
+    expect(better(3, 5, true, 1)).toBe(true);
+    expect(better(5, 3, true, 1)).toBe(false);
   });
   it("funciona com valores negativos (diferença de ouro)", () => {
-    expect(better(-100, -200, false)).toBe(true);
-    expect(better(-200, -100, false)).toBe(false);
+    expect(better(-100, -400, false, 200)).toBe(true);
+    expect(better(-400, -100, false, 200)).toBe(false);
+  });
+  it("medidas perto de zero não viram ruído", () => {
+    // Diferença de CS aos 10 de +2 para +1: menos de meio passo (4), igual (era −50% em fração).
+    expect(better(1, 2, false, 4)).toBeNull();
+    expect(better(-1, 2, false, 4)).toBe(false);
+    // Pego sozinho de 0 para 1: um passo inteiro, piorou.
+    expect(better(1, 0, true, 1)).toBe(false);
+    // CS/min de 7,0 para 6,3: mais de dois passos, piorou.
+    expect(better(6.3, 7.0, false, 0.3)).toBe(false);
   });
 });
 

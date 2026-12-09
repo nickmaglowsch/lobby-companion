@@ -451,6 +451,8 @@ export interface PillarStat {
   reference: number | null;
   /** Um valor por partida, da mais velha para a mais nova. */
   series: number[];
+  /** Quanto a meta desta medida anda de cada vez: menos de meio passo é "igual". */
+  step: number;
 }
 /** Meta do foco: um número concreto, calibrado pela sua mediana. Sobe ao bater 3 das 5 últimas. */
 export interface Goal {
@@ -506,7 +508,7 @@ export interface GameProgress {
   unlocked: { id: string; medal: Medal }[];
   records: PersonalBest[];
   /** Cada pilar nesta partida contra a sua mediana. */
-  pillars: { id: Pillar; metric: string; lowerBetter: boolean; value: number; median: number }[];
+  pillars: { id: Pillar; metric: string; lowerBetter: boolean; value: number; median: number; step: number }[];
   streak: number;
 }
 

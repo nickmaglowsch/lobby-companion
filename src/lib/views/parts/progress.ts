@@ -49,10 +49,11 @@ export const achText = (id: string, n: number) => t(`ach.${id}.desc`, { n: value
 /** "CS aos 10 ≥ 62". */
 export const goalText = (metric: string, target: number, lowerBetter: boolean) => `${metricName(metric)} ${lowerBetter ? "≤" : "≥"} ${value(metric, target)}`;
 
-/** Melhorou (true), piorou (false) ou igual (null), com uma folga de 3% para não pintar ruído. */
-export function better(now: number, before: number, lowerBetter: boolean): boolean | null {
-  const span = Math.max(Math.abs(before), Math.abs(now), 1e-9);
-  if (Math.abs(now - before) / span < 0.03) return null;
+/** Melhorou (true), piorou (false) ou igual (null). A régua é o passo da meta da medida (`step`, o
+ * mesmo do `progress.rs`): menos de meio passo é ruído. Em fração, a diferença de CS aos 10 indo de +2
+ * para −1 pintaria −150%, e o CS/min de 7,0 para 6,3 (queda de verdade) só −10%. */
+export function better(now: number, before: number, lowerBetter: boolean, step: number): boolean | null {
+  if (Math.abs(now - before) < Math.max(step, 1e-9) / 2) return null;
   return lowerBetter ? now < before : now > before;
 }
 

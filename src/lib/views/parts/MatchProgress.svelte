@@ -75,7 +75,7 @@
       <h2 title={t("progress.gamePillarsTip")}>{t("progress.gamePillars")}</h2>
       <div class="lc-card pillars">
         {#each g.pillars as p (p.id)}
-          {@const up = better(p.value, p.median, p.lowerBetter)}
+          {@const up = better(p.value, p.median, p.lowerBetter, p.step)}
           <div class="pillar">
             <span class="name"><b>{pillarName(p.id)}</b><span class="muted" title={metricName(p.metric)}>{metricName(p.metric)}</span></span>
             <b class="n" class:up={up === true} class:down={up === false}>{up === null ? "" : p.value > p.median ? "▲ " : "▼ "}{value(p.metric, p.value)}</b>

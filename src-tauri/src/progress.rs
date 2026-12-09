@@ -522,6 +522,8 @@ pub struct PillarStat {
     pub before: Option<f64>,
     pub reference: Option<f64>,
     pub series: Vec<f64>,
+    /// Quanto a meta desta medida anda de cada vez (`Metric::step`): a régua do "mudou".
+    pub step: f64,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -620,6 +622,8 @@ pub struct GamePillar {
     pub lower_better: bool,
     pub value: f64,
     pub median: f64,
+    /// A régua do "mudou" (`Metric::step`).
+    pub step: f64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -794,12 +798,14 @@ pub fn compute(
                 let metric = p.metric();
                 let value = metric.of(f)?;
                 let prior: Vec<f64> = earlier.iter().filter_map(|(_, g)| metric.of(g)).collect();
+                let median = median(&prior)?;
                 Some(GamePillar {
                     id: *p,
                     metric,
                     lower_better: metric.lower_better(),
                     value,
-                    median: median(&prior)?,
+                    median,
+                    step: metric.step(median),
                 })
             })
             .collect();
@@ -813,14 +819,19 @@ pub fn compute(
             let n = values.len();
             let last = &values[n.saturating_sub(WINDOW)..];
             let prior = &values[n.saturating_sub(2 * WINDOW)..n.saturating_sub(WINDOW)];
+            let (now, before) = (
+                median(last),
+                (prior.len() >= 5).then(|| median(prior)).flatten(),
+            );
             PillarStat {
                 id: *p,
                 metric,
                 lower_better: metric.lower_better(),
-                now: median(last),
-                before: (prior.len() >= 5).then(|| median(prior)).flatten(),
+                now,
+                before,
                 reference: reference_cs.filter(|_| *p == Pillar::Farm),
                 series: last.to_vec(),
+                step: metric.step(before.or(now).unwrap_or(0.0)),
             }
         })
         .collect();
@@ -890,6 +901,10 @@ fn record(id: Metric, value: f64, line: &Line, before: Option<f64>) -> PersonalB
 
 /// O pilar que o app sugere: o farm se o seu CS/min está abaixo do próximo elo; senão o que mais
 /// piorou (últimas 20 contra as 20 de antes); sem histórico, visão.
+///
+/// "Piorou" se mede em passos da meta da medida (`Metric::step`), não em fração: a diferença de CS
+/// aos 10 indo de +2 para −1 seria −150% e é ruído, enquanto o CS/min de 7,0 para 6,3 (−10%) é queda
+/// de verdade. Só conta quem caiu pelo menos um passo inteiro.
 pub fn suggest(pillars: &[PillarStat]) -> Pillar {
     if let Some(p) = pillars.iter().find(|p| p.id == Pillar::Farm)
         && let (Some(now), Some(r)) = (p.now, p.reference)
@@ -901,11 +916,10 @@ pub fn suggest(pillars: &[PillarStat]) -> Pillar {
         .iter()
         .filter_map(|p| {
             let (now, before) = (p.now?, p.before?);
-            let span = before.abs().max(now.abs()).max(1e-9);
-            let change = (now - before) / span * if p.lower_better { -1.0 } else { 1.0 };
-            Some((change, p.id))
+            let sign = if p.lower_better { -1.0 } else { 1.0 };
+            Some(((now - before) * sign / p.step.max(1e-9), p.id))
         })
-        .filter(|(c, _)| *c < -0.03)
+        .filter(|(steps, _)| *steps <= -1.0 + 1e-9)
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map_or(Pillar::Vision, |(_, p)| p)
 }
@@ -1505,6 +1519,7 @@ mod tests {
             before: Some(before),
             reference,
             series: Vec::new(),
+            step: Pillar::metric(id).step(before),
         };
         let farm_low = [
             stat(Pillar::Farm, 6.0, 6.0, Some(7.0)),
@@ -1516,6 +1531,39 @@ mod tests {
             stat(Pillar::Vision, 0.8, 1.0, None),
         ];
         assert_eq!(suggest(&farm_ok), Pillar::Vision);
+    }
+
+    #[test]
+    fn suggest_ignores_noise_on_signed_metrics() {
+        let stat = |id, now, before| PillarStat {
+            id,
+            metric: Pillar::metric(id),
+            lower_better: Pillar::metric(id).lower_better(),
+            now: Some(now),
+            before: Some(before),
+            reference: None,
+            series: Vec::new(),
+            step: Pillar::metric(id).step(before),
+        };
+        // Diferença de CS aos 10 de +2 para −1 (−150% na conta antiga) e 0 → 1 pego sozinho (−100%)
+        // são ruído; o CS/min de 7,0 para 6,3 caiu mais de dois passos.
+        let list = [
+            stat(Pillar::Lane, -1.0, 2.0),
+            stat(Pillar::Farm, 6.3, 7.0),
+            stat(Pillar::Vision, 1.0, 1.0),
+        ];
+        assert_eq!(suggest(&list), Pillar::Farm);
+        // Nada caiu um passo inteiro: visão.
+        let calm = [
+            stat(Pillar::Lane, -1.0, 2.0),
+            stat(Pillar::Farm, 6.9, 7.0),
+            stat(Pillar::Early, 0.47, 0.5),
+            stat(Pillar::Ganks, 2.5, 3.0),
+        ];
+        assert_eq!(suggest(&calm), Pillar::Vision);
+        // Menor é melhor: mais vezes pego conta como queda, e ganha de quem caiu menos.
+        let caught = [stat(Pillar::Map, 2.0, 0.0), stat(Pillar::Farm, 6.7, 7.0)];
+        assert_eq!(suggest(&caught), Pillar::Map);
     }
 
     #[test]
