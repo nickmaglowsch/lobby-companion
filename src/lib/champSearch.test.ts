@@ -1,6 +1,6 @@
 // Busca de campeão pelo nome (`champSearch.ts`).
 import { describe, expect, it } from "vitest";
-import { plain, score, searchChampions, type Named } from "./champSearch";
+import { findChampion, matches, plain, score, searchChampions, type Named } from "./champSearch";
 import { mockAssets } from "./mock";
 
 const extra: Named[] = [
@@ -82,5 +82,50 @@ describe("searchChampions", () => {
   it("busca vazia ou só pontuação não acha nada", () => {
     expect(names("")).toEqual([]);
     expect(names("  '. ")).toEqual([]);
+  });
+});
+
+describe("iniciais do nome interno e apelidos", () => {
+  const c = (name: string, alias: string) => ({ name, alias });
+  const MORE = [...ALL, c("Aurelion Sol", "AurelionSol"), c("LeBlanc", "Leblanc"), c("Tahm Kench", "TahmKench")]
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const names = (text: string) => searchChampions(MORE, text, 10).map((x) => x.name);
+  it("as iniciais vêm também das maiúsculas do nome interno, em qualquer idioma", () => {
+    expect(score(c("厄运小姐", "MissFortune"), "mf")).toBe(4);
+    expect(score(c("Мисс Фортуна", "MissFortune"), "mf")).toBe(4);
+    expect(score(c("嘉文四世", "JarvanIV"), "j4")).toBe(4);
+    expect(score(c("塔姆", "TahmKench"), "tk")).toBe(4);
+    expect(names("tk")).toEqual(["Tahm Kench"]);
+  });
+  it("apelidos conhecidos valem como iniciais", () => {
+    expect(names("ww")).toEqual(["Warwick"]);
+    expect(names("lb")).toEqual(["LeBlanc"]);
+    expect(names("asol")).toEqual(["Aurelion Sol"]);
+    expect(score(c("狼人", "Warwick"), "ww")).toBe(4);
+    expect(score(c("Lux", "Lux"), "ww")).toBeNull();
+  });
+  it("o nome exato ainda ganha de iniciais e apelidos", () => {
+    const list = [c("Vi", "Vi"), c("Viktor", "Viktor"), c("Velkoz Imaginário", "VelkozImaginario")];
+    expect(searchChampions(list, "vi", 3).map((x) => x.name)).toEqual(["Vi", "Viktor", "Velkoz Imaginário"]);
+  });
+});
+
+describe("findChampion (Enter na busca do confronto e do clássico)", () => {
+  it("acha sem acento e pelas iniciais, o melhor primeiro", () => {
+    expect(findChampion(ALL, "kaisa")?.name).toBe("Kai'Sa");
+    expect(findChampion(ALL, "mf")?.name).toBe("Miss Fortune");
+    expect(findChampion(ALL, "vi")?.name).toBe("Vi");
+    expect(findChampion(ALL, "  ")).toBeUndefined();
+    expect(findChampion(ALL, "zzz")).toBeUndefined();
+  });
+});
+
+describe("matches (filtro da tier list)", () => {
+  it("texto vazio deixa todos; senão, a mesma busca", () => {
+    const mf = { name: "Miss Fortune", alias: "MissFortune" };
+    expect(matches(mf, "")).toBe(true);
+    expect(matches(mf, "mf")).toBe(true);
+    expect(matches(mf, "fort")).toBe(true);
+    expect(matches(mf, "lux")).toBe(false);
   });
 });

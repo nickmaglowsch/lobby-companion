@@ -5,9 +5,10 @@ import {
   api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot, winRuneSet,
   type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type GamePlan, type MatchupRecord, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
+import { findChampion } from "./champSearch";
 import { mocked, query } from "./env";
 import { theme } from "./theme/theme.svelte";
-import { compare, laneName, lower, setLocale, t } from "./i18n/index.svelte";
+import { compare, laneName, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
 import { insightRequest } from "./views/parts/insights";
 import { generalOf } from "./vs";
@@ -226,13 +227,9 @@ class AppState {
 
   champName = (id: number) => this.assets?.champions[id]?.name ?? `#${id}`;
 
+  /** A mesma busca da lupa (`champSearch`): acentos, nome interno, iniciais e apelidos. */
   findChampion(text: string): Champion | undefined {
-    const q = lower(text.trim());
-    if (!q) return undefined;
-    return (
-      this.champions.find((c) => lower(c.name) === q) ??
-      this.champions.find((c) => lower(c.name).startsWith(q))
-    );
+    return findChampion(this.champions, text);
   }
 
   /** Carrega tudo e passa a ouvir o backend. Devolve a função que para de ouvir. */
