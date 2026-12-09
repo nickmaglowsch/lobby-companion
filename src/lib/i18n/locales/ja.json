@@ -466,6 +466,7 @@
   "home.vsTierInfo": "直近{n}試合のランク戦と、同じチャンピオンのlolalytics平均との比較。",
   "home.vsTierTip": "試合時間で補正済み。細い線は誤差範囲(95%)で、灰色のバーは誤差範囲内です。",
   "home.vsTierFew": "比較できる最近のランク戦が足りません（最低5試合）。",
+  "home.vsTierSpread": "最近のランク戦はチャンピオンが分散しすぎていて比較できません。",
   "home.gapSure": "明確な差",
   "home.gapNoise": "試合ごとの通常のばらつきの範囲内",
   "home.habitIn": "直近{total}試合中{n}試合",

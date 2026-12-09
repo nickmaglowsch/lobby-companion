@@ -494,6 +494,7 @@
   "home.vsTierInfo": "Son {n} dereceli maç, aynı şampiyonlar için lolalytics ortalamasına karşı.",
   "home.vsTierTip": "Oyun süresine göre düzeltildi. İnce çizgi hata payıdır (%95); gri çubuklar bunun içindedir.",
   "home.vsTierFew": "Karşılaştırmak için yeterli son dereceli maç yok (en az 5).",
+  "home.vsTierSpread": "Son dereceli maçların karşılaştırma için çok fazla şampiyona dağılmış.",
   "home.gapSure": "Tutarlı fark",
   "home.gapNoise": "Maçlar arası normal değişim içinde",
   "home.habitIn": "Son {total} maçının {n} tanesinde",

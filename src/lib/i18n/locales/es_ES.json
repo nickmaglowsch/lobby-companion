@@ -494,6 +494,7 @@
   "home.vsTierInfo": "Últimas {n} partidas clasificatorias vs la media de lolalytics con los mismos campeones.",
   "home.vsTierTip": "Ajustado a la duración de la partida. La línea fina es el margen de error (95 %); las barras grises están dentro de él.",
   "home.vsTierFew": "No hay suficientes partidas clasificatorias recientes para comparar (mínimo 5).",
+  "home.vsTierSpread": "Tus clasificatorias recientes están repartidas entre demasiados campeones para comparar.",
   "home.gapSure": "Diferencia consistente",
   "home.gapNoise": "Dentro de la variación normal entre partidas",
   "home.habitIn": "En {n} de tus últimas {total} partidas",

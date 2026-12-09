@@ -466,6 +466,7 @@
   "home.vsTierInfo": "最近 {n} 场排位与 lolalytics 同英雄平均值的对比。",
   "home.vsTierTip": "已按对局时长校正。细线为误差范围（95%），灰色柱在误差范围内。",
   "home.vsTierFew": "最近的排位场次不足，无法对比（至少 5 场）。",
+  "home.vsTierSpread": "最近的排位对局分散在太多英雄上，无法对比。",
   "home.gapSure": "稳定的差距",
   "home.gapNoise": "在对局间的正常波动范围内",
   "home.habitIn": "最近 {total} 场中有 {n} 场",

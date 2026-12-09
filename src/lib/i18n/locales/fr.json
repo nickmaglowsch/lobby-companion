@@ -494,6 +494,7 @@
   "home.vsTierInfo": "{n} dernières parties classées vs la moyenne lolalytics pour les mêmes champions.",
   "home.vsTierTip": "Ajusté à la durée de la partie. Le trait fin est la marge d'erreur (95 %) ; les barres grises sont dans cette marge.",
   "home.vsTierFew": "Pas assez de parties classées récentes pour comparer (minimum 5).",
+  "home.vsTierSpread": "Vos parties classées récentes sont réparties sur trop de champions pour comparer.",
   "home.gapSure": "Écart constant",
   "home.gapNoise": "Dans la variation normale entre les parties",
   "home.habitIn": "Dans {n} de vos {total} dernières parties",

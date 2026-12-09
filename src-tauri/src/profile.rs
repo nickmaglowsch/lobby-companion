@@ -802,6 +802,9 @@ pub struct Compare {
     pub games: usize,
     pub used: usize,
     pub gaps: Vec<Gap>,
+    /// Partidas o bastante, mas espalhadas por campeões × rotas demais: as que a comparação busca
+    /// (`career::MAX_COMBOS`) não chegam ao mínimo.
+    pub spread: bool,
 }
 
 /// Métricas comparáveis com o lolalytics.
@@ -837,6 +840,18 @@ impl Account {
         let mut list: Vec<_> = count.into_iter().collect();
         list.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         list.into_iter().map(|(k, _)| k).collect()
+    }
+
+    /// As ranqueadas recentes chegam ao mínimo, mas as dos `max` campeões × rotas mais jogados não.
+    pub fn spread(&self, ladder: Ladder, max: usize) -> bool {
+        let top = self.combos(ladder);
+        let top = &top[..top.len().min(max)];
+        let recent = self.recent(ladder);
+        let covered = recent
+            .iter()
+            .filter(|g| top.iter().any(|(c, l)| *c == g.champion && *l == g.lane))
+            .count();
+        recent.len() >= MIN_AVERAGE && covered < MIN_AVERAGE
     }
 
     /// Compara as ranqueadas recentes com a referência de cada campeão.
@@ -891,6 +906,7 @@ impl Account {
             games: recent.len(),
             used: pairs.len(),
             gaps,
+            spread: false,
         }
     }
 }
@@ -1173,6 +1189,29 @@ mod tests {
         assert!((gap("deaths").diff - 0.2).abs() < 1e-9 && gap("deaths").lower_better);
         assert!(!gap("gold").sure);
         assert!(a.compare(Ladder::Flex, &refs()).gaps.is_empty());
+    }
+
+    #[test]
+    fn games_spread_over_too_many_champions() {
+        let mut a = Account::default();
+        // 6 ranqueadas, cada uma com um campeão: as 2 primeiras combinações cobrem só 2.
+        for id in 1..=6 {
+            a.merge(Line {
+                champion: id,
+                ..line(id, true)
+            });
+        }
+        assert!(a.spread(Ladder::Solo, 2));
+        assert!(!a.spread(Ladder::Solo, 6), "as 6 combinações cobrem tudo");
+        // Com menos de 5 partidas, é o aviso de poucas partidas, não este.
+        let mut few = Account::default();
+        for id in 1..=4 {
+            few.merge(Line {
+                champion: id,
+                ..line(id, true)
+            });
+        }
+        assert!(!few.spread(Ladder::Solo, 2));
     }
 
     #[test]

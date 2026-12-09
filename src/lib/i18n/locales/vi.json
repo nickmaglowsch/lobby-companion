@@ -466,6 +466,7 @@
   "home.vsTierInfo": "{n} trận xếp hạng gần nhất so với trung bình lolalytics của cùng các tướng.",
   "home.vsTierTip": "Đã điều chỉnh theo thời lượng trận. Đường mảnh là sai số (95%); cột xám nằm trong sai số.",
   "home.vsTierFew": "Chưa đủ trận xếp hạng gần đây để so sánh (tối thiểu 5).",
+  "home.vsTierSpread": "Các trận xếp hạng gần đây của bạn rải ra quá nhiều tướng để so sánh.",
   "home.gapSure": "Chênh lệch ổn định",
   "home.gapNoise": "Trong biến động bình thường giữa các trận",
   "home.habitIn": "Trong {n}/{total} trận gần nhất",

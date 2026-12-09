@@ -172,7 +172,7 @@
           {:else if app.compare?.gaps.length}
             <GapBars gaps={app.compare.gaps} />
             <p class="muted small" title={t("home.vsTierTip")}>{t("home.vsTierInfo", { n: app.compare.used })}</p>
-          {:else if app.compare}<p class="muted small">{t("home.vsTierFew")}</p>{/if}
+          {:else if app.compare}<p class="muted small">{t(app.compare.spread ? "home.vsTierSpread" : "home.vsTierFew")}</p>{/if}
           {#if habits.length}
             <div class="habits">
               {#each habits as h (h.id)}
