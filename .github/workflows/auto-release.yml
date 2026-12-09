@@ -50,9 +50,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      # Sem setup-node: o script só usa `node -p` e `npm version`, e o Node do runner basta.
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}

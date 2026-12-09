@@ -70,17 +70,19 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      # --all-targets: sem os doctests (não há nenhum), como no ci.yml.
       - name: cargo test
         working-directory: src-tauri
-        run: cargo test
+        run: cargo test --all-targets
 
   build:
     runs-on: windows-latest
     env:
       HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-      # LTO "thin" e codegen paralelo só aqui (o Cargo.toml continua com LTO cheio e 1 unidade):
-      # com o LTO cheio, compilar só o app levava ~3m15s; o instalador fica um pouco maior.
-      CARGO_PROFILE_RELEASE_LTO: thin
+      # Sem LTO e com codegen paralelo só aqui (o Cargo.toml continua com LTO cheio e 1 unidade):
+      # com o LTO cheio, compilar só o app levava ~3m15s, e com o "thin" ~2m45s; o instalador fica
+      # um pouco maior.
+      CARGO_PROFILE_RELEASE_LTO: "off"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       # O MSI só serve de entrada para o SignPath; sem ele, só o instalador NSIS (o que vai na release).
       BUNDLES: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && 'nsis,msi' || 'nsis' }}
