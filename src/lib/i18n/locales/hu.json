@@ -502,6 +502,8 @@
   "home.habit.laneGold": "Arany-hátrány a 15. percben",
   "home.habit.laneCs": "CS-hátrány a 10. percben",
   "home.history": "Meccselőzmények",
+  "home.session": "Ez a játékmenet",
+  "home.lossStreak": "{n} vereség zsinórban ebben a játékmenetben. Egy rövid szünet segíthet.",
   "home.all": "Mind",
   "home.noGames": "Itt még nincs meccs.",
   "home.more": "Több megjelenítése",

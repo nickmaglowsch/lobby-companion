@@ -502,6 +502,8 @@
   "home.habit.laneGold": "Behind in gold at 15 min",
   "home.habit.laneCs": "Behind in CS at 10 min",
   "home.history": "Match history",
+  "home.session": "This session",
+  "home.lossStreak": "{n} losses in a row this session. A short break can help.",
   "home.all": "All",
   "home.noGames": "No games here yet.",
   "home.more": "Show more",

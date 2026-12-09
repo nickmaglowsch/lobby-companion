@@ -474,6 +474,8 @@
   "home.habit.laneGold": "15 分鐘經濟落後",
   "home.habit.laneCs": "10 分鐘補刀落後",
   "home.history": "對戰紀錄",
+  "home.session": "本次遊戲",
+  "home.lossStreak": "本次已連敗 {n} 場。稍微休息一下可能會有幫助。",
   "home.all": "全部",
   "home.noGames": "這裡還沒有對戰。",
   "home.more": "顯示更多",

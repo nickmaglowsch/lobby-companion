@@ -502,6 +502,8 @@
   "home.habit.laneGold": "Atrás no ouro aos 15 min",
   "home.habit.laneCs": "Atrás no CS aos 10 min",
   "home.history": "Histórico",
+  "home.session": "Esta sessão",
+  "home.lossStreak": "{n} derrotas seguidas nesta sessão. Uma pausa curta pode ajudar.",
   "home.all": "Todas",
   "home.noGames": "Nenhuma partida aqui ainda.",
   "home.more": "Mostrar mais",

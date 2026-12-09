@@ -2,10 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Averages, MatchLine, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
 import { i18n, setLocale } from "$lib/i18n/index.svelte";
-import { mockReview } from "$lib/mockProfile";
+import { mockHome, mockReview } from "$lib/mockProfile";
 import {
   against, ago, at, championPool, clock, compact, chanceText, dayName, expected, fullDate, date, goldText, habitFor, habitName, habitText, kda, lossParts, objectiveList, placing,
-  pointsName, pointsShort, pointsTier, queueName, rankName, rankPoints, statValue, textWidth, tierName, tipText, zoneName,
+  pointsName, pointsShort, pointsTier, queueName, rankName, rankPoints, session, statValue, textWidth, tierName, tipText, zoneName,
 } from "./profile";
 
 const rank = (tier: string, division: number, lp = 0) => ({ tier, division, lp });
@@ -511,6 +511,48 @@ describe("championPool", () => {
     // 10% de diferença: sem cor.
     const close = championPool([...[1, 2, 3, 4, 5].map((id) => line({ id, cs: 190 })), ...[6, 7, 8, 9, 10].map((id) => line({ id, champion: 64, cs: 156 }))], 420, null, null);
     expect(close.rows.map((r) => r.tone.csMin)).toEqual(["", ""]);
+  });
+});
+
+describe("session", () => {
+  const MIN = 60_000;
+  // Partida de 30 min que começou `start` minutos depois de T.
+  const T = new Date(2026, 11, 8, 22, 0).getTime();
+  const at = (id: number, start: number, over: Partial<MatchLine> = {}) => line({ id, created: T + start * MIN, duration: 1800, ...over });
+  const lp = (delta: number) => ({ delta, tier: "GOLD", division: 2, lp: 50 });
+
+  it("atravessa a meia-noite enquanto as partidas estão perto uma da outra", () => {
+    // 22:00, 22:40, 23:20, 00:05 (do dia seguinte); a última acabou às 00:35.
+    const games = [at(4, 125, { lp: lp(-18), win: false }), at(3, 80, { lp: lp(22) }), at(2, 40, { win: false }), at(1, 0)];
+    const s = session(games, T + 150 * MIN)!;
+    expect(s.games.map((g) => g.id)).toEqual([4, 3, 2, 1]);
+    expect([s.wins, s.losses, s.lp]).toEqual([2, 2, 4]);
+  });
+  it("um intervalo de 60 min encerra a sessão; acabada há 60 min, não há sessão", () => {
+    // A 2 acabou aos 30 min; a 3 começou aos 90 (60 min depois): outra sessão.
+    const games = [at(3, 90), at(2, 0), at(1, -40)];
+    expect(session(games, T + 130 * MIN)!.games.map((g) => g.id)).toEqual([3]);
+    expect(session(games, T + 180 * MIN)).toBeNull();
+    expect(session(games, T + 179 * MIN)).not.toBeNull();
+    expect(session([], T)).toBeNull();
+  });
+  it("a sequência de derrotas conta só ranqueadas, sem refeitas", () => {
+    const games = [
+      at(6, 200, { win: false }), at(5, 160, { win: false, queue: 450, map: 12 }), at(4, 120, { win: false, remake: true }),
+      at(3, 80, { win: false, queue: 440 }), at(2, 40, { win: false }), at(1, 0, { win: true }),
+    ];
+    const s = session(games, T + 240 * MIN)!;
+    expect(s.streak).toBe(3);
+    // A refeita não conta no W–L; a normal (ARAM) conta.
+    expect([s.wins, s.losses]).toEqual([1, 4]);
+    expect(session(games.slice(0, 1).concat(at(9, 160, { win: true })), T + 240 * MIN)!.streak).toBe(1);
+  });
+  it("o perfil de exemplo tem uma sessão com 3 derrotas seguidas (`?tela=inicio`)", () => {
+    const s = session(mockHome.games, Date.now())!;
+    expect([s.games.length, s.wins, s.losses, s.streak]).toEqual([3, 0, 3, 3]);
+  });
+  it("sessão só de refeitas não aparece", () => {
+    expect(session([at(1, 0, { remake: true })], T + 40 * MIN)).toBeNull();
   });
 });
 

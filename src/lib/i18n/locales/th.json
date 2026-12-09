@@ -474,6 +474,8 @@
   "home.habit.laneGold": "ทองตามหลังที่นาทีที่ 15",
   "home.habit.laneCs": "CS ตามหลังที่นาทีที่ 10",
   "home.history": "ประวัติแมตช์",
+  "home.session": "เซสชันนี้",
+  "home.lossStreak": "แพ้ติดกัน {n} เกมในเซสชันนี้ พักสั้น ๆ อาจช่วยได้",
   "home.all": "ทั้งหมด",
   "home.noGames": "ยังไม่มีเกมตรงนี้",
   "home.more": "ดูเพิ่ม",

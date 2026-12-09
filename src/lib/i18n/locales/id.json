@@ -474,6 +474,8 @@
   "home.habit.laneGold": "Tertinggal gold di menit 15",
   "home.habit.laneCs": "Tertinggal CS di menit 10",
   "home.history": "Riwayat match",
+  "home.session": "Sesi ini",
+  "home.lossStreak": "{n} kekalahan beruntun di sesi ini. Istirahat sebentar bisa membantu.",
   "home.all": "Semua",
   "home.noGames": "Belum ada game di sini.",
   "home.more": "Tampilkan lebih banyak",

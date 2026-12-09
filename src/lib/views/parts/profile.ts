@@ -147,6 +147,38 @@ export function tipText(r: Review, tip: ReviewTip, good: boolean): [string, stri
   }
 }
 
+/** Partidas a menos que isto uma da outra são a mesma sessão; acabada há mais que isto, ela já passou. */
+export const SESSION_GAP = 60 * 60_000;
+/** Derrotas ranqueadas seguidas na sessão que já levam à sugestão de pausa. */
+export const STREAK_MIN = 3;
+const RANKED_QUEUES = [420, 440];
+/** A sessão de agora: W–L (sem refeitas), saldo de PdL (das que têm o aviso) e as derrotas ranqueadas seguidas no fim dela. */
+export interface Session { games: MatchLine[]; wins: number; losses: number; lp: number | null; streak: number }
+
+/** A sessão de agora: as partidas mais novas em que cada uma começou menos de `SESSION_GAP` depois
+ *  do fim da anterior, se a última acabou há menos que isso (atravessa a meia-noite, ao contrário
+ *  dos dias do histórico). `null` = não há sessão agora. Só os seus números, sem nota. */
+export function session(games: MatchLine[], now: number): Session | null {
+  const end = (g: MatchLine) => g.created + g.duration * 1000;
+  const sorted = games.toSorted((a, b) => b.created - a.created);
+  if (!sorted.length || now - end(sorted[0]) >= SESSION_GAP) return null;
+  const list = [sorted[0]];
+  for (const g of sorted.slice(1)) {
+    if (list.at(-1)!.created - end(g) >= SESSION_GAP) break;
+    list.push(g);
+  }
+  const played = list.filter((g) => !g.remake);
+  if (!played.length) return null;
+  const wins = played.filter((g) => g.win).length;
+  const withLp = played.filter((g) => g.lp);
+  let streak = 0;
+  for (const g of played.filter((x) => RANKED_QUEUES.includes(x.queue))) {
+    if (g.win) break;
+    streak++;
+  }
+  return { games: list, wins, losses: played.length - wins, lp: withLp.length ? withLp.reduce((a, g) => a + g.lp!.delta, 0) : null, streak };
+}
+
 /** Hábitos na tela inicial: os mais frequentes (`review::recurring` já manda em ordem). */
 export const HOME_HABITS = 2;
 /** O hábito do mesmo tipo de um ponto da análise: o ponto se repete nas últimas partidas. */

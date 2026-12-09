@@ -502,6 +502,8 @@
   "home.habit.laneGold": "En retard d'or à 15 min",
   "home.habit.laneCs": "En retard de CS à 10 min",
   "home.history": "Historique des parties",
+  "home.session": "Cette session",
+  "home.lossStreak": "{n} défaites d'affilée dans cette session. Une petite pause peut aider.",
   "home.all": "Tout",
   "home.noGames": "Aucune partie ici pour l'instant.",
   "home.more": "Afficher plus",

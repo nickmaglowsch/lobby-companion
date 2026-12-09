@@ -502,6 +502,8 @@
   "home.habit.laneGold": "Por detrás en oro al min 15",
   "home.habit.laneCs": "Por detrás en CS al min 10",
   "home.history": "Historial de partidas",
+  "home.session": "Esta sesión",
+  "home.lossStreak": "{n} derrotas seguidas en esta sesión. Un descanso corto puede ayudar.",
   "home.all": "Todas",
   "home.noGames": "Aún no hay partidas aquí.",
   "home.more": "Mostrar más",

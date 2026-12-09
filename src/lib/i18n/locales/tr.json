@@ -502,6 +502,8 @@
   "home.habit.laneGold": "15. dk'da altında geride",
   "home.habit.laneCs": "10. dk'da CS'de geride",
   "home.history": "Maç geçmişi",
+  "home.session": "Bu oturum",
+  "home.lossStreak": "Bu oturumda üst üste {n} yenilgi. Kısa bir mola iyi gelebilir.",
   "home.all": "Tümü",
   "home.noGames": "Burada henüz maç yok.",
   "home.more": "Daha fazla göster",

@@ -530,6 +530,8 @@
   "home.habit.laneGold": "Ztráta zlata v 15. min",
   "home.habit.laneCs": "Ztráta CS v 10. min",
   "home.history": "Historie zápasů",
+  "home.session": "Tato session",
+  "home.lossStreak": "Prohry v řadě v této session: {n}. Krátká pauza může pomoct.",
   "home.all": "Vše",
   "home.noGames": "Zatím tu nejsou žádné zápasy.",
   "home.more": "Zobrazit více",

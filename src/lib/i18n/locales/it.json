@@ -502,6 +502,8 @@
   "home.habit.laneGold": "Indietro in oro ai 15 min",
   "home.habit.laneCs": "Indietro in CS ai 10 min",
   "home.history": "Cronologia partite",
+  "home.session": "Questa sessione",
+  "home.lossStreak": "{n} sconfitte di fila in questa sessione. Una breve pausa può aiutare.",
   "home.all": "Tutte",
   "home.noGames": "Ancora nessuna partita qui.",
   "home.more": "Mostra altro",

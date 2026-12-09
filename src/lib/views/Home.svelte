@@ -11,7 +11,7 @@
   import TeamList from "./parts/TeamList.svelte";
   import Medal from "./parts/Medal.svelte";
   import { achName, goalText, medalName, pillarName } from "./parts/progress";
-  import { date, day, dayName, HOME_HABITS, habitName, habitText, kda, rankName, textWidth, tierName } from "./parts/profile";
+  import { date, day, dayName, HOME_HABITS, habitName, habitText, kda, rankName, session, STREAK_MIN, textWidth, tierName } from "./parts/profile";
   import { QUEUES, gaps, rankAxis, seasonList, seasonPoints, tierColor } from "./parts/seasons";
 
   const LADDERS: Ladder[] = ["solo", "flex"];
@@ -58,6 +58,13 @@
   // Foco: as metas e a última medalha (a tela de progresso tem o resto).
   const progress = $derived(app.progress);
   const lastMedal = $derived(progress?.achievements.filter((a) => a.unlocked).toSorted((a, b) => b.unlocked! - a.unlocked!)[0]);
+  // A sessão de agora (atravessa a meia-noite), refeita a cada minuto para sumir 60 min depois da última.
+  let clock = $state(Date.now());
+  $effect(() => {
+    const id = setInterval(() => (clock = Date.now()), 60_000);
+    return () => clearInterval(id);
+  });
+  const current = $derived(session(home?.games ?? [], clock));
   let shown = $state(30);
   // Partidas por dia, com o saldo de cada um (as refeitas aparecem mas não contam).
   const groups = $derived.by(() => {
@@ -202,6 +209,11 @@
             </div>
           </div>
         {/if}
+        {#if current}
+          <div class="day session"><b>{t("home.session")}</b><span>{t("home.record", { wins: current.wins, losses: current.losses })}</span>
+            {#if current.lp !== null}<span class="lp" class:up={current.lp > 0} class:down={current.lp < 0}>{pts(current.lp, 0)} {t("home.lpShort")}</span>{/if}</div>
+          {#if current.streak >= STREAK_MIN}<p class="muted small pause">{t("home.lossStreak", { n: current.streak })}</p>{/if}
+        {/if}
         </div>
         <div class="scroll">
           {#each groups as d (d.games[0].id)}
@@ -277,6 +289,8 @@
   .day b::first-letter { text-transform: uppercase; }
   .day em { font-style: normal; }
   .day .lp { margin-inline-start: auto; font-weight: 600; }
+  .session { padding: 0 2px; }
+  .pause { margin: 0; padding-inline: 2px; }
   .empty { padding: 60px 24px; text-align: center; }
   .rank { color: var(--rank-iron); }
   .rank.bronze { color: var(--rank-bronze); }

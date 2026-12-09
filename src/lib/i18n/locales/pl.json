@@ -558,6 +558,8 @@
   "home.habit.laneGold": "Strata złota w 15. min",
   "home.habit.laneCs": "Strata CS w 10. min",
   "home.history": "Historia meczów",
+  "home.session": "Ta sesja",
+  "home.lossStreak": "Porażki z rzędu w tej sesji: {n}. Krótka przerwa może pomóc.",
   "home.all": "Wszystkie",
   "home.noGames": "Brak gier.",
   "home.more": "Pokaż więcej",

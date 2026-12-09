@@ -502,6 +502,8 @@
   "home.habit.laneGold": "Gold-Rückstand bei Minute 15",
   "home.habit.laneCs": "CS-Rückstand bei Minute 10",
   "home.history": "Spielverlauf",
+  "home.session": "Diese Session",
+  "home.lossStreak": "{n} Niederlagen in Folge in dieser Session. Eine kurze Pause kann helfen.",
   "home.all": "Alle",
   "home.noGames": "Hier noch keine Spiele.",
   "home.more": "Mehr anzeigen",

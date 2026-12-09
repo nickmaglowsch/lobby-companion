@@ -27,11 +27,12 @@ const soloLp = (win: boolean) => {
 const CHAMPS = [31, 254, 31, 64, 31, 876, 31, 254, 31, 64, 31, 31, 254, 31];
 const ITEMS = [3084, 3047, 3742, 4401, 3065, 2502, 3340];
 const games: MatchLine[] = CHAMPS.map((champion, i) => {
-  const win = [1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1][i] === 1;
+  // As 3 primeiras são a sessão de agora (uma atrás da outra), com 3 ranqueadas perdidas seguidas.
+  const win = [0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1][i] === 1;
   const queue = i === 5 ? 450 : i % 4 === 2 ? 440 : 420;
   const rift = queue !== 450;
   return {
-    id: i + 1, created: now - (i * 0.45 + 0.1) * DAY, queue, map: rift ? 11 : 12, duration: 1480 + ((i * 271) % 800), patch: "16.23",
+    id: i + 1, created: i < 3 ? now - [35, 70, 109][i] * 60_000 : now - (i * 0.45 + 0.1) * DAY, queue, map: rift ? 11 : 12, duration: 1480 + ((i * 271) % 800), patch: "16.23",
     remake: false, win, champion, lane: rift ? "jungle" : "", kills: 3 + ((i * 5) % 9), deaths: 2 + ((i * 3) % 7), assists: 5 + ((i * 7) % 11),
     cs: rift ? 150 + ((i * 37) % 80) : 42, gold: 9800 + ((i * 911) % 5200), damage: 14000 + ((i * 2711) % 15000), taken: 30000, vision: 18 + (i % 14),
     level: 13 + (i % 5), items: ITEMS.map((x, k) => (k > 3 + (i % 3) && k < 6 ? 0 : x)), spells: [4, 11], keystone: 9923, subStyle: 8200,

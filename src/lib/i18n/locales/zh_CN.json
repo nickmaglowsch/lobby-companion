@@ -474,6 +474,8 @@
   "home.habit.laneGold": "15 分钟经济落后",
   "home.habit.laneCs": "10 分钟补刀落后",
   "home.history": "对局记录",
+  "home.session": "本次游戏",
+  "home.lossStreak": "本次已连败 {n} 场。稍微休息一下可能会有帮助。",
   "home.all": "全部",
   "home.noGames": "这里还没有对局。",
   "home.more": "显示更多",

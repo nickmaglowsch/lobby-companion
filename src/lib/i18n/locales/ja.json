@@ -474,6 +474,8 @@
   "home.habit.laneGold": "15分時点でゴールド負け",
   "home.habit.laneCs": "10分時点でCS負け",
   "home.history": "戦績",
+  "home.session": "今回のセッション",
+  "home.lossStreak": "このセッションで{n}連敗中。少し休憩すると良いかもしれません。",
   "home.all": "全て",
   "home.noGames": "まだ試合がありません。",
   "home.more": "もっと見る",

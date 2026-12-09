@@ -530,6 +530,8 @@
   "home.habit.laneGold": "În urmă la aur la min. 15",
   "home.habit.laneCs": "În urmă la CS la min. 10",
   "home.history": "Istoricul meciurilor",
+  "home.session": "Sesiunea asta",
+  "home.lossStreak": "{n} înfrângeri la rând în sesiunea asta. O pauză scurtă poate ajuta.",
   "home.all": "Toate",
   "home.noGames": "Încă nu sunt meciuri.",
   "home.more": "Arată mai multe",

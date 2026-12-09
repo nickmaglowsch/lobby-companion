@@ -474,6 +474,8 @@
   "home.habit.laneGold": "Thua vàng ở phút 15",
   "home.habit.laneCs": "Thua CS ở phút 10",
   "home.history": "Lịch sử trận đấu",
+  "home.session": "Phiên này",
+  "home.lossStreak": "Thua {n} trận liên tiếp trong phiên này. Nghỉ ngắn một chút có thể giúp ích.",
   "home.all": "Tất cả",
   "home.noGames": "Chưa có trận nào.",
   "home.more": "Xem thêm",

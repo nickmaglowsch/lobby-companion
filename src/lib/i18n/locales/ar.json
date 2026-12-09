@@ -614,6 +614,8 @@
   "home.habit.laneGold": "متأخر في الذهب عند الدقيقة 15",
   "home.habit.laneCs": "متأخر في CS عند الدقيقة 10",
   "home.history": "سجل المباريات",
+  "home.session": "هذه الجلسة",
+  "home.lossStreak": "هزائم متتالية في هذه الجلسة: {n}. قد تساعد استراحة قصيرة.",
   "home.all": "الكل",
   "home.noGames": "لا توجد مباريات هنا بعد.",
   "home.more": "عرض المزيد",
