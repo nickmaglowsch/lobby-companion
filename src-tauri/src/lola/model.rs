@@ -12,7 +12,8 @@
 //!   (botas incluídas) na ordem de compra;
 //! - `winningItem`/`popularItem`: `[[itemId, wr, pr, partidas, tempo], ...]` (o primeiro vem
 //!   ordenado por WR, muitas vezes com amostra pequena);
-//! - `earlyItem`: `[[itemId, wr, pr, partidas], ...]` (o que se compra cedo, primeira volta);
+//! - `earlyItem`: `[[itemId, wr, pr, compras], ...]` (o que se compra cedo, primeira volta; conta
+//!   compras, não partidas: duas Espadas Longas valem 2 e o `pr` passa de 100);
 //! - `skill6`/`skill10`: `[[211314, wr, pr, partidas], ...]` (número; dígitos 1–4 = Q/W/E/R);
 //! - `runes.stats`: ver [`rune_stats`];
 //! - `graph`: `{dates, wr: {all, <elo>…}, wrs: {…}, pr, n, br}` (~30 dias, por dia);
@@ -171,7 +172,7 @@ pub struct Build {
     pub core: Vec<Combo>,
     /// Itens de maior WR (`winningItem`), do maior para o menor WR.
     pub winning_items: Vec<ItemStat>,
-    /// Itens comprados cedo, primeira volta (`earlyItem`), por partidas.
+    /// Itens comprados cedo, primeira volta (`earlyItem`), por compras (`n` e `pr` contam cada compra).
     pub early_items: Vec<ItemStat>,
     /// Habilidades até o nível 6 e até o 10 (letras), por partidas.
     pub skill6: Vec<Combo>,

@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Botão "Importar" + o que foi importado (✓/✗ com o motivo no tooltip).
+  // Botão "Importar" + o que foi importado (✓/✗ com o motivo no tooltip). Com a importação automática
+  // ligada, um aviso ao lado: fora da seleção ela grava no cliente a cada busca, sem clique nenhum.
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
 
@@ -11,6 +12,7 @@
           .map(([label, o]) => ({ label, ok: o!.ok, msg: o!.msg }))
       : [],
   );
+  const auto = $derived(!!app.settings?.autoImport && !!app.snap?.connected);
 </script>
 
 <div class="imp" class:big>
@@ -21,6 +23,7 @@
     {#each parts as p (p.label)}
       <span class:ok={p.ok} class:bad={!p.ok} title="{p.label}: {p.msg}">{p.ok ? "✓" : "✗"}{labels ? ` ${p.label}` : p.label[0]}</span>
     {/each}
+    {#if auto}<span class="auto" title={t("settings.autoImport")}>{labels ? `⟳ ${t("settings.t.autoImport")}` : "⟳"}</span>{/if}
   </span>
 </div>
 
@@ -28,7 +31,9 @@
   .imp { display: flex; align-items: center; gap: 8px; }
   .imp.big { display: grid; gap: 4px; }
   .imp.big button { padding: 8px; font-size: var(--t-lg); }
-  .marks { display: flex; gap: 8px; font-size: var(--t-xs); white-space: nowrap; }
+  .marks { display: flex; gap: 8px; font-size: var(--t-xs); white-space: nowrap; min-width: 0; }
+  .big .marks { flex-wrap: wrap; row-gap: 2px; }
+  .auto { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
   .ok { color: var(--good); }
   .bad { color: var(--bad); }
 </style>

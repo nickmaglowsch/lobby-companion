@@ -89,6 +89,11 @@ describe("textos", () => {
     expect(achName("csLead")).toBe("Lane owner");
     expect(achText("csLead", 15)).toBe("15 CS ahead of your opponent at 10");
   });
+  it("conquista com 1 vai no singular", () => {
+    expect(achText("firstBlood", 1)).toBe("1 first blood");
+    expect(achText("firstBlood", 5)).toBe("5 first bloods");
+    expect(achText("perfect", 1)).toBe("1 game without dying");
+  });
   it("medalha 0 não tem nome", () => {
     expect(medalName(0)).toBe("");
     expect(medalName(1)).toBe("Bronze");

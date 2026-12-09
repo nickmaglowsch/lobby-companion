@@ -2,7 +2,7 @@
   import { icon, pct, type Assets, type ItemStat } from "./api";
   import { t } from "./i18n/index.svelte";
   import { app } from "./app.svelte";
-  import { itemWpa, pp } from "./metric";
+  import { itemWpa, pickText, pp } from "./metric";
 
   let { label, items, assets, avgWr, minGames, highlight = [], from, slot = true }: {
     label: string;
@@ -38,7 +38,7 @@
           {:else}
             <span class="wr" class:up={delta(it.wr) >= 1} class:down={delta(it.wr) <= -1}>{pct(it.wr)}</span>
           {/if}
-          <span class="pr">{pct(it.pr)}</span>
+          <span class="pr">{pickText(it.pr)}</span>
         </div>
       {/each}
     </div>

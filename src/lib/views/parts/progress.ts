@@ -44,7 +44,8 @@ export const pillarName = (p: Pillar) => t(`pillar.${p}`);
 export const metricName = (m: string) => t(`progress.metric.${m}`);
 export const medalName = (m: Medal) => (m ? t(`medal.${m}`) : "");
 export const achName = (id: string) => t(`ach.${id}`);
-export const achText = (id: string, n: number) => t(`ach.${id}.desc`, { n: value(id, n) });
+/** Com número inteiro vale o plural do idioma ("1 first blood", não "1 first bloods"). */
+export const achText = (id: string, n: number) => t(`ach.${id}.desc`, KIND[id] === "int" ? { n: value(id, n), count: Math.round(n) } : { n: value(id, n) });
 
 /** "CS aos 10 ≥ 62". */
 export const goalText = (metric: string, target: number, lowerBetter: boolean) => `${metricName(metric)} ${lowerBetter ? "≤" : "≥"} ${value(metric, target)}`;

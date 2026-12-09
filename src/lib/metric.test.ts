@@ -1,6 +1,6 @@
 // Métrica das sugestões e dos itens (`metric.ts`): a conta do WPA (a mesma de `metric::list_wpa`) e os textos.
 import { describe, expect, it } from "vitest";
-import { banExplain, banShort, comboWpa, gainText, itemLegend, itemsSub, itemWpa, listWpa, matchupWpa, METRICS, pickExplain, pp, scoreText } from "./metric";
+import { banExplain, banShort, comboWpa, gainText, itemLegend, itemsSub, itemWpa, listWpa, matchupWpa, METRICS, pickExplain, pickText, pp, scoreText } from "./metric";
 
 const row = (wr: number, pr: number, n: number) => ({ wr, pr, n });
 
@@ -127,5 +127,14 @@ describe("textos da métrica", () => {
         expect(s).not.toMatch(/\{\w+\}/);
       }
     }
+  });
+});
+
+describe("pickText", () => {
+  it("parcela até 100%; acima disso, a média de compras por partida", () => {
+    expect(pickText(69.3)).toBe("69.3%");
+    expect(pickText(100)).toBe("100.0%");
+    expect(pickText(120.38)).toBe("×1.2");
+    expect(pickText(219.55)).toBe("×2.2");
   });
 });

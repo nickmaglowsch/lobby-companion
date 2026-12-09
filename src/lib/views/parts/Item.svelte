@@ -6,7 +6,7 @@
   import { icon, pct, type ItemStat } from "$lib/api";
   import { t } from "$lib/i18n/index.svelte";
   import { app } from "$lib/app.svelte";
-  import { itemWpa, pp } from "$lib/metric";
+  import { itemWpa, pickText, pp } from "$lib/metric";
 
   let { it, size = 30, from, slot = true }: { it: ItemStat; size?: number; from?: ItemStat[]; slot?: boolean } = $props();
   const item = $derived(app.assets?.items[it.id]);
@@ -18,7 +18,7 @@
 </script>
 
 <div class="it" data-ui="item" class:low={it.n < app.minGames} class:def style="--s: {size}px"
-  title={t(def ? "item.tipDefense" : "item.tip", { name: item?.name ?? "", wr: pct(it.wr), pr: pct(it.pr), count: it.n })
+  title={t(def ? "item.tipDefense" : "item.tip", { name: item?.name ?? "", wr: pct(it.wr), pr: pickText(it.pr), count: it.n })
     + (score !== undefined ? ` · ${t(slot ? "metric.vsSlot" : "metric.vsChampion", { value: t("metric.pointsPp", { value: pp(score) }) })}` : "")}>
   <img src={icon(item?.icon)} alt={item?.name} />
   <span class:up class:down>{score !== undefined ? pp(score) : pct(it.wr)}</span>

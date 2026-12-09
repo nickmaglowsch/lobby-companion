@@ -1,7 +1,7 @@
 // Métrica das sugestões de ban e pick e dos itens (`metric.rs`): textos, unidade e a conta dos itens.
 // No modo WR os textos são os mesmos de antes (chaves já existentes); os do WPA ficam em `metric.*`.
 import type { Combo, ItemStat } from "./api";
-import { pct, pts, t } from "./i18n/index.svelte";
+import { fixed, pct, pts, t } from "./i18n/index.svelte";
 
 export type Metric = "wpa" | "wr";
 
@@ -73,6 +73,10 @@ export const comboWpa = (list: Combo[], champWr: number) => listWpa(list, champW
 
 /** "+0,8" / "−0,4" no formato do idioma (uma casa: cabe embaixo do ícone). */
 export const pp = (x: number) => pts(Math.round(x * 10) / 10 || 0, 1);
+
+/** "Pick" embaixo de um item. Na 1ª volta o lolalytics conta compras, não partidas (duas Espadas Longas
+ *  na mesma partida contam duas vezes): acima de 100% não é parcela, é a média por partida ("×1,2"). */
+export const pickText = (pr: number) => (pr > 100 ? `×${fixed(pr / 100, 1)}` : pct(pr));
 
 /** Número de um item ou combinação na métrica escolhida: "53,5%" ou "+0,8 pp". */
 export const scoreText = (m: Metric, wr: number, wpa: number | undefined) =>
