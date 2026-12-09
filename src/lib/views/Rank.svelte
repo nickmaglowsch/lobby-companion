@@ -97,7 +97,12 @@
   // Seus campeões na fila: as ranqueadas guardadas pelo app, dentro da temporada escolhida quando se
   // sabem as datas dela (a passada só do cliente não tem). Você contra a sua média, nada de nota.
   // A passada que só o cliente conta não tem datas: sem elas, as partidas guardadas são de agora.
-  const pool = $derived(home && season && !season.client ? championPool(home.games, QUEUES[app.ladder], season.from, season.to) : null);
+  // Temporada encerrada sem campeão com partidas suficientes: o bloco some ("jogue 3" não cabe nela).
+  const pool = $derived.by(() => {
+    if (!home || !season || season.client) return null;
+    const p = championPool(home.games, QUEUES[app.ladder], season.from, season.to);
+    return season.current || p.rows.length ? p : null;
+  });
   const arrow = (tone: string) => (tone === "up" ? "▲ " : tone === "down" ? "▼ " : "");
 </script>
 
