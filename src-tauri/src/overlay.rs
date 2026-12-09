@@ -301,8 +301,13 @@ impl OverlayState {
     }
     /// Seleção nova: as cartas e as ordens de compra eram da partida anterior (o modo pode ser
     /// outro), mesmo que o campeão se repita. A importação e a busca desta seleção preenchem de novo.
+    /// O campeão também sai: se o app não vir a escolha desta seleção, um inimigo com o seu campeão
+    /// da partida anterior passaria por você; sem ele, você é achado pelas suas habilidades
+    /// (`find_me`). Reconectar à mesma partida não passa pela seleção e mantém o campeão.
     pub fn new_selection(&self) {
-        lock(&self.me).forget_build();
+        let mut me = lock(&self.me);
+        me.forget_build();
+        me.alias = None;
     }
     /// Ordem de habilidades do build importado (chamado em toda importação, antes da ordem de compra).
     pub fn set_skills(&self, alias: Option<String>, skills: String) {
@@ -2633,6 +2638,31 @@ mod tests {
         assert_eq!(me.shown_path, vec![3153]);
     }
 
+    /// O app perdeu a escolha da partida nova e um inimigo joga o seu campeão da anterior: ele não
+    /// passa por você; você é achado pelas habilidades.
+    #[test]
+    fn new_selection_forgets_the_champion() {
+        let st = OverlayState::default();
+        st.set_champion(Some("Ahri".into()));
+        let mut g = game(
+            vec![
+                player("Ahri", Team::Chaos, "MIDDLE", &[], 120),
+                player("Lux", Team::Order, "UTILITY", &[], 10),
+            ],
+            vec![],
+            600.0,
+        );
+        g.ability_ids = vec!["LuxQ".into(), "LuxPassive".into()];
+        // Mesma partida (reconectar não passa pela seleção): continua o campeão guardado.
+        assert_eq!(lock(&st.me).find(&g).map(|p| p.cs), Some(120));
+        st.new_selection();
+        assert!(lock(&st.me).alias.is_none());
+        assert_eq!(lock(&st.me).find(&g).map(|p| p.alias.as_str()), Some("Lux"));
+        // A escolha desta seleção volta a valer.
+        st.set_champion(Some("Lux".into()));
+        assert_eq!(lock(&st.me).find(&g).map(|p| p.cs), Some(10));
+    }
+
     #[test]
     fn remaining_cost_discounts_owned_components() {
         let a = assets();
@@ -3043,7 +3073,9 @@ mod tests {
         assert!(frame(&g, &settings).cards.is_some());
         st.new_selection();
         assert!(frame(&g, &settings).cards.is_none());
-        // o app não viu a troca: as cartas são do campeão que a partida mostra
+        // o app não viu a troca: as cartas são do campeão que a partida mostra (sem o campeão
+        // da seleção, você é achado pelas suas habilidades)
+        g.ability_ids = vec!["ViegoQ".into()];
         st.set_game_cards("Viego", Arc::new(crate::mayhem::tests::rank(8)), None);
         assert!(frame(&g, &settings).cards.is_some());
         st.set_game_cards("Pyke", Arc::new(crate::mayhem::tests::rank(8)), None);
@@ -3139,6 +3171,8 @@ mod tests {
         assert!(wanted(&[]).is_some());
         // seleção nova: esquece o estilo e a build da anterior, até importar de novo
         st.new_selection();
+        // (o campeão também sai na seleção nova: volta com a escolha dela)
+        st.set_champion(Some("KogMaw".into()));
         assert_eq!(take(&[]), None);
         st.set_path(Some("KogMaw".into()), vec![3153], Vec::new());
         assert_eq!(take(&[]), Some(Style::Attack));
