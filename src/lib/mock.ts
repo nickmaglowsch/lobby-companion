@@ -127,19 +127,19 @@ export const mockSnapshot: Snapshot = {
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.6, wr: 55.0, n: 300 },
         { kind: "counter", championId: 122, lane: "top", delta: -0.1, wr: 50.2, n: 400 },
       ] },
-      { championId: 31, total: 2.2, base: 1.9, wr: 53.5, games: 60000, mastery: 580000, adds: "magic", parts: [
+      { championId: 31, total: 2.2, base: 1.9, wr: 53.5, games: 60000, mastery: 580000, adds: null, parts: [
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.5, wr: 56.1, n: 420 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.2, wr: 50.8, n: 1200 },
       ] },
-      { championId: 121, total: 1.1, base: 1.0, wr: 52.6, games: 41000, mastery: 45000, adds: null, parts: [
+      { championId: 121, total: 1.1, base: 1.0, wr: 52.6, games: 41000, mastery: 45000, adds: "physical", parts: [
         { kind: "counter", championId: 122, lane: "top", delta: 0.3, wr: 51.9, n: 900 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.2, wr: 50.1, n: 2000 },
       ] },
-      { championId: 254, total: 0.8, base: 1.1, wr: 52.7, games: 52000, mastery: 30000, adds: null, parts: [
+      { championId: 254, total: 0.8, base: 1.1, wr: 52.7, games: 52000, mastery: 30000, adds: "physical", parts: [
         { kind: "synergy", championId: 99, lane: "middle", delta: 0.2, wr: 53.8, n: 700 },
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.5, wr: 49.6, n: 2300 },
       ] },
-      { championId: 60, total: 0.4, base: 1.3, wr: 52.9, games: 39000, mastery: 12000, adds: "magic", parts: [
+      { championId: 60, total: 0.4, base: 1.3, wr: 52.9, games: 39000, mastery: 12000, adds: null, parts: [
         { kind: "counter", championId: 234, lane: "jungle", delta: -0.9, wr: 49.0, n: 1700 },
       ] },
     ],
