@@ -726,6 +726,8 @@ pub struct Home {
     pub season: ClientSeason,
     /// Partidas guardadas com o aviso de PDL, para a tela do elo (todas, não só as `SHOWN`).
     pub lp_games: Vec<LpGame>,
+    /// Pontos da partida que se repetem nas suas últimas partidas do Rift.
+    pub recurring: Vec<crate::review::Habit>,
 }
 
 /// Uma ranqueada com o aviso de PDL: um ponto da evolução.
@@ -768,6 +770,7 @@ impl Home {
             current_season: a.current_season,
             season: a.season.clone(),
             lp_games,
+            recurring: crate::review::recurring(&a.games),
         }
     }
 }

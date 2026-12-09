@@ -4,7 +4,7 @@ import type { Averages, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip 
 import { i18n, setLocale } from "$lib/i18n/index.svelte";
 import { mockReview } from "$lib/mockProfile";
 import {
-  against, ago, at, clock, compact, chanceText, dayName, expected, fullDate, date, goldText, kda, lossParts, objectiveList, placing,
+  against, ago, at, clock, compact, chanceText, dayName, expected, fullDate, date, goldText, habitFor, habitName, habitText, kda, lossParts, objectiveList, placing,
   pointsName, pointsShort, pointsTier, queueName, rankName, rankPoints, statValue, textWidth, tierName, tipText, zoneName,
 } from "./profile";
 
@@ -451,6 +451,25 @@ describe("textWidth", () => {
     expect(textWidth([], 11)).toBe(0);
     stub({}, false);
     expect(textWidth(["Diamond IV"], 11)).toBe(0);
+  });
+});
+
+describe("hábitos", () => {
+  const list = [{ id: "earlyDeaths", games: 6, total: 15 }, { id: "laneCs", games: 3, total: 9 }];
+  it("acha o hábito do mesmo ponto da análise", () => {
+    expect(habitFor(list, "laneCs")).toEqual({ id: "laneCs", games: 3, total: 9 });
+    expect(habitFor(list, "caught")).toBeUndefined();
+    expect(habitFor(undefined, "laneCs")).toBeUndefined();
+    expect(habitFor([{ id: "caught", games: 0, total: 5 }], "caught")).toBeUndefined();
+  });
+  it("diz em quantas das últimas partidas ele apareceu", () => {
+    expect(habitText(list[0])).toBe("In 6 of your last 15 games");
+    expect(habitName("laneCs")).toBe("Behind in CS at 10 min");
+  });
+  it("a análise de exemplo marca o ponto que se repete", () => {
+    const r = mockReview(2);
+    const marked = r.tips.filter((x) => habitFor(r.recurring, x.id)).map((x) => x.id);
+    expect(marked).toEqual(["laneCs"]);
   });
 });
 

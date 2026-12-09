@@ -453,7 +453,7 @@ pub async fn review(
         drop(store);
         changed(app);
     }
-    let (line, usual, target) = {
+    let (line, usual, target, habits) = {
         let store = shared.career.store.lock().await;
         let a = store.accounts.get(&key).ok_or_else(missing)?;
         let line = a.line(id).cloned().unwrap_or(line);
@@ -461,7 +461,12 @@ pub async fn review(
             .as_deref()
             .and_then(averages::known_tier)
             .unwrap_or_else(|| averages::next_tier(a.tier_for(line.queue)));
-        (line.clone(), a.usual(&line), target)
+        (
+            line.clone(),
+            a.usual(&line),
+            target,
+            review::recurring(&a.games),
+        )
     };
     let reference = match slug(shared, line.champion).await {
         Some(slug) if line.rift() => averages::fetch(&shared.lola, &slug, &line.lane, target)
@@ -470,7 +475,9 @@ pub async fn review(
             .flatten(),
         _ => None,
     };
-    Ok(review::review(&game, me, &line, reference, usual.as_ref()))
+    let mut r = review::review(&game, me, &line, reference, usual.as_ref());
+    r.recurring = habits;
+    Ok(r)
 }
 
 // ---------------------------------------------------------------- progresso

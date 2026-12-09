@@ -434,7 +434,11 @@ export interface Home {
   currentSeason: number;
   season: ClientSeason;
   lpGames: LpGame[];
+  /** Pontos da análise que se repetem nas suas últimas partidas do Rift (do mais frequente). */
+  recurring?: Habit[];
 }
+/** Um ponto da análise (`ReviewTip.id`) em `games` das `total` partidas recentes em que a regra vale (`review::recurring`). */
+export interface Habit { id: string; games: number; total: number }
 // ----- progresso (gamificação, `progress.rs`; no navegador, `mockProgress.ts`) -----
 /** Pilar que o jogador treina. Skillshots e comunicação ficaram de fora: nenhuma fonte traz (decisão do usuário em 2026-12-02). */
 export type Pillar = "farm" | "lane" | "vision" | "control" | "objectives" | "early" | "mid" | "late" | "ganks" | "map";
@@ -570,6 +574,7 @@ export interface Review {
   marks: { t: number; kind: Objective; ally: boolean }[];
   kills: number[]; deaths: ReviewDeath[]; swings: ReviewSwing[]; rows: ReviewRow[];
   mine: ReviewSide; theirs: ReviewSide;
+  recurring: Habit[];
 }
 
 /** Um jogador no scout (`scout::Row`): nada que o identifique além do campeão. */

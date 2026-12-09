@@ -11,7 +11,7 @@
   import TeamList from "./parts/TeamList.svelte";
   import Medal from "./parts/Medal.svelte";
   import { achName, goalText, medalName, pillarName } from "./parts/progress";
-  import { date, day, dayName, kda, rankName, textWidth, tierName } from "./parts/profile";
+  import { date, day, dayName, HOME_HABITS, habitName, habitText, kda, rankName, textWidth, tierName } from "./parts/profile";
   import { QUEUES, gaps, rankAxis, seasonList, seasonPoints, tierColor } from "./parts/seasons";
 
   const LADDERS: Ladder[] = ["solo", "flex"];
@@ -53,6 +53,8 @@
     return [...by].sort((a, b) => b[1].n - a[1].n).slice(0, 4);
   });
   const look = $derived(theme.t.home);
+  // O que se repete nas últimas partidas (os pontos da análise contados partida a partida).
+  const habits = $derived((home?.recurring ?? []).slice(0, HOME_HABITS));
   // Foco: as metas e a última medalha (a tela de progresso tem o resto).
   const progress = $derived(app.progress);
   const lastMedal = $derived(progress?.achievements.filter((a) => a.unlocked).toSorted((a, b) => b.unlocked! - a.unlocked!)[0]);
@@ -164,6 +166,13 @@
             <GapBars gaps={app.compare.gaps} />
             <p class="muted small" title={t("home.vsTierTip")}>{t("home.vsTierInfo", { n: app.compare.used })}</p>
           {:else if app.compare}<p class="muted small">{t("home.vsTierFew")}</p>{/if}
+          {#if habits.length}
+            <div class="habits">
+              {#each habits as h (h.id)}
+                <div class="habit" title="{habitName(h.id)} · {habitText(h)}"><i class="down">▼</i><b>{habitName(h.id)}</b><span class="muted">{habitText(h)}</span></div>
+              {/each}
+            </div>
+          {/if}
         </div>
         {/if}
         {/each}
@@ -245,6 +254,12 @@
   .medal { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .medal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font-size: var(--t-xs); }
+  .habits { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .habit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 6px; font-size: var(--t-sm); line-height: 1.35; }
+  .habit i { grid-row: span 2; font-style: normal; font-size: var(--t-2xs); line-height: 2; }
+  .habit b, .habit span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .habit b { font-weight: 600; }
+  .habit span { font-size: var(--t-xs); }
   .list { display: flex; flex-direction: column; gap: calc(8px * var(--gap)); }
   .top { display: grid; gap: calc(8px * var(--gap)); overflow: hidden; scrollbar-gutter: stable; padding-inline-end: 4px; }
   .head { display: flex; justify-content: space-between; align-items: center; }

@@ -15,7 +15,7 @@
   import SummaryCards from "./parts/SummaryCards.svelte";
   import MatchProgress from "./parts/MatchProgress.svelte";
   import DeathMap from "./parts/DeathMap.svelte";
-  import { ago, at, chanceText, clock, DEATH_TIPS, deathKindName, goldText, kda, lossParts, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
+  import { ago, at, chanceText, clock, DEATH_TIPS, deathKindName, goldText, habitFor, habitText, kda, lossParts, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
   type Tab = "progress" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
   /** "performance" era a aba do desempenho, hoje dentro do resumo: temas antigos ainda a listam. */
@@ -133,7 +133,10 @@
             {#each r.tips as x (x.id)}
               {@const [title, hint] = tipText(r, x, false)}
               {@const d = tipDeath(x)}
+              {@const habit = habitFor(r.recurring, x.id)}
               <div class="tip bad {look.tips}" data-ui="match-tip"><i>▼</i><div><b>{title}</b>{#if hint}<span class="muted">{hint}</span>{/if}
+                <!-- O mesmo ponto em outras partidas recentes: é hábito, não uma partida ruim. -->
+                {#if habit}<span class="loss">{habitText(habit)}</span>{/if}
                 {#if d}<span class="loss">{[d.kind !== "executed" && x.id !== "costlyDeath" ? deathKindName(d.kind) : "", ...lossParts(d)].filter(Boolean).join(" · ")}</span>{/if}
                 {#if r.rift && DEATH_TIPS.includes(x.id) && x.times.length}<button class="link more" onclick={() => openDeath(x)}>{t("review.onMap")}</button>{/if}
               </div>{@render cost(x)}</div>

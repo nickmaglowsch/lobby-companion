@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Averages, DeathKind, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
+import type { Averages, DeathKind, Habit, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
@@ -146,6 +146,14 @@ export function tipText(r: Review, tip: ReviewTip, good: boolean): [string, stri
     default: return [t(`review.tip.${tip.id}`, { n: tip.value, total: tip.target, times }), t(`review.hint.${tip.id}`)];
   }
 }
+
+/** Hábitos na tela inicial: os mais frequentes (`review::recurring` já manda em ordem). */
+export const HOME_HABITS = 2;
+/** O hábito do mesmo tipo de um ponto da análise: o ponto se repete nas últimas partidas. */
+export const habitFor = (list: Habit[] | undefined, id: string) => list?.find((h) => h.id === id && h.games > 0);
+/** "Em 6 das suas últimas 15 partidas". */
+export const habitText = (h: Habit) => t("home.habitIn", { n: h.games, total: h.total });
+export const habitName = (id: string) => t(`home.habit.${id}`);
 
 /** 12.345 → "12,3k"; até 999, o número inteiro. */
 export const compact = (v: number) => (Math.abs(v) < 1000 ? num(Math.round(v)) : `${fixed(v / 1000, Math.abs(v) < 100000 ? 1 : 0)}k`);

@@ -11,6 +11,8 @@
 use crate::game::{Game, Kill, Objective, Player, RIFT_MAP, Spot, Zone, lane_name, zone};
 use crate::lola::averages::{Reference, Stat};
 use crate::profile::{Line, LpChange, Usual};
+use crate::progress::Facts;
+use crate::scout::LANES;
 use crate::versus;
 use crate::winprob::{self, Shift};
 use serde::Serialize;
@@ -35,6 +37,50 @@ const DEATH_TIPS: [&str; 5] = [
     "caught",
 ];
 const MAX_DEATH_TIPS: usize = 3;
+
+// ----- Cortes da fase de rotas e das mortes: valem na partida (`moments`) e nos hábitos -----
+// (`recurring`), pelas funções abaixo, para os dois nunca contarem diferente. Quarto de cima de
+// 1.440 jogadores em 144 ranqueadas (2026-12-01).
+
+/// Mortes antes deste tempo (ms) são cedo.
+const EARLY: i64 = 15 * 60_000;
+/// Mortes cedo que já são um ponto (o caçador, que roda o mapa, com uma a menos).
+const EARLY_DEATHS: usize = 4;
+const EARLY_DEATHS_JUNGLE: usize = 3;
+/// Emboscadas/pegas numa partida que já são um ponto.
+const CAUGHT: usize = 2;
+/// Diferença com o oponente de rota: ouro aos 15 e CS aos 10.
+const LANE_GOLD: i64 = 1400;
+const LANE_CS: i64 = 20;
+/// Lanes em `LANES` com regra própria.
+const JUNGLE: usize = 1;
+const SUPPORT: usize = 4;
+/// Hábitos: das últimas `HABIT_GAMES` partidas do Rift com os fatos, o ponto que aparece em pelo
+/// menos `HABIT_MIN` delas e em um terço das que contam.
+const HABIT_GAMES: usize = 20;
+const HABIT_MIN: usize = 3;
+
+fn early_deaths(n: usize, lane: Option<usize>) -> bool {
+    n >= if lane == Some(JUNGLE) {
+        EARLY_DEATHS_JUNGLE
+    } else {
+        EARLY_DEATHS
+    }
+}
+
+fn caught_often(n: usize) -> bool {
+    n >= CAUGHT
+}
+
+/// A diferença com o oponente já conta (para cima ou para baixo).
+fn lane_gap(diff: f64, cut: i64) -> bool {
+    diff.abs() >= cut as f64
+}
+
+/// O CS contra o oponente não vale para o suporte.
+fn cs_counts(lane: Option<usize>) -> bool {
+    lane != Some(SUPPORT)
+}
 
 // ----- O custo de cada morte (estimado: a timeline do cliente não traz o ouro dos eventos) -----
 
@@ -354,6 +400,9 @@ pub struct Review {
     pub rows: Vec<Row>,
     pub mine: Side,
     pub theirs: Side,
+    /// Pontos que se repetem nas suas últimas partidas (`recurring`; a janela marca os que
+    /// aparecem também nesta). Preenchido por quem tem o histórico (`career::review`).
+    pub recurring: Vec<Habit>,
 }
 
 /// O que cada métrica pesa na hora de escolher o que mostrar.
@@ -763,11 +812,10 @@ fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -> Vec<(bool
             ..Default::default()
         }
     };
-    // Cortes no quarto de cima de 1.440 jogadores em 144 ranqueadas (2026-12-01).
     let lane = g.players[me].lane;
-    let early = |d: &Death| d.t < 900_000;
+    let early = |d: &Death| d.t < EARLY;
     let n = times(&early).len();
-    if n >= if lane == Some(1) { 3 } else { 4 } {
+    if early_deaths(n, lane) {
         bad(
             &mut out,
             death_tip("earlyDeaths", n as f64, 0.0, &early, 0.7),
@@ -782,9 +830,9 @@ fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -> Vec<(bool
         );
     }
     let caught = |d: &Death| d.caught;
-    let n = times(&caught).len() as f64;
-    if n >= 2.0 {
-        let total = deaths.len() as f64;
+    let n = times(&caught).len();
+    if caught_often(n) {
+        let (n, total) = (n as f64, deaths.len() as f64);
         bad(
             &mut out,
             death_tip("caught", n, total, &caught, 0.2 + 0.15 * n),
@@ -871,7 +919,7 @@ fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -> Vec<(bool
             Some(f(&s[me]) - f(&s[foe]))
         };
         let mut lane_tip = |id, d: Option<i64>, cut: i64, minute: i64, gold_each: f64| {
-            if let Some(d) = d.filter(|d| d.abs() >= cut) {
+            if let Some(d) = d.filter(|d| lane_gap(*d as f64, cut)) {
                 let gold = d as f64 * gold_each;
                 let shift = Shift {
                     gold: -gold,
@@ -888,11 +936,71 @@ fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -> Vec<(bool
                 out.push((d < 0, tip));
             }
         };
-        lane_tip("laneGold", diff(15, |s| s.gold), 1400, 15, 1.0);
-        if lane != Some(4) {
-            lane_tip("laneCs", diff(10, |s| s.cs), 20, 10, minion_gold(0));
+        lane_tip("laneGold", diff(15, |s| s.gold), LANE_GOLD, 15, 1.0);
+        if cs_counts(lane) {
+            lane_tip("laneCs", diff(10, |s| s.cs), LANE_CS, 10, minion_gold(0));
         }
     }
+    out
+}
+
+/// Um ponto da partida que se repete: em `games` das `total` partidas recentes em que a regra vale.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Habit {
+    /// O id do ponto (`Tip::id`).
+    pub id: &'static str,
+    pub games: usize,
+    pub total: usize,
+}
+
+/// Regra de um ponto sobre os fatos guardados (`None` = não vale para esta partida).
+type HabitRule = fn(Option<usize>, &Facts) -> Option<bool>;
+
+/// Os pontos da fase de rotas e das mortes que se repetem nas suas últimas partidas do Rift com os
+/// fatos (sem refeitas, as mais novas primeiro), pelas mesmas regras de `moments`. Só você contra
+/// você mesmo; do mais frequente para o menos.
+pub fn recurring(lines: &[Line]) -> Vec<Habit> {
+    let recent: Vec<(Option<usize>, &Facts)> = lines
+        .iter()
+        .filter(|l| !l.remake && l.map == RIFT_MAP)
+        .filter_map(|l| {
+            let facts = l.detail.as_ref()?.facts.as_ref()?;
+            Some((LANES.iter().position(|x| *x == l.lane), facts))
+        })
+        .take(HABIT_GAMES)
+        .collect();
+    fn count(n: i64) -> usize {
+        usize::try_from(n).unwrap_or(0)
+    }
+    // Atrás do oponente: só o lado ruim da diferença é um ponto a melhorar.
+    fn behind(d: f64, cut: i64) -> bool {
+        d < 0.0 && lane_gap(d, cut)
+    }
+    let rules: [(&'static str, HabitRule); 4] = [
+        ("earlyDeaths", |lane, f| {
+            Some(early_deaths(count(f.deaths15), lane))
+        }),
+        ("caught", |_, f| Some(caught_often(count(f.caught)))),
+        ("laneGold", |_, f| {
+            f.gold_diff15.map(|d| behind(d, LANE_GOLD))
+        }),
+        ("laneCs", |lane, f| {
+            f.cs_diff10
+                .filter(|_| cs_counts(lane))
+                .map(|d| behind(d, LANE_CS))
+        }),
+    ];
+    let mut out: Vec<Habit> = rules
+        .into_iter()
+        .filter_map(|(id, rule)| {
+            let fired: Vec<bool> = recent.iter().filter_map(|(l, f)| rule(*l, f)).collect();
+            let games = fired.iter().filter(|x| **x).count();
+            let total = fired.len();
+            (games >= HABIT_MIN && games * 3 >= total).then_some(Habit { id, games, total })
+        })
+        .collect();
+    out.sort_by_key(|h| std::cmp::Reverse(h.games));
     out
 }
 
@@ -1088,6 +1196,7 @@ pub fn review(
         highlights: top(highlights, MAX_HIGHLIGHTS),
         mine: side(g, p.team),
         theirs: side(g, 300 - p.team),
+        recurring: Vec::new(),
         reference,
         metrics,
         points,
@@ -1416,5 +1525,152 @@ mod tests {
         assert!(with.points.iter().all(|p| p.reference_cs.is_none()));
         assert!(r.metrics.iter().all(|m| m.id != "cs" && m.id != "vision"));
         assert!(r.tips.is_empty());
+    }
+
+    fn habit_line(id: i64, lane: &str, facts: Facts) -> Line {
+        Line {
+            id,
+            created: 1000 - id,
+            map: RIFT_MAP,
+            lane: lane.into(),
+            detail: Some(crate::profile::Detail {
+                facts: Some(facts),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    fn early(deaths15: i64) -> Facts {
+        Facts {
+            deaths15,
+            ..Default::default()
+        }
+    }
+
+    fn habit_ids(h: &[Habit]) -> Vec<(&str, usize, usize)> {
+        h.iter().map(|h| (h.id, h.games, h.total)).collect()
+    }
+
+    #[test]
+    fn habits_use_the_same_rule_as_the_game() {
+        let events = vec![
+            kill(300_000, 7, 2, &[8]),
+            kill(500_000, 7, 2, &[6, 8]),
+            monster(540_000, 7, "DRAGON"),
+            kill(700_000, 9, 2, &[]),
+        ];
+        let g = Game::parse(&details(), Some(&timeline(events))).unwrap();
+        let ds = deaths(&g, 1);
+        let fired: Vec<&str> = moments(&g, 1, &ds, &points(&g, 1, None))
+            .into_iter()
+            .filter(|(worse, _)| *worse)
+            .map(|(_, t)| t.id)
+            .collect();
+        // A mesma partida três vezes (ids diferentes): o que ela tem vira hábito, e só isso.
+        let lines: Vec<Line> = (1..=3)
+            .map(|id| Line {
+                id,
+                ..Line::from_game(&g, 1)
+            })
+            .collect();
+        let habits = recurring(&lines);
+        assert!(habits.iter().any(|h| h.id == "earlyDeaths"), "{habits:?}");
+        for h in &habits {
+            assert!(fired.contains(&h.id), "{} não é ponto na partida", h.id);
+            assert_eq!((h.games, h.total), (3, 3));
+        }
+        for id in ["earlyDeaths", "caught", "laneGold", "laneCs"] {
+            if fired.contains(&id) {
+                assert!(habits.iter().any(|h| h.id == id), "{id} ficou de fora");
+            }
+        }
+    }
+
+    #[test]
+    fn habit_needs_three_games_and_a_third() {
+        // Duas em duas: pouco.
+        let two: Vec<Line> = (1..=2).map(|i| habit_line(i, "middle", early(4))).collect();
+        assert!(recurring(&two).is_empty());
+        // 3 de 9: um terço, vale.
+        let mut nine: Vec<Line> = (1..=3).map(|i| habit_line(i, "middle", early(5))).collect();
+        nine.extend((4..=9).map(|i| habit_line(i, "middle", early(1))));
+        assert_eq!(habit_ids(&recurring(&nine)), [("earlyDeaths", 3, 9)]);
+        // 3 de 10: menos de um terço.
+        nine.push(habit_line(10, "middle", early(0)));
+        assert!(recurring(&nine).is_empty());
+    }
+
+    #[test]
+    fn habits_keep_the_role_exceptions() {
+        // Três mortes cedo: ponto só para o caçador.
+        let jungle: Vec<Line> = (1..=3).map(|i| habit_line(i, "jungle", early(3))).collect();
+        assert_eq!(habit_ids(&recurring(&jungle)), [("earlyDeaths", 3, 3)]);
+        let mid: Vec<Line> = (1..=3).map(|i| habit_line(i, "middle", early(3))).collect();
+        assert!(recurring(&mid).is_empty());
+        // CS atrás aos 10 não conta para o suporte (nem entra no total); o ouro conta.
+        let behind = Facts {
+            cs_diff10: Some(-30.0),
+            gold_diff15: Some(-1500.0),
+            ..Default::default()
+        };
+        let mut list: Vec<Line> = (1..=3)
+            .map(|i| habit_line(i, "support", behind.clone()))
+            .collect();
+        assert_eq!(habit_ids(&recurring(&list)), [("laneGold", 3, 3)]);
+        list.extend((4..=6).map(|i| habit_line(i, "bottom", behind.clone())));
+        let h = recurring(&list);
+        assert!(h.contains(&Habit {
+            id: "laneCs",
+            games: 3,
+            total: 3
+        }));
+        assert!(h.contains(&Habit {
+            id: "laneGold",
+            games: 6,
+            total: 6
+        }));
+        // Na frente do oponente não é ponto a melhorar.
+        let ahead = Facts {
+            gold_diff15: Some(2000.0),
+            ..Default::default()
+        };
+        let list: Vec<Line> = (1..=3)
+            .map(|i| habit_line(i, "top", ahead.clone()))
+            .collect();
+        assert!(recurring(&list).is_empty());
+    }
+
+    #[test]
+    fn habits_only_from_recent_rift_games_with_facts() {
+        let mut list: Vec<Line> = (1..=3).map(|i| habit_line(i, "top", early(6))).collect();
+        // Refeita, ARAM e partida sem os fatos não contam.
+        list[0].remake = true;
+        list[1].map = 12;
+        list.push(Line {
+            id: 50,
+            map: RIFT_MAP,
+            lane: "top".into(),
+            ..Default::default()
+        });
+        assert!(recurring(&list).is_empty());
+        // Só as 20 mais novas: as mortes cedo da 21ª em diante não entram.
+        let mut list: Vec<Line> = (1..=20).map(|i| habit_line(i, "top", early(0))).collect();
+        list.extend((21..=25).map(|i| habit_line(i, "top", early(6))));
+        assert!(recurring(&list).is_empty());
+        // Do mais frequente para o menos.
+        let both = Facts {
+            deaths15: 5,
+            caught: 2,
+            ..Default::default()
+        };
+        let mut list: Vec<Line> = (1..=3)
+            .map(|i| habit_line(i, "top", both.clone()))
+            .collect();
+        list.push(habit_line(4, "top", early(5)));
+        assert_eq!(
+            habit_ids(&recurring(&list)),
+            [("earlyDeaths", 4, 4), ("caught", 3, 4)]
+        );
     }
 }
