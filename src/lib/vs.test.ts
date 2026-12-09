@@ -49,6 +49,14 @@ describe("generalOf", () => {
     expect(generalOf(vs, build("chogath", "jungle", null, true))).toBeNull();
     expect(generalOf(vs, build("chogath", "jungle", 122))).toBeNull();
   });
+  it("com confronto, os núcleos do geral que vêm nele, mesmo sem o último geral", () => {
+    const general = { wr: 51, n: 9000, core: [{ ids: ["3068", "3047", "2502"], wr: 52, pr: 30, n: 2700 }], coreFit: [] };
+    const vs = { ...build("chogath", "jungle", 234), wr: 47, n: 600, core: [], general } as Build;
+    const g = generalOf(vs, build("talon", "jungle", null))!;
+    expect(g.vs).toBeNull();
+    expect([g.wr, g.n, g.core]).toEqual([51, 9000, general.core]);
+    expect(g.slug).toBe("chogath");
+  });
   it("sem build, nada", () => {
     expect(generalOf(null, build("chogath", "jungle", null))).toBeNull();
   });

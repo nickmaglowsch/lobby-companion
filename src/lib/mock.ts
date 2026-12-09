@@ -372,20 +372,20 @@ mockCards.combos = [
 mockCards.avoid = [aug("Shake Proteico", "kiwi:ProteinShake", "prismatic", 3, "popular")];
 
 /** `set_vs`: o build contra o campeão escolhido (números inventados, amostra menor) ou o geral de volta. */
-// O build do confronto vem sem núcleos (`builtBootSet3` vazio no lolalytics).
-const generalBuild = { wr: mockSnapshot.build!.wr, n: mockSnapshot.build!.n, core: mockSnapshot.build!.core, coreFit: mockSnapshot.build!.coreFit };
+// O build do confronto vem sem núcleos (`builtBootSet3` vazio no lolalytics); o backend junta os do geral (`general`).
+const generalBuild = { wr: mockSnapshot.build!.wr, n: mockSnapshot.build!.n, core: mockSnapshot.build!.core, coreFit: mockSnapshot.build!.coreFit ?? [] };
 export function mockVs(championId: number | null, lane: string | null) {
   // Um objeto novo a cada troca, como o que chega do backend (a janela guarda o build geral).
   const b = mockSnapshot.build!;
   mockSnapshot.vsChampionId = championId ?? 0;
   mockSnapshot.vsLane = championId ? lane : null;
   if (!championId) {
-    mockSnapshot.build = { ...b, ...generalBuild, vs: null };
+    mockSnapshot.build = { ...b, ...generalBuild, vs: null, general: null };
     return;
   }
   // Um pouco melhor ou pior conforme o id, para ver as duas cores.
   const delta = (championId % 9) - 5;
-  mockSnapshot.build = { ...b, wr: generalBuild.wr + delta, n: 400 + (championId % 7) * 180, core: [], coreFit: [], vs: { championId, lane: lane ?? b.lane, usualWr: generalBuild.wr } };
+  mockSnapshot.build = { ...b, wr: generalBuild.wr + delta, n: 400 + (championId % 7) * 180, core: [], coreFit: [], vs: { championId, lane: lane ?? b.lane, usualWr: generalBuild.wr }, general: generalBuild };
 }
 
 /** `?modo=aram|mayhem`: deixa o snapshot e o overlay como numa sala desse modo (uma vez). */

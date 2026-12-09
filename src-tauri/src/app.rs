@@ -1019,6 +1019,17 @@ pub async fn load_build(
             };
             match fetch_build(shared, &vq).await {
                 Ok((b, w)) if b.n > 0 => {
+                    // O confronto não traz núcleos: as builds da escolha vêm do geral (o mesmo
+                    // pedido dos bans, no cache de 6 h). Sem ele, só o confronto.
+                    let b = match fetch_build(shared, &q).await {
+                        Ok((mut g, _)) => {
+                            if let Some(a) = assets.as_ref() {
+                                g.fit_cores(a);
+                            }
+                            b.with_general(&g)
+                        }
+                        Err(_) => b,
+                    };
                     q = vq;
                     Ok((b, w))
                 }
