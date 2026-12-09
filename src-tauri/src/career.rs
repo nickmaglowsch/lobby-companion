@@ -594,12 +594,12 @@ pub async fn game_ended(app: AppHandle, shared: Arc<Shared>) {
         if let Ok(v) = lcu.get(LP).await
             && let Some(lp) = profile::parse_lp(&v, id)
         {
+            // Grava já: o `refresh` abaixo não grava com o cliente fechado, e o aviso não volta.
             let mut store = shared.career.store.lock().await;
-            if let Some(g) = store
-                .current_mut()
-                .and_then(|a| a.games.iter_mut().find(|g| g.id == id))
-            {
-                g.lp = Some(lp);
+            if store.current_mut().is_some_and(|a| a.set_lp(id, lp)) {
+                shared.career.save(&mut store);
+                drop(store);
+                changed(&app);
             }
             break;
         }

@@ -494,6 +494,17 @@ impl Account {
         self.games.iter().find(|g| g.id == id)
     }
 
+    /// Põe o aviso de PDL na partida `id` guardada. `false` = ela não está aqui (nada muda).
+    pub fn set_lp(&mut self, id: i64, lp: LpChange) -> bool {
+        match self.games.iter_mut().find(|g| g.id == id) {
+            Some(g) => {
+                g.lp = Some(lp);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Liga as suas partidas às do OP.GG pelo fim e pela duração (o id dele não é o do cliente).
     /// Uma partida do OP.GG vai para uma só daqui; as que já têm o link ficam como estão.
     pub fn link_opgg(&mut self, found: &[crate::opgg::OpGgGame]) -> bool {
@@ -1180,6 +1191,25 @@ mod tests {
         let lp = parse_lp(&v, 77).unwrap();
         assert_eq!((lp.delta, lp.division, lp.lp), (28, 3, 96));
         assert!(parse_lp(&v, 78).is_none());
+    }
+
+    #[test]
+    fn lp_goes_to_the_stored_game_by_id() {
+        let mut a = Account::default();
+        a.merge(line(1, true));
+        a.merge(line(2, false));
+        let lp = parse_lp(
+            &json!({"gameId": 2, "leaguePointsDelta": -18, "tier": "GOLD", "division": "II", "leaguePoints": 40}),
+            2,
+        )
+        .unwrap();
+        // Id que não está guardado: nada muda.
+        let before = a.games.clone();
+        assert!(!a.set_lp(3, lp.clone()));
+        assert_eq!(a.games, before);
+        assert!(a.set_lp(2, lp.clone()));
+        assert_eq!(a.line(2).unwrap().lp, Some(lp));
+        assert_eq!(a.line(1).unwrap().lp, None);
     }
 
     #[test]
