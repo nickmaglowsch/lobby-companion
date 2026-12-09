@@ -429,9 +429,14 @@ pub struct InhibTimer {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct NextItem {
+    /// Próximo item do build.
     pub id: i64,
-    /// Ouro que falta (componentes que você tem já descontados).
+    /// Ouro que falta para o que aparece: o item, ou o componente (`part`) quando o item todo
+    /// ainda não dá (componentes que você tem já descontados).
     pub cost: u32,
+    /// Componente do item que o ouro já compra (o mais caro), quando o item todo não dá.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -684,9 +689,51 @@ pub fn remaining_cost(target: i64, owned: &[i64], assets: &Assets) -> u32 {
     cost_without(target, &mut owned.to_vec(), assets, 0)
 }
 
-/// Próximo item do build que você ainda não tem, só quando o ouro da mochila dá. Item que não se
-/// compra (upgrade de missão ou que vem sozinho, `Assets::item_root`) conta como o item de onde
-/// sai: com o World Atlas, o Bloodsong do build já está a caminho; sem ele, o lembrete é o Atlas.
+/// Componentes de `id` que faltam, com o ouro que falta para cada um: a mesma conta do
+/// `cost_without` (cada componente que você tem desconta uma vez só), anotando no caminho cada
+/// parte que não está na mochila (inclusive as de dentro de outra parte).
+fn missing_parts(id: i64, owned: &mut Vec<i64>, assets: &Assets, depth: u8) -> Vec<(i64, u32)> {
+    let mut out = Vec::new();
+    let Some(item) = assets.items.get(&id) else {
+        return out;
+    };
+    if depth > 6 {
+        return out;
+    }
+    for &c in &item.from {
+        match owned.iter().position(|x| *x == c) {
+            Some(pos) => {
+                owned.swap_remove(pos);
+            }
+            None => {
+                // As partes da parte primeiro: o que você tem dela já sai do preço dela.
+                let before = owned.clone();
+                let inner = missing_parts(c, owned, assets, depth + 1);
+                let cost = cost_without(c, &mut before.clone(), assets, depth + 1);
+                out.extend(inner);
+                out.push((c, cost));
+            }
+        }
+    }
+    out
+}
+
+/// Inventário cheio: as 6 casas de item ocupadas (o berloque tem a casa dele). Cada entrada da
+/// lista da API ocupa uma casa (poções empilhadas são uma entrada só).
+fn bag_full(me: &Player, assets: &Assets) -> bool {
+    me.items
+        .iter()
+        .filter(|(id, _)| !assets.item_has(*id, "Trinket"))
+        .count()
+        >= 6
+}
+
+/// Próximo item do build que você ainda não tem, quando o ouro da mochila dá. Se o item todo ainda
+/// não dá, o componente mais caro dele que o ouro compra (os que você tem não contam de novo); se
+/// nenhum dá, nada. Item que não se compra (upgrade de missão ou que vem sozinho,
+/// `Assets::item_root`) conta como o item de onde sai: com o World Atlas, o Bloodsong do build já
+/// está a caminho; sem ele, o lembrete é o Atlas. Com as 6 casas cheias, só o que junta algo da
+/// mochila (o resto não teria onde ficar): sem isso, o lembrete espera.
 pub fn next_item(path: &[i64], me: &Player, gold: f64, assets: &Assets) -> Option<NextItem> {
     let owned: Vec<i64> = me.items.iter().map(|(id, _)| *id).collect();
     let roots: Vec<i64> = owned.iter().map(|id| assets.item_root(*id)).collect();
@@ -701,7 +748,31 @@ pub fn next_item(path: &[i64], me: &Player, gold: f64, assets: &Assets) -> Optio
         // Custo zero (item fora do `items.json`): pula em vez de travar o lembrete.
         .map(|root| (root, cost_without(root, &mut owned.clone(), assets, 0)))
         .find(|(_, cost)| *cost > 0)?;
-    (gold >= f64::from(cost)).then_some(NextItem { id: target, cost })
+    let full = bag_full(me, assets);
+    let price = |id: i64| assets.items.get(&id).map_or(0, |i| i.price);
+    // Com a mochila cheia, só cabe o que gasta algo dela (o que custa menos que o preço cheio).
+    let fits = |id: i64, cost: u32| !full || cost < price(id);
+    if !fits(target, cost) {
+        return None;
+    }
+    if gold >= f64::from(cost) {
+        return Some(NextItem {
+            id: target,
+            cost,
+            part: None,
+        });
+    }
+    // O item todo não dá: o componente mais caro que dá (pelo preço cheio, que é o quanto ele
+    // adianta o item; empate, o que falta menos).
+    let (part, cost) = missing_parts(target, &mut owned.clone(), assets, 0)
+        .into_iter()
+        .filter(|(id, cost)| *cost > 0 && gold >= f64::from(*cost) && fits(*id, *cost))
+        .max_by_key(|(id, cost)| (price(*id), std::cmp::Reverse(*cost)))?;
+    Some(NextItem {
+        id: target,
+        cost,
+        part: Some(part),
+    })
 }
 
 const SKILLS: [char; 4] = ['Q', 'W', 'E', 'R'];
@@ -1226,6 +1297,7 @@ pub fn preview_frame(settings: &OverlaySettings, hud_cfg: &HudConfig, w: f64, h:
         next_item: Some(NextItem {
             id: 3068,
             cost: 2700,
+            part: None,
         }),
         next_skill: Some(NextSkill {
             key: "Q".into(),
@@ -2580,18 +2652,107 @@ mod tests {
         let a = assets();
         let me = player("Chogath", Team::Order, "JUNGLE", &[1001, 3133], 80);
         let path = [1001, 3071, 1037];
-        // Botas já tem; o próximo é o 3071, faltando 1900.
-        assert_eq!(next_item(&path, &me, 1899.0, &a), None);
+        // Botas já tem; o próximo é o 3071, faltando 1900. Sem ouro para ele, a picareta que
+        // falta (`next_item_suggests_best_affordable_component`); sem ouro nem para ela, nada.
+        assert_eq!(next_item(&path, &me, 874.0, &a), None);
+        assert_eq!(
+            next_item(&path, &me, 1899.0, &a).and_then(|n| n.part),
+            Some(1037)
+        );
         assert_eq!(
             next_item(&path, &me, 1900.0, &a),
             Some(NextItem {
                 id: 3071,
-                cost: 1900
+                cost: 1900,
+                part: None,
             })
         );
         // Build completo: nada.
         let done = player("Chogath", Team::Order, "JUNGLE", &[1001, 3071, 1037], 80);
         assert_eq!(next_item(&path, &done, 9999.0, &a), None);
+    }
+
+    /// O retorno comum (1.100 a 1.500 de ouro) contra um item de 3.000: o componente mais caro que
+    /// o ouro compra, com o item do build junto.
+    #[test]
+    fn next_item_suggests_best_affordable_component() {
+        let a = assets();
+        let me = player("Chogath", Team::Order, "TOP", &[], 0);
+        let next = |gold: f64| next_item(&[3071], &me, gold, &a).map(|n| (n.id, n.part, n.cost));
+        // Martelo (1.100) é a parte mais cara que dá.
+        assert_eq!(next(1300.0), Some((3071, Some(3133), 1100)));
+        // Sem o martelo: a picareta (875) vence a espada longa de dentro do martelo.
+        assert_eq!(next(900.0), Some((3071, Some(1037), 875)));
+        // Só a espada longa (parte da parte) cabe.
+        assert_eq!(next(400.0), Some((3071, Some(1036), 350)));
+        // O item todo dá: ele, sem parte.
+        assert_eq!(next(3000.0), Some((3071, None, 3000)));
+        // Com uma espada longa, o martelo custa 750: dá com 800 e vence a picareta.
+        let me = player("Chogath", Team::Order, "TOP", &[1036], 0);
+        assert_eq!(
+            next_item(&[3071], &me, 800.0, &a).map(|n| (n.part, n.cost)),
+            Some((Some(3133), 750))
+        );
+    }
+
+    #[test]
+    fn owned_component_counted_once() {
+        let a = assets();
+        // Uma espada longa na mochila e o martelo pede duas: a segunda continua faltando.
+        let me = player("Chogath", Team::Order, "TOP", &[1036], 0);
+        assert_eq!(
+            next_item(&[3071], &me, 400.0, &a).map(|n| (n.part, n.cost)),
+            Some((Some(1036), 350))
+        );
+        // Com o martelo, as espadas de dentro dele não aparecem; falta só a picareta.
+        let me = player("Chogath", Team::Order, "TOP", &[3133], 0);
+        let parts = missing_parts(3071, &mut vec![3133], &a, 0);
+        assert_eq!(parts, vec![(1037, 875)]);
+        assert_eq!(
+            next_item(&[3071], &me, 1000.0, &a).map(|n| n.part),
+            Some(Some(1037))
+        );
+        // Duas espadas: o martelo sai pela receita (400), e nenhuma espada é sugerida de novo.
+        let parts = missing_parts(3071, &mut vec![1036, 1036], &a, 0);
+        assert_eq!(parts, vec![(3133, 400), (1037, 875)]);
+    }
+
+    #[test]
+    fn nothing_when_no_component_affordable() {
+        let a = assets();
+        let me = player("Chogath", Team::Order, "TOP", &[], 0);
+        assert_eq!(next_item(&[3071], &me, 349.0, &a), None);
+        // Item sem componentes que não dá: nada (não há parte para sugerir).
+        assert_eq!(next_item(&[1037], &me, 874.0, &a), None);
+    }
+
+    #[test]
+    fn full_inventory_waits() {
+        let a = assets();
+        // Seis casas ocupadas (o berloque e a poção empilhada contam como as casas que ocupam).
+        let six = [2003, 1001, 1037, 1037, 1037, 1037];
+        let mut bag: Vec<i64> = six.to_vec();
+        bag.push(3340);
+        let me = player("Chogath", Team::Order, "TOP", &bag, 0);
+        // O martelo não junta nada da mochila: não teria onde ficar.
+        assert_eq!(next_item(&[3133], &me, 9999.0, &a), None);
+        // O 3071 junta uma picareta: ele aparece; e, sem ouro para ele, só a parte que também
+        // junta algo da mochila (nenhuma: o martelo não usa a picareta).
+        assert_eq!(
+            next_item(&[3071], &me, 9999.0, &a).map(|n| (n.id, n.part, n.cost)),
+            Some((3071, None, 2125))
+        );
+        assert_eq!(next_item(&[3071], &me, 2000.0, &a), None);
+        // Uma casa livre (sem a poção): volta a sugerir a parte.
+        let me = player("Chogath", Team::Order, "TOP", &six[1..], 0);
+        assert_eq!(
+            next_item(&[3133], &me, 9999.0, &a).map(|n| n.id),
+            Some(3133)
+        );
+        assert_eq!(
+            next_item(&[3071], &me, 2000.0, &a).map(|n| n.part),
+            Some(Some(3133))
+        );
     }
 
     #[test]
@@ -2686,7 +2847,8 @@ mod tests {
             next_item(&path, &me, 500.0, &a),
             Some(NextItem {
                 id: 3865,
-                cost: 400
+                cost: 400,
+                part: None,
             })
         );
         // Com o Atlas (ou o Compass, no meio da missão): o próximo é a bota de nível 2. Antes o
@@ -2697,7 +2859,8 @@ mod tests {
                 next_item(&path, &me, 1100.0, &a),
                 Some(NextItem {
                     id: 3006,
-                    cost: 1100
+                    cost: 1100,
+                    part: None,
                 }),
                 "com {quest}"
             );
@@ -2708,7 +2871,8 @@ mod tests {
             next_item(&path, &me, 3000.0, &a),
             Some(NextItem {
                 id: 3071,
-                cost: 3000
+                cost: 3000,
+                part: None,
             })
         );
         // Muramana no build com a Manamune na mochila: já tem.
@@ -3026,7 +3190,8 @@ mod tests {
             f.next_item,
             Some(NextItem {
                 id: 1037,
-                cost: 875
+                cost: 875,
+                part: None,
             })
         );
         assert_eq!(f.lanes.len(), 1);

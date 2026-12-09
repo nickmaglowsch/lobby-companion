@@ -191,7 +191,7 @@
     return {
       time: f.loading ? null : mmss(f.gameTime),
       "cs.total": s.csPerMin && f.cs ? num(f.cs.total) : null, "cs.perMin": s.csPerMin && f.cs ? fixed(f.cs.perMin, 1) : null,
-      "item.name": s.nextItem && f.nextItem ? (assets?.items[String(f.nextItem.id)]?.name ?? `#${f.nextItem.id}`) : null,
+      "item.name": s.nextItem && f.nextItem ? (assets?.items[String(buyNow(f.nextItem))]?.name ?? `#${buyNow(f.nextItem)}`) : null,
       "item.cost": s.nextItem && f.nextItem ? num(f.nextItem.cost) : null,
       "versus.tier": v ? tierName(v.tier) : null,
       "versus.cs.mine": show(stat("cs")?.mine, 0), "versus.cs.reference": show(stat("cs")?.reference, 0),
@@ -235,6 +235,8 @@
     const c = assets && Object.values(assets.champions).find((x) => x.alias.toLowerCase() === alias.toLowerCase());
     return c ? championIcon(c.id) : "";
   };
+  /** O que comprar agora: o componente (`part`) quando o item todo ainda não dá, senão o item. */
+  const buyNow = (n: { id: number; part?: number }) => n.part ?? n.id;
   const mmss = (sec: number) => {
     const x = Math.max(0, Math.ceil(sec));
     return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
@@ -506,12 +508,16 @@
     {#if ((s.nextItem && f.nextItem) || counters.length) && w.item.show}
       <div class="widget item {w.item.variant} {skin(w.item)}" class:movable={movable("item")} class:only-counter={!(s.nextItem && f.nextItem)} data-ui="o-item" style="{at('item')}{vars(w.item, "item")}" use:inside={at('item') + vars(w.item, "item")} role="presentation" onpointerdown={(e) => down(e, "item")} onwheel={(e) => wheel(e, "item")}>
         {#if s.nextItem && f.nextItem}
-          {@const it = assets?.items[String(f.nextItem.id)]}
-          {#if it?.icon && w.item.variant !== "text"}<img src={icon(it.icon)} alt="" />{/if}
+          {@const it = assets?.items[String(buyNow(f.nextItem))]}
+          {@const goal = f.nextItem.part ? assets?.items[String(f.nextItem.id)] : undefined}
+          <!-- Com `part`, o componente que o ouro compra e, pequeno no canto, o item do build. -->
+          {#if it?.icon && w.item.variant !== "text"}
+            <span class="pic" title={goal?.name ?? ""}><img src={icon(it.icon)} alt="" />{#if goal?.icon}<img class="for" src={icon(goal.icon)} alt="" />{/if}</span>
+          {/if}
           {#if w.item.variant !== "icon"}
             <span class="txt">
               <span class="label">{t("overlay.buy")}</span>
-              <span class="name">{it?.name ?? `#${f.nextItem.id}`}</span>
+              <span class="name">{it?.name ?? `#${buyNow(f.nextItem)}`}</span>
             </span>
           {/if}
           <span class="amount">{num(f.nextItem.cost)}</span>
@@ -590,7 +596,7 @@
     {#each look.custom as c (c.id)}
       {#if customShown(c)}
         <div class="widget custom {skin(c.style)}" class:movable={movable(`custom:${c.id}`)} data-ui="o-custom" data-id={c.id} style="{at(`custom:${c.id}`)}{vars(c.style, `custom:${c.id}`)}" use:inside={at(`custom:${c.id}`) + vars(c.style, `custom:${c.id}`)} role="presentation" onpointerdown={(e) => down(e, `custom:${c.id}`)} onwheel={(e) => wheel(e, `custom:${c.id}`)}>
-          <NodeView n={c.node} {data} {numbers} itemIcon={f.nextItem ? icon(assets?.items[String(f.nextItem.id)]?.icon) : ""} points={f.graph?.points ?? []} />
+          <NodeView n={c.node} {data} {numbers} itemIcon={f.nextItem ? icon(assets?.items[String(buyNow(f.nextItem))]?.icon) : ""} points={f.graph?.points ?? []} />
           {@render grip(`custom:${c.id}`)}
         </div>
       {/if}
@@ -878,6 +884,8 @@
   .item { --edge: var(--w-border, var(--o-good)); }
   .item:not(.skin-flat, .skin-bare, .skin-edge) { box-shadow: 0 0 calc(8px * var(--k)) color-mix(in srgb, var(--edge) 50%, transparent); }
   .item img { width: calc(30px * var(--k)); height: calc(30px * var(--k)); border-radius: 3px; }
+  .item .pic { position: relative; display: inline-flex; }
+  .item .pic img.for { position: absolute; right: calc(-4px * var(--k)); bottom: calc(-4px * var(--k)); width: 45%; height: 45%; border: 1px solid var(--o-gold); border-radius: 2px; }
   .item.stack { flex-direction: column; text-align: center; padding: calc(8px * var(--k)) calc(10px * var(--k)); }
   .item.stack img, .item.icon img { width: calc(40px * var(--k)); height: calc(40px * var(--k)); }
   .item.icon { flex-direction: column; gap: 0; padding: calc(3px * var(--k)); }

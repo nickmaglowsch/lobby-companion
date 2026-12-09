@@ -639,7 +639,8 @@ export interface OverlayFrame {
   minimap: Rect | null;
   scoreboard: Rect | null;
   inhibitors: { x: number; y: number; seconds: number; ally: boolean }[];
-  nextItem: { id: number; cost: number } | null;
+  /** `part`: componente que o ouro já compra quando o item todo não dá (`cost` é o dele). */
+  nextItem: { id: number; cost: number; part?: number } | null;
   /** Próxima habilidade pela ordem do build (`order` = prioridade de maximizar). */
   nextSkill: { key: string; order: string[] } | null;
   /** Volta do dragão/Barão depois de abatidos, nascimento das Vastilarvas e do Arauto e a próxima onda com

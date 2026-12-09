@@ -255,7 +255,8 @@ export const mockOverlay: OverlayFrame = {
   minimap: { x: 1654.5, y: 812.7, w: 254.7, h: 254.7 },
   scoreboard: { x: 380.4, y: 235.8, w: 1157.4, h: 465.3 },
   inhibitors: [{ x: 1853.4, y: 867.3, seconds: 154, ally: false }],
-  nextItem: { id: 3068, cost: 650 },
+  // 671 de ouro não pagam a Égide: o lembrete sugere o componente mais caro que dá (Cristal de Rubi).
+  nextItem: { id: 3068, cost: 400, part: 1028 },
   nextSkill: { key: "Q", order: ["Q", "E", "W"] },
   // 14:18: o Arauto nasce aos 15:00 e a próxima onda com canhão, a das 14:25 (a cada 2 ondas depois dos 14:00).
   objectives: [{ kind: "dragon", seconds: 48, soon: true }, { kind: "herald", seconds: 42, soon: true }, { kind: "baron", seconds: 215, soon: false }, { kind: "cannon", seconds: 7, soon: false }],
