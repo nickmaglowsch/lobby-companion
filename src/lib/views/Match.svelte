@@ -264,7 +264,8 @@
   .summary, .timeline { display: grid; gap: calc(10px * var(--gap)); align-content: start; }
   .graphs { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
   .graphs .panel { display: grid; padding: 10px 12px 8px; backdrop-filter: var(--backdrop); }
-  .board { display: grid; gap: 10px; align-content: start; }
+  /* Linhas pelo conteúdo: time com `overflow: hidden` encolhia e cortava a 5ª linha em vez de o painel rolar. */
+  .board { display: grid; gap: 8px; align-content: start; grid-auto-rows: max-content; padding-bottom: 10px; }
   .panel { min-width: 0; padding: 6px 8px; background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
   .cols.mirror section:first-child { order: 1; }

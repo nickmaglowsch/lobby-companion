@@ -103,7 +103,7 @@
 <style>
   .team { background: var(--panel); background-image: var(--panel-image); border: var(--bw) solid var(--card-border); border-radius: var(--r-md); box-shadow: var(--shadow); overflow: hidden; --c: var(--enemy); }
   .team.ally { --c: var(--ally); }
-  header { display: flex; align-items: center; gap: 18px; padding: 6px 12px; font-size: var(--t-xs); color: var(--muted); background: var(--panel-2); font-variant-numeric: tabular-nums; }
+  header { display: flex; align-items: center; gap: 18px; padding: 4px 12px; font-size: var(--t-xs); color: var(--muted); background: var(--panel-2); font-variant-numeric: tabular-nums; }
   .side { color: var(--c); min-width: 92px; }
   .objs { display: flex; gap: 10px; margin-inline: auto; }
   .objs span { white-space: nowrap; }
