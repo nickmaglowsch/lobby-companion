@@ -1,7 +1,7 @@
 // Dados sintéticos para ver a interface no navegador (`npm run dev`), fora do Tauri.
 // Números inventados: não redistribuímos dados do lolalytics.
 import { query } from "./env";
-import type { Assets, Augment, Cards, Composition, GamePlan, HistoryPlan, Lineup, MatchupRecord, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
+import type { Assets, Augment, BackupStatus, Cards, Composition, GamePlan, HistoryPlan, Lineup, MatchupRecord, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
 
 const item = (name: string, categories: string[] = []) => ({ name, icon: "", categories });
 
@@ -263,6 +263,9 @@ export const mockSettings: Settings = {
   language: "", clientLocale: "pt_BR",
   // Desligada, como no Rust (`&parada=1|hora` liga).
   stopRule: { enabled: false, losses: 3, until: null },
+  // Cópia do histórico: desligada, como no Rust.
+  cloudBackup: false,
+  backupDir: "",
   overlay: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     skillOrder: true, objectives: true, waves: true, spawns: true, counterItems: true, opponent: true, stats: true, trinket: true,
@@ -557,4 +560,12 @@ export function mockThemes(cmd: string, args: Record<string, unknown>): unknown 
   else if (cmd === "choose_theme") all["@active"] = id;
   else return cmd === "save_download" ? `Downloads/${args.name}` : undefined;
   try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* sem armazenamento */ }
+}
+
+/** Cópia do histórico nas configurações (`&copia=erro`: com o cliente fechado). */
+export function mockBackupStatus(mode: string | null): BackupStatus {
+  const now = Date.now();
+  return mode === "erro"
+    ? { cloudAt: 0, cloudError: "noClient", folderAt: now - 4 * 60_000, folderError: null, suggested: "C:/Users/voce/OneDrive" }
+    : { cloudAt: now - 2 * 60_000, cloudError: null, folderAt: 0, folderError: null, suggested: "C:/Users/voce/OneDrive" };
 }

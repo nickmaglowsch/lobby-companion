@@ -4,6 +4,7 @@
   import { app, layouts } from "$lib/app.svelte";
   import { compare, LOCALES, t } from "$lib/i18n/index.svelte";
   import { theme } from "$lib/theme/theme.svelte";
+  import BackupSettings from "./BackupSettings.svelte";
   import OverlayCard from "./OverlayCard.svelte";
   import { chime } from "./progress";
   import SettingsRow from "./SettingsRow.svelte";
@@ -165,6 +166,8 @@
           </OverlayCard>
         </div>
       {/if}
+    {:else if section === "backup"}
+      <BackupSettings />
     {:else if section === "webs"}
       <WebWidgets />
     {:else if section === "runes"}

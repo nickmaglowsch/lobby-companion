@@ -48,7 +48,7 @@ const AUTO_FOCUS: usize = 5;
 
 pub struct Career {
     path: PathBuf,
-    store: Mutex<Store>,
+    pub(crate) store: Mutex<Store>,
     games: Mutex<HashMap<i64, Arc<Game>>>,
     /// Leitura das partidas em segundo plano em andamento.
     filling: AtomicBool,
@@ -74,7 +74,7 @@ impl Career {
         }
     }
 
-    fn save(&self, store: &mut Store) {
+    pub(crate) fn save(&self, store: &mut Store) {
         if let Err(e) = store.save(&self.path) {
             eprintln!("[perfil] não gravou: {e}");
         }
@@ -141,6 +141,8 @@ pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>, opgg_every: i64) {
     let (app, shared) = (app.clone(), shared.clone());
     tauri::async_runtime::spawn(async move {
         opgg_sync(&app, &shared, opgg_every).await;
+        // Cópia do histórico (pasta e nuvem, se ligadas), antes da leitura longa das partidas.
+        crate::backup::sync(&app, &shared, false).await;
         fill(&app, &shared, &lcu).await;
     });
 }
@@ -661,6 +663,7 @@ pub async fn progress(shared: &Shared) -> Option<Progress> {
         suggested: true,
         lane: progress::main_lane(&a.games),
     }];
+    a.focus_at = t;
     p = progress::compute(&a.games, &a.focus, reference, t, &catalog).0;
     shared.career.save(&mut store);
     Some(p)
@@ -704,6 +707,7 @@ pub async fn set_focus(
             return Err(format!("1 a {} pilares", progress::MAX_FOCUS));
         }
         a.focus = progress::choose(&a.focus, &pillars, now(), lane.as_deref());
+        a.focus_at = now();
         shared.career.save(&mut store);
     }
     changed(app);

@@ -184,6 +184,11 @@ const WRITE_ALLOW: &[(&str, &str, bool)] = &[
     // só manda essa chave; as outras configurações do jogo continuam fora.
     ("PATCH", crate::game_settings::PATH, true),
     ("POST", crate::game_settings::SAVE_PATH, true),
+    // Cópia do histórico fora do PC (issue 106; pedido explícito do usuário em 2026-12-10): só a
+    // nossa categoria nas configurações da conta, que a Riot sincroniza entre PCs. `backup.rs` só
+    // manda a chave dele (`{"key", "v"}`).
+    ("PATCH", crate::backup::KEY_PATH, true),
+    ("POST", crate::backup::KEY_UPLOAD, true),
 ];
 
 pub fn write_allowed(method: &str, path: &str) -> bool {
@@ -414,6 +419,8 @@ mod tests {
                 "PATCH /lol-champ-select/v1/session/actions/*",
                 "PATCH /lol-game-settings/v1/game-settings",
                 "POST /lol-game-settings/v1/save",
+                "PATCH /lol-settings/v2/account/LCUPreferences/lc-backup",
+                "POST /lol-settings/v2/upload-to-server/LCUPreferences",
             ]
         );
     }

@@ -5,6 +5,7 @@
 pub mod achievements;
 pub mod app;
 pub mod assets;
+pub mod backup;
 pub mod bans;
 pub mod career;
 pub mod champselect;
@@ -217,6 +218,7 @@ fn keep_backend_fields(cur: &Settings, settings: &mut Settings) -> SettingsChang
     settings.client_locale.clone_from(&cur.client_locale);
     settings.theme.clone_from(&cur.theme);
     settings.theme_size = cur.theme_size;
+    settings.backup_dir.clone_from(&cur.backup_dir);
     let (o, c) = (&mut settings.overlay, &cur.overlay);
     o.cs_pos = c.cs_pos;
     o.item_pos = c.item_pos;
@@ -295,7 +297,15 @@ async fn save_settings(
     shared: State<'_, Arc<Shared>>,
     mut settings: Settings,
 ) -> Result<(), String> {
-    let (filters_changed, runes_changed, items_changed, bans_changed, picks_changed, webs) = {
+    let (
+        filters_changed,
+        runes_changed,
+        items_changed,
+        bans_changed,
+        picks_changed,
+        webs,
+        cloud_on,
+    ) = {
         let mut cur = shared.settings.lock().await;
         let changed = keep_backend_fields(&cur, &mut settings);
         settings
@@ -313,9 +323,17 @@ async fn save_settings(
         }
         shared.store_window(&settings);
         let webs = (cur.overlay.webs != settings.overlay.webs).then(|| settings.overlay.clone());
+        let cloud_on = !cur.cloud_backup && settings.cloud_backup;
         *cur = settings;
-        (changed.0, changed.1, changed.2, changed.3, changed.4, webs)
+        (
+            changed.0, changed.1, changed.2, changed.3, changed.4, webs, cloud_on,
+        )
     };
+    // Ligou a cópia na nuvem: a primeira rodada já (cria a chave na conta e sobe).
+    if cloud_on {
+        let (app, shared) = (app.clone(), shared.inner().clone());
+        tauri::async_runtime::spawn(async move { backup::sync(&app, &shared, true).await });
+    }
     // Widgets de navegador abertos (partida ou ajuste) mudam já.
     if let Some(overlay) = webs {
         let app = app.clone();
@@ -709,6 +727,132 @@ async fn set_focus(
     career::set_focus(&app, &shared, &pillars).await
 }
 
+/// Código do problema da cópia do histórico para a janela (`backup.err.<código>`).
+fn backup_error(p: backup::Problem) -> String {
+    serde_json::to_value(p)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// Diálogo de arquivo do Windows na frente da janela principal.
+fn backup_dialog(app: &AppHandle) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = app.dialog().file();
+    match app.get_webview_window(MAIN) {
+        Some(w) => dialog.set_parent(&w),
+        None => dialog,
+    }
+}
+
+/// Nome sugerido do arquivo exportado.
+const EXPORT_NAME: &str = "lobby-companion-history.json";
+
+/// Como está a cópia do histórico (seção nas configurações).
+#[tauri::command]
+async fn backup_status(shared: State<'_, Arc<Shared>>) -> Result<backup::Status, String> {
+    Ok(shared.backup.status())
+}
+
+/// "Copiar agora": uma rodada na hora (pasta e nuvem, o que estiver ligado).
+#[tauri::command]
+async fn backup_now(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+) -> Result<backup::Status, String> {
+    let shared = shared.inner().clone();
+    backup::sync(&app, &shared, true).await;
+    Ok(shared.backup.status())
+}
+
+/// Exporta o histórico para um arquivo escolhido no diálogo do Windows. `false` = cancelou.
+#[tauri::command]
+async fn backup_export(app: AppHandle, shared: State<'_, Arc<Shared>>) -> Result<bool, String> {
+    let dialog = backup_dialog(&app)
+        .set_file_name(EXPORT_NAME)
+        .add_filter("JSON", &["json"]);
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_save_file())
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(false);
+    };
+    backup::export(&shared, &path).await.map_err(backup_error)?;
+    Ok(true)
+}
+
+/// Importa um histórico (exportado ou de outro PC) e junta ao deste. `None` = cancelou; senão,
+/// quantas partidas entraram.
+#[tauri::command]
+async fn backup_import(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+) -> Result<Option<usize>, String> {
+    let dialog = backup_dialog(&app).add_filter("JSON", &["json"]);
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_file())
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    let added = backup::import(&shared, &path).await.map_err(backup_error)?;
+    let _ = tauri::Emitter::emit_to(&app, MAIN, "career", ());
+    Ok(Some(added))
+}
+
+/// Grava as configurações depois de mudar um campo que só o backend muda.
+async fn change_settings(
+    shared: &Shared,
+    f: impl FnOnce(&mut Settings),
+) -> Result<Settings, String> {
+    let mut cur = shared.settings.lock().await;
+    f(&mut cur);
+    cur.save(&shared.settings_path).map_err(|e| e.to_string())?;
+    Ok(cur.clone())
+}
+
+/// Escolhe a pasta sincronizada (o diálogo abre no OneDrive, se houver) e faz a primeira rodada.
+/// `None` = cancelou.
+#[tauri::command]
+async fn backup_choose_folder(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+) -> Result<Option<Settings>, String> {
+    let mut dialog = backup_dialog(&app);
+    if let Some(dir) = backup::suggested_folder() {
+        dialog = dialog.set_directory(dir);
+    }
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_folder())
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(dir) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    let dir = dir.to_string_lossy().into_owned();
+    let settings = change_settings(&shared, |s| s.backup_dir = dir).await?;
+    let shared = shared.inner().clone();
+    backup::sync(&app, &shared, true).await;
+    Ok(Some(settings))
+}
+
+/// Para de usar a pasta sincronizada (os arquivos ficam lá).
+#[tauri::command]
+async fn backup_clear_folder(shared: State<'_, Arc<Shared>>) -> Result<Settings, String> {
+    change_settings(&shared, |s| s.backup_dir.clear()).await
+}
+
+/// Apaga a cópia da nuvem e a chave da conta, e desliga a opção.
+#[tauri::command]
+async fn backup_forget_cloud(
+    app: AppHandle,
+    shared: State<'_, Arc<Shared>>,
+) -> Result<Settings, String> {
+    backup::forget_cloud(&shared).await.map_err(backup_error)?;
+    let settings = change_settings(&shared, |s| s.cloud_backup = false).await?;
+    let _ = tauri::Emitter::emit_to(&app, MAIN, "backup", ());
+    Ok(settings)
+}
+
 /// Os jogadores do placar de uma partida sua (`postgame.rs`), só quando o placar abre. `quick` =
 /// só nomes e links (rápido); sem ele, com elo e hábitos.
 #[tauri::command]
@@ -744,6 +888,7 @@ pub fn run() {
             show_main(app);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Pending::default())
         .on_window_event(|window, event| {
@@ -851,6 +996,13 @@ pub fn run() {
             get_progress,
             game_progress,
             set_focus,
+            backup_status,
+            backup_now,
+            backup_export,
+            backup_import,
+            backup_choose_folder,
+            backup_clear_folder,
+            backup_forget_cloud,
             get_update,
             check_update,
             install_update

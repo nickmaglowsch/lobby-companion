@@ -374,6 +374,9 @@ In `css`, select with `[data-ui="name"]`:
 - `match-graph`: graph card
 - `settings-nav`: settings sections menu
 - `settings-row`: one setting
+- `backup-cloud`: history backup: cloud block in the settings
+- `backup-folder`: history backup: synced folder block
+- `backup-file`: history backup: export/import block
 - `settings-card`: one overlay feature in the settings
 - `draft`: champ select screen (any layout)
 - `draft-steps`: bans → pick → build steps

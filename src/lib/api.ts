@@ -315,6 +315,24 @@ export interface Settings {
   clientLocale: string;
   /** Overlay na partida (`overlay.rs`). */
   overlay: OverlaySettings;
+  /** Cópia do histórico na nuvem (`backup.rs`): a chave fica na conta Riot, só o arquivo cifrado sobe. */
+  cloudBackup: boolean;
+  /** Pasta sincronizada da cópia ("" = desligada). Só o backend muda (`backupChooseFolder`). */
+  backupDir: string;
+}
+
+/** O que deu errado na cópia do histórico (`backup.err.<código>`). */
+export type BackupProblem = "noClient" | "noAccount" | "keyRefused" | "network" | "server" | "unreadable" | "newer" | "folder" | "noKey" | "tooSoon";
+
+/** Como está a cópia do histórico (`backup::Status`). */
+export interface BackupStatus {
+  /** Fim da última rodada com a nuvem que deu certo (ms; 0 = nunca nesta sessão). */
+  cloudAt: number;
+  cloudError: BackupProblem | null;
+  folderAt: number;
+  folderError: BackupProblem | null;
+  /** Pasta sugerida (a do OneDrive), se houver. */
+  suggested: string | null;
 }
 
 /** Overlay na partida: cada recurso liga e desliga; posições em fração da tela do jogo. */
@@ -899,6 +917,14 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     get_history_plan: q.get("seuplano") === "poucas" ? m.mockHistoryPlanFew : m.mockHistoryPlan,
     // Aviso de versão nova só com ?update=1 (os prints da landing page saem sem ele).
     get_update: q.get("update") === "1" ? m.mockUpdate : null,
+    // &copia=erro: a cópia na nuvem com o cliente fechado.
+    backup_status: m.mockBackupStatus(q.get("copia")),
+    backup_now: m.mockBackupStatus(q.get("copia")),
+    backup_export: true,
+    backup_import: 12,
+    backup_choose_folder: { ...m.mockSettings, backupDir: "C:/Users/voce/OneDrive/Lobby Companion" },
+    backup_clear_folder: { ...m.mockSettings, backupDir: "" },
+    backup_forget_cloud: { ...m.mockSettings, cloudBackup: false },
     check_update: m.mockUpdate,
     // ?web=<id>: a barra de um widget de navegador, com o mouse em cima.
     web_state: { id: Number(q.get("web")) || 1, name: "Spotify", url: "https://open.spotify.com/", title: "Spotify – Web Player", pinned: true, volume: 40, hover: true, edit: false },
@@ -993,6 +1019,19 @@ export const api = {
   /** A página da partida no OP.GG (com os dez jogadores); null = sem o link ou com o OP.GG desligado. */
   matchOpgg: (id: number) => call<string | null>("match_opgg", { id }),
   onCareer: (cb: () => void) => on("career", cb),
+  /** Cópia do histórico (`backup.rs`). Os erros chegam como o código (`BackupProblem`). */
+  backupStatus: () => call<BackupStatus>("backup_status"),
+  backupNow: () => call<BackupStatus>("backup_now"),
+  /** `false` = cancelou o diálogo. */
+  backupExport: () => call<boolean>("backup_export"),
+  /** `null` = cancelou; senão, quantas partidas entraram. */
+  backupImport: () => call<number | null>("backup_import"),
+  /** `null` = cancelou; senão, as configurações com a pasta nova. */
+  backupChooseFolder: () => call<Settings | null>("backup_choose_folder"),
+  backupClearFolder: () => call<Settings>("backup_clear_folder"),
+  /** Apaga a cópia da nuvem e a chave da conta, e desliga a opção. */
+  backupForgetCloud: () => call<Settings>("backup_forget_cloud"),
+  onBackup: (cb: () => void) => on("backup", cb),
   /** Último quadro do overlay (depois chegam pelo `onOverlay`). */
   overlayFrame: () => call<OverlayFrame | null>("overlay_frame"),
   /** Liga/desliga o modo de ajuste do overlay. */

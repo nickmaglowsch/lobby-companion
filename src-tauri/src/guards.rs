@@ -99,7 +99,8 @@ fn sources_are_found() {
     assert!(all.len() > 40, "{} arquivos", all.len());
 }
 
-/// Escrita no cliente só nos módulos de importação e nos timers da selva (fora deles, só GET).
+/// Escrita no cliente só nos módulos de importação, nos timers da selva e na chave da cópia do
+/// histórico (`backup.rs`, issue 106; fora deles, só GET).
 /// `lcu::WRITE_ALLOW` barra o caminho na hora; aqui se barra o módulo novo que tentasse escrever.
 #[test]
 fn only_the_import_modules_write_to_the_client() {
@@ -120,6 +121,7 @@ fn only_the_import_modules_write_to_the_client() {
     assert_eq!(
         writers,
         [
+            "backup.rs",
             "game_settings.rs",
             "import/ban.rs",
             "import/itemset.rs",
@@ -259,6 +261,17 @@ fn credentials_are_never_printed() {
             assert!(!(prints && secret), "{rel}: {}", line.trim());
         }
     }
+}
+
+/// O segredo da cópia na nuvem (`backup::Secret`) não sai do `backup.rs`: nenhum outro módulo o
+/// lê, guarda ou manda para a janela (lá ele só vai para a conta no cliente e vira chaves derivadas).
+#[test]
+fn backup_secret_stays_in_its_module() {
+    assert_eq!(
+        files_with(&["Secret::", "Secret>", ": Secret", "Secret)", "to_text()"]),
+        ["backup.rs"]
+    );
+    assert_eq!(files_with(&["workers.dev"]), ["backup.rs"]);
 }
 
 /// O atualizador só instala no clique: `update::install` é chamado só pelo comando

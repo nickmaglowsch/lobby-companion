@@ -64,6 +64,12 @@ pub struct Settings {
     pub theme_size: Option<(f64, f64)>,
     /// Overlay na partida (`overlay.rs`).
     pub overlay: OverlaySettings,
+    /// Cópia do histórico na nuvem (`backup.rs`, issue 106): a chave fica nas configurações da sua
+    /// conta Riot, e só o arquivo cifrado vai para o nosso servidor. Desligada por padrão.
+    pub cloud_backup: bool,
+    /// Pasta sincronizada (OneDrive, Drive…) onde cada PC grava a cópia dele (`backup.rs`).
+    /// Vazia = desligada. Só o backend muda (o jogador escolhe a pasta no diálogo do Windows).
+    pub backup_dir: String,
 }
 
 /// Regra de parada (`Settings::stop_rule`): parar depois de `losses` derrotas na sessão (sem
@@ -371,6 +377,8 @@ impl Default for Settings {
             theme: crate::themes::DEFAULT.into(),
             theme_size: None,
             overlay: OverlaySettings::default(),
+            cloud_backup: false,
+            backup_dir: String::new(),
         }
     }
 }

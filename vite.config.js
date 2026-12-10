@@ -52,7 +52,7 @@ export default defineConfig(() => ({
   // Testes da lógica pura da janela (`npm test`). Com os mesmos plugins: `$lib`, as runes dos
   // `.svelte.ts` e o `virtual:locales` (os textos reais do `en.json`).
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "cloud/**/*.test.ts"],
     environment: "node",
   },
 
