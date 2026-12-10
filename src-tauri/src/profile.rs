@@ -464,8 +464,17 @@ impl Account {
         Some(&self.ranks.get(&ladder)?.last()?.rank)
     }
 
-    /// Junta uma partida lida do cliente sem perder o que já se sabia dela.
-    pub fn merge(&mut self, mut line: Line) -> bool {
+    /// Junta uma partida lida do cliente sem perder o que já se sabia dela. Mudou algo, refaz a
+    /// regra ativa de cada partida (`history::settle`): ela depende das mais velhas.
+    pub fn merge(&mut self, line: Line) -> bool {
+        let changed = self.put(line);
+        if changed {
+            crate::history::settle(&mut self.games);
+        }
+        changed
+    }
+
+    fn put(&mut self, mut line: Line) -> bool {
         match self.games.iter_mut().find(|g| g.id == line.id) {
             Some(old) => {
                 line.lp = line.lp.or_else(|| old.lp.clone());
@@ -487,9 +496,15 @@ impl Account {
                 if let (Some(new), Some(was)) = (
                     line.detail.as_mut().and_then(|d| d.facts.as_mut()),
                     old.detail.as_ref().and_then(|d| d.facts.as_ref()),
-                ) && was.focus.is_some()
-                {
-                    new.focus.clone_from(&was.focus);
+                ) {
+                    if was.focus.is_some() {
+                        new.focus.clone_from(&was.focus);
+                    }
+                    // A regra ativa vem das outras partidas (`history::settle`), não da releitura.
+                    if new.rule.is_none() {
+                        new.rule.clone_from(&was.rule);
+                        new.rule_kept = was.rule_kept;
+                    }
                 }
                 let changed = *old != line;
                 *old = line;
@@ -520,6 +535,8 @@ impl Account {
         match facts {
             Some(f) if f.focus.as_deref() != rule => {
                 f.focus = rule.map(str::to_string);
+                // O foco desta vira a regra ativa das mais novas.
+                crate::history::settle(&mut self.games);
                 true
             }
             _ => false,

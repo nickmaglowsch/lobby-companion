@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DeathTag, Review } from "$lib/api";
 import en from "$lib/i18n/locales/en.json";
 import { mockReview } from "$lib/mockProfile";
-import { DEATH_TAGS, RULES, TIP_RULES, deathTags, focusView, isTag, ruleText, tagHint, tagLabel } from "./focus";
+import { DEATH_TAGS, RULES, TIP_RULES, deathTags, focusView, isTag, lostPhaseText, phaseName, ruleOfGame, ruleRecord, ruleText, tagHint, tagLabel } from "./focus";
 
 const keys = en as Record<string, string>;
 /** A análise de exemplo do Rift com outro foco e outras mortes. */
@@ -77,5 +77,44 @@ describe("foco", () => {
   });
   it("ponto que não veio na lista: só a regra", () => {
     expect(focusView(review({ focus: { tip: "thrown", rule: "thrown", times: [] } }))).toEqual({ rule: "thrown", why: [], tip: null });
+  });
+});
+
+describe("regra desta partida", () => {
+  it("a regra, se cumpriu e o placar dela", () => {
+    expect(ruleOfGame(review())).toEqual({ rule: "earlyDeaths", kept: true, games: 5, keptGames: 3 });
+    expect(ruleRecord("review.ruleRecord", 5, 3)).toBe("Kept in 3 of 5 games with this rule");
+  });
+  it("sem regra, regra desconhecida ou fora do Rift: nada", () => {
+    expect(ruleOfGame(review({ rule: null }))).toBeNull();
+    expect(ruleOfGame(review({ rule: { rule: "algoNovo", kept: true, games: 1, keptGames: 1 } }))).toBeNull();
+    expect(ruleOfGame(review({ rift: false }))).toBeNull();
+  });
+  it("etiqueta também é regra", () => {
+    expect(ruleOfGame(review({ rule: { rule: "greedy", kept: false, games: 2, keptGames: 0 } }))?.rule).toBe("greedy");
+  });
+  it("sem partidas contadas ou com número que não fecha, sem o placar", () => {
+    expect(ruleRecord("review.ruleRecord", 0, 0)).toBeNull();
+    expect(ruleRecord("review.ruleRecord", 2, 3)).toBeNull();
+    expect(ruleRecord("ownPlan.ruleRecord", 8, 5)).toBe("Kept in 5 of the last 8 games with it");
+  });
+});
+
+describe("onde a partida foi perdida", () => {
+  it("a fase pelo nome da economia e a queda do ouro sem sinal", () => {
+    expect(lostPhaseText(review())).toBe("Mid game: your team's gold fell by 6,800");
+    expect(lostPhaseText(review({ lostPhase: { phase: "early", gold: -1234.6 } }))).toBe("Laning phase: your team's gold fell by 1,235");
+  });
+  it("sem queda de ouro (perdeu à frente): a chance de vitória", () => {
+    expect(lostPhaseText(review({ lostPhase: { phase: "late", gold: 0 } }))).toBe("Late game: your win chance fell the most");
+    expect(lostPhaseText(review({ lostPhase: { phase: "late", gold: 900 } }))).toBe("Late game: your win chance fell the most");
+  });
+  it("vitória, fora do Rift ou sem o dado: nada", () => {
+    expect(lostPhaseText(review({ win: true }))).toBeNull();
+    expect(lostPhaseText(review({ rift: false }))).toBeNull();
+    expect(lostPhaseText(review({ lostPhase: null }))).toBeNull();
+  });
+  it("as três fases têm nome", () => {
+    expect([phaseName("early"), phaseName("mid"), phaseName("late")]).toEqual([keys["perf.phase.lane"], keys["perf.phase.mid"], keys["perf.phase.late"]]);
   });
 });

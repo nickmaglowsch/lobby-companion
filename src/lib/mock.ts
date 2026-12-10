@@ -245,10 +245,16 @@ export const mockHistoryPlan: HistoryPlan = {
   cause: { key: "caught", n: 14, total: 33 },
   // Só as partidas com a causa calculada: `total` ≤ `deaths`.
   tag: { key: "overextended", n: 19, total: 71 },
+  // A regra ativa é a do hábito mais frequente (morrer cedo): o bloco a mostra no topo, com o hábito embaixo.
+  rule: { rule: "earlyDeaths", games: 8, kept: 5 },
+  lostPhase: { key: "mid", n: 6, total: 11 },
   champion: { id: 31, games: 7, wins: 4 },
 };
-/** Com poucas partidas (`&seuplano=poucas`): só a linha neutra e o campeão. */
-export const mockHistoryPlanFew: HistoryPlan = { lane: null, games: 3, deaths: 14, habits: [], riskWindow: null, hotspot: null, cause: null, tag: null, champion: { id: 31, games: 2, wins: 1 } };
+/** Com poucas partidas (`&seuplano=poucas`): a regra do foco da última partida (sem hábito), a linha neutra e o campeão. */
+export const mockHistoryPlanFew: HistoryPlan = {
+  lane: null, games: 3, deaths: 14, habits: [], riskWindow: null, hotspot: null, cause: null, tag: null,
+  rule: { rule: "beforeObjective", games: 0, kept: 0 }, lostPhase: null, champion: { id: 31, games: 2, wins: 1 },
+};
 
 export const mockSettings: Settings = {
   tier: "emerald_plus", region: "all", patch: "", autoImport: true, importRunes: true, importItems: true,

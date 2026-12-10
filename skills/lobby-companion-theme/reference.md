@@ -358,6 +358,10 @@ In `css`, select with `[data-ui="name"]`:
 - `match-tabs`: post-game tabs
 - `match-performance`: post-game chart of the chosen summary card (you against the comparison, minute by minute)
 - `match-focus`: focus for the next game (one rule, top of the summary tab)
+- `match-rule`: rule you took into this game and whether you kept it (top of the summary tab)
+- `match-lost`: line with where the game was lost and the "worth rewatching" seal (summary tab)
+- `match-replay`: moments to rewatch in the replay (timeline tab)
+- `match-missed`: objectives and fights without you (timeline tab)
 - `match-tip`: one "improve" or "went well" line
 - `match-death-map`: map of your deaths (timeline tab)
 - `death-tags`: cause pills of one death (improve line and timeline)
@@ -375,6 +379,7 @@ In `css`, select with `[data-ui="name"]`:
 - `draft-picks`: pick suggestions area
 - `draft-insights`: game plan (which phase each team is stronger in) and your history against each enemy
 - `own-plan`: your plan: rules and stats from your own saved games, inside the game plan area
+- `own-rule`: your rule for the next game, top of your plan
 - `pick-card`: one pick suggestion
 - `ban-card`: one ban suggestion
 - `runes`: rune page

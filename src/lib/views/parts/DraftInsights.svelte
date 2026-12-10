@@ -6,9 +6,9 @@
   import { championIcon } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { laneName, pts, t } from "$lib/i18n/index.svelte";
-  import { OWN_PLAN_MIN, PHASES, ownPlanLines, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";
+  import { OWN_PLAN_MIN, PHASES, activeRule, ownPlanLines, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";
   import { clock, zoneName } from "./profile";
-  import { ruleText, tagHint } from "./focus";
+  import { phaseName, ruleRecord, ruleText, tagHint } from "./focus";
 
   /** `compact`: só o essencial (layouts apertados). */
   let { compact = false }: { compact?: boolean } = $props();
@@ -20,6 +20,16 @@
 
   const own = $derived(app.settings?.ownPlan ? app.historyPlan : null);
   const ownLines = $derived(own ? ownPlanLines(own, compact) : []);
+  /** A regra para a próxima partida (a mesma da inicial e do overlay), em destaque no topo do bloco. */
+  const ownRule = $derived(own ? activeRule(own) : null);
+  /** Embaixo dela: em quantas foi cumprida e, se veio de um hábito, em quantas partidas ele apareceu. */
+  const ownRuleWhy = $derived.by(() => {
+    if (!ownRule) return "";
+    const kept = ruleRecord("ownPlan.ruleRecord", ownRule.games, ownRule.kept);
+    const h = ownRule.habit;
+    const habit = h && !compact ? t("ownPlan.habit", { habit: habitName(h.id), games: h.games, total: h.total }) : null;
+    return [kept, habit].filter(Boolean).join(" · ");
+  });
   const ownChamp = $derived(own?.champion?.games ? own.champion : null);
   const habitName = (id: string) => t(`home.habit.${id}`);
 </script>
@@ -58,6 +68,13 @@
     {#if own}
       <div class="own" data-ui="own-plan" title={t("ownPlan.tip")}>
         <span class="lc-label">{t("ownPlan.title")}</span>
+        {#if ownRule}
+          <div class="rule active" data-ui="own-rule" title={t("ownPlan.ruleTip")}>
+            <span class="small key">{t("ownPlan.yourRule")}</span>
+            <p>{ruleText(ownRule.rule)}</p>
+            {#if ownRuleWhy}<span class="muted small why" title={ownRuleWhy}>{ownRuleWhy}</span>{/if}
+          </div>
+        {/if}
         {#if own.games < OWN_PLAN_MIN}
           <span class="muted small">{t("ownPlan.few", { n: OWN_PLAN_MIN })}</span>
         {:else if !ownLines.length}
@@ -81,8 +98,10 @@
           {:else if l.kind === "tag"}
             <div class="rule" title={tagHint(l.key)}>
               <span class="small">{t("ownPlan.tag", { tag: t(`review.tag.${l.key}`), n: l.n, total: l.total })}</span>
-              {#if !compact}<span class="muted small">{ruleText(l.key)}</span>{/if}
+              {#if !compact && l.key !== ownRule?.rule}<span class="muted small">{ruleText(l.key)}</span>{/if}
             </div>
+          {:else if l.kind === "lost"}
+            <span class="small">{t("ownPlan.lostPhase", { phase: phaseName(l.key), n: l.n, total: l.total })}</span>
           {:else}
             <span class="small">{t("ownPlan.cause", { kind: t(`review.kind.${l.key}`), n: l.n, total: l.total })}</span>
           {/if}
@@ -127,6 +146,11 @@
   .plan, .own, .history { display: grid; gap: 4px; min-width: 0; }
   .rule { display: grid; gap: 2px; min-width: 0; }
   .rule p { margin: 0; font-size: var(--t-sm); line-height: 1.35; }
+  /* A regra ativa: a primeira coisa do bloco, com a borda do que está escolhido. */
+  .rule.active { padding-inline-start: 8px; border-inline-start: 2px solid var(--gold); }
+  .rule.active p { font-weight: 600; }
+  .rule .key { color: var(--gold); font-weight: 600; }
+  .rule .why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .own > .small { line-height: 1.35; }
   .row.champ { grid-template-columns: 18px minmax(0, 1fr) auto; }
   .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
