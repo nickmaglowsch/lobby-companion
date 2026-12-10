@@ -1,7 +1,7 @@
 // Dados sintéticos para ver a interface no navegador (`npm run dev`), fora do Tauri.
 // Números inventados: não redistribuímos dados do lolalytics.
 import { query } from "./env";
-import type { Assets, Augment, Cards, Composition, GamePlan, Lineup, MatchupRecord, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
+import type { Assets, Augment, Cards, Composition, GamePlan, HistoryPlan, Lineup, MatchupRecord, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
 
 const item = (name: string, categories: string[] = []) => ({ name, icon: "", categories });
 
@@ -232,10 +232,26 @@ export const mockGamePlan: GamePlan = {
 /** Com poucos campeões (`&plano=preliminar`): só os números, sem conselho. */
 export const mockGamePlanPreliminary: GamePlan = { ...mockGamePlan, allyCount: 2, best: null, worst: null, preliminary: true };
 
+/** "Seu plano" do mock: dois hábitos, um corrigido, a janela de risco, o rio e as emboscadas (números inventados). */
+export const mockHistoryPlan: HistoryPlan = {
+  lane: "jungle", games: 20, deaths: 94,
+  habits: [
+    { id: "earlyDeaths", games: 9, total: 20, fixed: false },
+    { id: "caught", games: 6, total: 20, fixed: false },
+    { id: "laneCs", games: 7, total: 20, fixed: true },
+  ],
+  riskWindow: { from: 270, to: 390, deaths: 7, early: 16 },
+  hotspot: { key: "river", n: 31, total: 94 },
+  cause: { key: "caught", n: 14, total: 33 },
+  champion: { id: 31, games: 7, wins: 4 },
+};
+/** Com poucas partidas (`&seuplano=poucas`): só a linha neutra e o campeão. */
+export const mockHistoryPlanFew: HistoryPlan = { lane: null, games: 3, deaths: 14, habits: [], riskWindow: null, hotspot: null, cause: null, champion: { id: 31, games: 2, wins: 1 } };
+
 export const mockSettings: Settings = {
   tier: "emerald_plus", region: "all", patch: "", autoImport: true, importRunes: true, importItems: true,
   importSpells: true, runeChoice: "pick", minGames: 200, replaceCurrentPage: false, flashSlot: 1, postGame: true,
-  suggestBans: true, suggestPicks: true, matchupHistory: true, gamePlan: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
+  suggestBans: true, suggestPicks: true, matchupHistory: true, gamePlan: true, ownPlan: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
   language: "", clientLocale: "pt_BR",
   overlay: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,

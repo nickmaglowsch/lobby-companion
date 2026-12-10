@@ -21,6 +21,7 @@ const SCREENS = {
   "fase-bans": "fase=bans",
   "fase-escolha": "fase=picks",
   "fase-build": "fase=build",
+  "fase-plano": "fase=picks",  // + rolada até o "Seu plano" (SCROLL)
   inicio: "tela=inicio",
   progresso: "tela=progresso&aba=overview",
   fim: "tela=partida&aba=summary",
@@ -31,6 +32,8 @@ const SCREENS = {
 };
 /** Telas que não têm parâmetro: o botão (nome em pt-BR) clicado antes do print. */
 const CLICK = { aram: /escolha$/i, desordem: /^cartas$/i };
+/** Telas que mostram um bloco mais abaixo: o seletor rolado até o meio da janela antes do print. */
+const SCROLL = { "fase-plano": '[data-ui="own-plan"]' };
 /** A janela do app; o estúdio é maior. */
 const SIZE = { estudio: [1200, 746] };
 const WIDTHS = [1440, 800];
@@ -85,6 +88,7 @@ try {
           await page.getByRole("button", { name: CLICK[name] }).first().click();
           await page.waitForLoadState("networkidle");
         }
+        if (SCROLL[name]) await page.locator(SCROLL[name]).first().evaluate((e) => e.scrollIntoView({ block: "center" }));
         await page.evaluate(() => document.fonts.ready);
         // Ícones decodificados e animações de entrada paradas.
         await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 30_000 }).catch(() => {});

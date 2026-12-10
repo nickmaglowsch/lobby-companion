@@ -295,6 +295,8 @@ export interface Settings {
   matchupHistory: boolean;
   /** Na seleção, em que fase cada time costuma ser mais forte (`plan.rs`). */
   gamePlan: boolean;
+  /** Na seleção, o "Seu plano": hábitos, janela de risco e onde você mais morre, pelas suas partidas (`history.rs`). */
+  ownPlan: boolean;
   pickPool: "mastery" | "tier";
   /** Métrica das sugestões de ban e pick. */
   metric: Metric;
@@ -644,6 +646,29 @@ export interface GamePlan {
 }
 export type GamePhase = "early" | "mid" | "late";
 
+/** Um hábito do "Seu plano" (`history::PlanHabit`): `id` é o do ponto da análise (`earlyDeaths`, `caught`, `laneGold`,
+ *  `laneCs`), em `games` das `total` partidas recentes. `fixed` = era hábito nas 20 anteriores e não é mais. */
+export interface PlanHabit { id: string; games: number; total: number; fixed: boolean }
+/** Uma parte das suas mortes: `n` de `total`. */
+export interface PlanShare<K> { key: K; n: number; total: number }
+/** "Seu plano" na seleção (`history::HistoryPlan`), só das suas partidas do Rift guardadas com as mortes. */
+export interface HistoryPlan {
+  /** Rota das partidas usadas (`LANES`); null = todas (poucas partidas na rota ou rota desconhecida). */
+  lane: string | null;
+  /** Partidas e mortes usadas (as mais novas, até 20). */
+  games: number;
+  deaths: number;
+  habits: PlanHabit[];
+  /** Onde se concentram as mortes antes dos 15 min: de `from` a `to` (segundos), `deaths` das `early`. */
+  riskWindow: { from: number; to: number; deaths: number; early: number } | null;
+  /** Zona do mapa onde você mais morre (`zone.*`, do seu ponto de vista). */
+  hotspot: PlanShare<string> | null;
+  /** Tipo de morte evitável mais comum (solo, emboscada, pego), contado entre as evitáveis: `total` = elas. */
+  cause: PlanShare<DeathKind> | null;
+  /** Com o seu campeão nesta rota, em todas as partidas guardadas. */
+  champion: { id: number; games: number; wins: number } | null;
+}
+
 /** O que a janela do overlay desenha, em pixels físicos da área do jogo (`overlay::Frame`). */
 export interface OverlayFrame {
   preview: boolean;
@@ -820,6 +845,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     get_matchups: m.mockMatchups,
     // &plano=preliminar: o plano com poucos campeões (só os números, sem conselho).
     get_game_plan: q.get("plano") === "preliminar" ? m.mockGamePlanPreliminary : m.mockGamePlan,
+    // &seuplano=poucas: o "Seu plano" com menos de 5 partidas (a linha neutra).
+    get_history_plan: q.get("seuplano") === "poucas" ? m.mockHistoryPlanFew : m.mockHistoryPlan,
     // Aviso de versão nova só com ?update=1 (os prints da landing page saem sem ele).
     get_update: q.get("update") === "1" ? m.mockUpdate : null,
     check_update: m.mockUpdate,
@@ -866,6 +893,8 @@ export const api = {
   matchups: (enemies: number[]) => call<MatchupRecord[]>("get_matchups", { enemies }),
   /** Plano de jogo da composição (null = desligado, fora da seleção ou ARAM). */
   gamePlan: () => call<GamePlan | null>("get_game_plan"),
+  /** "Seu plano" pelo seu histórico (null = desligado, fora da seleção do Rift ou sem conta). */
+  historyPlan: () => call<HistoryPlan | null>("get_history_plan"),
   /** Na sua vez de banir: marca e trava o ban desse campeão no cliente. */
   banChampion: (championId: number) => call<void>("ban_champion", { championId }),
   /** Marca esse campeão no cliente, sem travar. */

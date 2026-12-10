@@ -372,6 +372,7 @@ In `css`, select with `[data-ui="name"]`:
 - `draft-bans`: bans area
 - `draft-picks`: pick suggestions area
 - `draft-insights`: game plan (which phase each team is stronger in) and your history against each enemy
+- `own-plan`: your plan: rules and stats from your own saved games, inside the game plan area
 - `pick-card`: one pick suggestion
 - `ban-card`: one ban suggestion
 - `runes`: rune page

@@ -138,6 +138,10 @@ pub struct Line {
     pub detail: Option<Detail>,
     /// A mesma partida no OP.GG (com a opção ligada), para o link da página dela.
     pub opgg: Option<OpGgLink>,
+    /// O cliente respondeu 404 ao detalhe ou à timeline dela (`career::fetch`): o `fill` não a lê
+    /// de novo. Erro passageiro ou cliente fechado nunca marcam.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
 }
 
 /// O que leva à página de uma partida sua no OP.GG: o id dele e o fim da partida (ms), como ele dá.
@@ -466,6 +470,7 @@ impl Account {
             Some(old) => {
                 line.lp = line.lp.or_else(|| old.lp.clone());
                 line.opgg = line.opgg.or_else(|| old.opgg.clone());
+                line.gone |= old.gone;
                 // O histórico do cliente não tem o detalhe, e a lane dele é um palpite.
                 if line.detail.is_none() && old.detail.is_some() {
                     line.detail.clone_from(&old.detail);
@@ -492,6 +497,17 @@ impl Account {
 
     pub fn line(&self, id: i64) -> Option<&Line> {
         self.games.iter().find(|g| g.id == id)
+    }
+
+    /// Marca a partida `id` como perdida no cliente (`Line::gone`). `false` = nada mudou.
+    pub fn mark_gone(&mut self, id: i64) -> bool {
+        match self.games.iter_mut().find(|g| g.id == id) {
+            Some(g) if !g.gone => {
+                g.gone = true;
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Põe o aviso de PDL na partida `id` guardada. `false` = ela não está aqui (nada muda).
@@ -765,7 +781,19 @@ impl Home {
             icon: a.icon,
             level: a.level,
             ranks: a.ranks.clone(),
-            games: a.games.iter().take(SHOWN).cloned().collect(),
+            games: a
+                .games
+                .iter()
+                .take(SHOWN)
+                .map(|g| {
+                    // As mortes de cada partida são do plano da seleção: a inicial não usa.
+                    let mut g = g.clone();
+                    if let Some(f) = g.detail.as_mut().and_then(|d| d.facts.as_mut()) {
+                        f.deaths_log = None;
+                    }
+                    g
+                })
+                .collect(),
             seasons: a.seasons.clone(),
             current_season: a.current_season,
             season: a.season.clone(),

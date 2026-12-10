@@ -38,6 +38,9 @@ pub struct Settings {
     /// Na seleção, em que fase da partida cada time é mais forte (`plan.rs`; WR por duração do
     /// lolalytics, um build geral por campeão travado, com o cache de sempre).
     pub game_plan: bool,
+    /// Na seleção, "Seu plano": o que as suas partidas guardadas dizem dos seus erros que se repetem
+    /// (`history.rs`; só o `profile.json`).
+    pub own_plan: bool,
     /// Candidatos da sugestão de pick: "mastery" = seu pool (maestria); "tier" = tier list da lane.
     pub pick_pool: String,
     /// Métrica das sugestões de ban e pick: "wpa" (probabilidade de vitória adicionada) ou
@@ -302,6 +305,7 @@ impl Default for Settings {
             suggest_picks: true,
             matchup_history: true,
             game_plan: true,
+            own_plan: true,
             pick_pool: "mastery".into(),
             metric: "wpa".into(),
             check_updates: true,
@@ -385,7 +389,7 @@ mod tests {
         assert_eq!(s.min_games, 200);
         assert!(s.auto_import);
         assert_eq!(s.patch_opt(), None);
-        assert!(s.suggest_picks && s.matchup_history && s.game_plan);
+        assert!(s.suggest_picks && s.matchup_history && s.game_plan && s.own_plan);
         assert!(s.overlay.waves && s.overlay.spawns && s.overlay.counter_items);
         assert_eq!(s.pick_pool, "mastery");
         assert!(s.check_updates && s.post_game);

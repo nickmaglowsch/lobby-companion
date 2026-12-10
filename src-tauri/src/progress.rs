@@ -15,7 +15,7 @@
 //! (`achievements.rs`, repositório `lobby-companion-achievements`).
 
 use crate::achievements::{Catalog, Rule};
-use crate::game::{Game, Objective, RIFT_MAP, Zone, zone};
+use crate::game::{Game, MIRROR, Objective, RIFT_MAP, Zone, zone};
 use crate::live;
 use crate::profile::Line;
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,49 @@ pub struct Facts {
     /// Ouro do seu time menos o do inimigo aos 20.
     pub team_gold20: Option<f64>,
     pub win: bool,
+    /// As suas mortes na partida (`review::deaths`), para o plano da seleção (`history.rs`).
+    /// `None` = fatos gravados antes deste campo (o `fill` lê a partida de novo). Lista, não número:
+    /// as conquistas não a enxergam (`achievements::row`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deaths_log: Option<Vec<DeathFact>>,
+}
+
+/// Uma morte sua, do seu ponto de vista: a posição espelhada no time vermelho (a sua base sempre
+/// embaixo à esquerda, como a zona, que já é do ponto de vista do time).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeathFact {
+    /// Segundos desde o início.
+    pub t: i64,
+    pub x: i32,
+    pub y: i32,
+    pub zone: Zone,
+    pub kind: crate::review::DeathKind,
+    /// Aliados por perto.
+    pub allies: usize,
+    /// Monstro épico que o inimigo pegou logo depois.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost: Option<Objective>,
+}
+
+impl DeathFact {
+    /// A morte de quem jogava no time `team` (100 = azul).
+    pub fn of(d: &crate::review::Death, team: i64) -> Self {
+        let (x, y) = if team == 100 {
+            (d.x, d.y)
+        } else {
+            (MIRROR.0 - d.x, MIRROR.1 - d.y)
+        };
+        Self {
+            t: d.t / 1000,
+            x: x.round() as i32,
+            y: y.round() as i32,
+            zone: d.zone,
+            kind: d.kind,
+            allies: d.allies,
+            lost: d.lost,
+        }
+    }
 }
 
 /// Rota de cada lane do Rift (`LANES`: topo, selva, meio, atirador, suporte).
@@ -144,6 +187,7 @@ pub fn facts(g: &Game, me: usize) -> Option<Facts> {
     };
     let sign = if team == 100 { 1.0 } else { -1.0 };
     let gold_at = |m: i64| at(m, |s| s.gold).and_then(|x| x.1);
+    let deaths = crate::review::deaths(g, me);
     Some(Facts {
         cs_min: p.cs as f64 / minutes,
         cs10: cs10.map(|x| x.0),
@@ -174,14 +218,12 @@ pub fn facts(g: &Game, me: usize) -> Option<Facts> {
         deaths_late: (g.duration >= 25 * 60).then(|| my_deaths(25 * MINUTE, i64::MAX)),
         takedowns10: before(10 * MINUTE).filter(roam).count() as i64,
         takedowns15: before(15 * MINUTE).filter(roam).count() as i64,
-        caught: crate::review::deaths(g, me)
-            .iter()
-            .filter(|d| d.caught)
-            .count() as i64,
+        caught: deaths.iter().filter(|d| d.caught).count() as i64,
         first_blood: g.kills.first().is_some_and(|k| k.killer == Some(me)),
         multi: p.multi,
         team_gold20: g.frame_at(20).map(|_| g.team_diff(20 * MINUTE).0 * sign),
         win: p.win,
+        deaths_log: Some(deaths.iter().map(|d| DeathFact::of(d, team)).collect()),
     })
 }
 
@@ -1477,10 +1519,60 @@ mod tests {
         // Ouro contra o oponente: +500 aos 14, +1000 aos 25.
         assert_eq!(f.gold_mid, Some(500.0));
         assert_eq!(f.gold_diff15, Some(800.0));
+        // As mortes vêm sempre (vazia = nenhuma), para o plano não ler a partida de novo.
+        assert!(f.deaths_log.is_some());
         // Fora do Rift ou sem a timeline: nada.
         let mut g = game();
         g.frames.clear();
         assert!(facts(&g, 1).is_none());
+    }
+
+    #[test]
+    fn deaths_are_kept_from_your_side_of_the_map() {
+        use crate::review::{Death, DeathKind};
+        let d = Death {
+            t: 125_400,
+            zone: Zone::River,
+            x: 1000.4,
+            y: 2000.0,
+            kind: DeathKind::Ganked,
+            level: 3,
+            killers: vec![1, 2],
+            allies: 1,
+            caught: true,
+            lost: Some(Objective::Dragon),
+            loss: Default::default(),
+            chance: -0.02,
+        };
+        let blue = DeathFact::of(&d, 100);
+        assert_eq!((blue.t, blue.x, blue.y), (125, 1000, 2000));
+        assert_eq!(
+            (blue.zone, blue.kind, blue.allies),
+            (Zone::River, DeathKind::Ganked, 1)
+        );
+        assert_eq!(blue.lost, Some(Objective::Dragon));
+        // Do vermelho: espelhada, a base dele embaixo à esquerda (a zona já vem do ponto de vista).
+        let red = DeathFact::of(&d, 200);
+        assert_eq!((red.x, red.y), (13800, 12900));
+        // Vai e volta pelo `profile.json`, sem os campeões de quem matou.
+        let text = serde_json::to_string(&red).unwrap();
+        assert!(!text.contains("killers"));
+        assert_eq!(serde_json::from_str::<DeathFact>(&text).unwrap(), red);
+    }
+
+    #[test]
+    fn facts_saved_before_the_deaths_have_none() {
+        // Fatos gravados antes do campo: `None` (o `fill` lê a partida de novo).
+        let old: Facts = serde_json::from_str(r#"{"csMin": 6.5, "deaths": 3}"#).unwrap();
+        assert_eq!((old.cs_min, &old.deaths_log), (6.5, &None));
+        // Sem as mortes, o campo nem é gravado.
+        assert!(!serde_json::to_string(&old).unwrap().contains("deathsLog"));
+        let new = Facts {
+            deaths_log: Some(vec![]),
+            ..old.clone()
+        };
+        let back: Facts = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+        assert_eq!(back.deaths_log, Some(vec![]));
     }
 
     #[test]

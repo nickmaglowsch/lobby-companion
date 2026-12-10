@@ -80,6 +80,7 @@ cargo run -- --maestria                # formato da maestria no cliente (só GET
 cargo run -- --perfil                  # seu elo, histórico e comparação com o próximo elo (só GET)
 cargo run -- --partida [id]            # análise de uma partida sua (sem id, a última do Rift)
 cargo run -- --progresso               # fatos das 20 últimas do Rift e o progresso (não grava)
+cargo run -- --plano [rota] [id]       # "Seu plano" da seleção pelas partidas guardadas (só lê o profile.json)
 cargo run -- --scout [opgg]            # o que o scout lê da partida aberta (sem identificar ninguém)
 cargo run -- --opgg 31                 # sua temporada no OP.GG (id do campeão)
 cargo run -- --opgg elo                # seu elo no OP.GG e as temporadas do cliente

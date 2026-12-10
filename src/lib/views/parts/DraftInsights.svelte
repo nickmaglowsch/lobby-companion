@@ -1,11 +1,13 @@
 <script lang="ts">
   // Na seleção: plano de jogo da composição (em que fase cada time costuma ser mais forte, pelo WR por duração
-  // do lolalytics) e o seu histórico contra cada inimigo como oponente de rota (só as suas partidas guardadas).
-  // Os dados vêm de `app.gamePlan`/`app.matchups` (recalculados quando mudam os campeões).
+  // do lolalytics), o "Seu plano" (o que as suas partidas dizem: hábitos viram regra, quando e onde você morre) e
+  // o seu histórico contra cada inimigo como oponente de rota (só as suas partidas guardadas).
+  // Os dados vêm de `app.gamePlan`/`app.historyPlan`/`app.matchups` (recalculados quando mudam os campeões).
   import { championIcon } from "$lib/api";
   import { app } from "$lib/app.svelte";
-  import { pts, t } from "$lib/i18n/index.svelte";
-  import { PHASES, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";
+  import { laneName, pts, t } from "$lib/i18n/index.svelte";
+  import { OWN_PLAN_MIN, PHASES, ownPlanLines, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";
+  import { clock, zoneName } from "./profile";
 
   /** `compact`: só o essencial (layouts apertados). */
   let { compact = false }: { compact?: boolean } = $props();
@@ -14,9 +16,14 @@
   const showPlan = $derived(!!app.settings?.gamePlan && (app.planBusy || app.planError || !!p));
   const top = $derived(phaseScale(p));
   const signedInt = (x: number) => pts(x, 0);
+
+  const own = $derived(app.settings?.ownPlan ? app.historyPlan : null);
+  const ownLines = $derived(own ? ownPlanLines(own, compact) : []);
+  const ownChamp = $derived(own?.champion?.games ? own.champion : null);
+  const habitName = (id: string) => t(`home.habit.${id}`);
 </script>
 
-{#if showPlan || app.matchups.length}
+{#if showPlan || own || app.matchups.length}
   <div class="insights" class:compact data-ui="draft-insights">
     {#if showPlan}
       <div class="plan">
@@ -47,6 +54,46 @@
         {/if}
       </div>
     {/if}
+    {#if own}
+      <div class="own" data-ui="own-plan" title={t("ownPlan.tip")}>
+        <span class="lc-label">{t("ownPlan.title")}</span>
+        {#if own.games < OWN_PLAN_MIN}
+          <span class="muted small">{t("ownPlan.few", { n: OWN_PLAN_MIN })}</span>
+        {:else if !ownLines.length}
+          <span class="muted small">{t("ownPlan.clean")}</span>
+        {/if}
+        {#each ownLines as l (l.kind === "rule" || l.kind === "fixed" ? `${l.kind}:${l.habit.id}` : l.kind)}
+          {#if l.kind === "rule"}
+            <div class="rule">
+              <p>{t(`ownPlan.rule.${l.habit.id}`)}</p>
+              <span class="muted small">{t("ownPlan.habit", { habit: habitName(l.habit.id), games: l.habit.games, total: l.habit.total })}</span>
+            </div>
+          {:else if l.kind === "fixed"}
+            <div class="rule" title={t("ownPlan.fixedHint")}>
+              <span class="small up">✓ {t("ownPlan.fixed", { habit: habitName(l.habit.id) })}</span>
+              {#if !compact}<span class="muted small">{t("ownPlan.fixedHint")}</span>{/if}
+            </div>
+          {:else if l.kind === "risk"}
+            <span class="small">{t("ownPlan.risk", { deaths: l.deaths, early: l.early, from: clock(l.from), to: clock(l.to) })}</span>
+          {:else if l.kind === "hotspot"}
+            <span class="small">{t("ownPlan.hotspot", { zone: zoneName(l.key), n: l.n, total: l.total })}</span>
+          {:else}
+            <span class="small">{t("ownPlan.cause", { kind: t(`review.kind.${l.key}`), n: l.n, total: l.total })}</span>
+          {/if}
+        {/each}
+        {#if ownChamp}
+          {@const label = t(own.lane ? "ownPlan.champLane" : "ownPlan.champAny", { champ: app.champName(ownChamp.id) })}
+          <div class="row champ">
+            <img src={championIcon(ownChamp.id)} alt="" />
+            <span class="name" title={label}>{label}</span>
+            <span class="rec {recordTone(ownChamp)}">{t("home.record", { wins: ownChamp.wins, losses: ownChamp.games - ownChamp.wins })}</span>
+          </div>
+        {/if}
+        {#if !compact && own.games >= OWN_PLAN_MIN}
+          <span class="muted small">{t("ownPlan.basis", { games: own.games })}{own.lane ? ` · ${laneName(own.lane)}` : ""}</span>
+        {/if}
+      </div>
+    {/if}
     {#if app.matchups.length}
       <div class="history">
         <span class="lc-label">{t("matchups.title")}</span>
@@ -71,7 +118,11 @@
 
 <style>
   .insights { display: grid; gap: 10px; min-width: 0; }
-  .plan, .history { display: grid; gap: 4px; min-width: 0; }
+  .plan, .own, .history { display: grid; gap: 4px; min-width: 0; }
+  .rule { display: grid; gap: 2px; min-width: 0; }
+  .rule p { margin: 0; font-size: var(--t-sm); line-height: 1.35; }
+  .own > .small { line-height: 1.35; }
+  .row.champ { grid-template-columns: 18px minmax(0, 1fr) auto; }
   .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .verdict { margin: 0; font-size: var(--t-sm); line-height: 1.35; }
   .phases { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; font-size: var(--t-xs); }

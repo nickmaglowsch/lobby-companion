@@ -11,6 +11,7 @@ Companion **leve** de League of Legends para Windows: builds do [lolalytics](htt
 - Build completo na janela: runas, habilidades, inícios, botas, núcleo de 3 itens, itens por posição e situacionais. Quando o campeão tem mais de uma build viável, dá para escolher qual importar.
 - **Confronto** contra um campeão escolhido, **composição** de dano dos dois times e **runas próprias**: várias páginas com nome por campeão, montadas na janela até sem o cliente aberto.
 - **Sugestão de bans e de picks** pelo seu time, pelos inimigos visíveis e pelo seu pool, em **WPA** (quanto muda a chance de vitória) ou **WR**. Clicar num ban bane, só na sua vez. Clicar num pick seleciona o campeão **sem travar**.
+- **Seu plano**: o que as suas partidas guardadas na mesma rota dizem para não repetir, como regras curtas (o hábito que mais se repete, a janela de tempo em que você mais morre cedo, onde e como você mais morre, e o hábito que você já corrigiu). Só estatística das suas partidas; dá para desligar.
 - **ARAM e ARAM: Desordem**: o modo da sala é reconhecido sozinho. No Desordem, as melhores cartas para o seu campeão e a sua build, sem win rate, com dados do [arammayhem.com](https://arammayhem.com/data/) (CC BY 4.0).
 
 **Na partida** (overlay opcional, só com a API oficial do jogo)

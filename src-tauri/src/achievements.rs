@@ -120,10 +120,14 @@ impl Rule {
     }
 }
 
-/// Os fatos de uma partida pelo nome da janela ("cs10", "firstBlood"…).
+/// Os fatos de uma partida pelo nome da janela ("cs10", "firstBlood"…). Só números, sim/não e
+/// vazios: listas (`deathsLog`) não são fatos de conquista.
 pub fn row(f: &Facts) -> Map<String, Value> {
     match serde_json::to_value(f) {
-        Ok(Value::Object(m)) => m,
+        Ok(Value::Object(mut m)) => {
+            m.retain(|_, v| !v.is_array() && !v.is_object());
+            m
+        }
         _ => Map::new(),
     }
 }
@@ -596,5 +600,12 @@ pub(crate) mod tests {
         ];
         want.sort_unstable();
         assert_eq!(got, want);
+        // A lista das mortes (`deathsLog`) não é fato de conquista, nem quando existe.
+        let f = Facts {
+            deaths_log: Some(vec![]),
+            ..Default::default()
+        };
+        assert!(!row(&f).contains_key("deathsLog"));
+        assert_eq!(row(&f).len(), want.len());
     }
 }
