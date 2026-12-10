@@ -21,7 +21,7 @@ try {
   const r = await fetch(URL, { redirect: "error", signal: AbortSignal.timeout(20_000) });
   if (!r.ok) throw new Error(`${r.status}`);
   const text = await r.text();
-  if (text.length > MAX_BYTES) throw new Error("grande demais");
+  if (Buffer.byteLength(text) > MAX_BYTES) throw new Error("grande demais");
   const data = JSON.parse(text);
   // A conferência inteira é a do Rust (e a do CI de lá); aqui só o que impede embutir lixo.
   if (data?.format !== FORMAT || !Array.isArray(data.achievements) || !data.achievements.length) {

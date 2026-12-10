@@ -7,4 +7,5 @@
 /gen/schemas
 
 # conquistas: baixadas do lobby-companion-achievements (scripts/official-achievements.mjs), nunca versionadas aqui
-/official/
+/official/*
+!/official/.gitkeep

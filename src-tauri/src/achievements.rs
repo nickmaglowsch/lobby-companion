@@ -23,7 +23,8 @@ use std::time::Duration;
 pub const FORMAT: &str = "lobby-companion-achievements/1";
 const URL: &str = "https://nickmaglowsch.github.io/lobby-companion-achievements/achievements.json";
 const MAX_BYTES: usize = 512 * 1024;
-const MAX_ACHIEVEMENTS: usize = 200;
+/// Cabe nos 512 KB com folga (cada uma, com os 22 idiomas, tem uns 3 KB).
+const MAX_ACHIEVEMENTS: usize = 100;
 const FILE: &str = "achievements.json";
 const FIRST: Duration = Duration::from_secs(5);
 const EVERY: Duration = Duration::from_secs(6 * 3600);

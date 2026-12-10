@@ -889,6 +889,12 @@ pub fn main_lane(games: &[Line]) -> Option<String> {
         .map(|(l, _)| (*l).to_string())
 }
 
+/// O pilar do foco existe na rota dele (sem rota guardada, nos focos de antes: na mais jogada agora,
+/// `main`).
+pub fn focus_fits(c: &FocusChoice, main: Option<&str>) -> bool {
+    c.pillar.fits(lane_of(c.lane.as_deref().or(main)))
+}
+
 /// Foco novo: os pilares que ficam guardam desde quando valem (e a rota); os novos começam agora,
 /// na rota `lane`.
 pub fn choose(
@@ -1648,6 +1654,21 @@ mod tests {
         assert!(per[&7].goals.is_empty());
         assert_eq!((per[&6].streak, per[&7].streak, per[&8].streak), (1, 1, 2));
         assert_eq!(p.weeks.iter().map(|w| w.tried).sum::<u32>(), 2);
+    }
+
+    #[test]
+    fn focus_without_lane_fits_by_the_main_lane() {
+        let old: FocusChoice =
+            serde_json::from_str(r#"{"pillar":"farm","since":5500,"suggested":true}"#).unwrap();
+        assert!(!focus_fits(&old, Some("support")));
+        assert!(focus_fits(&old, Some("middle")));
+        assert!(focus_fits(&old, None));
+        // Com a rota guardada, vale a dela.
+        let mid = FocusChoice {
+            lane: Some("middle".into()),
+            ..old
+        };
+        assert!(focus_fits(&mid, Some("support")));
     }
 
     #[test]

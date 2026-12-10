@@ -496,14 +496,14 @@ pub async fn progress(shared: &Shared) -> Option<Progress> {
     let t = now();
     let a = store.current_mut()?;
     let catalog = crate::achievements::current();
-    // Foco que o app escolheu num pilar que não existe mais na rota dele (o farm do suporte, de
-    // antes dos pilares por rota): o app escolhe de novo.
+    // Foco que o app escolheu num pilar que não existe na rota dele (o farm do suporte, de antes
+    // dos pilares por rota; sem rota guardada, a mais jogada agora): o app escolhe de novo.
+    let main = progress::main_lane(&a.games);
     if !a.focus.is_empty()
         && a.focus.iter().all(|c| c.suggested)
-        && a.focus.iter().any(|c| {
-            !c.pillar
-                .fits(c.lane.as_deref().and_then(crate::scout::lane_index))
-        })
+        && a.focus
+            .iter()
+            .any(|c| !progress::focus_fits(c, main.as_deref()))
     {
         a.focus.clear();
     }
@@ -552,12 +552,14 @@ pub async fn set_focus(
             .current_mut()
             .ok_or_else(|| crate::t!("err.clientClosed"))?;
         let lane = progress::main_lane(&a.games);
-        // Só os pilares da sua rota (`Pillar::fits`).
+        // Só os pilares da sua rota (`Pillar::fits`): um que ela não tem sai (a janela só mostra os
+        // dela, mas um foco de antes pode vir junto).
         let index = lane.as_deref().and_then(crate::scout::lane_index);
-        if pillars.iter().any(|p| !p.fits(index)) {
-            return Err(format!("pilar fora da rota {}", lane.unwrap_or_default()));
+        let pillars: Vec<Pillar> = pillars.iter().copied().filter(|p| p.fits(index)).collect();
+        if pillars.is_empty() {
+            return Err(format!("1 a {} pilares", progress::MAX_FOCUS));
         }
-        a.focus = progress::choose(&a.focus, pillars, now(), lane.as_deref());
+        a.focus = progress::choose(&a.focus, &pillars, now(), lane.as_deref());
         shared.career.save(&mut store);
     }
     changed(app);
