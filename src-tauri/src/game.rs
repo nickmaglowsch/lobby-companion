@@ -88,7 +88,7 @@ pub struct Kill {
     pub y: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Objective {
     Dragon,
@@ -457,7 +457,7 @@ pub fn lane_name(lane: Option<usize>) -> &'static str {
 }
 
 /// Lugar do mapa, do ponto de vista de um time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Zone {
     Top,
@@ -470,10 +470,12 @@ pub enum Zone {
     EnemyBase,
 }
 
+/// Centro de simetria do Summoner's Rift ×2: `(MIRROR.0 - x, MIRROR.1 - y)` é o ponto do outro lado.
+pub const MIRROR: (f64, f64) = (14800.0, 14900.0);
+
 /// Zona do Summoner's Rift (mesmas contas de `zones.py` do lol-review, validadas com as torres e a
 /// posição dos caçadores). Ordem: base, rotas, rio, selva.
 pub fn zone(x: f64, y: f64, team: i64) -> Zone {
-    const MIRROR: (f64, f64) = (14800.0, 14900.0);
     const TOP: [(f64, f64); 3] = [(1200.0, 4600.0), (1350.0, 13450.0), (10200.0, 13700.0)];
     const MID: [(f64, f64); 2] = [(3900.0, 3900.0), (10900.0, 11000.0)];
     /// Covis do barão e do dragão.

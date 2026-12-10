@@ -6,7 +6,7 @@
 use crate::app::{Shared, update};
 use crate::assets::lolalytics_slug;
 use crate::game::{Game, RIFT_MAP};
-use crate::lcu::Lcu;
+use crate::lcu::{Lcu, LcuError};
 use crate::lola::Lolalytics;
 use crate::lola::averages::{self, Reference};
 use crate::opgg::{OpGg, RiotId};
@@ -37,8 +37,12 @@ const GAP: Duration = Duration::from_millis(1500);
 pub const OPGG_EVERY: i64 = 30 * 60 * 1000;
 /// Pedida na tela (botão de atualizar, partida aberta sem o link): no máximo a cada 2 min.
 pub const OPGG_ASKED: i64 = 2 * 60 * 1000;
-/// Partidas do Rift sem os fatos do progresso lidas de novo em segundo plano (as mais novas).
-const MAX_FACTS: usize = 40;
+/// O `fill` grava o `profile.json` a cada tantas partidas lidas: ler todas as guardadas leva muito
+/// tempo (`GAP` cada) e fechar o app no meio não perde o que já foi lido.
+const SAVE_EVERY: usize = 20;
+/// Timeline que o cliente diz não existir (404) só marca a partida como perdida depois deste tempo
+/// do fim dela (ms): logo depois da partida ela pode ainda não ter sido gerada.
+const TIMELINE_GRACE: i64 = 24 * 60 * 60 * 1000;
 /// Com tantas partidas com fatos, o app escolhe um foco sozinho (o jogador troca depois).
 const AUTO_FOCUS: usize = 5;
 
@@ -53,6 +57,7 @@ pub struct Career {
     /// Hora da última consulta da evolução no OP.GG.
     opgg_at: AtomicI64,
     /// Partidas já lidas nesta sessão do app para os fatos (sem a timeline, não adianta repetir).
+    /// A que o cliente diz não existir fica também no `profile.json` (`Line::gone`).
     tried: Mutex<HashSet<i64>>,
 }
 
@@ -204,9 +209,10 @@ pub async fn opgg_sync(app: &AppHandle, shared: &Arc<Shared>, every: i64) {
     }
 }
 
-/// Lê, uma por vez, as ranqueadas recentes que ainda não têm o detalhe (participação em abates, CS
-/// aos 10, ouro aos 15) e as partidas do Rift sem os fatos do progresso. Cada partida é lida uma
-/// vez só por sessão do app.
+/// Lê, uma por vez, as partidas que `to_fill` escolhe: as ranqueadas recentes sem o detalhe
+/// (participação em abates, CS aos 10, ouro aos 15) e todas as do Rift guardadas sem os fatos do
+/// progresso ou sem as mortes (retroativo do plano da seleção). Cada partida é lida uma vez só por
+/// sessão do app; a que o cliente diz não existir mais fica marcada (`Line::gone`) e não volta.
 async fn fill(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu) {
     let career = &shared.career;
     if career.filling.swap(true, Ordering::SeqCst) {
@@ -214,50 +220,94 @@ async fn fill(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu) {
     }
     let (key, todo) = {
         let store = career.store.lock().await;
-        let mut todo: Vec<Line> = store
-            .current()
-            .into_iter()
-            .flat_map(|a| Ladder::ALL.into_iter().flat_map(|l| a.recent(l)))
-            .filter(|g| g.detail.is_none())
-            .cloned()
-            .collect();
-        let no_facts = store.current().into_iter().flat_map(|a| {
-            a.games
-                .iter()
-                .filter(|g| !g.remake && g.rift())
-                .filter(|g| g.detail.as_ref().is_none_or(|d| d.facts.is_none()))
-                .take(MAX_FACTS)
-        });
-        for g in no_facts {
-            if !todo.iter().any(|t| t.id == g.id) {
-                todo.push(g.clone());
-            }
-        }
+        let todo = store.current().map(to_fill).unwrap_or_default();
         (store.last.clone(), todo)
     };
     let todo = untried(&*career.tried.lock().await, todo);
-    let mut any = false;
+    let mut pending = 0;
     for line in todo {
         tokio::time::sleep(GAP).await;
         if busy(shared).await {
             // As que sobraram continuam fora de `tried`: a próxima chamada lê.
             break;
         }
-        // Só conta como tentada quando é lida de fato.
-        career.tried.lock().await.insert(line.id);
-        // Partida velha que o cliente não acha mais: fica sem o detalhe.
-        let Some(game) = load(career, lcu, line.id).await else {
-            continue;
+        let (game, gone) = match load_answer(career, lcu, line.id).await {
+            // Cliente fechado: esta e as que sobraram ficam para a próxima vez.
+            Answer::Offline => break,
+            Answer::Game(g, no_timeline) => {
+                let ended = line.created + line.duration * 1000;
+                (Some(g), is_gone(false, no_timeline, now() - ended))
+            }
+            Answer::NotFound => (None, is_gone(true, false, 0)),
+            // Erro passageiro: tenta de novo na próxima sessão do app.
+            Answer::Failed => (None, false),
         };
-        any |= store_detail(shared, &key, &game, &line).await;
+        // Só conta como tentada quando o cliente responde.
+        career.tried.lock().await.insert(line.id);
+        if let Some(game) = &game
+            && store_detail(shared, &key, game, &line).await
+        {
+            pending += 1;
+        }
+        if gone && mark_gone(shared, &key, line.id).await {
+            pending += 1;
+        }
+        if pending >= SAVE_EVERY {
+            pending = 0;
+            save_and_tell(app, career).await;
+        }
     }
-    if any {
-        let mut store = career.store.lock().await;
-        career.save(&mut store);
-        drop(store);
-        changed(app);
+    if pending > 0 {
+        save_and_tell(app, career).await;
     }
     career.filling.store(false, Ordering::SeqCst);
+}
+
+async fn save_and_tell(app: &AppHandle, career: &Career) {
+    let mut store = career.store.lock().await;
+    career.save(&mut store);
+    drop(store);
+    changed(app);
+}
+
+/// O que o `fill` lê de novo, na ordem: as ranqueadas recentes sem o detalhe e depois **todas** as
+/// partidas do Rift guardadas (sem refeitas, das mais novas para as mais velhas) sem os fatos ou com
+/// os fatos de antes das mortes (`Facts::deaths_log`). Nunca as que o cliente disse não ter mais.
+fn to_fill(a: &profile::Account) -> Vec<Line> {
+    let mut todo: Vec<Line> = Ladder::ALL
+        .into_iter()
+        .flat_map(|l| a.recent(l))
+        .filter(|g| g.detail.is_none() && !g.gone)
+        .cloned()
+        .collect();
+    let old = a
+        .games
+        .iter()
+        .filter(|g| !g.remake && g.rift() && !g.gone)
+        .filter(|g| {
+            g.detail
+                .as_ref()
+                .and_then(|d| d.facts.as_ref())
+                .is_none_or(|f| f.deaths_log.is_none())
+        });
+    for g in old {
+        if !todo.iter().any(|t| t.id == g.id) {
+            todo.push(g.clone());
+        }
+    }
+    todo
+}
+
+/// A partida não existe mais no cliente e não adianta tentar de novo: 404 no detalhe, ou 404 na
+/// timeline (nas duas tentativas) de uma partida que acabou há mais de `TIMELINE_GRACE` ms.
+fn is_gone(details_404: bool, timeline_404: bool, ended_ago: i64) -> bool {
+    details_404 || (timeline_404 && ended_ago > TIMELINE_GRACE)
+}
+
+/// Marca a partida `id` da conta `key` como perdida no cliente.
+async fn mark_gone(shared: &Shared, key: &str, id: i64) -> bool {
+    let mut store = shared.career.store.lock().await;
+    store.accounts.get_mut(key).is_some_and(|a| a.mark_gone(id))
 }
 
 /// As partidas de `todo` que ainda não foram tentadas nesta sessão do app. Uma partida entra em
@@ -281,27 +331,71 @@ async fn store_detail(shared: &Shared, key: &str, game: &Game, line: &Line) -> b
         .is_some_and(|a| a.merge(Line::from_game(game, me)))
 }
 
-/// Detalhe e timeline de uma partida. Sem a timeline (o cliente às vezes responde 500), segue sem.
-async fn fetch(lcu: &Lcu, id: i64) -> Option<Game> {
-    let details = lcu
-        .get(&format!("/lol-match-history/v1/games/{id}"))
-        .await
-        .ok()?;
-    let path = format!("/lol-match-history/v1/game-timelines/{id}");
-    let mut timeline = lcu.get(&path).await.ok();
-    if timeline.is_none() {
-        tokio::time::sleep(Duration::from_millis(800)).await;
-        timeline = lcu.get(&path).await.ok();
+/// O que o cliente respondeu ao pedir uma partida.
+enum Answer<G> {
+    /// Veio (com ou sem a timeline); `true` = o cliente respondeu 404 à timeline nas duas vezes.
+    Game(G, bool),
+    /// 404 no detalhe: o cliente não tem a partida.
+    NotFound,
+    /// Outro erro do cliente (500, resposta que não se entende): pode dar certo outro dia.
+    Failed,
+    /// Sem conexão com o cliente (fechou ou reiniciou).
+    Offline,
+}
+
+/// Como um erro do cliente conta. Só o 404 diz que a partida não existe.
+fn answer_of<G>(e: &LcuError) -> Answer<G> {
+    match e {
+        LcuError::Http { status: 404, .. } => Answer::NotFound,
+        LcuError::Net(_) => Answer::Offline,
+        _ => Answer::Failed,
     }
-    Game::parse(&details, timeline.as_ref())
+}
+
+/// Detalhe e timeline de uma partida. Sem a timeline (o cliente às vezes responde 500), segue sem.
+async fn fetch_answer(lcu: &Lcu, id: i64) -> Answer<Game> {
+    let details = match lcu.get(&format!("/lol-match-history/v1/games/{id}")).await {
+        Ok(v) => v,
+        Err(e) => return answer_of(&e),
+    };
+    let path = format!("/lol-match-history/v1/game-timelines/{id}");
+    let mut timeline = lcu.get(&path).await;
+    if timeline.is_err() {
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        timeline = lcu.get(&path).await;
+    }
+    let no_timeline = matches!(timeline, Err(LcuError::Http { status: 404, .. }));
+    match Game::parse(&details, timeline.ok().as_ref()) {
+        Some(g) => Answer::Game(g, no_timeline),
+        None => Answer::Failed,
+    }
+}
+
+async fn fetch(lcu: &Lcu, id: i64) -> Option<Game> {
+    match fetch_answer(lcu, id).await {
+        Answer::Game(g, _) => Some(g),
+        _ => None,
+    }
 }
 
 /// A partida, da memória ou do cliente.
 async fn load(career: &Career, lcu: &Lcu, id: i64) -> Option<Arc<Game>> {
-    if let Some(g) = career.games.lock().await.get(&id) {
-        return Some(g.clone());
+    match load_answer(career, lcu, id).await {
+        Answer::Game(g, _) => Some(g),
+        _ => None,
     }
-    let game = Arc::new(fetch(lcu, id).await?);
+}
+
+async fn load_answer(career: &Career, lcu: &Lcu, id: i64) -> Answer<Arc<Game>> {
+    if let Some(g) = career.games.lock().await.get(&id) {
+        return Answer::Game(g.clone(), false);
+    }
+    let (game, no_timeline) = match fetch_answer(lcu, id).await {
+        Answer::Game(g, t) => (Arc::new(g), t),
+        Answer::NotFound => return Answer::NotFound,
+        Answer::Failed => return Answer::Failed,
+        Answer::Offline => return Answer::Offline,
+    };
     // Sem a timeline não fica guardada: da próxima vez ela pode vir.
     if !game.frames.is_empty() {
         let mut cache = career.games.lock().await;
@@ -310,7 +404,7 @@ async fn load(career: &Career, lcu: &Lcu, id: i64) -> Option<Arc<Game>> {
         }
         cache.insert(id, game.clone());
     }
-    Some(game)
+    Answer::Game(game, no_timeline)
 }
 
 /// A linha de uma partida **sua** (do histórico da conta em uso). `None` = não é sua.
@@ -370,6 +464,28 @@ pub async fn matchups(shared: &Shared, enemies: &[i64]) -> Vec<crate::matchups::
     store.current().map_or_else(Vec::new, |a| {
         crate::matchups::records(&a.games, enemies, mine)
     })
+}
+
+/// "Seu plano" na seleção (`history.rs`), com o mesmo portão do histórico no confronto: a rota é a
+/// sua posição na seleção (sem ela, a mais jogada nas 20 últimas do Rift) e o campeão, o da tela.
+/// `None` com a opção desligada, fora da seleção do Rift ou sem conta vista.
+pub async fn history_plan(shared: &Shared) -> Option<crate::history::HistoryPlan> {
+    let on = shared.settings.lock().await.own_plan;
+    let (in_select, mode, champion) = {
+        let s = shared.snapshot.lock().await;
+        (s.in_champ_select, s.mode, s.champion_id)
+    };
+    if !crate::plan::allowed(on, in_select, mode) {
+        return None;
+    }
+    let position = crate::app::my_lane(shared).await;
+    let store = shared.career.store.lock().await;
+    let a = store.current()?;
+    let lane = position.or_else(|| progress::main_lane(&a.games));
+    let index = lane
+        .as_deref()
+        .and_then(|l| crate::scout::LANES.iter().position(|x| *x == l));
+    Some(crate::history::plan(&a.games, index, champion))
 }
 
 /// O que a tela inicial mostra. `None` = o app ainda não viu nenhuma conta.
@@ -735,6 +851,47 @@ pub async fn progress_cli() {
     println!("{p:#?}");
 }
 
+/// `--plano [rota] [campeão]`: o "Seu plano" (`history.rs`) das partidas guardadas no
+/// `profile.json` da última conta vista, para a rota (sem ela, a mais jogada nas 20 últimas do Rift)
+/// e o campeão (id; 0 = nenhum). Só lê o arquivo: nada vai ao cliente e nada é gravado. Sem nomes.
+pub fn plan_cli(lane: Option<String>, champion: i64) {
+    let path = std::env::var_os("APPDATA")
+        .map_or_else(std::env::temp_dir, PathBuf::from)
+        .join("dev.nickmaglowsch.lobbycompanion")
+        .join("profile.json");
+    let Some(store) = std::fs::read(&path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Store>(&b).ok())
+    else {
+        return println!("profile.json: ausente ou ilegível");
+    };
+    let Some(a) = store.current() else {
+        return println!("conta: nenhuma guardada");
+    };
+    let rift = a.games.iter().filter(|g| !g.remake && g.rift());
+    let with_deaths = rift
+        .clone()
+        .filter(|g| {
+            g.detail
+                .as_ref()
+                .and_then(|d| d.facts.as_ref())
+                .is_some_and(|f| f.deaths_log.is_some())
+        })
+        .count();
+    println!(
+        "partidas guardadas: {} ({} do Rift, {with_deaths} com as mortes, {} perdidas no cliente)",
+        a.games.len(),
+        rift.count(),
+        a.games.iter().filter(|g| g.gone).count()
+    );
+    let lane = lane.or_else(|| progress::main_lane(&a.games));
+    let index = lane
+        .as_deref()
+        .and_then(|l| crate::scout::LANES.iter().position(|x| *x == l));
+    println!("rota pedida: {lane:?}");
+    println!("{:#?}", crate::history::plan(&a.games, index, champion));
+}
+
 /// `--perfil`: o seu elo, o histórico e a comparação com o próximo elo. `--partida [id]`: a análise
 /// (da última, sem o id). Só GET; nada é gravado.
 pub async fn cli(id: Option<i64>, home: bool) {
@@ -926,6 +1083,98 @@ mod tests {
         }
         // O placar com nomes nunca é pedido aqui.
         assert!(fake.requests().iter().all(|r| r.method == "GET"));
+    }
+
+    #[test]
+    fn fill_reads_every_rift_game_without_the_deaths_newest_first() {
+        use crate::profile::{Account, Detail};
+        use crate::progress::Facts;
+        let rift = |id: i64, facts: Option<Facts>| Line {
+            id,
+            created: 10_000 - id,
+            map: RIFT_MAP,
+            lane: "top".into(),
+            detail: facts.map(|f| Detail {
+                facts: Some(f),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let with_deaths = || Facts {
+            deaths_log: Some(vec![]),
+            ..Default::default()
+        };
+        let mut a = Account::default();
+        // 60 partidas sem as mortes (mais que as 40 de antes), a 61ª já com elas.
+        for id in 1..=60 {
+            a.merge(rift(id, Some(Facts::default())));
+        }
+        a.merge(rift(61, Some(with_deaths())));
+        a.merge(rift(62, None));
+        // Refeita, ARAM e a que o cliente disse não ter mais ficam de fora.
+        a.merge(Line {
+            remake: true,
+            ..rift(63, None)
+        });
+        a.merge(Line {
+            map: 12,
+            lane: String::new(),
+            ..rift(64, None)
+        });
+        a.merge(rift(65, None));
+        assert!(a.mark_gone(65));
+        assert!(!a.mark_gone(65), "já marcada");
+        let todo = ids(&to_fill(&a));
+        let mut want: Vec<i64> = (1..=60).collect();
+        want.push(62);
+        assert_eq!(todo, want, "das mais novas para as mais velhas");
+        // A marca fica quando o histórico do cliente traz a partida de novo.
+        a.merge(rift(65, None));
+        assert!(a.line(65).unwrap().gone);
+    }
+
+    #[test]
+    fn only_not_found_marks_a_game_as_gone() {
+        // 404 no detalhe: o cliente não tem a partida.
+        assert!(is_gone(true, false, 0));
+        // 404 na timeline só depois de um dia: logo depois da partida ela pode não ter saído.
+        assert!(!is_gone(false, true, TIMELINE_GRACE));
+        assert!(is_gone(false, true, TIMELINE_GRACE + 1));
+        assert!(!is_gone(false, false, i64::MAX));
+        let fake = FakeLcu::start();
+        fake.on(
+            "GET",
+            "/lol-match-history/v1/games/1",
+            500,
+            &json!({"message": "ocupado"}),
+        )
+        .get("/lol-match-history/v1/games/2", &details())
+        .on(
+            "GET",
+            "/lol-match-history/v1/game-timelines/2",
+            500,
+            &json!({"message": "ocupado"}),
+        )
+        .get("/lol-match-history/v1/games/3", &details());
+        let dir = TempDir::new("career-gone");
+        let career = Career::new(dir.join("profile.json"));
+        let answer = |id| block_on(load_answer(&career, &fake.lcu, id));
+        // Erro passageiro: não marca.
+        assert!(matches!(answer(1), Answer::Failed));
+        assert!(matches!(answer(2), Answer::Game(_, false)));
+        // Não combinado no teste = 404.
+        assert!(matches!(answer(3), Answer::Game(_, true)));
+        assert!(matches!(answer(4), Answer::NotFound));
+        // Cliente fechado: nem marca nem conta como tentada.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .unwrap()
+            .port();
+        let lcu = Lcu::at_port(port);
+        assert!(matches!(
+            block_on(load_answer(&career, &lcu, 5)),
+            Answer::Offline
+        ));
     }
 
     #[test]

@@ -1602,6 +1602,11 @@ async fn tag_damage_mix(shared: &Shared, draft: &Draft, suggestions: &mut [PickS
     picks::tag_damage(suggestions, &allies, &types);
 }
 
+/// A sua posição atribuída na seleção (lane do lolalytics, `LANES`); `None` = o cliente não deu.
+pub async fn my_lane(shared: &Shared) -> Option<String> {
+    shared.select.lock().await.my_lane.clone()
+}
+
 /// Plano de jogo da composição (`plan.rs`): o WR por duração de cada campeão da seleção (aliados
 /// escolhidos ou declarados, com a lane deles; inimigos visíveis, na lane mais jogada). Um
 /// `build-full` por campeão, o mesmo dos bans, com o cache de 6 h e 1 requisição por segundo. `None`

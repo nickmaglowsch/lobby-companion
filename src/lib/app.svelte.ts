@@ -3,7 +3,7 @@
 import { warmIcons } from "$lib/warm";
 import {
   api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot, winRuneSet,
-  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type GamePlan, type MatchupRecord, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
+  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type GamePlan, type HistoryPlan, type MatchupRecord, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
 } from "./api";
 import { findChampion } from "./champSearch";
 import { mocked, query } from "./env";
@@ -50,8 +50,11 @@ class AppState {
   matchups = $state<MatchupRecord[]>([]);
   /** O histórico foi pedido (a opção vale agora): lista vazia = nenhuma partida sua contra eles. */
   matchupsAsked = $state(false);
-  /** Algo do plano ou do histórico para mostrar (os layouts só abrem o bloco com isso). */
-  insights = $derived(!!this.gamePlan || this.planBusy || this.planError || this.matchups.length > 0);
+  /** "Seu plano": o que o seu histórico diz (hábitos, janela de risco, onde e como você morre); null = desligado,
+   *  fora da seleção do Rift ou sem conta. */
+  historyPlan = $state<HistoryPlan | null>(null);
+  /** Algo do plano, do seu plano ou do histórico para mostrar (os layouts só abrem o bloco com isso). */
+  insights = $derived(!!this.gamePlan || this.planBusy || this.planError || this.matchups.length > 0 || !!this.historyPlan);
   /** Páginas de runas próprias (todas); a do build em tela é `ownPage`. */
   ownPages = $state<OwnPage[]>([]);
   ownBusy = $state(false);
@@ -297,8 +300,9 @@ class AppState {
     this.refreshInsights();
   }
 
-  /** Plano de jogo e histórico contra os inimigos: só na seleção do Rift, quando mudam os campeões, o seu campeão,
-   *  as opções ou os filtros do lolalytics (`insightRequest`). O plano busca um build geral por campeão (cache de 6 h). */
+  /** Plano de jogo, seu plano e histórico contra os inimigos: só na seleção do Rift, quando mudam os campeões, o seu
+   *  campeão, a sua posição, as opções ou os filtros do lolalytics (`insightRequest`). O plano busca um build geral
+   *  por campeão (cache de 6 h); o seu plano e o histórico só leem as suas partidas guardadas. */
   refreshInsights() {
     const s = this.snap;
     const req = insightRequest({
@@ -307,6 +311,8 @@ class AppState {
       allies: s?.allyPicks ?? [],
       enemies: s?.enemyPicks ?? [],
       championId: s?.championId,
+      // A sua posição na seleção (a mesma das sugestões de pick e de ban).
+      lane: s?.picks?.lane ?? s?.bans?.lane ?? null,
       settings: this.settings,
     });
     if (req.key === this.insightKey) return;
@@ -316,6 +322,8 @@ class AppState {
     this.matchupsAsked = req.matchups;
     if (req.matchups) api.matchups(s!.enemyPicks).then((m) => { if (fresh()) this.matchups = m; }, () => { if (fresh()) this.matchups = []; });
     else this.matchups = [];
+    if (req.own) api.historyPlan().then((p) => { if (fresh()) this.historyPlan = p; }, () => { if (fresh()) this.historyPlan = null; });
+    else this.historyPlan = null;
     this.planError = false;
     if (!req.plan) {
       this.gamePlan = null;

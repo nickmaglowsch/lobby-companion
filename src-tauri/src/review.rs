@@ -15,7 +15,7 @@ use crate::progress::Facts;
 use crate::scout::LANES;
 use crate::versus;
 use crate::winprob::{self, Shift};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Melhor ou pior que a comparação por esta fração já conta como diferença.
 const MARGIN: f64 = 0.12;
@@ -58,7 +58,7 @@ const LANE_CS: [Option<i64>; 5] = [Some(23), Some(21), Some(17), Some(17), None]
 const MIDDLE: usize = 2;
 /// Hábitos: das últimas `HABIT_GAMES` partidas do Rift com os fatos, o ponto que aparece em pelo
 /// menos `HABIT_MIN` delas e em um terço das que contam.
-const HABIT_GAMES: usize = 20;
+pub(crate) const HABIT_GAMES: usize = 20;
 const HABIT_MIN: usize = 3;
 
 /// O corte da rota numa tabela por `LANES`.
@@ -287,7 +287,7 @@ pub struct Mark {
 }
 
 /// Que tipo de morte foi, pelo que aconteceu em volta (`FIGHT_TIME`, `FIGHT_NEAR`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DeathKind {
     /// Um inimigo só, sem outra morte em volta.
@@ -967,8 +967,24 @@ type HabitRule = fn(Option<usize>, &Facts) -> Option<bool>;
 /// fatos (sem refeitas, as mais novas primeiro), pelas mesmas regras de `moments`. Só você contra
 /// você mesmo; do mais frequente para o menos.
 pub fn recurring(lines: &[Line]) -> Vec<Habit> {
+    habits(lines)
+}
+
+/// `recurring` sobre linhas já escolhidas (o plano da seleção passa as de uma rota ou as 20
+/// anteriores): das que contam (Rift, sem refeitas, com os fatos), as `HABIT_GAMES` primeiras.
+pub(crate) fn habits<'a>(lines: impl IntoIterator<Item = &'a Line>) -> Vec<Habit> {
+    let mut out: Vec<Habit> = tally(lines)
+        .into_iter()
+        .filter(|h| h.games >= HABIT_MIN && h.games * 3 >= h.total)
+        .collect();
+    out.sort_by_key(|h| std::cmp::Reverse(h.games));
+    out
+}
+
+/// Em quantas partidas cada regra disparou e em quantas ela vale, sem corte (na ordem das regras).
+pub(crate) fn tally<'a>(lines: impl IntoIterator<Item = &'a Line>) -> Vec<Habit> {
     let recent: Vec<(Option<usize>, &Facts)> = lines
-        .iter()
+        .into_iter()
         .filter(|l| !l.remake && l.map == RIFT_MAP)
         .filter_map(|l| {
             let facts = l.detail.as_ref()?.facts.as_ref()?;
@@ -996,17 +1012,17 @@ pub fn recurring(lines: &[Line]) -> Vec<Habit> {
             f.cs_diff10.map(|d| behind(d, cut))
         }),
     ];
-    let mut out: Vec<Habit> = rules
+    rules
         .into_iter()
-        .filter_map(|(id, rule)| {
+        .map(|(id, rule)| {
             let fired: Vec<bool> = recent.iter().filter_map(|(l, f)| rule(*l, f)).collect();
-            let games = fired.iter().filter(|x| **x).count();
-            let total = fired.len();
-            (games >= HABIT_MIN && games * 3 >= total).then_some(Habit { id, games, total })
+            Habit {
+                id,
+                games: fired.iter().filter(|x| **x).count(),
+                total: fired.len(),
+            }
         })
-        .collect();
-    out.sort_by_key(|h| std::cmp::Reverse(h.games));
-    out
+        .collect()
 }
 
 /// O que mostrar primeiro: o peso da métrica ou, se maior, o da chance de vitória que mexeu; no

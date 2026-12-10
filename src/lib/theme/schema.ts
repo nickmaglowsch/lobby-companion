@@ -267,7 +267,7 @@ export const HOOKS: Record<string, string> = {
   match: "post-game screen", "match-hero": "post-game header", "match-tabs": "post-game tabs", "match-performance": "post-game chart of the chosen summary card (you against the comparison, minute by minute)", "match-tip": "one \"improve\" or \"went well\" line", "match-death-map": "map of your deaths (timeline tab)",
   "match-card": "one summary card (ring and bars)", "match-table": "stats table of the ten champions", "match-team": "one team of the scoreboard", "match-graph": "graph card",
   "settings-nav": "settings sections menu", "settings-row": "one setting", "settings-card": "one overlay feature in the settings",
-  draft: "champ select screen (any layout)", "draft-steps": "bans → pick → build steps", "draft-build": "build area", "draft-bans": "bans area", "draft-picks": "pick suggestions area", "draft-insights": "game plan (which phase each team is stronger in) and your history against each enemy",
+  draft: "champ select screen (any layout)", "draft-steps": "bans → pick → build steps", "draft-build": "build area", "draft-bans": "bans area", "draft-picks": "pick suggestions area", "draft-insights": "game plan (which phase each team is stronger in) and your history against each enemy", "own-plan": "your plan: rules and stats from your own saved games, inside the game plan area",
   "pick-card": "one pick suggestion", "ban-card": "one ban suggestion", runes: "rune page", item: "one item", augments: "ARAM: Mayhem augment list", bench: "ARAM bench",
   dialog: "settings and rune editor dialogs", settings: "settings form", notice: "notices", update: "update banner",
 };

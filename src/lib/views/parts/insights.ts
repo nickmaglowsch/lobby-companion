@@ -1,22 +1,31 @@
-// Contas do plano de jogo e do histórico no confronto (`DraftInsights.svelte`, `app.refreshInsights`), sem estado.
-import type { GameMode, GamePhase, GamePlan, MatchupRecord, Settings } from "$lib/api";
+// Contas do plano de jogo, do "Seu plano" e do histórico no confronto (`DraftInsights.svelte`, `app.refreshInsights`), sem estado.
+import type { DeathKind, GameMode, GamePhase, GamePlan, HistoryPlan, MatchupRecord, PlanHabit, Settings } from "$lib/api";
 
 export const PHASES: GamePhase[] = ["early", "mid", "late"];
 
 /** O que pedir na seleção. `key` muda quando muda algo que pede outra conta. Só na seleção do Rift (o
- *  backend confere de novo): o plano com algum aliado e inimigo, o histórico com algum inimigo. */
+ *  backend confere de novo): o plano com algum aliado e inimigo, o histórico com algum inimigo. O "Seu plano"
+ *  (`own`) é só das suas partidas: vale desde o começo da seleção, sem esperar inimigo, e muda com a sua
+ *  posição (`lane`) e o seu campeão. */
 export function insightRequest(o: {
   inChampSelect: boolean;
   mode: GameMode;
   allies: number[];
   enemies: number[];
   championId: number | null | undefined;
-  settings: Pick<Settings, "gamePlan" | "matchupHistory" | "tier" | "region" | "patch"> | null;
-}): { key: string; plan: boolean; matchups: boolean } {
+  /** A sua posição na seleção (`LANES`); null = sem posição (normal às cegas, personalizada). */
+  lane?: string | null;
+  settings: Pick<Settings, "gamePlan" | "matchupHistory" | "ownPlan" | "tier" | "region" | "patch"> | null;
+}): { key: string; plan: boolean; matchups: boolean; own: boolean } {
   const st = o.settings;
-  const on = o.inChampSelect && o.mode === "rift" && !!st && o.enemies.length > 0;
-  const key = JSON.stringify([on, o.allies, o.enemies, o.championId ?? null, st?.gamePlan, st?.matchupHistory, st?.tier, st?.region, st?.patch]);
-  return { key, plan: on && !!st?.gamePlan && o.allies.length > 0, matchups: on && !!st?.matchupHistory };
+  const rift = o.inChampSelect && o.mode === "rift" && !!st;
+  const on = rift && o.enemies.length > 0;
+  const own = rift && !!st?.ownPlan;
+  const key = JSON.stringify([
+    on, own, o.allies, o.enemies, o.championId ?? null, own ? (o.lane ?? null) : null,
+    st?.gamePlan, st?.matchupHistory, st?.tier, st?.region, st?.patch,
+  ]);
+  return { key, plan: on && !!st?.gamePlan && o.allies.length > 0, matchups: on && !!st?.matchupHistory, own };
 }
 
 /** Seu time menos o inimigo na fase `i` (pontos de WR); null sem dado dos dois. */
@@ -46,4 +55,33 @@ export function tone(x: number | null): "up" | "down" | "" {
 /** Cor do retrospecto: mais vitórias que derrotas, menos, ou empate. */
 export function recordTone(m: Pick<MatchupRecord, "wins" | "games">): "up" | "down" | "" {
   return m.wins * 2 > m.games ? "up" : m.wins * 2 < m.games ? "down" : "";
+}
+
+/** Partidas do Rift (com as mortes guardadas) que o "Seu plano" precisa para dizer algo (o mesmo corte que o
+ *  backend usa para ficar só com a rota, `history.rs`). Abaixo disso, só a linha neutra. */
+export const OWN_PLAN_MIN = 5;
+/** Hábitos que têm regra (`ownPlan.rule.<id>`); outro id que o backend mande fica de fora. */
+export const PLAN_RULES = ["earlyDeaths", "caught", "laneGold", "laneCs"];
+
+/** Uma linha do "Seu plano": regra de um hábito atual, hábito corrigido, janela de risco, zona ou tipo de morte. */
+export type OwnPlanLine =
+  | { kind: "rule"; habit: PlanHabit }
+  | { kind: "fixed"; habit: PlanHabit }
+  | { kind: "risk"; from: number; to: number; deaths: number; early: number }
+  | { kind: "hotspot"; key: string; n: number; total: number }
+  | { kind: "cause"; key: DeathKind; n: number; total: number };
+
+/** O que mostrar do "Seu plano", na ordem: as regras dos hábitos atuais (até 2; compacto, 1), os corrigidos, a
+ *  janela de risco, a zona e o tipo de morte. Compacto: uma regra (ou, sem nenhuma, um corrigido) e só o primeiro
+ *  dos números. Com menos de `OWN_PLAN_MIN` partidas, nada (a janela mostra a linha neutra). */
+export function ownPlanLines(p: HistoryPlan, compact: boolean): OwnPlanLine[] {
+  if (p.games < OWN_PLAN_MIN) return [];
+  const known = p.habits.filter((h) => PLAN_RULES.includes(h.id));
+  const rules = known.filter((h) => !h.fixed).slice(0, compact ? 1 : 2).map((habit): OwnPlanLine => ({ kind: "rule", habit }));
+  const fixed = known.filter((h) => h.fixed).slice(0, compact ? (rules.length ? 0 : 1) : 2).map((habit): OwnPlanLine => ({ kind: "fixed", habit }));
+  const facts: OwnPlanLine[] = [];
+  if (p.riskWindow) facts.push({ kind: "risk", ...p.riskWindow });
+  if (p.hotspot) facts.push({ kind: "hotspot", ...p.hotspot });
+  if (p.cause) facts.push({ kind: "cause", ...p.cause });
+  return [...rules, ...fixed, ...facts.slice(0, compact ? 1 : 3)];
 }

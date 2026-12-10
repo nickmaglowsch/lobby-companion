@@ -16,6 +16,7 @@ pub mod game;
 pub mod game_settings;
 #[cfg(test)]
 mod guards;
+pub mod history;
 pub mod hud;
 pub mod i18n;
 pub mod import;
@@ -480,6 +481,15 @@ async fn get_game_plan(shared: State<'_, Arc<Shared>>) -> Result<Option<plan::Ga
     Ok(app::game_plan(&shared).await)
 }
 
+/// "Seu plano" na seleção: o que as suas partidas guardadas dizem (`history.rs`). `None` = desligado,
+/// fora da seleção do Rift ou sem conta vista.
+#[tauri::command]
+async fn get_history_plan(
+    shared: State<'_, Arc<Shared>>,
+) -> Result<Option<history::HistoryPlan>, String> {
+    Ok(career::history_plan(&shared).await)
+}
+
 /// Clique numa sugestão de ban na sua vez: marca e trava o ban no cliente.
 #[tauri::command]
 async fn ban_champion(shared: State<'_, Arc<Shared>>, champion_id: i64) -> Result<(), String> {
@@ -800,6 +810,7 @@ pub fn run() {
             get_composition,
             get_matchups,
             get_game_plan,
+            get_history_plan,
             ban_champion,
             pick_champion,
             set_jungle_timers,
@@ -884,6 +895,11 @@ enum Cli {
     Profile,
     Match(Option<i64>),
     Progress,
+    /// `--plano [rota] [campeão]`: rota em `LANES` (outra coisa = a mais jogada), campeão pelo id.
+    Plan {
+        lane: Option<String>,
+        champion: i64,
+    },
     Scout {
         opgg: bool,
     },
@@ -953,6 +969,13 @@ fn parse_cli(args: &[String]) -> Option<Cli> {
         "--perfil" => Cli::Profile,
         "--partida" => Cli::Match(args.get(1).and_then(|s| s.parse().ok())),
         "--progresso" => Cli::Progress,
+        "--plano" => Cli::Plan {
+            lane: args
+                .get(1)
+                .filter(|l| scout::LANES.contains(&l.as_str()))
+                .cloned(),
+            champion: args.get(2).and_then(|c| c.parse().ok()).unwrap_or(0),
+        },
         "--scout" => Cli::Scout {
             opgg: args.get(1).is_some_and(|a| a == "opgg"),
         },
@@ -1005,6 +1028,7 @@ pub fn cli(args: &[String]) -> bool {
         Cli::Profile => block_on(career::cli(None, true)),
         Cli::Match(id) => block_on(career::cli(id, false)),
         Cli::Progress => block_on(career::progress_cli()),
+        Cli::Plan { lane, champion } => career::plan_cli(lane, champion),
         Cli::Scout { opgg } => block_on(scout::diag(opgg)),
         Cli::Opgg(champion) => block_on(opgg::diag(champion)),
         Cli::Tiers { lane, tier } => block_on(tiers::cli(lane, tier)),
@@ -1737,6 +1761,20 @@ mod tests {
             })
         );
         assert_eq!(p(&["--gravar"]), Some(Cli::Record(None)));
+        assert_eq!(
+            p(&["--plano", "jungle", "64"]),
+            Some(Cli::Plan {
+                lane: Some("jungle".into()),
+                champion: 64
+            })
+        );
+        assert_eq!(
+            p(&["--plano", "selva"]),
+            Some(Cli::Plan {
+                lane: None,
+                champion: 0
+            })
+        );
         assert_eq!(
             p(&["--replay"]),
             Some(Cli::Replay {

@@ -90,6 +90,7 @@
       </div>
       <div class="group">
         <SettingsRow title={t("settings.t.gamePlan")} desc={t("settings.gamePlan")} bind:checked={settings.gamePlan} />
+        <SettingsRow title={t("settings.t.ownPlan")} desc={t("settings.ownPlan")} bind:checked={settings.ownPlan} />
         <SettingsRow title={t("settings.t.matchupHistory")} desc={t("settings.matchupHistory")} bind:checked={settings.matchupHistory} />
       </div>
     {:else if section === "overlay"}
