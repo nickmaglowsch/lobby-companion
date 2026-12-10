@@ -617,6 +617,16 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
+/// A rodada pode passar? A forçada sempre passa; a automática só a cada `EVERY`. As duas marcam a
+/// hora.
+fn claim(at: &AtomicI64, force: bool, t: i64) -> bool {
+    if force {
+        at.store(t, Ordering::SeqCst);
+        return true;
+    }
+    due(at, EVERY, t)
+}
+
 /// Hora de uma rodada automática? Marca a rodada (só uma passa).
 fn due(at: &AtomicI64, every: i64, t: i64) -> bool {
     let last = at.load(Ordering::SeqCst);
@@ -702,20 +712,44 @@ async fn cloud_sync<R: Remote>(
 /// Uma rodada de cópia (pasta e nuvem, o que estiver ligado). Automática no máximo a cada 5 min;
 /// `force` (o botão "Copiar agora", ligar a opção) passa na hora e pode criar a chave na conta.
 pub async fn sync(app: &AppHandle, shared: &Arc<Shared>, force: bool) {
+    if round(app, shared, force, force).await {
+        tauri::async_runtime::spawn(retry_later(app.clone(), shared.clone()));
+    }
+}
+
+/// O servidor pediu para esperar (uma gravação por minuto): tenta de novo depois, sem criar chave,
+/// no máximo `RETRIES` vezes.
+async fn retry_later(app: AppHandle, shared: Arc<Shared>) {
+    for _ in 0..RETRIES {
+        tokio::time::sleep(RETRY_AFTER).await;
+        if !round(&app, &shared, true, false).await {
+            break;
+        }
+    }
+}
+
+/// Espera antes de tentar de novo quando o servidor responde 429.
+const RETRY_AFTER: Duration = Duration::from_secs(65);
+
+/// Uma rodada; `true` = o servidor pediu para esperar. Toda rodada que passa marca a hora: a
+/// automática que viesse logo depois de ligar a opção ou do "Copiar agora" bateria no limite de uma
+/// gravação por minuto.
+async fn round(app: &AppHandle, shared: &Arc<Shared>, force: bool, create: bool) -> bool {
     let (cloud, dir) = {
         let s = shared.settings.lock().await;
         (s.cloud_backup, s.backup_dir.clone())
     };
     if !cloud && dir.is_empty() {
-        return;
+        return false;
     }
     let b = &shared.backup;
-    if !force && !due(&b.at, EVERY, now()) {
-        return;
+    if !claim(&b.at, force, now()) {
+        return false;
     }
     if b.running.swap(true, Ordering::SeqCst) {
-        return;
+        return false;
     }
+    let mut waiting = false;
     let mut changed = false;
     if !dir.is_empty() {
         let r = folder_sync(shared, Path::new(&dir)).await;
@@ -726,8 +760,9 @@ pub async fn sync(app: &AppHandle, shared: &Arc<Shared>, force: bool) {
         });
     }
     if cloud {
-        let r = cloud_sync(shared, &Http::new(CLOUD), force).await;
+        let r = cloud_sync(shared, &Http::new(CLOUD), create).await;
         changed |= r.as_ref().is_ok_and(|r| r.changed);
+        waiting = r.as_ref().is_ok_and(|r| r.waiting);
         if r.is_err() {
             eprintln!("[cópia] nuvem: {:?}", r.as_ref().err());
         }
@@ -742,6 +777,7 @@ pub async fn sync(app: &AppHandle, shared: &Arc<Shared>, force: bool) {
         let _ = app.emit_to(crate::MAIN, "career", ());
     }
     let _ = app.emit_to(crate::MAIN, "backup", ());
+    waiting
 }
 
 /// Apaga a cópia da nuvem e a chave da conta (o jogador pediu; precisa do cliente).
@@ -1248,6 +1284,20 @@ mod tests {
         );
         block_on(remote.delete(&s.id(), &s.token())).unwrap();
         assert!(block_on(remote.get(&s.id(), &s.token())).unwrap().is_none());
+    }
+
+    /// Ligar a opção (rodada forçada) marca a hora: a automática do `refresh` logo depois não roda
+    /// (bateria no limite de uma gravação por minuto do servidor).
+    #[test]
+    fn a_forced_round_holds_back_the_automatic_one() {
+        let at = AtomicI64::new(0);
+        assert!(claim(&at, true, 1_000_000));
+        assert!(!claim(&at, false, 1_000_000 + 60_000));
+        assert!(
+            claim(&at, true, 1_000_000 + 60_000),
+            "a forçada sempre passa"
+        );
+        assert!(claim(&at, false, 1_000_000 + 60_000 + EVERY));
     }
 
     #[test]
