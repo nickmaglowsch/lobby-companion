@@ -32,6 +32,13 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
 # Uma instância só: abrir o executável de novo traz a janela da que já roda (`lib.rs`).
 tauri-plugin-single-instance = "2"
+# Cópia do histórico (`backup.rs`): diálogo de arquivo e pasta do Windows, cifra no PC (AES-256-GCM,
+# chaves derivadas por HMAC-SHA256) e gzip antes de subir.
+tauri-plugin-dialog = "2"
+aes-gcm = "0.10"
+hmac = "0.12"
+sha2 = "0.10"
+flate2 = "1"
 
 # Overlay: área da janela do jogo e estado da tecla do placar (só leitura; nada no processo do jogo).
 [target.'cfg(windows)'.dependencies]

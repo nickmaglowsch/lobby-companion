@@ -321,6 +321,8 @@ pub struct Shared {
     pub overlay: Arc<crate::overlay::OverlayState>,
     /// Elo, histórico e análises (`profile.json`, ao lado de `settings.json`).
     pub career: crate::career::Career,
+    /// Cópia do histórico fora do PC (`backup.rs`).
+    pub backup: crate::backup::Backup,
 }
 
 impl Shared {
@@ -376,6 +378,7 @@ impl Shared {
             system_locale,
             overlay: Arc::default(),
             career,
+            backup: crate::backup::Backup::default(),
         }
     }
 }

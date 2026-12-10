@@ -1,0 +1,10 @@
+// Configuração do Worker `lc-backup` (a mesma que está no painel da Cloudflare). O código é colado no
+// editor do painel ou publicado com `npx wrangler deploy` a partir desta pasta.
+{
+  "name": "lc-backup",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-10",
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "lc-backups" }],
+  // Sem logs: os pedidos levam o token no cabeçalho.
+  "observability": { "enabled": false }
+}

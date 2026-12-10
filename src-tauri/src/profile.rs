@@ -381,6 +381,9 @@ pub struct Account {
     pub season: ClientSeason,
     /// Pilares do foco e desde quando valem (`progress.rs`).
     pub focus: Vec<crate::progress::FocusChoice>,
+    /// Quando o foco foi escolhido (ms; 0 = antes deste campo). O `since` de cada pilar não serve:
+    /// o que continua na troca guarda o de antes. A cópia do histórico (`absorb`) junta por ele.
+    pub focus_at: i64,
 }
 
 /// Duas datas de fim tão perto uma da outra são da mesma temporada.
@@ -521,6 +524,71 @@ impl Account {
 
     pub fn line(&self, id: i64) -> Option<&Line> {
         self.games.iter().find(|g| g.id == id)
+    }
+
+    /// Junta a mesma conta vinda de outro PC (cópia do histórico, `backup.rs`). As partidas não
+    /// mudam depois de terminadas: entram as que faltam e, das duas cópias de uma, fica a mais
+    /// completa (com o detalhe, com fatos de versão mais nova), sem perder o PdL e o link do OP.GG
+    /// da outra. O elo junta pela data; o foco que vale é o que o jogador escolheu por último.
+    pub fn absorb(&mut self, other: Account) -> bool {
+        let before = self.clone();
+        // O foco que o jogador escolheu vence o que o app sugeriu; entre dois do mesmo tipo, o
+        // escolhido por último (`focus_at`).
+        let rank = |a: &Account| (a.focus.iter().any(|c| !c.suggested), a.focus_at);
+        let take_focus = !other.focus.is_empty() && rank(&other) > rank(self);
+        let fill = |mine: &mut String, theirs: String| {
+            if mine.is_empty() {
+                *mine = theirs;
+            }
+        };
+        fill(&mut self.name, other.name);
+        fill(&mut self.tag, other.tag);
+        fill(&mut self.region, other.region);
+        if self.icon == 0 {
+            self.icon = other.icon;
+        }
+        self.level = self.level.max(other.level);
+        for line in other.games {
+            match self.games.iter_mut().find(|g| g.id == line.id) {
+                Some(mine) if richness(mine) >= richness(&line) => {
+                    // A regra do foco que a análise mostrou no outro PC (`set_game_focus`) fica.
+                    let their_focus = line
+                        .detail
+                        .as_ref()
+                        .and_then(|d| d.facts.as_ref())
+                        .and_then(|f| f.focus.clone());
+                    if let Some(f) = mine.detail.as_mut().and_then(|d| d.facts.as_mut())
+                        && f.focus.is_none()
+                    {
+                        f.focus = their_focus;
+                    }
+                    mine.lp = mine.lp.take().or(line.lp);
+                    mine.opgg = mine.opgg.take().or(line.opgg);
+                    mine.gone |= line.gone;
+                }
+                _ => {
+                    self.put(line);
+                }
+            }
+        }
+        for (ladder, points) in other.ranks {
+            let found: Vec<(i64, Rank)> = points.into_iter().map(|p| (p.t, p.rank)).collect();
+            self.import_ranks(ladder, &found);
+        }
+        self.import_seasons(&other.seasons);
+        self.current_season = self.current_season.max(other.current_season);
+        if other.season.id > self.season.id {
+            self.season = other.season;
+        }
+        if take_focus {
+            self.focus = other.focus;
+            self.focus_at = other.focus_at;
+        }
+        let changed = *self != before;
+        if changed {
+            crate::history::settle(&mut self.games);
+        }
+        changed
     }
 
     /// Guarda nos fatos da partida `id` a regra do foco que a análise mostrou
@@ -669,6 +737,21 @@ impl Usual {
     }
 }
 
+/// Quanto uma cópia da partida sabe: com o detalhe, e com fatos de versão mais nova.
+fn richness(l: &Line) -> (bool, i16) {
+    let facts = l.detail.as_ref().and_then(|d| d.facts.as_ref());
+    (l.detail.is_some(), facts.map_or(-1, |f| i16::from(f.v)))
+}
+
+/// Por que um histórico de fora não entra.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// Não é um histórico do app.
+    Unreadable,
+    /// De uma versão mais nova do app: não sobrescreve nada.
+    Newer,
+}
+
 /// O arquivo.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -688,21 +771,51 @@ pub fn account_key(puuid: &str) -> String {
 }
 
 impl Store {
+    /// Lê um histórico (o `profile.json`, um exportado ou o de outro PC) sem mexer em nada.
+    pub fn parse(bytes: &[u8]) -> Result<Self, Refused> {
+        let v: Value = serde_json::from_slice(bytes).map_err(|_| Refused::Unreadable)?;
+        let version = v.get("version").and_then(Value::as_u64).unwrap_or(0);
+        if version > u64::from(VERSION) {
+            return Err(Refused::Newer);
+        }
+        if !v.get("accounts").is_some_and(Value::is_object) {
+            return Err(Refused::Unreadable);
+        }
+        let mut s: Self = serde_json::from_value(v).map_err(|_| Refused::Unreadable)?;
+        // O número vem do elo: refeito para o que foi guardado com a conta antiga.
+        for a in s.accounts.values_mut() {
+            for p in a.ranks.values_mut().flatten() {
+                p.points = points(&p.rank);
+            }
+        }
+        Ok(s)
+    }
+
+    /// Junta as contas de outro histórico (`Account::absorb`). A conta atual não muda.
+    pub fn absorb(&mut self, other: Store) -> bool {
+        let mut changed = false;
+        for (key, account) in other.accounts {
+            match self.accounts.get_mut(&key) {
+                Some(mine) => changed |= mine.absorb(account),
+                None => {
+                    self.accounts.insert(key, account);
+                    changed = true;
+                }
+            }
+        }
+        if self.last.is_empty() && !other.last.is_empty() {
+            self.last = other.last;
+        }
+        changed
+    }
+
     pub fn load(path: &Path) -> Self {
         let Ok(bytes) = std::fs::read(path) else {
             return Self::default();
         };
-        match serde_json::from_slice::<Self>(&bytes) {
-            Ok(mut s) if s.version <= VERSION => {
-                // O número vem do elo: refeito para o que foi guardado com a conta antiga.
-                for a in s.accounts.values_mut() {
-                    for p in a.ranks.values_mut().flatten() {
-                        p.points = points(&p.rank);
-                    }
-                }
-                s
-            }
-            _ => {
+        match Self::parse(&bytes) {
+            Ok(s) => s,
+            Err(_) => {
                 // Estragado ou de uma versão mais nova do app: a próxima gravação não apaga a
                 // evolução guardada, que não dá para buscar de novo.
                 let _ = std::fs::copy(path, path.with_extension("json.old"));
@@ -1366,6 +1479,144 @@ mod tests {
         assert!(s.current().unwrap().games.is_empty());
         assert!(s.log_in(&json!({})).is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Dois PCs com partidas em comum: juntar não duplica, fica a cópia mais completa de cada uma,
+    /// o elo entra pela data e juntar de novo não muda nada.
+    #[test]
+    fn two_computers_join_without_losing_anything() {
+        let lp = LpChange {
+            delta: 18,
+            tier: "GOLD".into(),
+            division: 2,
+            lp: 40,
+        };
+        let mut a = Account {
+            name: "Eu".into(),
+            ..Default::default()
+        };
+        a.merge(line(1, true));
+        let mut with_detail = line(2, false);
+        with_detail.detail = Some(Detail {
+            opponent: 64,
+            ..Default::default()
+        });
+        a.merge(with_detail.clone());
+        a.record_rank(Ladder::Solo, &gold(3, 10), 100);
+
+        let mut b = Account::default();
+        let mut with_lp = line(2, false);
+        with_lp.lp = Some(lp.clone());
+        b.merge(with_lp);
+        b.merge(line(3, true));
+        b.record_rank(Ladder::Solo, &gold(2, 5), 300);
+        b.record_rank(Ladder::Flex, &gold(4, 0), 200);
+        b.focus = vec![crate::progress::FocusChoice {
+            pillar: crate::progress::Pillar::Vision,
+            since: 50,
+            suggested: false,
+            lane: None,
+        }];
+        b.focus_at = 50;
+
+        assert!(a.absorb(b.clone()));
+        let ids: Vec<i64> = a.games.iter().map(|g| g.id).collect();
+        assert_eq!(
+            ids,
+            [3, 2, 1],
+            "da mais nova para a mais velha, sem repetir"
+        );
+        let two = a.line(2).unwrap();
+        assert_eq!(two.detail.as_ref().unwrap().opponent, 64, "fica o detalhe");
+        assert_eq!(two.lp, Some(lp), "e vem o PdL da outra cópia");
+        let solo: Vec<i64> = a.ranks[&Ladder::Solo].iter().map(|p| p.t).collect();
+        assert_eq!(solo, [100, 300]);
+        assert_eq!(a.ranks[&Ladder::Flex].len(), 1);
+        assert_eq!(a.name, "Eu");
+        assert_eq!(a.focus, b.focus, "o foco escolhido por último");
+        assert!(!a.absorb(b), "de novo, nada muda");
+    }
+
+    /// Tirar um pilar do foco não volta atrás com a cópia de antes (o pilar que fica guarda o
+    /// `since` velho), e o foco que o jogador escolheu vence o que o app sugeriu depois noutro PC.
+    #[test]
+    fn the_focus_the_player_chose_last_wins() {
+        use crate::progress::{FocusChoice, Pillar};
+        let pick = |pillar, since, suggested| FocusChoice {
+            pillar,
+            since,
+            suggested,
+            lane: None,
+        };
+        let mut cloud = Account {
+            focus: vec![
+                pick(Pillar::Vision, 10, false),
+                pick(Pillar::Farm, 50, false),
+            ],
+            focus_at: 50,
+            ..Default::default()
+        };
+        let mut mine = Account {
+            focus: vec![pick(Pillar::Vision, 10, false)],
+            focus_at: 90,
+            ..Default::default()
+        };
+        assert!(!mine.absorb(cloud.clone()));
+        assert_eq!(mine.focus.len(), 1, "o Farm que saiu não volta");
+        assert!(cloud.absorb(mine.clone()));
+        assert_eq!(cloud.focus, mine.focus);
+
+        let mut fresh = Account {
+            focus: vec![pick(Pillar::Map, 200, true)],
+            focus_at: 200,
+            ..Default::default()
+        };
+        assert!(fresh.absorb(mine.clone()));
+        assert_eq!(fresh.focus, mine.focus, "sugestão não vence escolha");
+        // Sem foco do outro lado, nada muda.
+        assert!(!mine.absorb(Account::default()));
+        assert_eq!(mine.focus.len(), 1);
+    }
+
+    #[test]
+    fn several_accounts_join_each_with_its_own() {
+        let mut a = Store::default();
+        a.log_in(&json!({"puuid": "um"}))
+            .unwrap()
+            .merge(line(1, true));
+        let mut b = Store::default();
+        b.log_in(&json!({"puuid": "um"}))
+            .unwrap()
+            .merge(line(2, true));
+        b.log_in(&json!({"puuid": "dois"}))
+            .unwrap()
+            .merge(line(3, true));
+        assert!(a.absorb(b));
+        assert_eq!(a.last, account_key("um"), "a conta atual não muda");
+        assert_eq!(a.accounts[&account_key("um")].games.len(), 2);
+        assert_eq!(a.accounts[&account_key("dois")].games.len(), 1);
+    }
+
+    #[test]
+    fn newer_or_broken_files_are_refused() {
+        assert_eq!(
+            Store::parse(br#"{"version": 99, "accounts": {}}"#).unwrap_err(),
+            Refused::Newer
+        );
+        assert_eq!(Store::parse(b"nada").unwrap_err(), Refused::Unreadable);
+        assert_eq!(
+            Store::parse(br#"{"version": 1}"#).unwrap_err(),
+            Refused::Unreadable
+        );
+        let mut s = Store::default();
+        s.log_in(&json!({"puuid": "eu"}))
+            .unwrap()
+            .merge(line(1, true));
+        let other = Store::parse(&serde_json::to_vec(&s).unwrap()).unwrap();
+        let mut mine = Store::default();
+        assert!(mine.absorb(other));
+        assert_eq!(mine.last, account_key("eu"));
+        assert_eq!(mine.current().unwrap().games.len(), 1);
     }
 
     #[test]
