@@ -15,11 +15,13 @@
   import Search from "./Search.svelte";
 
   let { children, sub = false, search = true }: { children?: Snippet; sub?: boolean; search?: boolean } = $props();
+  // Cliente aberto e parado (fase `None`) não tem texto: a marca colorida já diz que está conectado.
+  const idle = $derived(!!app.snap?.connected && (!app.snap.phase || app.snap.phase === "None"));
   const status = $derived(app.snap?.connected ? phaseName(app.snap.phase) : t("common.clientClosed"));
-  const conn = $derived(app.snap?.connected ? `${t("topBar.connected")} · ${status}` : t("common.clientClosedLong"));
+  const conn = $derived(!app.snap?.connected ? t("common.clientClosedLong") : idle ? t("topBar.connected") : `${t("topBar.connected")} · ${status}`);
   // Fora da seleção, a fase (na fila, partida encontrada, em jogo, cliente fechado) em texto ao lado
   // da marca. Na seleção, a segunda linha já mostra as etapas; sem `children`, ela já mostra a fase.
-  const chip = $derived(!app.snap?.inChampSelect && !(sub && !children));
+  const chip = $derived(!idle && !app.snap?.inChampSelect && !(sub && !children));
 
   // Quando o menu não cabe (janela estreita, botões da janela, idioma de palavras longas, tema de
   // letra maior), a barra se aperta por etapas até ele caber, sem cortar aba nenhuma:

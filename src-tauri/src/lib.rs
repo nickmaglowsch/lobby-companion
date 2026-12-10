@@ -727,6 +727,11 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
+        // Primeiro plugin, como o Tauri pede: abrir o executável com o app já rodando (na bandeja ou
+        // não) não cria outra instância; a que já roda só mostra a janela e esta encerra.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Pending::default())

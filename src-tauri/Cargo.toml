@@ -30,6 +30,8 @@ tokio-tungstenite = { version = "0.27", features = ["native-tls"] }
 native-tls = "0.2"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
+# Uma instância só: abrir o executável de novo traz a janela da que já roda (`lib.rs`).
+tauri-plugin-single-instance = "2"
 
 # Overlay: área da janela do jogo e estado da tecla do placar (só leitura; nada no processo do jogo).
 [target.'cfg(windows)'.dependencies]
