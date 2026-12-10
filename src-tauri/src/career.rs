@@ -570,7 +570,7 @@ pub async fn review(
         drop(store);
         changed(app);
     }
-    let (line, usual, target, habits) = {
+    let (line, usual, target, habits, rule) = {
         let store = shared.career.store.lock().await;
         let a = store.accounts.get(&key).ok_or_else(missing)?;
         let line = a.line(id).cloned().unwrap_or(line);
@@ -583,6 +583,7 @@ pub async fn review(
             a.usual(&line),
             target,
             review::recurring(&a.games),
+            crate::history::game_rule(&a.games, id),
         )
     };
     let reference = match slug(shared, line.champion).await {
@@ -594,6 +595,7 @@ pub async fn review(
     };
     let mut r = review::review(&game, me, &line, reference, usual.as_ref());
     r.recurring = habits;
+    r.rule = rule;
     // A regra que a análise mostrou (no elo de sempre) vira a do foco guardado: os fatos só sabem
     // a da partida sem a referência do elo (`review::plain_focus`).
     if tier.is_none() {
@@ -911,6 +913,30 @@ pub fn plan_cli(lane: Option<String>, champion: i64) {
         Some(t) => println!("causa mais comum: {} ({} de {})", t.key.id(), t.n, t.total),
         None => println!("causa mais comum: nenhuma acima do corte"),
     }
+    match &plan.rule {
+        Some(r) => println!(
+            "regra ativa: {} (cumprida em {} das {} partidas com ela em que dava para conferir)",
+            r.rule, r.kept, r.games
+        ),
+        None => println!("regra ativa: nenhuma"),
+    }
+    match &plan.lost_phase {
+        Some(p) => println!(
+            "fase em que o ouro mais cai nas derrotas: {:?} ({} de {})",
+            p.key, p.n, p.total
+        ),
+        None => println!("fase das derrotas: nenhuma acima do corte"),
+    }
+    // A regra de cada partida guardada, como a análise mostraria (as 20 mais novas do Rift).
+    for l in a.games.iter().filter(|g| !g.remake && g.rift()).take(20) {
+        println!(
+            "{} {} {}: {:?}",
+            l.id,
+            l.lane,
+            if l.win { "vitória" } else { "derrota" },
+            crate::history::game_rule(&a.games, l.id)
+        );
+    }
 }
 
 /// `--perfil`: o seu elo, o histórico e a comparação com o próximo elo. `--partida [id]`: a análise
@@ -1002,7 +1028,10 @@ pub async fn cli(id: Option<i64>, home: bool) {
             .flatten(),
         _ => None,
     };
-    let r = review::review(&game, i, &line, reference, a.usual(&line).as_ref());
+    let mut r = review::review(&game, i, &line, reference, a.usual(&line).as_ref());
+    // Só com as 20 do histórico do cliente (sem o `profile.json`): a regra sai das que têm os fatos.
+    a.merge(line.clone());
+    r.rule = crate::history::game_rule(&a.games, line.id);
     println!("{r:#?}");
     for d in &r.deaths {
         let tags: Vec<&str> = d.tags.iter().map(|t| t.id()).collect();
@@ -1020,6 +1049,40 @@ pub async fn cli(id: Option<i64>, home: bool) {
             f.tip, f.rule, f.times
         ),
         None => println!("foco: nenhum (sem pontos a melhorar)"),
+    }
+    let clock = |t: i64| format!("{}:{:02}", t / 60_000, t / 1000 % 60);
+    match &r.lost_phase {
+        Some(p) => println!("perdida em: {:?} (ouro do time {:+})", p.phase, p.gold),
+        None => println!("perdida em: — (vitória ou fora do Rift)"),
+    }
+    for m in &r.missed {
+        println!(
+            "sem você {} {:?} {:?}: {}",
+            clock(m.t),
+            m.kind,
+            m.objective,
+            if m.dead {
+                "você estava morto".to_string()
+            } else {
+                format!("a {} u", m.distance)
+            }
+        );
+    }
+    let replay: Vec<String> = r
+        .replay
+        .iter()
+        .map(|m| format!("{} {:?}", clock(m.t), m.kind))
+        .collect();
+    println!("para rever: {replay:?}; boa para rever: {}", r.close);
+    match &r.rule {
+        Some(x) => println!(
+            "regra da partida: {} → {} (cumprida em {} das {})",
+            x.rule,
+            if x.kept { "cumpriu" } else { "não cumpriu" },
+            x.kept_games,
+            x.games
+        ),
+        None => println!("regra da partida: nenhuma (ou não dá para conferir pelos fatos)"),
     }
 }
 

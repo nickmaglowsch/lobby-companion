@@ -16,8 +16,9 @@
   import MatchProgress from "./parts/MatchProgress.svelte";
   import DeathMap from "./parts/DeathMap.svelte";
   import DeathTags from "./parts/DeathTags.svelte";
-  import { focusView, ruleText } from "./parts/focus";
-  import { ago, at, chanceText, clock, DEATH_TIPS, deathKindName, goldText, habitFor, habitText, kda, lossParts, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
+  import { focusView, lostPhaseText, ruleOfGame, ruleRecord, ruleText } from "./parts/focus";
+  import { missedView, replayView, swingAt, timelineMarks } from "./parts/replay";
+  import { ago, at, chanceText, clock, DEATH_TIPS, deathKindName, goldText, habitFor, habitText, kda, lossParts, objectiveList, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
   type Tab = "progress" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
   /** "performance" era a aba do desempenho, hoje dentro do resumo: temas antigos ainda a listam. */
@@ -56,6 +57,11 @@
   const tipDeath = (x: ReviewTip) => (DEATH_TIPS.includes(x.id) && x.times.length === 1 ? deaths.find((d) => d.t === x.times[0]) : undefined);
   /** O ponto em destaque com a regra para a próxima partida (null: sem pontos a melhorar). */
   const focus = $derived(r ? focusView(r) : null);
+  /** A regra que você levou para esta partida, a fase em que ela foi perdida e se é boa para rever. */
+  const rule = $derived(r ? ruleOfGame(r) : null);
+  const ruleLine = $derived(rule ? ruleRecord("review.ruleRecord", rule.games, rule.keptGames) : null);
+  const lost = $derived(r ? lostPhaseText(r) : null);
+  const close = $derived(!!r?.rift && !!r.close);
   function openDeath(x: ReviewTip) {
     chosenDeath = x.times[0] ?? null;
     tab = "timeline";
@@ -85,8 +91,21 @@
     for (let m = 5; m * 60000 < end - 60000; m += 5) out.push({ x: m * 60000, label: `${m}` });
     return out;
   });
-  const marks = $derived((r?.marks ?? []).map((m) => ({ x: m.t, good: m.ally, label: `${at(m.t)} ${objectiveName(m.kind)} · ${t(m.ally ? "review.ally" : "review.enemy")}` })));
+  const marks = $derived(r ? timelineMarks(r) : []);
   const tip = (i: number) => `${at(points[i].x)} · ${pick === "win" ? pct(points[i].y) : pts(Math.round(points[i].y), 0)}`;
+
+  // ----- para rever no replay e o que foi sem você -----
+  const moments = $derived(r ? replayView(r) : []);
+  const missed = $derived(r ? missedView(r) : []);
+  /** O momento escolhido (linha no gráfico, a morte na lista e a virada dele), só da partida aberta. */
+  let moment = $state<{ id: number; t: number } | null>(null);
+  const pinned = $derived(moment && moment.id === r?.id ? moment.t : null);
+  const pinnedSwing = $derived(pinned === null ? null : swingAt(r?.swings ?? [], pinned));
+  function goTo(ms: number) {
+    if (!r) return;
+    moment = { id: r.id, t: ms };
+    if (deaths.some((d) => d.t === ms)) chosenDeath = ms;
+  }
 </script>
 
 {#snippet cost(x: ReviewTip)}
@@ -130,6 +149,17 @@
       <main><MatchProgress id={app.matchId} /></main>
     {:else if shown === "summary"}
       <main class="summary">
+        {#if rule}
+          <!-- A regra que você levou para a partida: a revisão confere a regra, não o resultado. -->
+          <section class="focus rule lc-card" class:kept={rule.kept} data-ui="match-rule" title={t("review.ruleTip")}>
+            <div>
+              <span class="lc-label">{t("review.ruleTitle")}</span>
+              <p>{ruleText(rule.rule)}</p>
+              {#if ruleLine}<span class="muted small why">{ruleLine}</span>{/if}
+            </div>
+            <b class="verdict" class:up={rule.kept} class:down={!rule.kept}>{rule.kept ? "✓" : "✗"} {t(rule.kept ? "review.ruleKept" : "review.ruleBroken")}</b>
+          </section>
+        {/if}
         {#if focus}
           <section class="focus lc-card" data-ui="match-focus">
             <div>
@@ -139,6 +169,12 @@
             </div>
             {#if focus.tip}{@render cost(focus.tip)}{/if}
           </section>
+        {/if}
+        {#if lost || close}
+          <div class="lost" data-ui="match-lost">
+            {#if lost}<span class="lc-label">{t("review.lostTitle")}</span><span class="what" title={lost}>{lost}</span>{/if}
+            {#if close}<span class="seal" title={t("review.closeTip")}>{t("review.close")}</span>{/if}
+          </div>
         {/if}
         <SummaryCards {r} splash={look.splash as boolean} format={look.cards as string} art={look.cardArt as string} />
         <div class="cols" class:mirror={look.mirror}>
@@ -188,17 +224,44 @@
           {#each charts as c (c)}<button class:on={pick === c} aria-pressed={pick === c} onclick={() => (chart = c)}>{t(`review.chart.${c}`)}</button>{/each}
         </div>
         {#if points.length}
-          <div class="panel"><LineChart area={look.chart === "area"} {points} {ticks} {xTicks} {marks} {tip} min={pick === "win" ? 0 : -limit} max={limit} base={pick === "win" ? 50 : 0} height={150} label={t(`review.chart.${pick}`)} /></div>
+          <div class="panel"><LineChart area={look.chart === "area"} {points} {ticks} {xTicks} {marks} {tip} cursor={pinned} min={pick === "win" ? 0 : -limit} max={limit} base={pick === "win" ? 50 : 0} height={150} label={t(`review.chart.${pick}`)} /></div>
+        {/if}
+        {#if moments.length}
+          <section class="replay lc-card" data-ui="match-replay">
+            <div class="head">
+              <span class="lc-label" title={t("review.replayTip")}>{t("review.replay")}</span>
+              {#if close}<span class="seal" title={t("review.closeTip")}>{t("review.close")}</span>{/if}
+            </div>
+            {#each moments as m (m.t)}
+              <button class="moment" class:on={pinned === m.t} aria-pressed={pinned === m.t} onclick={() => goTo(m.t)}>
+                <b>{at(m.t)}</b>
+                <span class="what" title={m.detail ? `${m.text} · ${m.detail}` : m.text}>{m.text}</span>
+                <small>{m.detail}</small>
+              </button>
+            {/each}
+          </section>
         {/if}
         <div class="cols">
           <section>
             <h2>{t("review.swings")}</h2>
             {#each r.swings as s (s.from)}
-              <div class="tip {look.tips}" class:good={s.after > s.before} class:bad={s.after < s.before}><i>{s.after > s.before ? "▲" : "▼"}</i><div>
+              <div class="tip {look.tips}" class:on={pinnedSwing === s} class:good={s.after > s.before} class:bad={s.after < s.before}><i>{s.after > s.before ? "▲" : "▼"}</i><div>
                 <b>{at(s.from)}–{at(s.to)} · {pct(s.before * 100)} → {pct(s.after * 100)}</b>
                 <span class="muted">{t("review.swingKills", { kills: s.kills, deaths: s.deaths })}{#if s.taken.length}{" · "}<span class="up">{objectiveList(s.taken)}</span>{/if}{#if s.lost.length}{" · "}<span class="down">{objectiveList(s.lost)}</span>{/if}{#if s.died}{" · "}{t("review.swingDied")}{/if}</span>
               </div></div>
             {:else}<p class="muted small">{t("review.noSwings")}</p>{/each}
+            {#if missed.length}
+              <h2 class="after" title={t("review.missedTip")}>{t("review.missed")}</h2>
+              <div class="list" data-ui="match-missed">
+                {#each missed as x (`${x.kind}${x.t}`)}
+                  <button class="moment" class:on={pinned === x.t} aria-pressed={pinned === x.t} title="{x.text} · {x.where}" onclick={() => goTo(x.t)}>
+                    <b>{at(x.t)}</b>
+                    <span class="what">{x.text}</span>
+                    <small>{x.where}</small>
+                  </button>
+                {/each}
+              </div>
+            {/if}
           </section>
           <section>
             <h2>{t("review.deaths")}</h2>
@@ -305,10 +368,10 @@
   .sum { margin: 0 0 6px; }
   .deaths { display: grid; grid-template-columns: minmax(0, 112px) minmax(0, 1fr); gap: 10px; align-items: start; }
   .list { display: grid; min-width: 0; }
-  .death { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 6px; align-items: center; padding: 4px 6px; font: inherit; font-size: var(--t-sm); text-align: start; color: var(--text); background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; font-variant-numeric: tabular-nums; cursor: pointer; }
-  .death:hover { background: var(--hover, color-mix(in srgb, var(--text) 5%, transparent)); }
-  .death.on { background: var(--active); }
-  .death .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .death, .moment { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 6px; align-items: center; padding: 4px 6px; font: inherit; font-size: var(--t-sm); text-align: start; color: var(--text); background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .death:hover, .moment:hover { background: var(--hover, color-mix(in srgb, var(--text) 5%, transparent)); }
+  .death.on, .moment.on { background: var(--active); }
+  .death .what, .moment .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .death .cost small { font-size: var(--t-2xs); }
   .death .loss { grid-column: 2 / -1; white-space: normal; }
   .death .why { grid-column: 2 / -1; }
@@ -318,6 +381,22 @@
   .focus > div { display: grid; gap: 2px; min-width: 0; }
   .focus p { margin: 0; font-size: var(--t-base); font-weight: 600; line-height: 1.35; }
   .focus .why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* A regra desta partida: cumpriu (verde) ou não (vermelho), com a marca e o texto (a cor não é a única pista). */
+  .rule { border-inline-start-color: var(--bad); }
+  .rule.kept { border-inline-start-color: var(--good); }
+  .rule .verdict { align-self: start; white-space: nowrap; font-size: var(--t-sm); }
+  /* Onde a partida foi perdida e o selo "boa para rever": uma linha só, sem cartão. */
+  .lost { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: var(--t-sm); }
+  .lost .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .lost .lc-label { flex: none; }
+  .seal { flex: none; margin-inline-start: auto; font-size: var(--t-xs); font-weight: 600; padding: 1px 8px; border-radius: var(--r-pill); color: var(--gold); border: 1px solid var(--gold-dim); white-space: nowrap; }
+  /* Para rever no replay: lista como a das mortes, o detalhe à direita. */
+  .replay { display: grid; padding: 8px 12px; }
+  .replay .head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .replay .moment:first-of-type { border-top: none; }
+  .moment small { color: var(--muted); font-size: var(--t-xs); white-space: nowrap; }
+  .after { margin-top: 12px; }
+  .tip.on { box-shadow: 0 0 0 1px var(--gold-dim); }
   .death img { width: 16px; height: 16px; border-radius: var(--r-icon); vertical-align: -3px; margin-inline-end: 2px; }
   .empty { padding: 60px 24px; text-align: center; }
   .hero.banner { padding: 22px 20px; }

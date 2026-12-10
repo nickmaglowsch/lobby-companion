@@ -1,7 +1,7 @@
-// Causa de cada morte (etiquetas de `ReviewDeath.tags`) e o foco da partida (`Review.focus`): que etiquetas
-// mostrar, o texto de cada uma e o "porquê" do foco, sem estado (`Match.svelte`, `DeathTags.svelte`,
-// `DraftInsights.svelte`).
-import type { DeathTag, Review, ReviewDeath, ReviewTip } from "$lib/api";
+// Causa de cada morte (etiquetas de `ReviewDeath.tags`), o foco da partida (`Review.focus`), a regra que você
+// levou para ela (`Review.rule`) e a fase em que ela foi perdida (`Review.lostPhase`): que etiquetas mostrar, o
+// texto de cada uma e o "porquê" do foco, sem estado (`Match.svelte`, `DeathTags.svelte`, `DraftInsights.svelte`).
+import type { DeathTag, GamePhase, Review, ReviewDeath, ReviewRule, ReviewTip } from "$lib/api";
 import { num, t } from "$lib/i18n/index.svelte";
 import { tipText } from "./profile";
 
@@ -54,4 +54,29 @@ export function focusView(r: Review): FocusView | null {
   }
   if (tip) why.push(tipText(r, tip, false)[0]);
   return { rule: f.rule, why, tip };
+}
+
+/** A regra desta partida (a que o app mostrou antes dela) e se foi cumprida; null sem regra, fora do Rift ou com
+ *  uma regra que a janela não conhece (backend mais novo). */
+export function ruleOfGame(r: Review): ReviewRule | null {
+  const x = r.rule;
+  return r.rift && x && RULES.includes(x.rule) ? x : null;
+}
+
+/** "Cumprida em 3 das 5…" pela chave dada (`review.ruleRecord`, `ownPlan.ruleRecord`); null sem partidas contadas
+ *  ou com um número que não fecha (mais cumpridas que partidas). */
+export function ruleRecord(key: string, games: number, kept: number): string | null {
+  return games > 0 && kept >= 0 && kept <= games ? t(key, { kept, games }) : null;
+}
+
+/** Nome da fase como na economia do resumo (rotas 0–14, meio 14–25, fim 25+): `perf.phase.*`. */
+export const phaseName = (p: GamePhase) => t(`perf.phase.${p === "early" ? "lane" : p}`);
+
+/** "Meio de jogo: o ouro do time caiu 6.800" (só derrota no Rift); sem queda de ouro (perdeu à frente), a fase em
+ *  que a chance de vitória mais caiu. Null sem o dado. */
+export function lostPhaseText(r: Review): string | null {
+  const x = r.lostPhase;
+  if (!x || r.win || !r.rift) return null;
+  const phase = phaseName(x.phase);
+  return x.gold < 0 ? t("review.lostGold", { phase, gold: num(Math.round(-x.gold)) }) : t("review.lostChance", { phase });
 }

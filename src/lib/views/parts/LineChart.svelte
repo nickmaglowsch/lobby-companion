@@ -7,7 +7,7 @@
   interface Mark { x: number; label: string; good: boolean | null }
   let {
     points, ticks, label, tip, min, max, base = null, marks = [], xTicks = [], height = 120, step = false, left = 44, area: filled = true, dots = null,
-    ref = null, refColor = "var(--muted)", bands = [], domain = null, dashed = null,
+    ref = null, refColor = "var(--muted)", bands = [], domain = null, dashed = null, cursor = null,
   }: {
     points: Pt[]; ticks: Tick[];
     /** Nome do gráfico para leitores de tela. */
@@ -36,6 +36,8 @@
     domain?: [number, number] | null;
     /** `dashed[i]`: o trecho que chega ao ponto `i` é tracejado (ex.: muito tempo sem registro). */
     dashed?: boolean[] | null;
+    /** Um momento escolhido fora do gráfico (ex.: "para rever no replay"): uma linha tracejada em `--gold`. */
+    cursor?: number | null;
   } = $props();
   // Com muitos pontos, bolinhas menores para não virarem uma faixa.
   const r = $derived(points.length > 120 ? 2 : points.length > 50 ? 2.75 : 3.5);
@@ -129,6 +131,7 @@
         <line x1={sx(m.x)} x2={sx(m.x)} y1={m.good === false ? height - bottom : TOP} y2={m.good === false ? height - bottom - 7 : TOP + 7} />
       </g>
     {/each}
+    {#if cursor !== null && cursor >= x0 && cursor <= x1}<line class="pin" x1={sx(cursor)} x2={sx(cursor)} y1={TOP} y2={height - bottom} />{/if}
     {#if dots}
       {#each points as p, i (i)}<circle class="dot tier" cx={sx(p.x)} cy={sy(p.y)} {r} style:fill={dots[i]} />{/each}
     {:else if points.length === 1}<circle class="dot" cx={sx(points[0].x)} cy={sy(points[0].y)} r="4" />{/if}
@@ -163,6 +166,7 @@
   .band { fill: var(--bad); opacity: 0.08; }
   .band.good { fill: var(--good); }
   .cross { stroke: var(--muted); opacity: 0.6; }
+  .pin { stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .dot { fill: var(--gold); stroke: var(--panel); stroke-width: 2; }
   .dot.tier { stroke-width: 1; }
   .tip { position: absolute; z-index: 2; width: max-content; max-width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--gold-dim); border-radius: var(--r-sm); padding: 2px 6px; font-size: var(--t-xs); pointer-events: none; }

@@ -160,8 +160,9 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
     const v = reference ? (gain >= 0.12 ? "good" : gain <= -0.12 ? "bad" : "even") : verdict;
     return { id, mine, reference, opponent, usual, lowerBetter, verdict: v };
   };
+  const win = id === 1 ? false : g.win;
   return {
-    id: g.id, queue: g.queue, rift, created: g.created, duration: 1584, patch: "16.23", win: id === 1 ? false : g.win, blue: true, champion: 31, lane: rift ? "jungle" : "", opponent: rift ? 14 : 0,
+    id: g.id, queue: g.queue, rift, created: g.created, duration: 1584, patch: "16.23", win, blue: true, champion: 31, lane: rift ? "jungle" : "", opponent: rift ? 14 : 0,
     lp: g.lp ? { ...g.lp, delta: -19 } : null,
     reference: rift
       ? {
@@ -224,6 +225,22 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
     recurring: rift ? HABITS : [],
     // O primeiro ponto: as duas mortes dele vieram antes de um objetivo, então a regra é a da causa.
     focus: rift ? { tip: "objectiveDeaths", rule: "beforeObjective", times: [1238000, 1421000] } : null,
+    // Pela curva `gold`: subiu nas rotas (0 → +1.600), caiu 6.800 no meio (14 → 25 min) e 2.200 no fim.
+    lostPhase: rift && !win ? { phase: "mid", gold: -6800 } : null,
+    // A luta das 18:25 longe (sem você entre quem matou ou morreu); o dragão e o Barão com você morto (mortes das 20:38 e 23:41).
+    missed: rift
+      ? [
+          { t: 1105000, kind: "fight", objective: null, dead: false, distance: 6240 },
+          { t: 1262000, kind: "objective", objective: "dragon", dead: true, distance: 0 },
+          { t: 1452000, kind: "objective", objective: "baron", dead: true, distance: 0 },
+        ]
+      : [],
+    // A primeira morte, a luta das 20:00 (a virada que mais custou) e o primeiro objetivo do inimigo (o dragão das 21:02).
+    replay: rift ? [{ t: 342000, kind: "firstDeath" }, { t: 1262000, kind: "firstObjectiveLost" }, { t: 1200000, kind: "costliestFight" }] : [],
+    // Inventado para o selo aparecer no navegador (a curva do mock fica perto dos 50% em pouco mais da metade).
+    close: rift,
+    // Morrer cedo era o hábito: 2 mortes antes dos 15 (o corte da selva é 3), cumpriu.
+    rule: rift ? { rule: "earlyDeaths", kept: true, games: 5, keptGames: 3 } : null,
   };
 };
 

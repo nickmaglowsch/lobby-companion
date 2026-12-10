@@ -572,6 +572,14 @@ export type DeathTag = "behind" | "beforeObjective" | "revenge" | "firstInFight"
  *  gatilho → ação para a próxima (`review.rule.<rule>`): a do ponto ou, se ele é sobre mortes e uma causa se repete
  *  nelas, a da causa (`DeathTag`). `times`: os momentos (ms) do ponto. */
 export interface ReviewFocus { tip: string; rule: string; times: number[] }
+/** Algo que aconteceu sem você (`review::Missed`): objetivo épico que o inimigo pegou ou luta do seu time, com você
+ *  morto (`dead`) ou longe (`distance`, unidades do mapa; 0 se morto). Tempo em ms. */
+export interface ReviewMissed { t: number; kind: "objective" | "fight"; objective: Objective | null; dead: boolean; distance: number }
+/** Um momento para rever no replay do cliente (ms). */
+export interface ReviewMoment { t: number; kind: "firstDeath" | "firstObjectiveLost" | "costliestFight" }
+/** A regra que você levou para a partida (`history::active_rule`) e se ela foi cumprida; `games`/`kept`: nas partidas
+ *  desde que ela é a ativa (até 10), em quantas valeu e em quantas foi cumprida. */
+export interface ReviewRule { rule: string; kept: boolean; games: number; keptGames: number }
 /** Ouro que uma morte entregou ou fez perder (`review::Loss`, estimado). */
 export interface DeathLoss { kill: number; cs: number; csGold: number; towers: number; towerGold: number; allies: number; alliesGold: number; total: number }
 /** Uma morte sua: onde (0–14870, o azul embaixo à esquerda), o tipo, o custo e quanto mexeu na chance de vitória (negativo = custou). */
@@ -606,6 +614,14 @@ export interface Review {
   recurring: Habit[];
   /** Um só ponto em destaque, com a regra para a próxima partida; null sem pontos a melhorar. */
   focus: ReviewFocus | null;
+  /** Em derrota no Rift: a fase (rotas 0–14, meio 14–25, fim 25+) em que o ouro do time mais caiu, e quanto (negativo). */
+  lostPhase: { phase: GamePhase; gold: number } | null;
+  missed: ReviewMissed[];
+  /** Até 3 momentos para rever no replay; `close` = a chance de vitória ficou perto dos 50% ("boa para rever"). */
+  replay: ReviewMoment[];
+  close: boolean;
+  /** A regra desta partida e se foi cumprida; null sem regra ativa. */
+  rule: ReviewRule | null;
 }
 
 /** Um jogador no scout (`scout::Row`): nada que o identifique além do campeão. */
@@ -682,6 +698,10 @@ export interface HistoryPlan {
   cause: PlanShare<DeathKind> | null;
   /** Causa (etiqueta) mais comum nas suas mortes etiquetadas: `total` = mortes com a etiqueta calculada. */
   tag: PlanShare<DeathTag> | null;
+  /** A regra ativa para a próxima partida (a mesma da inicial e do overlay) e, das partidas em que ela valia, em quantas foi cumprida. */
+  rule: { rule: string; games: number; kept: number } | null;
+  /** Fase em que o ouro do time mais cai nas suas derrotas (das partidas usadas). */
+  lostPhase: PlanShare<GamePhase> | null;
   /** Com o seu campeão nesta rota, em todas as partidas guardadas. */
   champion: { id: number; games: number; wins: number } | null;
 }

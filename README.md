@@ -25,7 +25,7 @@ Companion **leve** de League of Legends para Windows: builds do [lolalytics](htt
 
 **Fora da partida**
 - **Tela inicial**: elo na solo e na flex com a evolução partida a partida, temporadas passadas e as suas ranqueadas contra a média do próximo elo.
-- **Fim de partida**: a janela abre na análise, com o desempenho contra o elo escolhido, chance de vitória ao longo do tempo, mortes com a causa de cada uma (em desvantagem, antes de objetivo, primeira na luta, avançado demais, ouro sem gastar, vingança), placar e gráficos, e **um foco** para a próxima partida: o ponto que mais custou, como regra do que fazer e quando. Só estatística: sem IA e sem nota.
+- **Fim de partida**: a janela abre na análise, com o desempenho contra o elo escolhido, chance de vitória ao longo do tempo, mortes com a causa de cada uma (em desvantagem, antes de objetivo, primeira na luta, avançado demais, ouro sem gastar, vingança), placar e gráficos, **um foco** para a próxima partida (o ponto que mais custou, como regra do que fazer e quando) e se você cumpriu a regra que levou para esta, em que fase ela foi perdida, objetivos e lutas sem você e os momentos para rever no replay. Só estatística: sem IA e sem nota.
 - **Progresso**: pilares para focar, metas e conquistas das suas últimas partidas.
 - **Tier list** por lane e elo, com busca e ordenação.
 - **Temas** para a janela e o overlay, com um estúdio de prévias ao vivo, uma [skill](skills/lobby-companion-theme/SKILL.md) para pedir o tema a uma IA e a [loja da comunidade](https://nickmaglowsch.github.io/lobby-companion-themes/).

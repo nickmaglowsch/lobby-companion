@@ -1,5 +1,6 @@
 // Contas do plano de jogo, do "Seu plano" e do histórico no confronto (`DraftInsights.svelte`, `app.refreshInsights`), sem estado.
 import type { DeathKind, DeathTag, GameMode, GamePhase, GamePlan, HistoryPlan, MatchupRecord, PlanHabit, Settings } from "$lib/api";
+import { RULES } from "./focus";
 
 export const PHASES: GamePhase[] = ["early", "mid", "late"];
 
@@ -63,30 +64,51 @@ export const OWN_PLAN_MIN = 5;
 /** Hábitos que têm regra (`ownPlan.rule.<id>`); outro id que o backend mande fica de fora. */
 export const PLAN_RULES = ["earlyDeaths", "caught", "laneGold", "laneCs"];
 
-/** Uma linha do "Seu plano": regra de um hábito atual, hábito corrigido, janela de risco, zona, causa (etiqueta) ou
- *  tipo de morte. */
+/** A regra ativa do "Seu plano" (a mesma da inicial e do overlay: `history::active_rule`), em destaque no topo: o
+ *  texto é `review.rule.<rule>`; `games`/`kept`: das partidas em que ela valia, em quantas foi cumprida. `habit`: o
+ *  hábito atual de onde ela veio (a linha "em N das suas M partidas" vai embaixo dela, e a regra do hábito sai da
+ *  lista para não repetir). Null sem regra ou com uma que a janela não conhece. Vale mesmo com poucas partidas (pode
+ *  ser o foco da última). */
+export interface ActiveRule { rule: string; games: number; kept: number; habit: PlanHabit | null }
+export function activeRule(p: HistoryPlan): ActiveRule | null {
+  const x = p.rule;
+  if (!x || !RULES.includes(x.rule)) return null;
+  const habit = p.habits.find((h) => !h.fixed && h.id === x.rule && PLAN_RULES.includes(h.id)) ?? null;
+  return { rule: x.rule, games: x.games, kept: x.kept, habit };
+}
+
+/** Uma linha do "Seu plano": regra de um hábito atual, hábito corrigido, janela de risco, zona, causa (etiqueta),
+ *  fase em que o ouro mais cai nas derrotas ou tipo de morte. */
 export type OwnPlanLine =
   | { kind: "rule"; habit: PlanHabit }
   | { kind: "fixed"; habit: PlanHabit }
   | { kind: "risk"; from: number; to: number; deaths: number; early: number }
   | { kind: "hotspot"; key: string; n: number; total: number }
   | { kind: "tag"; key: DeathTag; n: number; total: number }
+  | { kind: "lost"; key: GamePhase; n: number; total: number }
   | { kind: "cause"; key: DeathKind; n: number; total: number };
 
-/** O que mostrar do "Seu plano", na ordem: as regras dos hábitos atuais (até 2; compacto, 1), os corrigidos, a
- *  janela de risco, a zona, a causa mais comum (etiqueta) e o tipo de morte, até 3 desses números. A causa vem
- *  antes do tipo: diz o porquê, e o tipo é o que sai quando sobram os quatro. Compacto: uma regra (ou, sem
- *  nenhuma, um corrigido) e só o primeiro dos números. Com menos de `OWN_PLAN_MIN` partidas, nada (a janela
- *  mostra a linha neutra). */
+/** O que mostrar do "Seu plano" embaixo da regra ativa (`activeRule`), na ordem: as regras dos hábitos atuais (até
+ *  2 contando a ativa; compacto, nenhuma além dela, ou 1 sem ela), os corrigidos, a janela de risco, a zona, a causa
+ *  mais comum (etiqueta) e o tipo de morte, até 3 desses números das mortes, e depois a fase em que o ouro mais cai
+ *  nas derrotas (não é das mortes: não disputa o lugar delas). A causa vem antes do tipo: diz o porquê, e o tipo é o
+ *  que sai quando sobram os quatro. Compacto: uma regra (ou, sem nenhuma, um corrigido) e só o primeiro dos
+ *  números (a fase só sem nenhum). Com menos de `OWN_PLAN_MIN` partidas, nada (a janela mostra a linha neutra). */
 export function ownPlanLines(p: HistoryPlan, compact: boolean): OwnPlanLine[] {
   if (p.games < OWN_PLAN_MIN) return [];
+  const active = activeRule(p);
   const known = p.habits.filter((h) => PLAN_RULES.includes(h.id));
-  const rules = known.filter((h) => !h.fixed).slice(0, compact ? 1 : 2).map((habit): OwnPlanLine => ({ kind: "rule", habit }));
-  const fixed = known.filter((h) => h.fixed).slice(0, compact ? (rules.length ? 0 : 1) : 2).map((habit): OwnPlanLine => ({ kind: "fixed", habit }));
+  const rules = known
+    .filter((h) => !h.fixed && h !== active?.habit)
+    .slice(0, (compact ? 1 : 2) - (active ? 1 : 0))
+    .map((habit): OwnPlanLine => ({ kind: "rule", habit }));
+  const fixed = known.filter((h) => h.fixed).slice(0, compact ? (rules.length || active ? 0 : 1) : 2).map((habit): OwnPlanLine => ({ kind: "fixed", habit }));
   const facts: OwnPlanLine[] = [];
   if (p.riskWindow) facts.push({ kind: "risk", ...p.riskWindow });
   if (p.hotspot) facts.push({ kind: "hotspot", ...p.hotspot });
   if (p.tag) facts.push({ kind: "tag", ...p.tag });
   if (p.cause) facts.push({ kind: "cause", ...p.cause });
-  return [...rules, ...fixed, ...facts.slice(0, compact ? 1 : 3)];
+  const shown = facts.slice(0, compact ? 1 : 3);
+  if (p.lostPhase && !(compact && shown.length)) shown.push({ kind: "lost", ...p.lostPhase });
+  return [...rules, ...fixed, ...shown];
 }

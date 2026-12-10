@@ -25,6 +25,9 @@ Ficam em `src/routes/+page.svelte` (camada `app`, o tema pode mudar). Use-as ant
   rótulo deles fica pequeno e apagado embaixo (`.lc-stats`), não na mesma linha.
 - Texto secundário em `--muted`. No máximo três tamanhos de texto num bloco.
 - O mais importante fica em cima e à esquerda; detalhes vão para o `title` (dica do mouse).
+- Na análise da partida, o resumo abre com o que se leva dela, nesta ordem: a regra que você levou (cumpriu ✓ ou
+  não ✗), o foco para a próxima e uma linha com onde a partida foi perdida. O resto do "porquê" (momentos para
+  rever, o que foi sem você) fica na linha do tempo, onde clicar num momento marca o gráfico e a lista.
 
 ## Agrupar
 

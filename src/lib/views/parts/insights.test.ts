@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GamePlan, HistoryPlan } from "$lib/api";
-import { insightRequest, ownPlanLines, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";
+import { activeRule, insightRequest, ownPlanLines, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";
 
 const settings = { gamePlan: true, matchupHistory: true, ownPlan: true, tier: "emerald_plus", region: "all", patch: "" } as const;
 const base = { inChampSelect: true, mode: "rift" as const, allies: [31, 99], enemies: [234], championId: 31, lane: "jungle", settings };
@@ -81,6 +81,8 @@ describe("seu plano", () => {
     hotspot: { key: "river", n: 31, total: 90 },
     cause: { key: "ganked", n: 30, total: 90 },
     tag: null,
+    rule: null,
+    lostPhase: null,
     champion: { id: 31, games: 7, wins: 4 },
     ...o,
   });
@@ -116,5 +118,58 @@ describe("seu plano", () => {
   });
   it("a janela de risco leva os números do backend", () => {
     expect(ownPlanLines(own(), false).find((l) => l.kind === "risk")).toEqual({ kind: "risk", from: 270, to: 390, deaths: 7, early: 15 });
+  });
+  it("a fase em que o ouro mais cai nas derrotas vem depois dos números das mortes, sem tirar o lugar deles", () => {
+    const lostPhase = { key: "mid" as const, n: 6, total: 11 };
+    const tag = { key: "greedy" as const, n: 12, total: 60 };
+    expect(kinds(own({ lostPhase, tag }))).toEqual(["rule:earlyDeaths", "rule:caught", "fixed:laneCs", "risk", "hotspot", "tag", "lost"]);
+    expect(ownPlanLines(own({ lostPhase }), false).at(-1)).toEqual({ kind: "lost", key: "mid", n: 6, total: 11 });
+  });
+  it("compacto: a fase só sem nenhum número das mortes", () => {
+    const lostPhase = { key: "late" as const, n: 4, total: 9 };
+    expect(kinds(own({ lostPhase }), true)).toEqual(["rule:earlyDeaths", "risk"]);
+    expect(kinds(own({ lostPhase, riskWindow: null, hotspot: null, cause: null }), true)).toEqual(["rule:earlyDeaths", "lost"]);
+  });
+});
+
+describe("regra ativa do seu plano", () => {
+  const habit = (id: string, games: number, fixed = false) => ({ id, games, total: 20, fixed });
+  const own = (o: Partial<HistoryPlan> = {}): HistoryPlan => ({
+    lane: "jungle", games: 20, deaths: 90,
+    habits: [habit("earlyDeaths", 9), habit("caught", 6), habit("laneCs", 7, true)],
+    riskWindow: { from: 270, to: 390, deaths: 7, early: 15 },
+    hotspot: null, cause: null, tag: null, lostPhase: null,
+    rule: { rule: "caught", games: 8, kept: 5 },
+    champion: null,
+    ...o,
+  });
+  const kinds = (p: HistoryPlan, compact = false) => ownPlanLines(p, compact).map((l) => (l.kind === "rule" || l.kind === "fixed" ? `${l.kind}:${l.habit.id}` : l.kind));
+
+  it("a regra com o placar e o hábito de onde veio", () => {
+    expect(activeRule(own())).toEqual({ rule: "caught", games: 8, kept: 5, habit: habit("caught", 6) });
+  });
+  it("a regra do hábito não se repete na lista e conta no limite de 2", () => {
+    expect(kinds(own())).toEqual(["rule:earlyDeaths", "fixed:laneCs", "risk"]);
+  });
+  it("compacto: só a ativa, sem outra regra nem corrigido", () => {
+    expect(kinds(own(), true)).toEqual(["risk"]);
+  });
+  it("regra que não é de hábito (foco da última, etiqueta): sem hábito, os hábitos continuam", () => {
+    const p = own({ rule: { rule: "beforeObjective", games: 3, kept: 1 } });
+    expect(activeRule(p)).toEqual({ rule: "beforeObjective", games: 3, kept: 1, habit: null });
+    expect(kinds(p)).toEqual(["rule:earlyDeaths", "fixed:laneCs", "risk"]);
+  });
+  it("hábito corrigido com a mesma regra não vira a origem dela", () => {
+    expect(activeRule(own({ rule: { rule: "laneCs", games: 4, kept: 4 } }))?.habit).toBeNull();
+  });
+  it("sem regra ou com uma desconhecida: nada, e a lista é a de antes", () => {
+    expect(activeRule(own({ rule: null }))).toBeNull();
+    expect(activeRule(own({ rule: { rule: "algoNovo", games: 1, kept: 1 } }))).toBeNull();
+    expect(kinds(own({ rule: null }))).toEqual(["rule:earlyDeaths", "rule:caught", "fixed:laneCs", "risk"]);
+  });
+  it("com poucas partidas a regra continua (a lista não)", () => {
+    const p = own({ games: 3, rule: { rule: "beforeObjective", games: 0, kept: 0 } });
+    expect(activeRule(p)?.rule).toBe("beforeObjective");
+    expect(ownPlanLines(p, false)).toEqual([]);
   });
 });

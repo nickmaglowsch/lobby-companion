@@ -558,6 +558,17 @@ pub struct Review {
     /// Um ponto só em destaque, com a regra para a próxima partida (`focus`); `None` sem pontos
     /// a melhorar.
     pub focus: Option<Focus>,
+    /// Em derrota no Rift: a fase em que o ouro do time mais caiu (`lost_phase`).
+    pub lost_phase: Option<LostPhase>,
+    /// Objetivos e lutas sem você (`missed`; só no Rift).
+    pub missed: Vec<Missed>,
+    /// Até 3 momentos para rever no replay (`replay`; só no Rift) e se a partida ficou em aberto
+    /// (`close`).
+    pub replay: Vec<Moment>,
+    pub close: bool,
+    /// A regra que você levou para a partida e se ela foi cumprida (`history::game_rule`).
+    /// Preenchido por quem tem o histórico (`career::review`), como `recurring`.
+    pub rule: Option<crate::history::RuleCheck>,
 }
 
 /// O ponto que mais custou na partida e a regra (gatilho → ação, texto da janela em
@@ -606,6 +617,309 @@ pub(crate) fn focus(tips: &[Tip], deaths: &[Death]) -> Option<Focus> {
         out.rule = tag.id();
     }
     Some(out)
+}
+
+// ----- Onde a partida foi perdida, o que aconteceu sem você e o que rever no replay (fase 3 do
+// plano de análises, pedido do usuário em 2026-12-10, de pesquisa com coaches). **Não calibrados**
+// (2026-12-10): pontos de partida pela regra do jogo; recalibrar com as partidas reais. -----
+
+/// Fim do meio de jogo (ms): as rotas vão até `LANING` (14 min), o meio até aqui, o fim depois.
+const MID_END: i64 = 25 * 60_000;
+/// Objetivo épico do inimigo "sem você": você vivo a mais que isto (unidades do mapa) dele.
+const MISSED_FAR: f64 = 5000.0;
+/// Monstros do mesmo tipo pegos até este tempo (ms) um do outro são o mesmo objetivo: o cliente manda
+/// uma morte por larva do Vazio, e um ninho virava 3 "objetivos sem você" (na partida do usuário de
+/// 2026-12-10, 3 dos 6).
+const SAME_OBJECTIVE: i64 = 60_000;
+/// Luta "sem você": você vivo, fora dela e a mais que isto do centro dela.
+const MISSED_FIGHT: f64 = 3000.0;
+/// Uma luta: pelo menos tantas mortes (de qualquer time), cada uma a até `FIGHT_TIME` e
+/// `FIGHT_NEAR` de outra da mesma luta.
+const FIGHT_MIN: usize = 3;
+/// A luta que mais custou só entra no roteiro se tirou pelo menos isto da chance de vitória
+/// (a chance logo antes da primeira morte contra a de `FIGHT_TIME` depois da última).
+const FIGHT_COST: f64 = 0.03;
+/// Dois momentos do roteiro a menos que isto (ms) um do outro são o mesmo: fica o primeiro da lista.
+const REPLAY_SAME: i64 = 30_000;
+/// "Boa para rever": a chance de vitória do seu time entre `CLOSE_LOW` e `CLOSE_HIGH` em pelo
+/// menos `CLOSE_SHARE` dos pontos (a partida ficou em aberto, decidida por detalhes).
+const CLOSE_LOW: f64 = 0.35;
+const CLOSE_HIGH: f64 = 0.65;
+const CLOSE_SHARE: f64 = 0.6;
+
+/// Fase da partida: rotas (0–14 min), meio (14–25) e fim (25+).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GamePhase {
+    Early,
+    Mid,
+    Late,
+}
+
+impl GamePhase {
+    /// Na ordem do tempo (é a do desempate).
+    pub const ALL: [Self; 3] = [Self::Early, Self::Mid, Self::Late];
+
+    /// Começo e fim (ms).
+    fn span(self) -> (i64, i64) {
+        match self {
+            Self::Early => (0, LANING),
+            Self::Mid => (LANING, MID_END),
+            Self::Late => (MID_END, i64::MAX),
+        }
+    }
+}
+
+/// Em derrota: a fase em que o ouro do time mais caiu e quanto (negativo; sem queda em nenhuma, a
+/// variação da fase em que a chance de vitória mais caiu, que é ≥ 0).
+#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LostPhase {
+    pub phase: GamePhase,
+    pub gold: i64,
+}
+
+/// Onde a partida foi perdida (só em derrota, `win` = falso): por fase, quanto o ouro do time
+/// (`Point::team_gold`, do seu lado) mudou do começo ao fim dela (o ponto mais novo até cada
+/// limite); a de maior queda. Sem queda em nenhuma (perdeu à frente no ouro), a fase em que a
+/// chance de vitória mais caiu; sem isso também, nada. Empate: a fase mais cedo.
+pub(crate) fn lost_phase(points: &[Point], win: bool) -> Option<LostPhase> {
+    if win {
+        return None;
+    }
+    let end = points.last()?.t;
+    let at = |t: i64| points.iter().rev().find(|p| p.t <= t);
+    let phases: Vec<(GamePhase, i64, Option<f64>)> = GamePhase::ALL
+        .into_iter()
+        .filter_map(|phase| {
+            let (from, to) = phase.span();
+            if end <= from {
+                return None;
+            }
+            let (a, b) = (at(from)?, at(to.min(end))?);
+            let win = b.win.zip(a.win).map(|(b, a)| b - a);
+            Some((phase, b.team_gold - a.team_gold, win))
+        })
+        .collect();
+    let by_gold = phases
+        .iter()
+        .filter(|p| p.1 < 0)
+        .min_by_key(|p| p.1)
+        .map(|p| (p.0, p.1));
+    let by_chance = || {
+        phases
+            .iter()
+            .filter_map(|p| Some((p.0, p.1, p.2.filter(|d| *d < 0.0)?)))
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+            .map(|p| (p.0, p.1))
+    };
+    by_gold
+        .or_else(by_chance)
+        .map(|(phase, gold)| LostPhase { phase, gold })
+}
+
+/// `lost_phase` de uma partida, sem a referência do elo (para os fatos, `progress::facts`).
+pub(crate) fn game_lost_phase(g: &Game, me: usize) -> Option<GamePhase> {
+    if g.map != RIFT_MAP {
+        return None;
+    }
+    lost_phase(&points(g, me, None), g.players[me].win).map(|l| l.phase)
+}
+
+/// O que aconteceu sem você: um objetivo épico que o inimigo pegou ou uma luta do seu time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MissedKind {
+    Objective,
+    Fight,
+}
+
+/// Algo que aconteceu sem você (`missed`): no `t` (ms) do objetivo ou da primeira morte da luta,
+/// com você morto (`dead`, `distance` = 0) ou longe (`distance` em unidades do mapa).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Missed {
+    pub t: i64,
+    pub kind: MissedKind,
+    pub objective: Option<Objective>,
+    pub dead: bool,
+    pub distance: i64,
+}
+
+/// As lutas da partida: grupos de mortes (de qualquer time; `g.kills` em ordem de tempo), cada uma a
+/// até `FIGHT_TIME` e `FIGHT_NEAR` de outra do mesmo grupo, com pelo menos `FIGHT_MIN`. Índices em
+/// `g.kills`, na ordem do tempo.
+pub(crate) fn fights(g: &Game) -> Vec<Vec<usize>> {
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (i, k) in g.kills.iter().enumerate() {
+        let close = |j: &usize| {
+            let o = &g.kills[*j];
+            (k.t - o.t).abs() <= FIGHT_TIME && (k.x - o.x).hypot(k.y - o.y) <= FIGHT_NEAR
+        };
+        match groups.iter_mut().find(|c| c.iter().any(close)) {
+            Some(c) => c.push(i),
+            None => groups.push(vec![i]),
+        }
+    }
+    groups.retain(|c| c.len() >= FIGHT_MIN);
+    groups
+}
+
+/// Você estava morto em `t` (ms): entre uma morte sua e o renascer (tempo morto do nível dela).
+fn dead_at(g: &Game, me: usize, t: i64) -> bool {
+    g.kills.iter().filter(|k| k.victim == me).any(|k| {
+        let level = g.spot_before(me, k.t).map_or(1, |s| s.level.max(1));
+        let back = k.t + (death_timer(level, k.t) * 1000.0).round() as i64;
+        (k.t..back).contains(&t)
+    })
+}
+
+/// Objetivos épicos que o inimigo pegou e lutas do seu time sem você, em ordem de tempo:
+/// - objetivo: você morto (`dead_at`) ou vivo a mais de `MISSED_FAR` dele (posição estimada pelos
+///   quadros, `Game::position`; objetivo sem posição só conta com você morto);
+/// - luta (`fights`): com alguém do seu time, sem você entre quem matou, morreu ou ajudou, você vivo
+///   na primeira morte e a mais de `MISSED_FIGHT` do centro dela (a média das mortes).
+pub(crate) fn missed(g: &Game, me: usize) -> Vec<Missed> {
+    let team = g.players[me].team;
+    let mut out = Vec::new();
+    // Um ninho de larvas vem como uma morte por larva: conta uma vez (a primeira), como os outros.
+    let mut last: Option<(Objective, i64)> = None;
+    for o in g
+        .objectives
+        .iter()
+        .filter(|o| o.kind.epic() && o.team != team)
+    {
+        let same_nest = last.is_some_and(|(k, t)| k == o.kind && o.t - t <= SAME_OBJECTIVE);
+        last = Some((o.kind, o.t));
+        if same_nest {
+            continue;
+        }
+        let dead = dead_at(g, me, o.t);
+        let placed = o.x != 0.0 || o.y != 0.0;
+        let distance = if dead {
+            0.0
+        } else if let Some((x, y)) = g.position(me, o.t).filter(|_| placed) {
+            (x - o.x).hypot(y - o.y)
+        } else {
+            continue;
+        };
+        if dead || distance > MISSED_FAR {
+            out.push(Missed {
+                t: o.t,
+                kind: MissedKind::Objective,
+                objective: Some(o.kind),
+                dead,
+                distance: distance.round() as i64,
+            });
+        }
+    }
+    for c in fights(g) {
+        let kills: Vec<&Kill> = c.iter().map(|i| &g.kills[*i]).collect();
+        let with_me = kills
+            .iter()
+            .any(|k| k.victim == me || k.killer == Some(me) || k.assists.contains(&me));
+        let ours = kills
+            .iter()
+            .any(|k| ally(g, me, k.victim) || k.killer.is_some_and(|i| ally(g, me, i)));
+        let t = kills[0].t;
+        if with_me || !ours || dead_at(g, me, t) {
+            continue;
+        }
+        let n = kills.len() as f64;
+        let (cx, cy) = (
+            kills.iter().map(|k| k.x).sum::<f64>() / n,
+            kills.iter().map(|k| k.y).sum::<f64>() / n,
+        );
+        let Some((x, y)) = g.position(me, t) else {
+            continue;
+        };
+        let distance = (x - cx).hypot(y - cy);
+        if distance > MISSED_FIGHT {
+            out.push(Missed {
+                t,
+                kind: MissedKind::Fight,
+                objective: None,
+                dead: false,
+                distance: distance.round() as i64,
+            });
+        }
+    }
+    out.sort_by_key(|m| m.t);
+    out
+}
+
+/// Um momento para rever no replay do cliente.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MomentKind {
+    FirstDeath,
+    FirstObjectiveLost,
+    CostliestFight,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Moment {
+    pub t: i64,
+    pub kind: MomentKind,
+}
+
+/// O roteiro de revisão a partir dos candidatos, na ordem de prioridade: sem repetir o mesmo
+/// momento (a menos de `REPLAY_SAME` de um que já entrou, fica o primeiro da lista); em ordem de tempo.
+fn moments_to_watch(candidates: &[(Option<i64>, MomentKind)]) -> Vec<Moment> {
+    let mut out: Vec<Moment> = Vec::new();
+    for (t, kind) in candidates {
+        if let Some(t) = *t
+            && out.iter().all(|m| (m.t - t).abs() >= REPLAY_SAME)
+        {
+            out.push(Moment { t, kind: *kind });
+        }
+    }
+    out.sort_by_key(|m| m.t);
+    out
+}
+
+/// Até 3 momentos para rever no replay: a sua primeira morte, o primeiro objetivo épico que o
+/// inimigo pegou e a luta (`fights`, com ou sem você) que mais tirou da chance de vitória do seu
+/// time (`winprob::at` logo antes da primeira morte e `FIGHT_TIME` depois da última; só a partir de
+/// `FIGHT_COST`).
+pub(crate) fn replay(g: &Game, me: usize) -> Vec<Moment> {
+    let team = g.players[me].team;
+    let end = g.frames.last().map_or(0, |f| f.t);
+    let first_death = g.kills.iter().find(|k| k.victim == me).map(|k| k.t);
+    let first_lost = g
+        .objectives
+        .iter()
+        .filter(|o| o.kind.epic() && o.team != team)
+        .map(|o| o.t)
+        .min();
+    let costliest = fights(g)
+        .iter()
+        .filter_map(|c| {
+            let from = g.kills[c[0]].t;
+            let to = c.iter().map(|i| g.kills[*i].t).max()?;
+            let after = (to + FIGHT_TIME).min(end).max(to);
+            let drop = winprob::at(g, team, after) - winprob::at(g, team, from - 1);
+            (drop <= -FIGHT_COST).then_some((from, drop))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(t, _)| t);
+    moments_to_watch(&[
+        (first_death, MomentKind::FirstDeath),
+        (first_lost, MomentKind::FirstObjectiveLost),
+        (costliest, MomentKind::CostliestFight),
+    ])
+}
+
+/// "Boa para rever": a chance de vitória ficou entre `CLOSE_LOW` e `CLOSE_HIGH` em pelo menos
+/// `CLOSE_SHARE` dos pontos com a chance (fora do Rift, nunca).
+pub(crate) fn close(points: &[Point]) -> bool {
+    let chances: Vec<f64> = points.iter().filter_map(|p| p.win).collect();
+    let near = chances
+        .iter()
+        .filter(|w| (CLOSE_LOW..=CLOSE_HIGH).contains(*w))
+        .count();
+    !chances.is_empty() && near as f64 >= CLOSE_SHARE * chances.len() as f64
 }
 
 /// O que cada métrica pesa na hora de escolher o que mostrar.
@@ -1199,7 +1513,72 @@ pub struct Habit {
 }
 
 /// Regra de um ponto sobre os fatos guardados (`None` = não vale para esta partida).
-type HabitRule = fn(Option<usize>, &Facts) -> Option<bool>;
+pub(crate) type HabitRule = fn(Option<usize>, &Facts) -> Option<bool>;
+
+fn count(n: i64) -> usize {
+    usize::try_from(n).unwrap_or(0)
+}
+
+/// Atrás do oponente: só o lado ruim da diferença é um ponto a melhorar.
+fn lane_behind(d: f64, cut: i64) -> bool {
+    d < 0.0 && lane_gap(d, cut)
+}
+
+fn early_deaths_fired(lane: Option<usize>, f: &Facts) -> Option<bool> {
+    Some(early_deaths(count(f.deaths15), lane))
+}
+
+fn caught_fired(_: Option<usize>, f: &Facts) -> Option<bool> {
+    Some(caught_often(count(f.caught)))
+}
+
+fn lane_gold_fired(lane: Option<usize>, f: &Facts) -> Option<bool> {
+    f.gold_diff15.map(|d| lane_behind(d, lane_gold(lane)))
+}
+
+fn lane_cs_fired(lane: Option<usize>, f: &Facts) -> Option<bool> {
+    let cut = lane_cs(lane)?;
+    f.cs_diff10.map(|d| lane_behind(d, cut))
+}
+
+/// Os pontos que os fatos guardados conseguem refazer, pelas mesmas funções e cortes de `moments`:
+/// os hábitos (`tally`) e o "cumpriu a regra?" (`history::kept`).
+pub(crate) const HABIT_RULES: [(&str, HabitRule); 4] = [
+    ("earlyDeaths", early_deaths_fired),
+    ("caught", caught_fired),
+    ("laneGold", lane_gold_fired),
+    ("laneCs", lane_cs_fired),
+];
+
+/// Todas as regras que a janela conhece (`review.rule.<id>`, `focus.ts`): a de cada ponto a melhorar
+/// (métricas e momentos) e a de cada causa de morte (`DeathTag::id`).
+pub(crate) const RULES: [&str; 20] = [
+    "cs",
+    "damage",
+    "deaths",
+    "kp",
+    "vision",
+    "earlyDeaths",
+    "objectiveDeaths",
+    "caught",
+    "costlyDeath",
+    "thrown",
+    "farmDrop",
+    "controlWards",
+    "laneGold",
+    "laneCs",
+    "behind",
+    "beforeObjective",
+    "revenge",
+    "firstInFight",
+    "overextended",
+    "greedy",
+];
+
+/// O id de uma regra guardada como texto (`Facts::focus`); `None` se a janela não a conhece.
+pub(crate) fn rule_id(s: &str) -> Option<&'static str> {
+    RULES.iter().copied().find(|r| *r == s)
+}
 
 /// Os pontos da fase de rotas e das mortes que se repetem nas suas últimas partidas do Rift com os
 /// fatos (sem refeitas, as mais novas primeiro), pelas mesmas regras de `moments`. Só você contra
@@ -1230,27 +1609,7 @@ pub(crate) fn tally<'a>(lines: impl IntoIterator<Item = &'a Line>) -> Vec<Habit>
         })
         .take(HABIT_GAMES)
         .collect();
-    fn count(n: i64) -> usize {
-        usize::try_from(n).unwrap_or(0)
-    }
-    // Atrás do oponente: só o lado ruim da diferença é um ponto a melhorar.
-    fn behind(d: f64, cut: i64) -> bool {
-        d < 0.0 && lane_gap(d, cut)
-    }
-    let rules: [(&'static str, HabitRule); 4] = [
-        ("earlyDeaths", |lane, f| {
-            Some(early_deaths(count(f.deaths15), lane))
-        }),
-        ("caught", |_, f| Some(caught_often(count(f.caught)))),
-        ("laneGold", |lane, f| {
-            f.gold_diff15.map(|d| behind(d, lane_gold(lane)))
-        }),
-        ("laneCs", |lane, f| {
-            let cut = lane_cs(lane)?;
-            f.cs_diff10.map(|d| behind(d, cut))
-        }),
-    ];
-    rules
+    HABIT_RULES
         .into_iter()
         .map(|(id, rule)| {
             let fired: Vec<bool> = recent.iter().filter_map(|(l, f)| rule(*l, f)).collect();
@@ -1475,6 +1834,15 @@ pub fn review(
             .map(|k| k.t)
             .collect(),
         focus: focus(&tips, &deaths),
+        lost_phase: if rift {
+            lost_phase(&points, p.win)
+        } else {
+            None
+        },
+        missed: if rift { missed(g, me) } else { Vec::new() },
+        replay: if rift { replay(g, me) } else { Vec::new() },
+        close: rift && close(&points),
+        rule: None,
         tips,
         highlights,
         mine: side(g, p.team),
@@ -2289,5 +2657,313 @@ mod tests {
         );
         assert!(calm.tips.is_empty(), "{:?}", calm.tips);
         assert!(serde_json::to_value(&calm).unwrap()["focus"].is_null());
+    }
+
+    // ----- Fase da derrota, o que aconteceu sem você e o roteiro de revisão -----
+
+    fn pt(minute: f64, team_gold: i64, win: f64) -> Point {
+        Point {
+            t: (minute * 60_000.0) as i64,
+            win: Some(win),
+            team_gold,
+            lane_gold: None,
+            reference_cs: None,
+        }
+    }
+
+    fn phase(points: &[Point]) -> Option<(GamePhase, i64)> {
+        lost_phase(points, false).map(|l| (l.phase, l.gold))
+    }
+
+    #[test]
+    fn lost_phase_is_where_the_team_gold_fell_most() {
+        use GamePhase::*;
+        // Rotas +500, meio −2.000, fim +500: o meio.
+        let game = [
+            pt(0.0, 0, 0.5),
+            pt(7.0, 300, 0.5),
+            pt(14.0, 500, 0.55),
+            pt(25.0, -1500, 0.3),
+            pt(30.5, -1000, 0.2),
+        ];
+        assert_eq!(phase(&game), Some((Mid, -2000)));
+        // Só em derrota.
+        assert_eq!(lost_phase(&game, true), None);
+        // Empate: a mais cedo.
+        let tie = [pt(0.0, 0, 0.5), pt(14.0, -1000, 0.4), pt(25.0, -2000, 0.3)];
+        assert_eq!(phase(&tie), Some((Early, -1000)));
+        // Partida de 20 min: não há fim de jogo; o meio vai até o último ponto.
+        let short = [pt(0.0, 0, 0.5), pt(14.0, 200, 0.5), pt(20.0, -800, 0.3)];
+        assert_eq!(phase(&short), Some((Mid, -1000)));
+        // Sem queda de ouro em nenhuma (perdeu à frente): a fase em que a chance mais caiu, com a
+        // variação de ouro dela (que não é queda).
+        let ahead = [
+            pt(0.0, 0, 0.5),
+            pt(14.0, 1000, 0.6),
+            pt(25.0, 1500, 0.45),
+            pt(32.0, 3000, 0.35),
+        ];
+        assert_eq!(phase(&ahead), Some((Mid, 500)));
+        // Nem ouro nem chance caíram: nada.
+        let up = [pt(0.0, 0, 0.5), pt(14.0, 100, 0.6), pt(25.0, 200, 0.7)];
+        assert_eq!(phase(&up), None);
+        assert_eq!(phase(&[]), None);
+    }
+
+    #[test]
+    fn close_game_stays_near_even() {
+        let at = |wins: &[f64]| -> Vec<Point> {
+            wins.iter()
+                .enumerate()
+                .map(|(i, w)| pt(i as f64, 0, *w))
+                .collect()
+        };
+        // 3 de 5 entre 35% e 65% (os limites contam): 60%, vale.
+        assert!(close(&at(&[0.35, 0.5, 0.65, 0.8, 0.9])));
+        assert!(!close(&at(&[0.34, 0.5, 0.65, 0.8, 0.9])));
+        // Sem a chance (fora do Rift), nunca.
+        let aram: Vec<Point> = at(&[0.5; 5])
+            .into_iter()
+            .map(|p| Point { win: None, ..p })
+            .collect();
+        assert!(!close(&aram) && !close(&[]));
+    }
+
+    /// Um abate em (`x`, `y`).
+    fn kill_at(
+        t: i64,
+        killer: i64,
+        victim: i64,
+        assists: &[i64],
+        x: i64,
+        y: i64,
+    ) -> serde_json::Value {
+        let mut k = kill(t, killer, victim, assists);
+        k["position"] = json!({"x": x, "y": y});
+        k
+    }
+
+    fn monster_at(t: i64, killer: i64, kind: &str, x: i64, y: i64) -> serde_json::Value {
+        let mut m = monster(t, killer, kind);
+        m["position"] = json!({"x": x, "y": y});
+        m
+    }
+
+    #[test]
+    fn fights_chain_deaths_close_in_time_and_place() {
+        let g = Game::parse(
+            &details(),
+            Some(&timeline(vec![
+                // Uma luta: cada morte a até 15 s e 3.000 u da anterior (a última a 20 s da primeira).
+                kill_at(600_000, 8, 3, &[], 10_000, 10_000),
+                kill_at(610_000, 3, 8, &[], 11_000, 10_000),
+                kill_at(620_000, 9, 4, &[], 12_500, 10_000),
+                // Duas mortes só: não é luta.
+                kill_at(900_000, 8, 3, &[], 5000, 5000),
+                kill_at(905_000, 3, 8, &[], 5000, 5000),
+                // Longe da luta de antes no mapa: outra.
+                kill_at(1_200_000, 8, 3, &[], 2000, 2000),
+                kill_at(1_201_000, 8, 4, &[], 2000, 2000),
+                kill_at(1_202_000, 3, 9, &[], 2000, 2000),
+                kill_at(1_203_000, 9, 5, &[], 12_000, 12_000),
+            ])),
+        )
+        .unwrap();
+        assert_eq!(fights(&g), [vec![0, 1, 2], vec![5, 6, 7]]);
+    }
+
+    #[test]
+    fn objectives_the_enemy_took_without_you() {
+        let g = Game::parse(
+            &details(),
+            Some(&timeline(vec![
+                // Você morre aos 10:00 (nível 6: 16 s); o dragão vai aos 10:05, com você morto.
+                kill(600_000, 7, 2, &[]),
+                monster_at(605_000, 7, "DRAGON", 9866, 4414),
+                // Vivo, em (2.000, 7.000): o dragão longe (8.280 u) conta; o barão a 4.592 u, não.
+                monster_at(1_300_000, 7, "DRAGON", 9866, 4414),
+                monster_at(1_500_000, 7, "BARON_NASHOR", 5007, 10_471),
+                // Do seu time, ou sem posição com você vivo: não.
+                monster_at(1_600_000, 3, "DRAGON", 9866, 4414),
+                monster(1_700_000, 8, "RIFTHERALD"),
+                // Um ninho de larvas (uma morte por larva, longe de você) conta uma vez só.
+                monster_at(1_800_000, 7, "HORDE", 12_000, 12_000),
+                monster_at(1_810_000, 7, "HORDE", 12_000, 12_000),
+                monster_at(1_820_000, 7, "HORDE", 12_000, 12_000),
+            ])),
+        )
+        .unwrap();
+        let m = missed(&g, 1);
+        let got: Vec<_> = m.iter().map(|x| (x.t, x.objective, x.dead)).collect();
+        assert_eq!(
+            got,
+            [
+                (605_000, Some(Objective::Dragon), true),
+                (1_300_000, Some(Objective::Dragon), false),
+                (1_800_000, Some(Objective::Grubs), false),
+            ]
+        );
+        assert_eq!(m[0].distance, 0);
+        assert_eq!(m[1].distance, 8280);
+        assert!(m.iter().all(|x| x.kind == MissedKind::Objective));
+        // Renascido (16 s depois), já não está morto.
+        assert!(dead_at(&g, 1, 615_999) && !dead_at(&g, 1, 616_000));
+    }
+
+    #[test]
+    fn fights_of_your_team_without_you() {
+        let fight = |t: i64, x: i64, y: i64, assist: &[i64]| {
+            vec![
+                kill_at(t, 8, 3, &[], x, y),
+                kill_at(t + 3000, 3, 8, assist, x, y),
+                kill_at(t + 6000, 9, 4, &[], x, y),
+            ]
+        };
+        let mut events = Vec::new();
+        // Longe de você (em 2.000, 7.000): sem você.
+        events.extend(fight(1_200_000, 10_000, 10_000, &[]));
+        // Você ajudou num abate: estava nela.
+        events.extend(fight(1_500_000, 10_000, 10_000, &[2]));
+        // A 2.059 u de você: perto, não conta.
+        events.extend(fight(1_700_000, 3800, 8000, &[]));
+        // Você morto na primeira morte dela: não conta como "sem você".
+        events.push(kill(1_799_000, 7, 2, &[]));
+        events.extend(fight(1_800_000, 10_000, 10_000, &[]));
+        let g = Game::parse(&details(), Some(&timeline(events))).unwrap();
+        let m = missed(&g, 1);
+        assert_eq!(m.len(), 1, "{m:?}");
+        assert_eq!(
+            (m[0].t, m[0].kind, m[0].objective, m[0].dead, m[0].distance),
+            (1_200_000, MissedKind::Fight, None, false, 8544)
+        );
+    }
+
+    #[test]
+    fn replay_moments_do_not_repeat() {
+        use MomentKind::*;
+        let list = moments_to_watch(&[
+            (Some(600_000), FirstDeath),
+            (Some(620_000), FirstObjectiveLost),
+            (Some(400_000), CostliestFight),
+        ]);
+        // O objetivo a 20 s da primeira morte é o mesmo momento: fica a morte. Em ordem de tempo.
+        let got: Vec<_> = list.iter().map(|m| (m.t, m.kind)).collect();
+        assert_eq!(got, [(400_000, CostliestFight), (600_000, FirstDeath)]);
+        assert!(moments_to_watch(&[(None, FirstDeath)]).is_empty());
+        // Numa partida: a primeira morte, o primeiro objetivo do inimigo e a luta que tirou chance
+        // (três aliados mortos e o dragão do inimigo logo depois).
+        let mut events = vec![
+            kill(300_000, 7, 2, &[]),
+            monster(800_000, 8, "RIFTHERALD"),
+            kill_at(1_200_000, 8, 3, &[], 10_000, 10_000),
+            kill_at(1_203_000, 8, 4, &[], 10_000, 10_000),
+            kill_at(1_206_000, 9, 5, &[], 10_000, 10_000),
+            monster_at(1_212_000, 7, "DRAGON", 9866, 4414),
+        ];
+        let g = Game::parse(&details(), Some(&timeline(events.clone()))).unwrap();
+        let got: Vec<_> = replay(&g, 1).iter().map(|m| (m.t, m.kind)).collect();
+        assert_eq!(
+            got,
+            [
+                (300_000, FirstDeath),
+                (800_000, FirstObjectiveLost),
+                (1_200_000, CostliestFight),
+            ]
+        );
+        // Uma luta em que o seu time ganhou não é "a que mais custou".
+        events.truncate(2);
+        events.extend([
+            kill_at(1_200_000, 3, 8, &[], 10_000, 10_000),
+            kill_at(1_203_000, 3, 9, &[], 10_000, 10_000),
+            kill_at(1_206_000, 4, 10, &[], 10_000, 10_000),
+            monster_at(1_212_000, 3, "DRAGON", 9866, 4414),
+        ]);
+        let g = Game::parse(&details(), Some(&timeline(events))).unwrap();
+        assert!(replay(&g, 1).iter().all(|m| m.kind != CostliestFight));
+    }
+
+    #[test]
+    fn every_rule_the_review_can_give_is_known() {
+        for id in DEATH_TIPS
+            .iter()
+            .copied()
+            .chain(DeathTag::ALL.map(DeathTag::id))
+            .chain(HABIT_RULES.map(|(id, _)| id))
+            .chain([
+                "cs",
+                "damage",
+                "kp",
+                "vision",
+                "thrown",
+                "farmDrop",
+                "controlWards",
+            ])
+        {
+            assert_eq!(rule_id(id), Some(id), "{id}");
+        }
+        assert_eq!(rule_id("nada"), None);
+    }
+
+    #[test]
+    fn phase_three_reaches_the_window_with_the_contract_names() {
+        let mut lost = details();
+        for p in lost["participants"].as_array_mut().unwrap() {
+            let blue = p["teamId"] == 100;
+            p["stats"]["win"] = json!(!blue);
+        }
+        let events = vec![
+            kill(600_000, 7, 2, &[]),
+            monster_at(605_000, 7, "DRAGON", 9866, 4414),
+        ];
+        let mut g = Game::parse(&lost, Some(&timeline(events))).unwrap();
+        // O azul ganha 300 de ouro por minuto e o vermelho 400: 500 a menos por minuto no time.
+        for f in &mut g.frames {
+            for s in &mut f.spots[..5] {
+                s.gold = 500 + f.t / 60_000 * 300;
+            }
+        }
+        let mut r = review(&g, 1, &Line::from_game(&g, 1), None, None);
+        r.rule = Some(crate::history::RuleCheck {
+            rule: "greedy",
+            kept: true,
+            games: 3,
+            kept_games: 2,
+        });
+        let v = serde_json::to_value(&r).unwrap();
+        // 14 min × 500: a fase de rotas é a que mais perdeu ouro.
+        assert_eq!(v["lostPhase"], json!({"phase": "early", "gold": -7000}));
+        assert_eq!(
+            v["missed"][0],
+            json!({"t": 605_000, "kind": "objective", "objective": "dragon", "dead": true, "distance": 0})
+        );
+        assert_eq!(v["replay"][0], json!({"t": 600_000, "kind": "firstDeath"}));
+        assert!(v["close"].is_boolean());
+        assert_eq!(
+            v["rule"],
+            json!({"rule": "greedy", "kept": true, "games": 3, "keptGames": 2})
+        );
+        for (p, name) in GamePhase::ALL.into_iter().zip(["early", "mid", "late"]) {
+            assert_eq!(serde_json::to_value(p).unwrap(), json!(name));
+        }
+        assert_eq!(
+            serde_json::to_value(MomentKind::FirstObjectiveLost).unwrap(),
+            json!("firstObjectiveLost")
+        );
+        assert_eq!(
+            serde_json::to_value(MomentKind::CostliestFight).unwrap(),
+            json!("costliestFight")
+        );
+        // Vitória: sem a fase; fora do Rift, nada disso.
+        let won = Game::parse(&details(), Some(&timeline(vec![]))).unwrap();
+        assert!(
+            review(&won, 1, &Line::default(), None, None)
+                .lost_phase
+                .is_none()
+        );
+        let mut d = details();
+        d["mapId"] = json!(12);
+        let aram = Game::parse(&d, Some(&timeline(vec![kill(300_000, 7, 2, &[])]))).unwrap();
+        let r = review(&aram, 1, &Line::default(), None, None);
+        assert!(r.missed.is_empty() && r.replay.is_empty() && !r.close && r.lost_phase.is_none());
     }
 }
