@@ -482,6 +482,15 @@ impl Account {
                 {
                     new.facts.clone_from(&was.facts);
                 }
+                // A regra do foco que a análise mostrou (`set_game_focus`) vence a dos fatos
+                // refeitos, que não têm a referência do elo.
+                if let (Some(new), Some(was)) = (
+                    line.detail.as_mut().and_then(|d| d.facts.as_mut()),
+                    old.detail.as_ref().and_then(|d| d.facts.as_ref()),
+                ) && was.focus.is_some()
+                {
+                    new.focus.clone_from(&was.focus);
+                }
                 let changed = *old != line;
                 *old = line;
                 changed
@@ -497,6 +506,24 @@ impl Account {
 
     pub fn line(&self, id: i64) -> Option<&Line> {
         self.games.iter().find(|g| g.id == id)
+    }
+
+    /// Guarda nos fatos da partida `id` a regra do foco que a análise mostrou
+    /// (`Facts::focus`). `false` = nada mudou (sem a partida, sem os fatos ou a mesma regra).
+    pub fn set_game_focus(&mut self, id: i64, rule: Option<&str>) -> bool {
+        let facts = self
+            .games
+            .iter_mut()
+            .find(|g| g.id == id)
+            .and_then(|g| g.detail.as_mut())
+            .and_then(|d| d.facts.as_mut());
+        match facts {
+            Some(f) if f.focus.as_deref() != rule => {
+                f.focus = rule.map(str::to_string);
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Marca a partida `id` como perdida no cliente (`Line::gone`). `false` = nada mudou.
@@ -1129,6 +1156,38 @@ mod tests {
         );
         assert_eq!(kept.lp.as_ref().unwrap().delta, 20);
         assert!(!a.merge(list));
+    }
+
+    #[test]
+    fn the_focus_the_review_showed_is_kept() {
+        let mut a = Account::default();
+        let g = Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap();
+        let full = Line::from_game(&g, 1);
+        let plain = full
+            .detail
+            .as_ref()
+            .unwrap()
+            .facts
+            .as_ref()
+            .unwrap()
+            .focus
+            .clone();
+        a.merge(full.clone());
+        // A análise mostrou outra regra: grava uma vez só.
+        assert!(a.set_game_focus(77, Some("revenge")));
+        assert!(!a.set_game_focus(77, Some("revenge")));
+        assert!(
+            !a.set_game_focus(99, Some("revenge")),
+            "partida que não está aqui"
+        );
+        // Lida de novo (a análise aberta outra vez, o `fill`): a regra mostrada fica, sem mudar nada.
+        assert!(!a.merge(full));
+        let facts = |a: &Account| a.line(77).unwrap().detail.clone().unwrap().facts.unwrap();
+        assert_eq!(facts(&a).focus.as_deref(), Some("revenge"));
+        assert_ne!(plain.as_deref(), Some("revenge"));
+        // Sem pontos a melhorar na análise: sem regra.
+        assert!(a.set_game_focus(77, None));
+        assert_eq!(facts(&a).focus, None);
     }
 
     #[test]

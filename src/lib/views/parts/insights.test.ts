@@ -80,6 +80,7 @@ describe("seu plano", () => {
     riskWindow: { from: 270, to: 390, deaths: 7, early: 15 },
     hotspot: { key: "river", n: 31, total: 90 },
     cause: { key: "ganked", n: 30, total: 90 },
+    tag: null,
     champion: { id: 31, games: 7, wins: 4 },
     ...o,
   });
@@ -105,6 +106,13 @@ describe("seu plano", () => {
   it("com menos de 5 partidas, nada (a linha neutra é da janela)", () => {
     expect(ownPlanLines(own({ games: 4 }), false)).toEqual([]);
     expect(ownPlanLines(own({ games: 5 }), false).length).toBeGreaterThan(0);
+  });
+  it("a causa (etiqueta) vem antes do tipo de morte e, com os quatro números, o tipo sai", () => {
+    const tag = { key: "greedy" as const, n: 12, total: 60 };
+    expect(kinds(own({ tag }))).toEqual(["rule:earlyDeaths", "rule:caught", "fixed:laneCs", "risk", "hotspot", "tag"]);
+    expect(kinds(own({ tag, riskWindow: null }))).toEqual(["rule:earlyDeaths", "rule:caught", "fixed:laneCs", "hotspot", "tag", "cause"]);
+    expect(kinds(own({ tag, riskWindow: null, hotspot: null }), true)).toEqual(["rule:earlyDeaths", "tag"]);
+    expect(ownPlanLines(own({ tag, riskWindow: null, hotspot: null }), false).find((l) => l.kind === "tag")).toEqual({ kind: "tag", ...tag });
   });
   it("a janela de risco leva os números do backend", () => {
     expect(ownPlanLines(own(), false).find((l) => l.kind === "risk")).toEqual({ kind: "risk", from: 270, to: 390, deaths: 7, early: 15 });

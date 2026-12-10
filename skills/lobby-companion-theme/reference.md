@@ -357,8 +357,10 @@ In `css`, select with `[data-ui="name"]`:
 - `match-hero`: post-game header
 - `match-tabs`: post-game tabs
 - `match-performance`: post-game chart of the chosen summary card (you against the comparison, minute by minute)
+- `match-focus`: focus for the next game (one rule, top of the summary tab)
 - `match-tip`: one "improve" or "went well" line
 - `match-death-map`: map of your deaths (timeline tab)
+- `death-tags`: cause pills of one death (improve line and timeline)
 - `match-card`: one summary card (ring and bars)
 - `match-table`: stats table of the ten champions
 - `match-team`: one team of the scoreboard

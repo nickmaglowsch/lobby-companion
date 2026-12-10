@@ -8,7 +8,7 @@
 //! Ficaram de fora, de propósito, sinais que não anteciparam resultado pior na calibração do
 //! lol-review (2.918 decisões): ouro parado na mochila e vida baixa, por exemplo.
 
-use crate::game::{Game, Kill, Objective, Player, RIFT_MAP, Spot, Zone, lane_name, zone};
+use crate::game::{Game, Kill, MIRROR, Objective, Player, RIFT_MAP, Spot, Zone, lane_name, zone};
 use crate::lola::averages::{Reference, Stat};
 use crate::profile::{Line, LpChange, Usual};
 use crate::progress::Facts;
@@ -304,6 +304,148 @@ pub enum DeathKind {
     Executed,
 }
 
+/// A causa de uma morte, pelo que a timeline mostra (uma morte pode ter várias ou nenhuma). Pedido
+/// do usuário em 2026-12-10, de pesquisa com coaches: o que ensina é a causa, não a contagem. A
+/// ordem da declaração é a do desempate (`focus`, `history::plan`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DeathTag {
+    /// Quem matou estava bem à frente em nível ou ouro.
+    Behind,
+    /// O inimigo pegou um monstro épico logo depois.
+    BeforeObjective,
+    /// Morreu de novo logo depois de renascer, no mesmo lugar ou para o mesmo campeão.
+    Revenge,
+    /// A primeira do seu time numa briga.
+    FirstInFight,
+    /// Do lado inimigo do mapa, sem aliado por perto.
+    Overextended,
+    /// Com muito ouro no bolso, sem voltar para gastar.
+    Greedy,
+}
+
+impl DeathTag {
+    pub const ALL: [Self; 6] = [
+        Self::Behind,
+        Self::BeforeObjective,
+        Self::Revenge,
+        Self::FirstInFight,
+        Self::Overextended,
+        Self::Greedy,
+    ];
+
+    /// O nome da janela (o mesmo do serde).
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Behind => "behind",
+            Self::BeforeObjective => "beforeObjective",
+            Self::Revenge => "revenge",
+            Self::FirstInFight => "firstInFight",
+            Self::Overextended => "overextended",
+            Self::Greedy => "greedy",
+        }
+    }
+}
+
+// ----- Cortes das etiquetas de cada morte (`DeathTag`). **Não calibrados** (2026-12-10): são o
+// ponto de partida, escolhidos pela regra do jogo e pelo que os coaches descrevem; recalibrar com
+// o lol-review quando houver partidas com `currentGold` o bastante. -----
+
+/// `behind`: quem deu o abate tinha pelo menos isto de níveis a mais (2 níveis = uma habilidade e
+/// uns pontos a mais, a luta já começa perdida)...
+const BEHIND_LEVELS: i64 = 2;
+/// ... ou isto de ouro total a mais (≈ um item grande inteiro).
+const BEHIND_GOLD: i64 = 1500;
+/// `beforeObjective`: monstro épico do inimigo até este tempo (ms) depois da morte (o `lost` olha
+/// 60 s; aqui também conta a morte que abriu a janela do objetivo, um pouco antes dele nascer).
+const BEFORE_OBJECTIVE: i64 = 90_000;
+/// `beforeObjective`: morrer na própria briga do objetivo (perto dele e logo antes) não é "antes de
+/// objetivo": isso já é o `lost`. Conta a morte a mais de `OBJECTIVE_NEAR` dele ou a pelo menos
+/// `OBJECTIVE_SETUP` antes (o time ficou com um a menos para preparar). Na calibração com as 217
+/// mortes do usuário (2026-12-10), sem essa exceção a etiqueta pegava 32% delas.
+const OBJECTIVE_NEAR: f64 = 3000.0;
+const OBJECTIVE_SETUP: i64 = 30_000;
+/// `revenge`: morte até este tempo (ms) depois de renascer da anterior (90 s pegava as lutas de
+/// time que se repetem no fim da partida: 26% das mortes do usuário)...
+const REVENGE_TIME: i64 = 60_000;
+/// ... a até esta distância (unidades do mapa) dela, ou para um campeão que estava na anterior.
+const REVENGE_NEAR: f64 = 3000.0;
+/// `overextended`: tamanho do mapa (o meio é a diagonal `x + y = MAP`) e quanto passar dela para
+/// contar como lado inimigo (a meia largura do rio em `game::zone`: passou do rio).
+const MAP: f64 = 14870.0;
+const ENEMY_SIDE_MARGIN: f64 = 1300.0;
+/// `greedy`: ouro no bolso que já compra um componente grande (os de 1.100 a 1.300).
+const GREEDY_GOLD: i64 = 1300;
+/// `greedy`: o quadro com o ouro no bolso vale até este tempo (ms) antes da morte.
+const GREEDY_FRAME: i64 = 60_000;
+
+/// `behind`: quem matou (`killer`, no quadro antes da morte) estava 2+ níveis ou 1.500 de ouro à
+/// frente de você (`me`).
+fn behind(me: &Spot, killer: &Spot) -> bool {
+    killer.level >= me.level + BEHIND_LEVELS || killer.gold >= me.gold + BEHIND_GOLD
+}
+
+/// `beforeObjective`: o inimigo do time `team` pegou um monstro épico até 90 s depois de `t`, e a
+/// morte (em `x`, `y`) não foi na briga dele: longe do objetivo ou 30 s ou mais antes. Objetivo sem
+/// posição (0, 0) vale só pelo tempo.
+fn before_objective(t: i64, x: f64, y: f64, team: i64, objectives: &[crate::game::Taken]) -> bool {
+    objectives.iter().any(|o| {
+        let ahead = o.t - t;
+        let placed = o.x != 0.0 || o.y != 0.0;
+        let far = placed && (o.x - x).hypot(o.y - y) > OBJECTIVE_NEAR;
+        o.kind.epic()
+            && o.team != team
+            && (0..=BEFORE_OBJECTIVE).contains(&ahead)
+            && (far || ahead >= OBJECTIVE_SETUP)
+    })
+}
+
+/// `revenge`: `d` veio até 60 s depois de renascer da morte `prev` (renascer = o tempo dela mais o
+/// tempo morto no nível dela), fora de uma luta de time (a que o time inteiro foi junto não é
+/// vingança), e no mesmo lugar (até 3.000 u) ou para um campeão que estava nela.
+fn revenge(prev: &Death, d: &Death) -> bool {
+    let back = prev.t + (death_timer(prev.level, prev.t) * 1000.0).round() as i64;
+    let soon = d.t > prev.t && d.t - back < REVENGE_TIME && d.kind != DeathKind::Teamfight;
+    let same_place = (d.x - prev.x).hypot(d.y - prev.y) <= REVENGE_NEAR;
+    let same_foe = d.killers.iter().any(|c| prev.killers.contains(c));
+    soon && (same_place || same_foe)
+}
+
+/// `firstInFight`: numa briga (escaramuça ou luta de time), ninguém (de nenhum time) tinha morrido
+/// nela antes: você abriu a briga morrendo (`earlier` = mortes em volta antes desta). Contar só as
+/// do seu time marcava também quem morre depois de o inimigo já ter perdido alguém (43% das mortes
+/// do usuário na calibração de 2026-12-10).
+fn first_in_fight(kind: DeathKind, earlier: usize) -> bool {
+    matches!(kind, DeathKind::Skirmish | DeathKind::Teamfight) && earlier == 0
+}
+
+/// `overextended`: morte por campeões, sem aliado por perto, no lado inimigo do mapa do ponto de
+/// vista do time `team`: selva ou base inimiga, ou além do rio na diagonal (espelhada no vermelho).
+fn overextended(kind: DeathKind, allies: usize, x: f64, y: f64, team: i64) -> bool {
+    let (sx, sy) = if team == 100 {
+        (x, y)
+    } else {
+        (MIRROR.0 - x, MIRROR.1 - y)
+    };
+    let enemy_side = matches!(zone(x, y, team), Zone::EnemyJungle | Zone::EnemyBase)
+        || sx + sy > MAP + ENEMY_SIDE_MARGIN;
+    allies == 0 && kind != DeathKind::Executed && enemy_side
+}
+
+/// `greedy`: 1.300 ou mais de ouro no bolso (sem o dado, nunca).
+fn greedy(gold: Option<i64>) -> bool {
+    gold.is_some_and(|g| g >= GREEDY_GOLD)
+}
+
+/// O ouro no bolso do jogador `i` no último quadro até `t`, se ele é de até 60 s antes.
+fn pocket(g: &Game, i: usize, t: i64) -> Option<i64> {
+    let n = g.frames.partition_point(|f| f.t <= t);
+    let f = g.frames.get(n.checked_sub(1)?)?;
+    (t - f.t <= GREEDY_FRAME)
+        .then(|| f.spots[i].current_gold)
+        .flatten()
+}
+
 /// O ouro que uma morte entregou ou fez perder (estimado).
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -344,6 +486,10 @@ pub struct Death {
     /// Quanto a morte mexeu na chance de vitória, 60 s depois: a do jeito que foi menos a sem ela
     /// (sem o ouro de `loss`, os abates e o que o inimigo pegou). Negativo = custou.
     pub chance: f64,
+    /// As causas (na ordem de `DeathTag`); vazio = nenhuma das regras.
+    pub tags: Vec<DeathTag>,
+    /// Ouro no bolso no último quadro (até 60 s antes); `None` sem o `currentGold` na timeline.
+    pub gold: Option<i64>,
 }
 
 /// Uma virada: a chance de vitória do seu time antes e depois, e o que aconteceu no meio.
@@ -409,6 +555,57 @@ pub struct Review {
     /// Pontos que se repetem nas suas últimas partidas (`recurring`; a janela marca os que
     /// aparecem também nesta). Preenchido por quem tem o histórico (`career::review`).
     pub recurring: Vec<Habit>,
+    /// Um ponto só em destaque, com a regra para a próxima partida (`focus`); `None` sem pontos
+    /// a melhorar.
+    pub focus: Option<Focus>,
+}
+
+/// O ponto que mais custou na partida e a regra (gatilho → ação, texto da janela em
+/// `review.rule.<rule>`) para a próxima.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Focus {
+    /// O id do ponto (`Tip::id`).
+    pub tip: &'static str,
+    /// O id do ponto ou, se ele é sobre mortes e uma causa se repete nelas, a da causa (`DeathTag`).
+    pub rule: &'static str,
+    /// Os momentos do ponto (ms); para a métrica de mortes, todas as suas.
+    pub times: Vec<i64>,
+}
+
+/// Uma causa que aparece em pelo menos tantas mortes de um ponto vira a regra do foco.
+const FOCUS_TAG_MIN: usize = 2;
+
+/// O foco: o primeiro de `tips` (já na ordem de `top`). Se ele é sobre mortes (`DEATH_TIPS`) e uma
+/// causa aparece em 2 ou mais das mortes dele (as de `times`; para a métrica `deaths`, todas), a
+/// regra é a causa mais comum (empate: a ordem de `DeathTag`); senão, a do próprio ponto.
+pub(crate) fn focus(tips: &[Tip], deaths: &[Death]) -> Option<Focus> {
+    let tip = tips.first()?;
+    let mut out = Focus {
+        tip: tip.id,
+        rule: tip.id,
+        times: tip.times.clone(),
+    };
+    if !DEATH_TIPS.contains(&tip.id) {
+        return Some(out);
+    }
+    let mine: Vec<&Death> = if tip.id == "deaths" {
+        out.times = deaths.iter().map(|d| d.t).collect();
+        deaths.iter().collect()
+    } else {
+        deaths.iter().filter(|d| tip.times.contains(&d.t)).collect()
+    };
+    let mut best: Option<(DeathTag, usize)> = None;
+    for tag in DeathTag::ALL {
+        let n = mine.iter().filter(|d| d.tags.contains(&tag)).count();
+        if best.is_none_or(|(_, b)| n > b) {
+            best = Some((tag, n));
+        }
+    }
+    if let Some((tag, _)) = best.filter(|(_, n)| *n >= FOCUS_TAG_MIN) {
+        out.rule = tag.id();
+    }
+    Some(out)
 }
 
 /// O que cada métrica pesa na hora de escolher o que mostrar.
@@ -597,7 +794,8 @@ pub(crate) fn deaths(g: &Game, me: usize) -> Vec<Death> {
         let level = g.spot_before(k.victim, k.t).map_or(1, |s| s.level);
         bounty(level, Some(k.t) == first, !k.assists.is_empty())
     };
-    g.kills
+    let mut list: Vec<Death> = g
+        .kills
         .iter()
         .filter(|k| k.victim == me)
         .map(|k| {
@@ -675,6 +873,36 @@ pub(crate) fn deaths(g: &Game, me: usize) -> Vec<Death> {
                     .collect(),
             };
             let at = (k.t + AFTER_DEATH).min(end).max(k.t);
+            // Mortes (dos dois times) na mesma briga, antes desta.
+            let earlier = g
+                .kills
+                .iter()
+                .filter(|o| o.t < k.t && k.t - o.t <= FIGHT_TIME)
+                .filter(|o| near(o, k.x, k.y, FIGHT_NEAR))
+                .count();
+            let killer = involved.first().and_then(|i| g.spot_before(*i, k.t));
+            let gold = pocket(g, me, k.t);
+            let tags = [
+                (
+                    DeathTag::Behind,
+                    g.spot_before(me, k.t)
+                        .zip(killer)
+                        .is_some_and(|(m, x)| behind(&m, &x)),
+                ),
+                (
+                    DeathTag::BeforeObjective,
+                    before_objective(k.t, k.x, k.y, team, &g.objectives),
+                ),
+                (DeathTag::FirstInFight, first_in_fight(kind, earlier)),
+                (
+                    DeathTag::Overextended,
+                    overextended(kind, allies, k.x, k.y, team),
+                ),
+                (DeathTag::Greedy, greedy(gold)),
+            ]
+            .into_iter()
+            .filter_map(|(tag, yes)| yes.then_some(tag))
+            .collect();
             Death {
                 t: k.t,
                 zone: zone(k.x, k.y, team),
@@ -688,9 +916,19 @@ pub(crate) fn deaths(g: &Game, me: usize) -> Vec<Death> {
                 lost: lost.map(|o| o.kind),
                 chance: winprob::cost(g, team, at, &shift),
                 loss,
+                tags,
+                gold,
             }
         })
-        .collect()
+        .collect();
+    // `revenge` depende da morte anterior.
+    for i in 1..list.len() {
+        if revenge(&list[i - 1], &list[i]) {
+            list[i].tags.push(DeathTag::Revenge);
+            list[i].tags.sort_unstable();
+        }
+    }
+    list
 }
 
 /// Ouro e chance de vitória de um CS abaixo (ou acima) de `target` ao longo da partida: o ouro das
@@ -1100,6 +1338,53 @@ fn side(g: &Game, team: i64) -> Side {
     }
 }
 
+/// Os pontos a melhorar e os destaques, já na ordem de `top`.
+fn pick(
+    g: &Game,
+    me: usize,
+    metrics: &[Metric],
+    deaths: &[Death],
+    points: &[Point],
+) -> (Vec<Tip>, Vec<Tip>) {
+    let rift = g.map == RIFT_MAP;
+    let (mut tips, mut highlights) = (Vec::new(), Vec::new());
+    for m in metrics {
+        // Ouro repete CS e abates; dano a objetivos e torres depende demais do campeão.
+        if matches!(
+            m.id,
+            "gold" | "takedowns" | "objectives" | "turrets" | "damageShare"
+        ) {
+            continue;
+        }
+        let Some(mut t) = m.tip() else { continue };
+        // As mortes só têm custo como ponto a melhorar.
+        if rift && (m.verdict == Some(Verdict::Bad) || m.id == "cs") {
+            price(g, me, deaths, &mut t);
+        }
+        match m.verdict {
+            Some(Verdict::Bad) => tips.push(t),
+            Some(Verdict::Good) => highlights.push(t),
+            _ => {}
+        }
+    }
+    if rift {
+        for (worse, tip) in moments(g, me, deaths, points) {
+            if worse { &mut tips } else { &mut highlights }.push(tip);
+        }
+    }
+    (top(tips, MAX_TIPS), top(highlights, MAX_HIGHLIGHTS))
+}
+
+/// A regra do foco de uma partida sem a referência do elo nem a sua média (só o oponente e os
+/// momentos): o que os fatos guardam (`progress::facts`), que não pedem nada ao lolalytics. A
+/// análise aberta troca pela regra que ela mostrou (`career::review`).
+pub(crate) fn plain_focus(g: &Game, me: usize, deaths: &[Death]) -> Option<Focus> {
+    let metrics = metrics(g, me, None, None);
+    let points = points(g, me, None);
+    let (tips, _) = pick(g, me, &metrics, deaths, &points);
+    focus(&tips, deaths)
+}
+
 pub fn review(
     g: &Game,
     me: usize,
@@ -1112,31 +1397,7 @@ pub fn review(
     let metrics = metrics(g, me, reference.as_ref(), usual);
     let points = points(g, me, reference.as_ref());
     let deaths = if rift { deaths(g, me) } else { Vec::new() };
-    let (mut tips, mut highlights) = (Vec::new(), Vec::new());
-    for m in &metrics {
-        // Ouro repete CS e abates; dano a objetivos e torres depende demais do campeão.
-        if matches!(
-            m.id,
-            "gold" | "takedowns" | "objectives" | "turrets" | "damageShare"
-        ) {
-            continue;
-        }
-        let Some(mut t) = m.tip() else { continue };
-        // As mortes só têm custo como ponto a melhorar.
-        if rift && (m.verdict == Some(Verdict::Bad) || m.id == "cs") {
-            price(g, me, &deaths, &mut t);
-        }
-        match m.verdict {
-            Some(Verdict::Bad) => tips.push(t),
-            Some(Verdict::Good) => highlights.push(t),
-            _ => {}
-        }
-    }
-    if rift {
-        for (worse, tip) in moments(g, me, &deaths, &points) {
-            if worse { &mut tips } else { &mut highlights }.push(tip);
-        }
-    }
+    let (tips, highlights) = pick(g, me, &metrics, &deaths, &points);
     let series = |i: usize, f: fn(&Spot) -> i64| g.frames.iter().map(|x| f(&x.spots[i])).collect();
     let rows = g
         .players
@@ -1213,8 +1474,9 @@ pub fn review(
             .filter(|k| k.killer == Some(me) || k.assists.contains(&me))
             .map(|k| k.t)
             .collect(),
-        tips: top(tips, MAX_TIPS),
-        highlights: top(highlights, MAX_HIGHLIGHTS),
+        focus: focus(&tips, &deaths),
+        tips,
+        highlights,
         mine: side(g, p.team),
         theirs: side(g, 300 - p.team),
         recurring: Vec::new(),
@@ -1284,6 +1546,9 @@ mod tests {
         assert_eq!(ids(&r.tips), ["cs"]);
         assert!(ids(&r.highlights).contains(&"damage"));
         assert_eq!(r.tips[0].against, "reference");
+        // O foco é o primeiro ponto; não é sobre mortes, a regra é a dele.
+        let focus = r.focus.as_ref().unwrap();
+        assert_eq!((focus.tip, focus.rule), ("cs", "cs"));
         assert_eq!((r.champion, r.opponent, r.lane), (102, 107, "jungle"));
         assert_eq!(r.rows.iter().filter(|x| x.me).count(), 1);
         assert_eq!(r.mine.kills, 20);
@@ -1733,5 +1998,296 @@ mod tests {
             habit_ids(&recurring(&list)),
             [("earlyDeaths", 4, 4), ("caught", 3, 4)]
         );
+    }
+
+    // ----- Causas de cada morte e foco -----
+
+    fn dead(t: i64, x: f64, y: f64, level: i64, killers: &[i64], tags: &[DeathTag]) -> Death {
+        Death {
+            t,
+            zone: zone(x, y, 100),
+            x,
+            y,
+            kind: DeathKind::Solo,
+            level,
+            killers: killers.to_vec(),
+            allies: 0,
+            caught: false,
+            lost: None,
+            loss: Loss::default(),
+            chance: -0.01,
+            tags: tags.to_vec(),
+            gold: None,
+        }
+    }
+
+    #[test]
+    fn behind_is_two_levels_or_an_item_of_gold() {
+        let me = Spot {
+            level: 6,
+            gold: 5000,
+            ..Default::default()
+        };
+        let foe = |level, gold| Spot {
+            level,
+            gold,
+            ..Default::default()
+        };
+        assert!(behind(&me, &foe(8, 5000)));
+        assert!(!behind(&me, &foe(7, 6499)));
+        assert!(behind(&me, &foe(6, 6500)));
+        assert!(!behind(&me, &foe(4, 3000)));
+    }
+
+    #[test]
+    fn before_objective_looks_ninety_seconds_ahead() {
+        let taken = |t, kind, team| crate::game::Taken {
+            t,
+            kind,
+            team,
+            x: 0.0,
+            y: 0.0,
+        };
+        let t = 600_000;
+        assert!(before_objective(
+            t,
+            0.0,
+            0.0,
+            100,
+            &[taken(t + 90_000, Objective::Baron, 200)]
+        ));
+        assert!(!before_objective(
+            t,
+            0.0,
+            0.0,
+            100,
+            &[taken(t + 90_001, Objective::Dragon, 200)]
+        ));
+        // Na briga do objetivo (perto e logo antes) é o `lost`, não esta; longe dele, conta.
+        let at = |t, x, y| crate::game::Taken {
+            t,
+            kind: Objective::Dragon,
+            team: 200,
+            x,
+            y,
+        };
+        assert!(!before_objective(
+            t,
+            9800.0,
+            4400.0,
+            100,
+            &[at(t + 10_000, 9866.0, 4414.0)]
+        ));
+        assert!(before_objective(
+            t,
+            9800.0,
+            4400.0,
+            100,
+            &[at(t + 30_000, 9866.0, 4414.0)]
+        ));
+        assert!(before_objective(
+            t,
+            2000.0,
+            12_000.0,
+            100,
+            &[at(t + 10_000, 9866.0, 4414.0)]
+        ));
+        // O seu time pegou, era uma torre ou foi antes da morte: não.
+        assert!(!before_objective(
+            t,
+            0.0,
+            0.0,
+            100,
+            &[
+                taken(t + 10_000, Objective::Dragon, 100),
+                taken(t + 10_000, Objective::Tower, 200),
+                taken(t - 1, Objective::Herald, 200),
+            ]
+        ));
+    }
+
+    #[test]
+    fn revenge_is_soon_after_respawning_same_place_or_same_foe() {
+        // Nível 1 aos 10 min: 10 s morto, renasce aos 610 s.
+        let prev = dead(600_000, 5000.0, 5000.0, 1, &[107], &[]);
+        let at = |t, x, killers: &[i64]| dead(t, x, 5000.0, 3, killers, &[]);
+        assert!(revenge(&prev, &at(669_999, 5000.0, &[103])));
+        assert!(!revenge(&prev, &at(670_000, 5000.0, &[103])));
+        // Numa luta de time, não.
+        let mut fight = at(650_000, 5000.0, &[103]);
+        fight.kind = DeathKind::Teamfight;
+        assert!(!revenge(&prev, &fight));
+        // Longe, mas para o mesmo campeão; longe e outro campeão, não.
+        assert!(revenge(&prev, &at(650_000, 12_000.0, &[108, 107])));
+        assert!(!revenge(&prev, &at(650_000, 12_000.0, &[108])));
+        // A até 3.000 u conta como o mesmo lugar.
+        assert!(revenge(&prev, &at(650_000, 8000.0, &[])));
+        assert!(!revenge(&prev, &at(650_000, 8001.0, &[])));
+    }
+
+    #[test]
+    fn first_in_fight_only_in_fights() {
+        assert!(first_in_fight(DeathKind::Skirmish, 0));
+        assert!(first_in_fight(DeathKind::Teamfight, 0));
+        assert!(!first_in_fight(DeathKind::Teamfight, 1));
+        assert!(!first_in_fight(DeathKind::Solo, 0));
+        assert!(!first_in_fight(DeathKind::Caught, 0));
+    }
+
+    #[test]
+    fn overextended_is_alone_on_the_enemy_side() {
+        // Azul na selva do vermelho e na rota de cima perto da torre inimiga: longe demais.
+        assert!(overextended(DeathKind::Solo, 0, 10_000.0, 9000.0, 100));
+        assert!(overextended(DeathKind::Caught, 0, 4300.0, 13_900.0, 100));
+        // Com um aliado perto, por torre/tropa, ou na própria metade: não.
+        assert!(!overextended(DeathKind::Solo, 1, 10_000.0, 9000.0, 100));
+        assert!(!overextended(DeathKind::Executed, 0, 10_000.0, 9000.0, 100));
+        assert!(!overextended(DeathKind::Solo, 0, 3821.0, 8101.0, 100));
+        assert!(!overextended(DeathKind::Solo, 0, 7400.0, 7400.0, 100));
+        // O vermelho, espelhado: a selva do azul é o lado inimigo; a dele, não.
+        assert!(overextended(DeathKind::Solo, 0, 3821.0, 8101.0, 200));
+        assert!(overextended(DeathKind::Solo, 0, 10_500.0, 1000.0, 200));
+        assert!(!overextended(DeathKind::Solo, 0, 10_000.0, 9000.0, 200));
+    }
+
+    #[test]
+    fn greedy_needs_the_gold_in_the_pocket() {
+        assert!(!greedy(None));
+        assert!(!greedy(Some(1299)));
+        assert!(greedy(Some(1300)));
+        let mut g = Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap();
+        g.frames[5].spots[1].current_gold = Some(1400);
+        assert_eq!(pocket(&g, 1, 300_000), Some(1400));
+        assert_eq!(pocket(&g, 1, 359_999), Some(1400));
+        // O quadro seguinte (sem o dado) já vale.
+        assert_eq!(pocket(&g, 1, 360_000), None);
+        // Quadro de mais de 60 s antes não vale (o fim da partida, sem quadro depois).
+        g.frames.truncate(6);
+        assert_eq!(pocket(&g, 1, 360_001), None);
+    }
+
+    #[test]
+    fn each_death_gets_its_causes() {
+        let at = |mut k: serde_json::Value, x: i64, y: i64| {
+            k["position"] = json!({"x": x, "y": y});
+            k
+        };
+        let events = vec![
+            // Para quem estava 2 níveis acima, com 1.400 no bolso.
+            kill(300_000, 7, 2, &[]),
+            // De novo no mesmo lugar, logo depois de renascer.
+            kill(365_000, 7, 2, &[]),
+            // A primeira de uma escaramuça, e o dragão vai 80 s depois (o `lost` só olha 60 s).
+            kill(1_000_000, 7, 2, &[]),
+            kill(1_005_000, 3, 8, &[]),
+            monster(1_080_000, 7, "DRAGON"),
+            // Um aliado morreu antes na mesma briga: não é a primeira.
+            kill(1_500_000, 8, 3, &[]),
+            kill(1_505_000, 8, 2, &[]),
+            // Sozinho na selva inimiga.
+            at(kill(1_700_000, 9, 2, &[]), 10_000, 9000),
+        ];
+        let mut g = Game::parse(&details(), Some(&timeline(events))).unwrap();
+        g.frames[5].spots[6].level += 2;
+        g.frames[5].spots[1].current_gold = Some(1400);
+        g.frames[16].spots[1].current_gold = Some(900);
+        let ds = deaths(&g, 1);
+        let tags: Vec<&[DeathTag]> = ds.iter().map(|d| d.tags.as_slice()).collect();
+        use DeathTag::*;
+        assert_eq!(
+            tags,
+            [
+                &[Behind, Greedy][..],
+                &[Revenge],
+                &[BeforeObjective, FirstInFight],
+                &[],
+                &[Overextended],
+            ]
+        );
+        assert_eq!(ds[2].lost, None);
+        let gold: Vec<_> = ds.iter().map(|d| d.gold).collect();
+        assert_eq!(gold, [Some(1400), None, Some(900), None, None]);
+    }
+
+    fn death_tip(id: &'static str, times: &[i64]) -> Tip {
+        Tip {
+            id,
+            times: times.to_vec(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn focus_is_the_first_tip_or_the_cause_that_repeats() {
+        use DeathTag::*;
+        let ds = [
+            dead(100_000, 0.0, 0.0, 1, &[], &[Greedy]),
+            dead(200_000, 0.0, 0.0, 1, &[], &[Greedy, Revenge]),
+            dead(300_000, 0.0, 0.0, 1, &[], &[Revenge]),
+            dead(900_000, 0.0, 0.0, 1, &[], &[Revenge]),
+        ];
+        assert_eq!(focus(&[], &ds), None);
+        // Ponto que não é sobre mortes: a regra é a dele.
+        let f = focus(&[death_tip("cs", &[]), death_tip("earlyDeaths", &[])], &ds).unwrap();
+        assert_eq!((f.tip, f.rule), ("cs", "cs"));
+        // Mortes cedo (as 3 primeiras): a ganância aparece em 2 delas e empata com a vingança, que
+        // vem antes na ordem; a regra é a da causa e os momentos, os do ponto.
+        let f = focus(
+            &[death_tip("earlyDeaths", &[100_000, 200_000, 300_000])],
+            &ds,
+        )
+        .unwrap();
+        assert_eq!((f.tip, f.rule), ("earlyDeaths", "revenge"));
+        assert_eq!(f.times, [100_000, 200_000, 300_000]);
+        let f = focus(&[death_tip("caught", &[100_000, 200_000])], &ds).unwrap();
+        assert_eq!(f.rule, "greedy");
+        // Uma morte só: nenhuma causa se repete.
+        let f = focus(&[death_tip("costlyDeath", &[300_000])], &ds).unwrap();
+        assert_eq!(f.rule, "costlyDeath");
+        // A métrica de mortes olha todas: 3 vinganças.
+        let f = focus(&[death_tip("deaths", &[])], &ds).unwrap();
+        assert_eq!((f.tip, f.rule), ("deaths", "revenge"));
+        assert_eq!(f.times, [100_000, 200_000, 300_000, 900_000]);
+        // Sem causas nas mortes: a regra do ponto.
+        let plain: Vec<Death> = ds
+            .iter()
+            .map(|d| Death {
+                tags: vec![],
+                ..d.clone()
+            })
+            .collect();
+        let f = focus(&[death_tip("deaths", &[])], &plain).unwrap();
+        assert_eq!(f.rule, "deaths");
+    }
+
+    #[test]
+    fn causes_and_focus_reach_the_window_with_the_contract_names() {
+        let r = run(vec![
+            kill(300_000, 7, 2, &[8]),
+            kill(500_000, 7, 2, &[6, 8]),
+            monster(540_000, 7, "DRAGON"),
+            kill(700_000, 9, 2, &[]),
+        ]);
+        let v = serde_json::to_value(&r).unwrap();
+        let focus = &v["focus"];
+        assert_eq!(focus["tip"], json!(r.tips[0].id));
+        assert!(focus["rule"].is_string() && focus["times"].is_array());
+        let d = &v["deaths"][1];
+        assert_eq!(d["tags"], json!(["beforeObjective"]));
+        assert!(d["gold"].is_null());
+        // Os nomes do serde são os mesmos de `DeathTag::id` (os da janela).
+        for t in DeathTag::ALL {
+            assert_eq!(serde_json::to_value(t).unwrap(), json!(t.id()));
+        }
+        // Sem pontos a melhorar: `null`.
+        let calm = review(
+            &Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap(),
+            1,
+            &Line::default(),
+            None,
+            None,
+        );
+        assert!(calm.tips.is_empty(), "{:?}", calm.tips);
+        assert!(serde_json::to_value(&calm).unwrap()["focus"].is_null());
     }
 }

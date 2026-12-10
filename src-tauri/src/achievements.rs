@@ -120,12 +120,21 @@ impl Rule {
     }
 }
 
+/// Campos dos fatos que não são fatos de conquista: a versão do formato (`Facts::v`).
+const NOT_FACTS: [&str; 1] = ["v"];
+
 /// Os fatos de uma partida pelo nome da janela ("cs10", "firstBlood"…). Só números, sim/não e
-/// vazios: listas (`deathsLog`) não são fatos de conquista.
+/// vazios: listas (`deathsLog`), objetos, textos (`focus`) e a versão (`v`) não são fatos de
+/// conquista.
 pub fn row(f: &Facts) -> Map<String, Value> {
     match serde_json::to_value(f) {
         Ok(Value::Object(mut m)) => {
-            m.retain(|_, v| !v.is_array() && !v.is_object());
+            m.retain(|k, v| {
+                !v.is_array()
+                    && !v.is_object()
+                    && !v.is_string()
+                    && !NOT_FACTS.contains(&k.as_str())
+            });
             m
         }
         _ => Map::new(),
@@ -600,12 +609,17 @@ pub(crate) mod tests {
         ];
         want.sort_unstable();
         assert_eq!(got, want);
-        // A lista das mortes (`deathsLog`) não é fato de conquista, nem quando existe.
+        // A lista das mortes (`deathsLog`), a regra do foco e a versão não são fatos de
+        // conquista, nem quando existem.
         let f = Facts {
             deaths_log: Some(vec![]),
+            focus: Some("greedy".into()),
+            v: crate::progress::FACTS_V,
             ..Default::default()
         };
-        assert!(!row(&f).contains_key("deathsLog"));
+        for k in ["deathsLog", "focus", "v"] {
+            assert!(!row(&f).contains_key(k), "{k}");
+        }
         assert_eq!(row(&f).len(), want.len());
     }
 }

@@ -11,7 +11,7 @@ use crate::lola::Lolalytics;
 use crate::lola::averages::{self, Reference};
 use crate::opgg::{OpGg, RiotId};
 use crate::profile::{self, Compare, Home, Ladder, Line, Store};
-use crate::progress::{self, FocusChoice, GameProgress, LivePlan, Pillar, Progress};
+use crate::progress::{self, FACTS_V, FocusChoice, GameProgress, LivePlan, Pillar, Progress};
 use crate::review::{self, Review};
 use crate::scout::{int, text};
 use serde_json::Value;
@@ -272,7 +272,8 @@ async fn save_and_tell(app: &AppHandle, career: &Career) {
 
 /// O que o `fill` lê de novo, na ordem: as ranqueadas recentes sem o detalhe e depois **todas** as
 /// partidas do Rift guardadas (sem refeitas, das mais novas para as mais velhas) sem os fatos ou com
-/// os fatos de antes das mortes (`Facts::deaths_log`). Nunca as que o cliente disse não ter mais.
+/// fatos de uma versão mais velha (`Facts::v` < `FACTS_V`: sem as mortes, `Facts::deaths_log`, ou
+/// sem as causas e o foco). Nunca as que o cliente disse não ter mais.
 fn to_fill(a: &profile::Account) -> Vec<Line> {
     let mut todo: Vec<Line> = Ladder::ALL
         .into_iter()
@@ -288,7 +289,7 @@ fn to_fill(a: &profile::Account) -> Vec<Line> {
             g.detail
                 .as_ref()
                 .and_then(|d| d.facts.as_ref())
-                .is_none_or(|f| f.deaths_log.is_none())
+                .is_none_or(|f| f.deaths_log.is_none() || f.v < FACTS_V)
         });
     for g in old {
         if !todo.iter().any(|t| t.id == g.id) {
@@ -593,6 +594,21 @@ pub async fn review(
     };
     let mut r = review::review(&game, me, &line, reference, usual.as_ref());
     r.recurring = habits;
+    // A regra que a análise mostrou (no elo de sempre) vira a do foco guardado: os fatos só sabem
+    // a da partida sem a referência do elo (`review::plain_focus`).
+    if tier.is_none() {
+        let rule = r.focus.as_ref().map(|f| f.rule);
+        let mut store = shared.career.store.lock().await;
+        if store
+            .accounts
+            .get_mut(&key)
+            .is_some_and(|a| a.set_game_focus(id, rule))
+        {
+            shared.career.save(&mut store);
+            drop(store);
+            changed(app);
+        }
+    }
     Ok(r)
 }
 
@@ -869,17 +885,17 @@ pub fn plan_cli(lane: Option<String>, champion: i64) {
         return println!("conta: nenhuma guardada");
     };
     let rift = a.games.iter().filter(|g| !g.remake && g.rift());
+    let facts = |g: &&Line| g.detail.as_ref().and_then(|d| d.facts.as_ref()).cloned();
     let with_deaths = rift
         .clone()
-        .filter(|g| {
-            g.detail
-                .as_ref()
-                .and_then(|d| d.facts.as_ref())
-                .is_some_and(|f| f.deaths_log.is_some())
-        })
+        .filter(|g| facts(g).is_some_and(|f| f.deaths_log.is_some()))
+        .count();
+    let with_tags = rift
+        .clone()
+        .filter(|g| facts(g).is_some_and(|f| f.v >= FACTS_V))
         .count();
     println!(
-        "partidas guardadas: {} ({} do Rift, {with_deaths} com as mortes, {} perdidas no cliente)",
+        "partidas guardadas: {} ({} do Rift, {with_deaths} com as mortes, {with_tags} com as causas, {} perdidas no cliente)",
         a.games.len(),
         rift.count(),
         a.games.iter().filter(|g| g.gone).count()
@@ -889,7 +905,12 @@ pub fn plan_cli(lane: Option<String>, champion: i64) {
         .as_deref()
         .and_then(|l| crate::scout::LANES.iter().position(|x| *x == l));
     println!("rota pedida: {lane:?}");
-    println!("{:#?}", crate::history::plan(&a.games, index, champion));
+    let plan = crate::history::plan(&a.games, index, champion);
+    println!("{plan:#?}");
+    match &plan.tag {
+        Some(t) => println!("causa mais comum: {} ({} de {})", t.key.id(), t.n, t.total),
+        None => println!("causa mais comum: nenhuma acima do corte"),
+    }
 }
 
 /// `--perfil`: o seu elo, o histórico e a comparação com o próximo elo. `--partida [id]`: a análise
@@ -983,6 +1004,23 @@ pub async fn cli(id: Option<i64>, home: bool) {
     };
     let r = review::review(&game, i, &line, reference, a.usual(&line).as_ref());
     println!("{r:#?}");
+    for d in &r.deaths {
+        let tags: Vec<&str> = d.tags.iter().map(|t| t.id()).collect();
+        println!(
+            "morte {}:{:02} {:?}: causas {tags:?}, ouro no bolso {:?}",
+            d.t / 60_000,
+            d.t / 1000 % 60,
+            d.kind,
+            d.gold
+        );
+    }
+    match &r.focus {
+        Some(f) => println!(
+            "foco: ponto {} → regra {} (momentos {:?})",
+            f.tip, f.rule, f.times
+        ),
+        None => println!("foco: nenhum (sem pontos a melhorar)"),
+    }
 }
 
 #[cfg(test)]
@@ -1088,7 +1126,7 @@ mod tests {
     #[test]
     fn fill_reads_every_rift_game_without_the_deaths_newest_first() {
         use crate::profile::{Account, Detail};
-        use crate::progress::Facts;
+        use crate::progress::{FACTS_V, Facts};
         let rift = |id: i64, facts: Option<Facts>| Line {
             id,
             created: 10_000 - id,
@@ -1102,6 +1140,7 @@ mod tests {
         };
         let with_deaths = || Facts {
             deaths_log: Some(vec![]),
+            v: FACTS_V,
             ..Default::default()
         };
         let mut a = Account::default();
@@ -1124,9 +1163,17 @@ mod tests {
         a.merge(rift(65, None));
         assert!(a.mark_gone(65));
         assert!(!a.mark_gone(65), "já marcada");
+        // Com as mortes, mas da versão de antes das causas (fase 2): lida de novo.
+        a.merge(rift(
+            66,
+            Some(Facts {
+                v: FACTS_V - 1,
+                ..with_deaths()
+            }),
+        ));
         let todo = ids(&to_fill(&a));
         let mut want: Vec<i64> = (1..=60).collect();
-        want.push(62);
+        want.extend([62, 66]);
         assert_eq!(todo, want, "das mais novas para as mais velhas");
         // A marca fica quando o histórico do cliente traz a partida de novo.
         a.merge(rift(65, None));

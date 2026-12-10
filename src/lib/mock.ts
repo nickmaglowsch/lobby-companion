@@ -232,7 +232,7 @@ export const mockGamePlan: GamePlan = {
 /** Com poucos campeões (`&plano=preliminar`): só os números, sem conselho. */
 export const mockGamePlanPreliminary: GamePlan = { ...mockGamePlan, allyCount: 2, best: null, worst: null, preliminary: true };
 
-/** "Seu plano" do mock: dois hábitos, um corrigido, a janela de risco, o rio e as emboscadas (números inventados). */
+/** "Seu plano" do mock: dois hábitos, um corrigido, a janela de risco, o rio, a causa e as emboscadas (números inventados). */
 export const mockHistoryPlan: HistoryPlan = {
   lane: "jungle", games: 20, deaths: 94,
   habits: [
@@ -243,10 +243,12 @@ export const mockHistoryPlan: HistoryPlan = {
   riskWindow: { from: 270, to: 390, deaths: 7, early: 16 },
   hotspot: { key: "river", n: 31, total: 94 },
   cause: { key: "caught", n: 14, total: 33 },
+  // Só as partidas com a causa calculada: `total` ≤ `deaths`.
+  tag: { key: "overextended", n: 19, total: 71 },
   champion: { id: 31, games: 7, wins: 4 },
 };
 /** Com poucas partidas (`&seuplano=poucas`): só a linha neutra e o campeão. */
-export const mockHistoryPlanFew: HistoryPlan = { lane: null, games: 3, deaths: 14, habits: [], riskWindow: null, hotspot: null, cause: null, champion: { id: 31, games: 2, wins: 1 } };
+export const mockHistoryPlanFew: HistoryPlan = { lane: null, games: 3, deaths: 14, habits: [], riskWindow: null, hotspot: null, cause: null, tag: null, champion: { id: 31, games: 2, wins: 1 } };
 
 export const mockSettings: Settings = {
   tier: "emerald_plus", region: "all", patch: "", autoImport: true, importRunes: true, importItems: true,

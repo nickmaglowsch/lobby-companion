@@ -90,7 +90,19 @@ pub struct Facts {
     /// as conquistas não a enxergam (`achievements::row`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deaths_log: Option<Vec<DeathFact>>,
+    /// A regra do foco da partida (`review::Focus::rule`), para a fase 3 ("cumpriu o plano?").
+    /// Texto: as conquistas não o enxergam (`achievements::row`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focus: Option<String>,
+    /// Versão dos fatos (`FACTS_V`); 0 = gravados antes dela. O `fill` lê de novo as partidas com
+    /// versão mais velha (`career::to_fill`). Não é fato de conquista (`achievements::row`).
+    pub v: u8,
 }
+
+/// Versão atual dos fatos: 3 = causas recalibradas com as mortes do usuário (2026-12-10); 2 = com
+/// as causas de cada morte (`DeathFact::tags`) e o foco
+/// (`Facts::focus`); 1 nunca foi gravado (os fatos com `deaths_log`, da fase 2, ficam com 0).
+pub const FACTS_V: u8 = 3;
 
 /// Uma morte sua, do seu ponto de vista: a posição espelhada no time vermelho (a sua base sempre
 /// embaixo à esquerda, como a zona, que já é do ponto de vista do time).
@@ -108,6 +120,9 @@ pub struct DeathFact {
     /// Monstro épico que o inimigo pegou logo depois.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lost: Option<Objective>,
+    /// As causas (`review::DeathTag`); vazio = nenhuma ou fatos de antes delas (`Facts::v`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<crate::review::DeathTag>,
 }
 
 impl DeathFact {
@@ -126,6 +141,7 @@ impl DeathFact {
             kind: d.kind,
             allies: d.allies,
             lost: d.lost,
+            tags: d.tags.clone(),
         }
     }
 }
@@ -224,6 +240,8 @@ pub fn facts(g: &Game, me: usize) -> Option<Facts> {
         team_gold20: g.frame_at(20).map(|_| g.team_diff(20 * MINUTE).0 * sign),
         win: p.win,
         deaths_log: Some(deaths.iter().map(|d| DeathFact::of(d, team)).collect()),
+        focus: crate::review::plain_focus(g, me, &deaths).map(|f| f.rule.to_string()),
+        v: FACTS_V,
     })
 }
 
@@ -1519,8 +1537,26 @@ mod tests {
         // Ouro contra o oponente: +500 aos 14, +1000 aos 25.
         assert_eq!(f.gold_mid, Some(500.0));
         assert_eq!(f.gold_diff15, Some(800.0));
-        // As mortes vêm sempre (vazia = nenhuma), para o plano não ler a partida de novo.
+        // As mortes vêm sempre (vazia = nenhuma), para o plano não ler a partida de novo, com a
+        // versão de agora. Sem pontos a melhorar (sem morrer e à frente do oponente), sem foco.
         assert!(f.deaths_log.is_some());
+        assert_eq!((f.v, &f.focus), (FACTS_V, &None));
+        // Com mortes cedo que bastam para um ponto, ele é o foco (a regra do `review::focus`).
+        let mut g = game();
+        g.kills.extend((1..=4).map(|m| crate::game::Kill {
+            t: m * MINUTE,
+            killer: Some(6),
+            victim: 1,
+            assists: vec![],
+            x: 7000.0,
+            y: 7000.0,
+        }));
+        g.kills.sort_by_key(|k| k.t);
+        let f = facts(&g, 1).unwrap();
+        let deaths = crate::review::deaths(&g, 1);
+        let want = crate::review::plain_focus(&g, 1, &deaths).map(|f| f.rule.to_string());
+        assert!(want.is_some());
+        assert_eq!(f.focus, want);
         // Fora do Rift ou sem a timeline: nada.
         let mut g = game();
         g.frames.clear();
@@ -1529,7 +1565,7 @@ mod tests {
 
     #[test]
     fn deaths_are_kept_from_your_side_of_the_map() {
-        use crate::review::{Death, DeathKind};
+        use crate::review::{Death, DeathKind, DeathTag};
         let d = Death {
             t: 125_400,
             zone: Zone::River,
@@ -1543,8 +1579,11 @@ mod tests {
             lost: Some(Objective::Dragon),
             loss: Default::default(),
             chance: -0.02,
+            tags: vec![DeathTag::BeforeObjective, DeathTag::Greedy],
+            gold: Some(1450),
         };
         let blue = DeathFact::of(&d, 100);
+        assert_eq!(blue.tags, d.tags);
         assert_eq!((blue.t, blue.x, blue.y), (125, 1000, 2000));
         assert_eq!(
             (blue.zone, blue.kind, blue.allies),
@@ -1556,8 +1595,20 @@ mod tests {
         assert_eq!((red.x, red.y), (13800, 12900));
         // Vai e volta pelo `profile.json`, sem os campeões de quem matou.
         let text = serde_json::to_string(&red).unwrap();
-        assert!(!text.contains("killers"));
+        assert!(!text.contains("killers") && !text.contains("1450"));
+        assert!(
+            text.contains(r#""tags":["beforeObjective","greedy"]"#),
+            "{text}"
+        );
         assert_eq!(serde_json::from_str::<DeathFact>(&text).unwrap(), red);
+        // Sem causa, o campo nem é gravado; gravada antes delas, vem vazia.
+        let plain = DeathFact {
+            tags: vec![],
+            ..red
+        };
+        let text = serde_json::to_string(&plain).unwrap();
+        assert!(!text.contains("tags"));
+        assert_eq!(serde_json::from_str::<DeathFact>(&text).unwrap(), plain);
     }
 
     #[test]
@@ -1565,14 +1616,18 @@ mod tests {
         // Fatos gravados antes do campo: `None` (o `fill` lê a partida de novo).
         let old: Facts = serde_json::from_str(r#"{"csMin": 6.5, "deaths": 3}"#).unwrap();
         assert_eq!((old.cs_min, &old.deaths_log), (6.5, &None));
-        // Sem as mortes, o campo nem é gravado.
-        assert!(!serde_json::to_string(&old).unwrap().contains("deathsLog"));
+        // Sem versão: 0 (o `fill` lê de novo); sem as mortes e sem foco, os campos nem são gravados.
+        assert_eq!((old.v, &old.focus), (0, &None));
+        let text = serde_json::to_string(&old).unwrap();
+        assert!(!text.contains("deathsLog") && !text.contains("focus"));
         let new = Facts {
             deaths_log: Some(vec![]),
+            focus: Some("revenge".into()),
+            v: FACTS_V,
             ..old.clone()
         };
         let back: Facts = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
-        assert_eq!(back.deaths_log, Some(vec![]));
+        assert_eq!(back, new);
     }
 
     #[test]

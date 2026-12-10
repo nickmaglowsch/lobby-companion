@@ -1,0 +1,81 @@
+// Causa de cada morte e foco da partida (`focus.ts`), com os textos reais do `en.json`.
+import { describe, expect, it } from "vitest";
+import type { DeathTag, Review } from "$lib/api";
+import en from "$lib/i18n/locales/en.json";
+import { mockReview } from "$lib/mockProfile";
+import { DEATH_TAGS, RULES, TIP_RULES, deathTags, focusView, isTag, ruleText, tagHint, tagLabel } from "./focus";
+
+const keys = en as Record<string, string>;
+/** A análise de exemplo do Rift com outro foco e outras mortes. */
+const review = (o: Partial<Review> = {}): Review => ({ ...mockReview(2), ...o });
+
+describe("etiquetas de uma morte", () => {
+  it("na ordem do enum, sem repetir e só as conhecidas", () => {
+    expect(deathTags({ tags: ["greedy", "behind", "greedy"] })).toEqual(["behind", "greedy"]);
+    expect(deathTags({ tags: ["revenge", "algoNovo" as DeathTag] })).toEqual(["revenge"]);
+    expect(deathTags({ tags: [] })).toEqual([]);
+  });
+  it("resposta antiga, sem o campo, não quebra", () => {
+    expect(deathTags({} as { tags: DeathTag[] })).toEqual([]);
+  });
+  it("ouro parado mostra o ouro quando se sabe", () => {
+    expect(tagLabel("greedy", 1450)).toBe("1,450 gold in pocket");
+    expect(tagLabel("greedy", 1312.6)).toBe("1,313 gold in pocket");
+    expect(tagLabel("greedy", null)).toBe(keys["review.tag.greedy"]);
+    expect(tagLabel("behind", 1450)).toBe(keys["review.tag.behind"]);
+  });
+  it("isTag separa as etiquetas dos pontos", () => {
+    expect(isTag("revenge")).toBe(true);
+    expect(isTag("earlyDeaths")).toBe(false);
+  });
+});
+
+describe("textos", () => {
+  it("toda etiqueta tem nome e explicação; toda regra tem texto", () => {
+    for (const x of DEATH_TAGS) {
+      expect(keys[`review.tag.${x}`], x).toBeTruthy();
+      expect(tagHint(x)).toBe(keys[`review.tagHint.${x}`]);
+    }
+    for (const x of RULES) expect(ruleText(x), x).toBe(keys[`review.rule.${x}`]);
+  });
+  it("as regras dos hábitos do \"Seu plano\" são as mesmas da análise", () => {
+    for (const x of ["earlyDeaths", "caught", "laneGold", "laneCs"]) expect(keys[`review.rule.${x}`]).toBe(keys[`ownPlan.rule.${x}`]);
+  });
+  it("os ids de ponto não repetem as etiquetas", () => {
+    expect(TIP_RULES.filter((x) => isTag(x))).toEqual([]);
+  });
+});
+
+describe("foco", () => {
+  it("sem foco, nada", () => {
+    expect(focusView(review({ focus: null }))).toBeNull();
+  });
+  it("regra que a janela não conhece (backend mais novo): nada", () => {
+    expect(focusView(review({ focus: { tip: "objectiveDeaths", rule: "algoNovo", times: [] } }))).toBeNull();
+  });
+  it("regra de uma causa: em quantas das mortes do ponto ela aparece, o título dele e o ponto (com o custo)", () => {
+    const r = review();
+    const f = focusView(r)!;
+    expect(f.rule).toBe("beforeObjective");
+    expect(f.why).toEqual(["Before objective in 2 of 2 deaths", "Enemy took an epic monster within 60 s of your death: 2× (20:38, 23:41)"]);
+    expect(f.tip).toBe(r.tips[0]);
+    expect(f.tip).toMatchObject({ gold: -3530, chance: -0.162 });
+  });
+  it("métrica de mortes (sem momentos): conta entre todas", () => {
+    const f = focusView(review({ focus: { tip: "deaths", rule: "beforeObjective", times: [] } }))!;
+    expect(f.why[0]).toBe("Before objective in 2 of 5 deaths");
+  });
+  it("regra do próprio ponto: só o título, sem a linha da causa", () => {
+    const f = focusView(review({ focus: { tip: "cs", rule: "cs", times: [] } }))!;
+    expect(f.rule).toBe("cs");
+    expect(f.why).toHaveLength(1);
+    expect(f.why[0]).toContain("CS/min");
+  });
+  it("causa que não aparece nas mortes do ponto: sem a linha da causa", () => {
+    const f = focusView(review({ focus: { tip: "costlyDeath", rule: "revenge", times: [702000] } }))!;
+    expect(f.why).toEqual([expect.stringContaining("11:42")]);
+  });
+  it("ponto que não veio na lista: só a regra", () => {
+    expect(focusView(review({ focus: { tip: "thrown", rule: "thrown", times: [] } }))).toEqual({ rule: "thrown", why: [], tip: null });
+  });
+});

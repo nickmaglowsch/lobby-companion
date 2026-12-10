@@ -1,6 +1,6 @@
 // Perfil, comparação e análise sintéticos para ver as telas no navegador (`npm run dev`,
 // `?tela=inicio|partida`). Números inventados.
-import type { Compare, DeathKind, Home, Ladder, MatchLine, MatchPlayer, Objective, RankPoint, Review, ReviewDeath, ReviewRow } from "./api";
+import type { Compare, DeathKind, DeathTag, Home, Ladder, MatchLine, MatchPlayer, Objective, RankPoint, Review, ReviewDeath, ReviewRow } from "./api";
 
 const DAY = 86_400_000;
 const now = Date.now();
@@ -125,11 +125,15 @@ const MATE = [266, 31, 245, 901, 887];
 
 /** Quanto o elo pesa nas médias do mock (Platina = 1). */
 const TIER_SCALE: Record<string, number> = { iron: 0.72, bronze: 0.78, silver: 0.85, gold: 0.92, platinum: 1, emerald: 1.05, diamond: 1.1, master: 1.16, grandmaster: 1.2, challenger: 1.24 };
-/** Uma morte do mock: `l` = [abate, CS, ouro do CS, torres, ouro das torres, aliados, ouro dos aliados]. */
-const death = (t: number, zone: string, x: number, y: number, kind: DeathKind, level: number, killers: number[], allies: number, lost: Objective | null, l: number[], chance: number): ReviewDeath => {
+/** Uma morte do mock: `l` = [abate, CS, ouro do CS, torres, ouro das torres, aliados, ouro dos aliados]; `tags` = a
+ *  causa e `gold` = o ouro no bolso no minuto antes (null sem o dado). */
+const death = (
+  t: number, zone: string, x: number, y: number, kind: DeathKind, level: number, killers: number[], allies: number, lost: Objective | null, l: number[], chance: number,
+  tags: DeathTag[], gold: number | null,
+): ReviewDeath => {
   const [kill, cs, csGold, towers, towerGold, fallen, alliesGold] = l;
   const loss = { kill, cs, csGold, towers, towerGold, allies: fallen, alliesGold, total: kill + csGold + towerGold + alliesGold };
-  return { t, zone, x, y, kind, level, killers, allies, caught: kind === "ganked" || kind === "caught", lost, loss, chance };
+  return { t, zone, x, y, kind, level, killers, allies, caught: kind === "ganked" || kind === "caught", lost, loss, chance, tags, gold };
 };
 
 /** Forma do CS da selva (`CS` de `versus.rs`): [minuto, parte de uma partida de 30 min]. */
@@ -200,11 +204,11 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
     kills: [310000, 455000, 880000],
     deaths: rift
       ? [
-          death(342000, "river", 4700, 10100, "skirmish", 6, [64, 14], 1, null, [450, 3.1, 62, 0, 0, 1, 450], -0.021),
-          death(702000, "enemyJungle", 10400, 6300, "ganked", 9, [14, 99], 0, null, [495, 6.4, 128, 1, 500, 0, 0], -0.064),
-          death(1238000, "middle", 7600, 7300, "teamfight", 13, [99, 222, 412], 2, "dragon", [555, 7.9, 166, 0, 0, 2, 1110], -0.092),
-          death(1421000, "allyJungle", 3900, 8000, "caught", 14, [222, 412], 0, "baron", [570, 8.6, 206, 0, 0, 0, 0], -0.070),
-          death(1556000, "allyBase", 2300, 2600, "executed", 15, [], 2, null, [0, 9.1, 218, 1, 500, 0, 0], -0.011),
+          death(342000, "river", 4700, 10100, "skirmish", 6, [64, 14], 1, null, [450, 3.1, 62, 0, 0, 1, 450], -0.021, ["firstInFight"], 380),
+          death(702000, "enemyJungle", 10400, 6300, "ganked", 9, [14, 99], 0, null, [495, 6.4, 128, 1, 500, 0, 0], -0.064, ["overextended", "greedy"], 1450),
+          death(1238000, "middle", 7600, 7300, "teamfight", 13, [99, 222, 412], 2, "dragon", [555, 7.9, 166, 0, 0, 2, 1110], -0.092, ["behind", "beforeObjective"], 620),
+          death(1421000, "allyJungle", 3900, 8000, "caught", 14, [222, 412], 0, "baron", [570, 8.6, 206, 0, 0, 0, 0], -0.070, ["beforeObjective"], null),
+          death(1556000, "allyBase", 2300, 2600, "executed", 15, [], 2, null, [0, 9.1, 218, 1, 500, 0, 0], -0.011, [], 90),
         ]
       : [],
     swings: rift
@@ -218,6 +222,8 @@ export const mockReview = (id: number, tier: string | null = null): Review => {
     mine: { kills: 26, gold: 55600, towers: 4, dragons: 2, barons: 0, heralds: 1, grubs: 3, bans: [238, 157, 55, 350, 141] },
     theirs: { kills: 27, gold: 63000, towers: 9, dragons: 2, barons: 1, heralds: 0, grubs: 0, bans: [122, 11, 53, 69, 84] },
     recurring: rift ? HABITS : [],
+    // O primeiro ponto: as duas mortes dele vieram antes de um objetivo, então a regra é a da causa.
+    focus: rift ? { tip: "objectiveDeaths", rule: "beforeObjective", times: [1238000, 1421000] } : null,
   };
 };
 

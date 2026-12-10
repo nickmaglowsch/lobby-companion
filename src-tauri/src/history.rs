@@ -9,8 +9,8 @@
 
 use crate::game::{RIFT_MAP, Zone};
 use crate::profile::Line;
-use crate::progress::DeathFact;
-use crate::review::{self, DeathKind, HABIT_GAMES, Habit};
+use crate::progress::{DeathFact, FACTS_V};
+use crate::review::{self, DeathKind, DeathTag, HABIT_GAMES, Habit};
 use crate::scout::LANES;
 use serde::Serialize;
 
@@ -39,6 +39,12 @@ const HOTSPOT_PCT: usize = 25;
 /// quase nunca aparecia: num caçador, luta de time e escaramuça são 3/4 das mortes (2026-12-10).
 const CAUSE_MIN: usize = 3;
 const CAUSE_PCT: usize = 40;
+/// Causa (etiqueta) mais comum das mortes: pelo menos 3 e 20% das mortes etiquetadas. São 6 causas
+/// e uma morte pode ter várias ou nenhuma: nas 217 mortes do usuário (2026-12-10) cada causa ficou,
+/// em média, em uns 15% delas, e a mais comum das 20 partidas na selva em 22% (com 25% o bloco não
+/// aparecia). Calibrado com um jogador só.
+const TAG_MIN: usize = 3;
+const TAG_PCT: usize = 20;
 /// As mortes que dava para evitar (`review::DeathKind`), na ordem de desempate.
 const AVOIDABLE: [DeathKind; 3] = [DeathKind::Solo, DeathKind::Ganked, DeathKind::Caught];
 /// Zonas na ordem de desempate (a da declaração de `Zone`).
@@ -105,6 +111,9 @@ pub struct HistoryPlan {
     pub hotspot: Option<PlanShare<Zone>>,
     /// O tipo evitável mais comum, entre as evitáveis (`total` = elas).
     pub cause: Option<PlanShare<DeathKind>>,
+    /// A causa (`DeathTag`) mais comum nas mortes das partidas usadas com as causas
+    /// (`Facts::v` ≥ `FACTS_V`); `total` = as mortes dessas partidas.
+    pub tag: Option<PlanShare<DeathTag>>,
     pub champion: Option<ChampionRecord>,
 }
 
@@ -159,7 +168,37 @@ pub fn plan(lines: &[Line], lane: Option<usize>, champion: i64) -> HistoryPlan {
     out.risk_window = risk_window(&deaths);
     out.hotspot = most(&ZONES, &deaths, |d| d.zone, HOTSPOT_MIN, HOTSPOT_PCT);
     out.cause = cause(&deaths);
+    out.tag = tag(recent);
     out
+}
+
+/// A causa mais comum nas mortes das partidas com as causas (`FACTS_V`): pelo menos `TAG_MIN` e
+/// `TAG_PCT`% dessas mortes; empate, a ordem de `DeathTag`.
+fn tag(recent: &[&Line]) -> Option<PlanShare<DeathTag>> {
+    let deaths: Vec<&DeathFact> = recent
+        .iter()
+        .filter(|l| {
+            l.detail
+                .as_ref()
+                .and_then(|d| d.facts.as_ref())
+                .is_some_and(|f| f.v >= FACTS_V)
+        })
+        .filter_map(|l| deaths_of(l))
+        .flatten()
+        .collect();
+    let mut best: Option<(DeathTag, usize)> = None;
+    for k in DeathTag::ALL {
+        let n = deaths.iter().filter(|d| d.tags.contains(&k)).count();
+        if best.is_none_or(|(_, b)| n > b) {
+            best = Some((k, n));
+        }
+    }
+    let (key, n) = best?;
+    (n >= TAG_MIN && share(n, deaths.len(), TAG_PCT)).then_some(PlanShare {
+        key,
+        n,
+        total: deaths.len(),
+    })
 }
 
 /// O tipo de morte evitável mais comum, contado entre as evitáveis (`total` = elas).
@@ -279,7 +318,77 @@ mod tests {
             kind,
             allies: 0,
             lost: None,
+            tags: vec![],
         }
+    }
+
+    /// Uma partida com as causas (`FACTS_V`): uma morte por item de `tags`.
+    fn tagged(id: i64, tags: &[&[DeathTag]]) -> Line {
+        let log = tags
+            .iter()
+            .map(|t| DeathFact {
+                tags: t.to_vec(),
+                ..death(1500, Zone::River, DeathKind::Solo)
+            })
+            .collect();
+        let mut l = game(id, "jungle", log);
+        l.detail.as_mut().unwrap().facts.as_mut().unwrap().v = FACTS_V;
+        l
+    }
+
+    #[test]
+    fn most_common_cause_only_from_games_with_the_causes() {
+        use DeathTag::{Greedy, Overextended, Revenge};
+        // 5 partidas, 10 mortes com as causas: 3 gananciosas (uma também longe demais) e 2 vinganças.
+        let mut lines = vec![
+            tagged(1, &[&[Greedy], &[Revenge]]),
+            tagged(2, &[&[Greedy, Overextended], &[]]),
+            tagged(3, &[&[Greedy], &[Revenge]]),
+            tagged(4, &[&[], &[]]),
+            tagged(5, &[&[], &[]]),
+        ];
+        let p = plan(&lines, Some(JUNGLE), 0);
+        assert_eq!(
+            p.tag,
+            Some(PlanShare {
+                key: Greedy,
+                n: 3,
+                total: 10
+            })
+        );
+        // Partidas de antes das causas (versão 0) não entram nem no total: com mais 10 mortes delas
+        // o resultado é o mesmo.
+        lines.push(calm(6, "jungle"));
+        let mut old = tagged(7, &[&[Revenge][..]; 9]);
+        old.detail.as_mut().unwrap().facts.as_mut().unwrap().v = 0;
+        lines.push(old);
+        assert_eq!(plan(&lines, Some(JUNGLE), 0).tag, p.tag);
+        // Empate: a ordem de `DeathTag` (a vingança vem antes da ganância).
+        let tie = vec![
+            tagged(1, &[&[Greedy], &[Revenge]]),
+            tagged(2, &[&[Greedy], &[Revenge]]),
+            tagged(3, &[&[Greedy], &[Revenge]]),
+            tagged(4, &[&[]]),
+            tagged(5, &[&[]]),
+        ];
+        assert_eq!(plan(&tie, Some(JUNGLE), 0).tag.unwrap().key, Revenge);
+        // Menos de 3, ou menos de 25% das mortes: nada.
+        let two = vec![
+            tagged(1, &[&[Greedy]]),
+            tagged(2, &[&[Greedy]]),
+            tagged(3, &[&[]]),
+            tagged(4, &[&[]]),
+            tagged(5, &[&[]]),
+        ];
+        assert_eq!(plan(&two, Some(JUNGLE), 0).tag, None);
+        let spread = vec![
+            tagged(1, &[&[Greedy], &[], &[], &[]]),
+            tagged(2, &[&[Greedy], &[], &[], &[]]),
+            tagged(3, &[&[Greedy], &[], &[], &[]]),
+            tagged(4, &[&[], &[], &[]]),
+            tagged(5, &[&[]]),
+        ];
+        assert_eq!(plan(&spread, Some(JUNGLE), 0).tag, None);
     }
 
     /// Uma partida do Rift na rota `lane`, com as mortes `log` (números inventados).
