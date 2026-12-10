@@ -28,6 +28,11 @@ Ficam em `src/routes/+page.svelte` (camada `app`, o tema pode mudar). Use-as ant
 - Na análise da partida, o resumo abre com o que se leva dela, nesta ordem: a regra que você levou (cumpriu ✓ ou
   não ✗), o foco para a próxima e uma linha com onde a partida foi perdida. O resto do "porquê" (momentos para
   rever, o que foi sem você) fica na linha do tempo, onde clicar num momento marca o gráfico e a lista.
+- Regra é **uma só** por partida e aparece onde o jogador está na hora: na inicial ("Próxima partida: um foco",
+  `next-rule`), na seleção (`own-rule`), em cima dos times durante a partida (`live-rule`) e uma vez no overlay. Mesmo
+  desenho em todas: texto da regra em negrito com o fio `--gold` à esquerda, até 3 linhas, o resto apagado embaixo.
+- Aviso sobre o jogador (pausa, regra de parada) é uma linha neutra em `--muted`, nunca vermelho, modal ou bloqueio:
+  o app só lembra o que ele decidiu; nada de fechar, esconder ou impedir a fila.
 
 ## Agrupar
 

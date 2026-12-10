@@ -15,6 +15,7 @@
   import Ring from "./Ring.svelte";
   import Medal from "$lib/views/parts/Medal.svelte";
   import { achName, achText, chime, metricName, value as stat } from "$lib/views/parts/progress";
+  import { knownRule, ruleText } from "$lib/views/parts/focus";
 
   type Widget = OverlayWidget;
   /** Janelinha que se arrasta: as de sempre, o gráfico e as próprias do tema ("custom:<id>"). */
@@ -256,21 +257,33 @@
   const soloRecord = (x: ScoutRow, q: Rank): [number, number] | null => x.season?.solo ?? (q.losses > 0 ? [q.wins, q.losses] : null);
 
   // ----- foco e avisos -----
-  /** Aviso na tela: o Rust só manda em momento calmo; aqui ele fica uns segundos e some (no ajuste, fica). */
+  /** Aviso na tela: o Rust só manda em momento calmo; aqui ele fica uns segundos e some (no ajuste, fica).
+   *  A regra da partida é texto: fica mais (`SHOW_RULE` do Rust, 10 s); os outros, como o `SHOW` (5 s). */
+  const TOAST_MS = { rule: 9500, other: 4500 } as const;
   let toast = $state<LiveToast | null>(null);
   let toastKey = "";
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
-    const x = frame?.toast ?? null;
-    const key = x ? `${x.kind}:${x.id}:${x.medal}` : "";
+    const raw = frame?.toast ?? null;
+    // Regra que a janela não conhece (backend mais novo): sem aviso.
+    const x = raw && (raw.kind !== "rule" || knownRule(raw.id)) ? raw : null;
+    // Quadro sem aviso: o próximo igual (dois de ouro com o mesmo valor) é outro aviso.
+    if (!raw) {
+      toastKey = "";
+      // O do ouro é um estado: gastou ou morreu, o Rust tira da fila e ele sai da tela na hora.
+      if (!editing) untrack(() => toast?.kind === "gold" && (toast = null));
+    }
+    const key = x ? `${x.kind}:${x.id}:${x.medal}:${x.value}` : "";
     if (!x || key === toastKey) return;
     toastKey = key;
     toast = x;
     if (s?.goals && s.sound) chime(s.volume, x.medal);
     clearTimeout(toastTimer);
-    if (!editing) toastTimer = setTimeout(() => (toast = null), 4500);
+    if (!editing) toastTimer = setTimeout(() => (toast = null), x.kind === "rule" ? TOAST_MS.rule : TOAST_MS.other);
   });
-  const TOAST_TITLE = { achievement: "overlay.toastAchievement", record: "overlay.toastRecord", goal: "overlay.toastGoal" } as const;
+  const TOAST_TITLE = {
+    achievement: "overlay.toastAchievement", record: "overlay.toastRecord", goal: "overlay.toastGoal", rule: "overlay.toastRule", gold: "overlay.toastGold",
+  } as const;
 
   function down(e: PointerEvent, w: Place) {
     if (!movable(w)) return;
@@ -495,12 +508,24 @@
           {/if}
         {/if}
         {#if toast}
-          <div class="toast" class:alone={!g} style:--mc="var(--rank-{['', 'bronze', 'silver', 'gold'][toast.medal] || 'gold'})">
-            {#if toast.kind === "achievement"}<Medal medal={toast.medal} size={Math.round(30 * k)} glow />{:else}<span class="star">★</span>{/if}
+          <div class="toast {toast.kind}" class:alone={!g} style:--mc={toast.kind === "rule" ? "var(--hi)" : `var(--rank-${['', 'bronze', 'silver', 'gold'][toast.medal] || 'gold'})`}>
+            {#if toast.kind === "achievement"}<Medal medal={toast.medal} size={Math.round(30 * k)} glow />
+            {:else if toast.kind === "rule"}<span class="star">◎</span>
+            {:else if toast.kind === "gold"}<span class="star coin">●</span>
+            {:else}<span class="star">★</span>{/if}
             <span class="tt">
               <span class="h">{t(TOAST_TITLE[toast.kind])}</span>
-              <b>{toast.kind === "achievement" ? achName(toast.id) : metricName(toast.id)}</b>
-              <span class="muted">{toast.kind === "achievement" ? achText(toast.id, toast.value) : stat(toast.id, toast.value)}</span>
+              {#if toast.kind === "rule"}
+                <!-- A regra desta partida (a mesma da seleção), uma vez no começo: texto mais largo, em até 3 linhas. -->
+                <span class="rt">{ruleText(toast.id)}</span>
+              {:else if toast.kind === "gold"}
+                <!-- Só o seu ouro, que o jogo já mostra: parado há um tempo, a sugestão de voltar e gastar. -->
+                <b>{num(Math.round(toast.value))}</b>
+                <span class="muted">{t("overlay.toastGoldHint")}</span>
+              {:else}
+                <b>{toast.kind === "achievement" ? achName(toast.id) : metricName(toast.id)}</b>
+                <span class="muted">{toast.kind === "achievement" ? achText(toast.id, toast.value) : stat(toast.id, toast.value)}</span>
+              {/if}
             </span>
           </div>
         {/if}
@@ -789,6 +814,11 @@
   .toast b { font-size: calc(14px * var(--k)); color: var(--mc); }
   .toast .muted { font-size: calc(11px * var(--k)); }
   .toast .star { font-size: calc(22px * var(--k)); color: var(--mc); }
+  /* A regra da partida: mais larga, o texto quebra (até 3 linhas) e fica o dobro do tempo. */
+  .toast.rule { white-space: normal; width: calc(380px * var(--k)); animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), toast-out 0.5s ease-in 9s forwards; }
+  .toast.rule .rt { font-size: calc(12px * var(--k)); font-weight: 600; line-height: 1.3; color: var(--w-text, var(--o-text));
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .toast.gold .coin { color: var(--rank-gold); text-shadow: 0 0 calc(6px * var(--k)) color-mix(in srgb, var(--rank-gold) 60%, transparent); }
   .movable .toast { animation: none; }
   @keyframes toast-in { from { opacity: 0; transform: translateY(calc(-6px * var(--k))) scale(0.96); } }
   @keyframes toast-out { to { opacity: 0; } }

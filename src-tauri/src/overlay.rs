@@ -2400,6 +2400,7 @@ async fn follow_game(
                     foe,
                     health: game.health,
                     first_blood: game.events.iter().any(|e| e.name == "FirstBlood"),
+                    gold: game.gold,
                 });
                 if settings.goals {
                     frame.goal = goal;

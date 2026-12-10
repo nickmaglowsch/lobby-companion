@@ -1032,7 +1032,8 @@ pub struct LiveGoal {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveToast {
-    /// "achievement" | "record" | "goal".
+    /// "achievement" | "record" | "goal" | "rule" (`id` = a regra, `review.rule.<id>`) | "gold"
+    /// (`value` = o ouro no bolso).
     pub kind: &'static str,
     pub id: String,
     pub medal: u8,
@@ -1048,6 +1049,8 @@ pub struct LivePlan {
     /// Conquistas que acendem na partida, na ordem do catálogo.
     achievements: Vec<LiveAchievement>,
     best_cs10: Option<f64>,
+    /// A regra ativa para esta partida (`career::live_rule`): vira um aviso no começo dela.
+    pub rule: Option<&'static str>,
 }
 
 /// Uma conquista que acende na partida: o valor de antes dela, a medalha de agora e a regra.
@@ -1089,6 +1092,7 @@ impl LivePlan {
                 .iter()
                 .find(|r| r.id == Metric::Cs10)
                 .map(|r| r.value),
+            rule: None,
         }
     }
 }
@@ -1103,11 +1107,27 @@ pub struct LiveInput<'a> {
     pub health: Option<f64>,
     /// Já houve o primeiro abate da partida (evento `FirstBlood`).
     pub first_blood: bool,
+    /// Ouro na sua mochila (`activePlayer.currentGold`, o que você vê na loja).
+    pub gold: f64,
 }
 
 /// Fica no ar por este tempo; entre dois avisos, no mínimo `GAP_TOAST`.
 const SHOW: f64 = 5.0;
 const GAP_TOAST: f64 = 150.0;
+/// O aviso da regra é texto (uma frase): fica mais tempo.
+const SHOW_RULE: f64 = 10.0;
+/// A regra entra na fila a partir deste tempo de jogo (você ainda na fonte, comprando)...
+const RULE_AT: f64 = 20.0;
+/// ... se o app viu a partida antes deste (aberto depois, a partida já andou: nada de regra).
+const RULE_LATE: f64 = 90.0;
+/// Ouro no bolso: a partir deste ouro na mochila (o mesmo corte da causa de morte `greedy`)...
+pub const POCKET_GOLD: f64 = crate::review::GREEDY_GOLD as f64;
+/// ... por este tempo seguido (s), com você vivo ...
+pub const POCKET_TIME: f64 = 120.0;
+/// ... no máximo um aviso a cada este tempo (s) ...
+pub const POCKET_GAP: f64 = 240.0;
+/// ... e nunca antes deste tempo de jogo (s): o ouro do começo.
+pub const POCKET_START: f64 = 180.0;
 /// Sem perder vida há este tempo = momento calmo.
 const CALM: f64 = 5.0;
 /// Abates com até este intervalo contam como abate múltiplo.
@@ -1140,6 +1160,44 @@ pub struct Live {
     last_shown: Option<f64>,
     health: Option<f64>,
     hurt: f64,
+    /// A regra já entrou na fila (ou não vai entrar).
+    rule_done: bool,
+    pocket: Pocket,
+}
+
+/// Ouro no bolso (função pura, `Live::tick` passa um segundo de cada vez): conta há quanto tempo o
+/// ouro da mochila está em `POCKET_GOLD` ou mais com você vivo. Gastar (cair abaixo) ou morrer zera
+/// a contagem (morto, você volta na base).
+#[derive(Debug, Default)]
+pub struct Pocket {
+    since: Option<f64>,
+    last: Option<f64>,
+}
+
+impl Pocket {
+    pub fn step(&mut self, t: f64, gold: f64, dead: bool) {
+        if dead || gold < POCKET_GOLD {
+            self.since = None;
+        } else if self.since.is_none() {
+            self.since = Some(t);
+        }
+    }
+
+    /// Ainda com o ouro parado (um aviso na tela some quando você gasta ou morre).
+    pub fn holding(&self) -> bool {
+        self.since.is_some()
+    }
+
+    /// Hora do aviso: `POCKET_TIME` seguidos, depois de `POCKET_START` e `POCKET_GAP` depois do último.
+    pub fn ready(&self, t: f64) -> bool {
+        t >= POCKET_START
+            && self.since.is_some_and(|s| t - s >= POCKET_TIME)
+            && self.last.is_none_or(|l| t - l >= POCKET_GAP)
+    }
+
+    pub fn shown(&mut self, t: f64) {
+        self.last = Some(t);
+    }
 }
 
 impl Live {
@@ -1265,6 +1323,19 @@ impl Live {
         if t >= 1500.0 && start < 1500.0 && self.deaths25.is_none() {
             self.deaths25 = Some(me.deaths);
         }
+        // A regra da partida: uma vez, no começo, antes de qualquer outro aviso.
+        if !self.rule_done && t >= RULE_AT {
+            self.rule_done = true;
+            if let Some(rule) = self.plan.rule.filter(|_| start < RULE_LATE) {
+                self.queue.push_front(LiveToast {
+                    kind: "rule",
+                    id: rule.into(),
+                    medal: 0,
+                    value: 0.0,
+                });
+            }
+        }
+        self.pocket.step(t, i.gold, me.dead);
         // Momento calmo: morto ou sem perder vida há uns segundos.
         if let Some(h) = i.health {
             if self.health.is_some_and(|old| h < old - 1.0) {
@@ -1273,16 +1344,30 @@ impl Live {
             self.health = Some(h);
         }
         let calm = me.dead || (i.health.is_some() && t - self.hurt >= CALM);
-        if self.shown.as_ref().is_some_and(|(_, at)| t - at >= SHOW) {
+        // O de ouro sai junto com o ouro (gastou ou morreu).
+        let spent = !self.pocket.holding();
+        if self.shown.as_ref().is_some_and(|(toast, at)| {
+            t - at >= show_time(toast.kind) || (toast.kind == "gold" && spent)
+        }) {
             self.shown = None;
         }
-        if self.shown.is_none()
-            && calm
-            && self.last_shown.is_none_or(|l| t - l >= GAP_TOAST)
-            && let Some(next) = self.queue.pop_front()
-        {
-            self.shown = Some((next, t));
-            self.last_shown = Some(t);
+        if self.shown.is_none() && calm && self.last_shown.is_none_or(|l| t - l >= GAP_TOAST) {
+            // Os acontecimentos primeiro; o ouro no bolso é um estado, visto de novo na hora.
+            let next = self.queue.pop_front().or_else(|| {
+                self.pocket.ready(t).then(|| {
+                    self.pocket.shown(t);
+                    LiveToast {
+                        kind: "gold",
+                        id: "gold".into(),
+                        medal: 0,
+                        value: i.gold.round(),
+                    }
+                })
+            });
+            if let Some(next) = next {
+                self.shown = Some((next, t));
+                self.last_shown = Some(t);
+            }
         }
         (self.goal(i, kp), self.shown.as_ref().map(|s| s.0.clone()))
     }
@@ -1365,6 +1450,11 @@ impl Live {
         }
         None
     }
+}
+
+/// Quanto tempo um aviso fica na tela: o da regra é texto e fica mais.
+fn show_time(kind: &str) -> f64 {
+    if kind == "rule" { SHOW_RULE } else { SHOW }
 }
 
 /// CS aos 10 no ritmo de agora. Ninguém tem CS no primeiro minuto e pouco, e a reta desde o zero
@@ -2025,6 +2115,7 @@ mod tests {
             foe: None,
             health: Some(health),
             first_blood: false,
+            gold: 0.0,
         }
     }
 
@@ -2147,5 +2238,113 @@ mod tests {
         l.tick(&input(890.0, &me(100, 0, 1), 500.0));
         assert!(l.tick(&input(900.0, &me(100, 0, 1), 500.0)).1.is_none());
         assert!(l.queue.is_empty());
+    }
+
+    #[test]
+    fn rule_shows_once_at_the_start_and_stays_longer() {
+        let ruled = || LivePlan {
+            rule: Some("greedy"),
+            ..plan()
+        };
+        let p = me(0, 0, 0);
+        let mut l = Live::new(ruled());
+        // Antes dos 0:20, nada; aos 0:20, calmo na fonte: a regra.
+        assert!(l.tick(&input(5.0, &p, 600.0)).1.is_none());
+        let (_, toast) = l.tick(&input(20.0, &p, 600.0));
+        let toast = toast.unwrap();
+        assert_eq!((toast.kind, toast.id.as_str()), ("rule", "greedy"));
+        // Fica `SHOW_RULE` (10 s), mais que os 5 s dos outros, e não volta.
+        assert!(l.tick(&input(29.0, &p, 600.0)).1.is_some());
+        assert!(l.tick(&input(30.0, &p, 600.0)).1.is_none());
+        assert!(l.tick(&input(400.0, &p, 600.0)).1.is_none());
+        // Levando dano aos 0:20: espera o momento calmo.
+        let mut l = Live::new(ruled());
+        l.tick(&input(18.0, &p, 600.0));
+        assert!(l.tick(&input(20.0, &p, 500.0)).1.is_none());
+        assert!(l.tick(&input(24.0, &p, 500.0)).1.is_none());
+        assert_eq!(
+            l.tick(&input(25.0, &p, 500.0)).1.map(|t| t.kind),
+            Some("rule")
+        );
+        // Vem antes de um aviso que já estava na fila.
+        let mut l = Live::new(ruled());
+        l.queue.push_back(LiveToast {
+            kind: "record",
+            id: "cs10".into(),
+            medal: 3,
+            value: 1.0,
+        });
+        assert_eq!(
+            l.tick(&input(20.0, &p, 600.0)).1.map(|t| t.kind),
+            Some("rule")
+        );
+        // Aberto com a partida andando (depois de 1:30) ou sem regra ativa: nada.
+        let mut l = Live::new(ruled());
+        l.tick(&input(95.0, &p, 600.0));
+        assert!(l.queue.is_empty() && l.shown.is_none());
+        let mut l = Live::new(plan());
+        assert!(l.tick(&input(20.0, &p, 600.0)).1.is_none());
+    }
+
+    #[test]
+    fn pocket_counts_gold_held_while_alive() {
+        let mut k = Pocket::default();
+        // Ouro guardado desde os 3:00: aos 4:59 ainda não, aos 5:00 sim.
+        k.step(180.0, POCKET_GOLD, false);
+        k.step(299.0, 1500.0, false);
+        assert!(!k.ready(299.0));
+        k.step(300.0, 1500.0, false);
+        assert!(k.ready(300.0));
+        k.shown(300.0);
+        // Um aviso a cada `POCKET_GAP`.
+        k.step(539.0, 1500.0, false);
+        assert!(!k.ready(539.0));
+        k.step(540.0, 1500.0, false);
+        assert!(k.ready(540.0));
+        // Gastar zera a contagem; morrer também.
+        let mut k = Pocket::default();
+        k.step(200.0, 1400.0, false);
+        k.step(300.0, 200.0, false);
+        k.step(310.0, 1400.0, false);
+        k.step(400.0, 1400.0, false);
+        assert!(!k.ready(400.0) && k.holding());
+        k.step(420.0, 1400.0, true);
+        assert!(!k.holding());
+        k.step(421.0, 1400.0, false);
+        assert!(!k.ready(540.0));
+        // Nunca nos primeiros 3 min, nem com a contagem cheia.
+        let mut k = Pocket::default();
+        k.step(0.0, 5000.0, false);
+        assert!(!k.ready(179.0) && k.ready(180.0));
+    }
+
+    #[test]
+    fn gold_toast_in_a_calm_moment_and_gone_when_you_spend() {
+        let mut l = Live::new(plan());
+        let p = me(0, 0, 0);
+        let rich = |time, health| LiveInput {
+            gold: 1450.4,
+            ..input(time, &p, health)
+        };
+        l.tick(&rich(200.0, 900.0));
+        // 2 min depois, levando dano: espera; calmo, avisa com o ouro de agora.
+        assert!(l.tick(&rich(320.0, 800.0)).1.is_none());
+        let toast = l.tick(&rich(325.0, 800.0)).1.unwrap();
+        assert_eq!((toast.kind, toast.value, toast.medal), ("gold", 1450.0, 0));
+        // Gastou: o aviso sai antes dos 5 s.
+        assert!(l.tick(&input(327.0, &p, 800.0)).1.is_none());
+        // Os acontecimentos da fila vêm antes do ouro.
+        let mut l = Live::new(plan());
+        l.tick(&rich(200.0, 900.0));
+        l.queue.push_back(LiveToast {
+            kind: "record",
+            id: "cs10".into(),
+            medal: 3,
+            value: 1.0,
+        });
+        assert_eq!(
+            l.tick(&rich(320.0, 900.0)).1.map(|t| t.kind),
+            Some("record")
+        );
     }
 }

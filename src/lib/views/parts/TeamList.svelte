@@ -5,6 +5,7 @@
   import { api, championIcon, type LineupMember } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
+  import { knownRule, ruleText } from "./focus";
 
   const snap = $derived(app.snap);
   const lineup = $derived(snap?.lineup ?? null);
@@ -14,11 +15,19 @@
     [t("review.ally"), lineup?.allies ?? draft(snap?.allyPicks ?? [], snap?.myChampion), lineup?.hiddenAllies ?? 0, "ally"],
     [t("review.enemy"), lineup?.enemies ?? draft(snap?.enemyPicks ?? []), lineup?.hiddenEnemies ?? 0, "enemy"],
   ]);
+  /** A regra desta partida (a ativa, a mesma da seleção), na tela de carregamento e durante a partida. */
+  const rule = $derived(knownRule(snap?.liveRule));
   const any = $derived(sides.some(([, list, hidden]) => list.length || hidden));
   /** Só o nome, sem a tag (o Riot ID inteiro fica na dica). */
   const short = (name: string) => name.split("#")[0] || name;
 </script>
 
+{#if rule}
+  <div class="live-rule" data-ui="live-rule" title={ruleText(rule)}>
+    <span class="key">{t("team.rule")}</span>
+    <p>{ruleText(rule)}</p>
+  </div>
+{/if}
 {#if any}
   <div class="team" class:game={!!lineup} data-ui="team-list">
     {#each sides as [label, list, hidden, side] (side)}
@@ -63,4 +72,8 @@
   .row.me .name { color: var(--gold); }
   .hidden, .hint { font-size: var(--t-2xs); }
   .hint { grid-column: 1 / -1; margin: 0; }
+  .live-rule { display: grid; gap: 2px; min-width: 0; margin-bottom: 8px; padding-inline-start: 8px; border-inline-start: 2px solid var(--gold); }
+  .live-rule .key { font-size: var(--t-xs); color: var(--gold); font-weight: 600; }
+  .live-rule p { margin: 0; font-size: var(--t-sm); font-weight: 600; line-height: 1.35;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 </style>

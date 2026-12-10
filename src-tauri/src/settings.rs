@@ -1,6 +1,6 @@
 //! Configurações do usuário (JSON na pasta de configuração do app).
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -41,6 +41,9 @@ pub struct Settings {
     /// Na seleção, "Seu plano": o que as suas partidas guardadas dizem dos seus erros que se repetem
     /// (`history.rs`; só o `profile.json`).
     pub own_plan: bool,
+    /// Regra de parada da sessão (pedido do usuário em 2026-12-10, fase 4 do plano de análises): a
+    /// janela conta a sessão e só avisa; nunca impede de jogar. Desligada por padrão.
+    pub stop_rule: StopRule,
     /// Candidatos da sugestão de pick: "mastery" = seu pool (maestria); "tier" = tier list da lane.
     pub pick_pool: String,
     /// Métrica das sugestões de ban e pick: "wpa" (probabilidade de vitória adicionada) ou
@@ -61,6 +64,58 @@ pub struct Settings {
     pub theme_size: Option<(f64, f64)>,
     /// Overlay na partida (`overlay.rs`).
     pub overlay: OverlaySettings,
+}
+
+/// Regra de parada (`Settings::stop_rule`): parar depois de `losses` derrotas na sessão (sem
+/// refeitas) ou depois das `until` ("HH:MM", hora local). A conta é na janela (`session` de
+/// `profile.ts`); aqui só a opção, validada ao ler (do arquivo ou da janela): fora de 1–10 ou fora de
+/// "HH:MM" vira `None` (o critério não vale), sem perder o resto das configurações.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct StopRule {
+    pub enabled: bool,
+    #[serde(deserialize_with = "stop_losses")]
+    pub losses: Option<u8>,
+    #[serde(deserialize_with = "stop_until")]
+    pub until: Option<String>,
+}
+
+/// Derrotas da regra de parada: de 1 a 10.
+pub const STOP_LOSSES: std::ops::RangeInclusive<u8> = 1..=10;
+
+impl Default for StopRule {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            losses: Some(3),
+            until: None,
+        }
+    }
+}
+
+fn stop_losses<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(v.as_u64()
+        .and_then(|n| u8::try_from(n).ok())
+        .filter(|n| STOP_LOSSES.contains(n)))
+}
+
+fn stop_until<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(v.as_str().and_then(clock))
+}
+
+/// "HH:MM" (ou "H:MM") de 00:00 a 23:59, devolvido com os dois dígitos; o resto, `None`.
+pub fn clock(text: &str) -> Option<String> {
+    let (h, m) = text.trim().split_once(':')?;
+    let digits = |s: &str, len: std::ops::RangeInclusive<usize>| {
+        len.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
+    };
+    if !digits(h, 1..=2) || !digits(m, 2..=2) {
+        return None;
+    }
+    let (h, m): (u8, u8) = (h.parse().ok()?, m.parse().ok()?);
+    (h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
 }
 
 /// Overlay na partida: liga e desliga cada recurso, tecla do placar e posição das janelinhas.
@@ -306,6 +361,7 @@ impl Default for Settings {
             matchup_history: true,
             game_plan: true,
             own_plan: true,
+            stop_rule: StopRule::default(),
             pick_pool: "mastery".into(),
             metric: "wpa".into(),
             check_updates: true,
@@ -420,6 +476,54 @@ mod tests {
         assert_eq!(widget_scale(9.0), 2.5);
         assert_eq!(widget_scale(0.1), 0.5);
         assert_eq!(widget_scale(1.234), 1.23);
+    }
+
+    #[test]
+    fn stop_rule_is_off_by_default_and_validated_when_read() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.stop_rule, StopRule::default());
+        assert!(!s.stop_rule.enabled);
+        assert_eq!((s.stop_rule.losses, s.stop_rule.until), (Some(3), None));
+        let read = |json: &str| serde_json::from_str::<Settings>(json).unwrap().stop_rule;
+        let r = read(r#"{"stopRule": {"enabled": true, "losses": 5, "until": "23:30"}}"#);
+        assert!(r.enabled);
+        assert_eq!((r.losses, r.until.as_deref()), (Some(5), Some("23:30")));
+        // Só um dos critérios: o outro `null`. Faltando a chave, o padrão.
+        let r = read(r#"{"stopRule": {"enabled": true, "losses": null, "until": "1:05"}}"#);
+        assert_eq!((r.losses, r.until.as_deref()), (None, Some("01:05")));
+        let r = read(r#"{"stopRule": {"enabled": true}}"#);
+        assert_eq!((r.losses, r.until), (Some(3), None));
+        // Fora dos limites ou no formato errado: o critério não vale, o resto fica.
+        for bad in [
+            r#"{"tier": "all", "stopRule": {"enabled": true, "losses": 0, "until": "24:00"}}"#,
+            r#"{"tier": "all", "stopRule": {"enabled": true, "losses": 11, "until": "7:5"}}"#,
+            r#"{"tier": "all", "stopRule": {"enabled": true, "losses": 300, "until": "ab:cd"}}"#,
+            r#"{"tier": "all", "stopRule": {"enabled": true, "losses": "3", "until": 2330}}"#,
+            r#"{"tier": "all", "stopRule": {"enabled": true, "losses": -2, "until": "12:60"}}"#,
+            r#"{"tier": "all", "stopRule": {"enabled": true, "losses": 2.5, "until": "12:30:00"}}"#,
+        ] {
+            let s: Settings = serde_json::from_str(bad).unwrap();
+            assert_eq!(s.tier, "all");
+            assert!(s.stop_rule.enabled);
+            assert_eq!(
+                (s.stop_rule.losses, s.stop_rule.until),
+                (None, None),
+                "{bad}"
+            );
+        }
+        assert_eq!(read(r#"{"stopRule": {"losses": 10}}"#).losses, Some(10));
+        assert_eq!(read(r#"{"stopRule": {"losses": 1}}"#).losses, Some(1));
+        assert_eq!(clock(" 00:00 ").as_deref(), Some("00:00"));
+        assert_eq!(clock("23:59").as_deref(), Some("23:59"));
+        assert_eq!(clock("123:00"), None);
+        // Gravado e lido de novo, igual.
+        let r = StopRule {
+            enabled: true,
+            losses: Some(4),
+            until: Some("22:15".into()),
+        };
+        let back: StopRule = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
+        assert_eq!(back, r);
     }
 
     #[test]

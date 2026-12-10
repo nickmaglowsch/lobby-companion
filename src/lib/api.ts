@@ -204,6 +204,9 @@ export interface Lineup { loading: boolean; allies: LineupMember[]; enemies: Lin
 export interface Snapshot {
   connected: boolean;
   phase: string;
+  /** A regra ativa (`history::active_rule`, `review.rule.<id>`) durante `GameStart`/`InProgress`/`Reconnect`: a janela a
+   *  mostra na tela de carregamento. null fora da partida ou sem regra. */
+  liveRule?: string | null;
   inChampSelect: boolean;
   /** Na seleção, ainda há ban por fazer. */
   banning: boolean;
@@ -297,6 +300,9 @@ export interface Settings {
   gamePlan: boolean;
   /** Na seleção, o "Seu plano": hábitos, janela de risco e onde você mais morre, pelas suas partidas (`history.rs`). */
   ownPlan: boolean;
+  /** Regra de parada da sessão (desligada por padrão): só avisa, nunca impede de jogar. `losses` = derrotas na sessão
+   *  (sem refeitas); `until` = "HH:MM" (horário local); null = esse critério não vale. */
+  stopRule: { enabled: boolean; losses: number | null; until: string | null };
   pickPool: "mastery" | "tier";
   /** Métrica das sugestões de ban e pick. */
   metric: Metric;
@@ -442,6 +448,8 @@ export interface Home {
   lpGames: LpGame[];
   /** Pontos da análise que se repetem nas suas últimas partidas do Rift (do mais frequente). */
   recurring?: Habit[];
+  /** A regra ativa para a próxima partida (a mesma da seleção) e, das partidas em que ela valia, em quantas foi cumprida. */
+  rule?: { rule: string; games: number; kept: number } | null;
 }
 /** Um ponto da análise (`ReviewTip.id`) em `games` das `total` partidas recentes em que a regra vale (`review::recurring`). */
 export interface Habit { id: string; games: number; total: number }
@@ -756,7 +764,8 @@ export interface LiveGoal {
   pace: number;
   state: "ahead" | "behind" | "hit" | "missed" | "early";
 }
-export interface LiveToast { kind: "achievement" | "record" | "goal"; id: string; medal: Medal; value: number }
+/** `rule`: a regra desta partida (`id` = `review.rule.<id>`), no começo dela; `gold`: ouro no bolso há um tempo (`value`). */
+export interface LiveToast { kind: "achievement" | "record" | "goal" | "rule" | "gold"; id: string; medal: Medal; value: number }
 
 /** Uma carta oferecida reconhecida na tela, em pixels físicos da área do jogo (meio e topo da carta). */
 export interface Offered {
@@ -794,6 +803,10 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   if (!mockLang) {
     m.mockSettings.clientLocale = q.get("lang") ?? (preview ? host().__lcLocale : undefined) ?? "pt_BR";
     mockLang = m.mockLanguage(m.mockSettings.clientLocale);
+    // &parada=1: a regra de parada ligada (3 derrotas: a sessão do exemplo tem 3); &parada=hora: pelo horário (já
+    // passou). Uma vez só: o que se mudar no formulário fica.
+    const parada = q.get("parada");
+    if (parada) m.mockSettings.stopRule = parada === "hora" ? { enabled: true, losses: null, until: `${String(new Date().getHours()).padStart(2, "0")}:00` } : { enabled: true, losses: 3, until: null };
   }
   await mockLang;
   if (cmd === "save_settings") {
@@ -837,10 +850,10 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   }
   // ?offline=1: só a janela aberta, sem o cliente do League (montar a página no app).
   if (q.get("offline") === "1") Object.assign(m.mockSnapshot, { connected: false, phase: "None", inChampSelect: false, canBan: false });
-  // &jogo=1: a partida começou (os times com nomes inventados, `lineup.rs`).
   // &cegas=1: o oponente da sua lane ainda não apareceu (aviso nas sugestões de pick).
   if (q.get("cegas") === "1" && m.mockSnapshot.picks) m.mockSnapshot.picks.blind = true;
-  if (q.get("jogo") === "1") Object.assign(m.mockSnapshot, { phase: "InProgress", inChampSelect: false, canBan: false, canPick: false, banning: false, lineup: m.mockLineup });
+  // &jogo=1: a partida começou (os times com nomes inventados, `lineup.rs`, e a regra desta partida em cima deles).
+  if (q.get("jogo") === "1") Object.assign(m.mockSnapshot, { phase: "InProgress", inChampSelect: false, canBan: false, canPick: false, banning: false, lineup: m.mockLineup, liveRule: "beforeObjective" });
   if (["get_own_pages", "save_own_runes", "save_own_runes_page", "delete_own_runes", "choose_runes"].includes(cmd)) {
     return m.mockOwnCommand(cmd, args ?? {}) as T;
   }
@@ -896,8 +909,11 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
       edit: q.get("edit") !== "0",
       preview: q.get("edit") !== "0",
       settings: { ...m.mockSettings.overlay, spells: q.get("feiticos") === "1", goals: q.get("foco") === "1" },
-      // &foco=1: a meta do foco e o aviso de conquista (os prints do site saem sem eles).
+      // &foco=1: a meta do foco e o aviso de conquista (os prints do site saem sem eles); &aviso=regra|ouro troca o
+      // aviso pelo da regra desta partida ou pelo do ouro no bolso.
       ...(q.get("foco") === "1" ? {} : { goal: null, toast: null }),
+      ...(q.get("foco") === "1" && q.get("aviso") === "regra" ? { toast: { kind: "rule", id: "beforeObjective", medal: 0, value: 0 } } : {}),
+      ...(q.get("foco") === "1" && q.get("aviso") === "ouro" ? { toast: { kind: "gold", id: "gold", medal: 0, value: 1650 } } : {}),
       // ?opgg=1: o scout com a temporada do OP.GG (números inventados).
       ...(q.get("opgg") === "1" ? { scout: m.mockOpgg() } : {}),
       // ?carregando=1: a tela de carregamento (só o scout).

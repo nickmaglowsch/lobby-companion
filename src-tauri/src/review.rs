@@ -375,7 +375,7 @@ const REVENGE_NEAR: f64 = 3000.0;
 const MAP: f64 = 14870.0;
 const ENEMY_SIDE_MARGIN: f64 = 1300.0;
 /// `greedy`: ouro no bolso que já compra um componente grande (os de 1.100 a 1.300).
-const GREEDY_GOLD: i64 = 1300;
+pub(crate) const GREEDY_GOLD: i64 = 1300;
 /// `greedy`: o quadro com o ouro no bolso vale até este tempo (ms) antes da morte.
 const GREEDY_FRAME: i64 = 60_000;
 

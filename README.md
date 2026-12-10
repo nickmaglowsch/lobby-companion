@@ -15,6 +15,7 @@ Companion **leve** de League of Legends para Windows: builds do [lolalytics](htt
 - **ARAM e ARAM: Desordem**: o modo da sala é reconhecido sozinho. No Desordem, as melhores cartas para o seu campeão e a sua build, sem win rate, com dados do [arammayhem.com](https://arammayhem.com/data/) (CC BY 4.0).
 
 **Na partida** (overlay opcional, só com a API oficial do jogo)
+- A sua regra da vez no começo da partida (também na janela, na tela de carregamento) e, com ouro parado no bolso há 2 minutos, um lembrete de voltar e gastar, sempre num momento calmo.
 - Próximo item do build, próxima habilidade, CS por minuto, suas estatísticas, você contra o oponente da rota e aviso de berloque.
 - Volta de inibidores, dragão e Barão.
 - Comparação ao vivo com a média do seu campeão em outro elo, no mesmo minuto.
@@ -24,7 +25,7 @@ Companion **leve** de League of Legends para Windows: builds do [lolalytics](htt
 - Em tela cheia nenhuma janela aparece por cima do jogo. Por isso, com o overlay ligado, o app troca o jogo para "Sem bordas" antes da partida.
 
 **Fora da partida**
-- **Tela inicial**: elo na solo e na flex com a evolução partida a partida, temporadas passadas e as suas ranqueadas contra a média do próximo elo.
+- **Tela inicial**: a próxima partida com **um foco** (a sua regra da vez e em quantas partidas você a cumpriu), elo na solo e na flex com a evolução partida a partida, temporadas passadas e as suas ranqueadas contra a média do próximo elo. Uma **regra de parada** opcional (derrotas na sessão ou horário), desligada por padrão, que só avisa: nunca impede de jogar.
 - **Fim de partida**: a janela abre na análise, com o desempenho contra o elo escolhido, chance de vitória ao longo do tempo, mortes com a causa de cada uma (em desvantagem, antes de objetivo, primeira na luta, avançado demais, ouro sem gastar, vingança), placar e gráficos, **um foco** para a próxima partida (o ponto que mais custou, como regra do que fazer e quando) e se você cumpriu a regra que levou para esta, em que fase ela foi perdida, objetivos e lutas sem você e os momentos para rever no replay. Só estatística: sem IA e sem nota.
 - **Progresso**: pilares para focar, metas e conquistas das suas últimas partidas.
 - **Tier list** por lane e elo, com busca e ordenação.

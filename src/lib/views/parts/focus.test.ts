@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import type { DeathTag, Review } from "$lib/api";
 import en from "$lib/i18n/locales/en.json";
-import { mockReview } from "$lib/mockProfile";
-import { DEATH_TAGS, RULES, TIP_RULES, deathTags, focusView, isTag, lostPhaseText, phaseName, ruleOfGame, ruleRecord, ruleText, tagHint, tagLabel } from "./focus";
+import { mockHome, mockReview } from "$lib/mockProfile";
+import { DEATH_TAGS, RULES, TIP_RULES, deathTags, focusView, isTag, knownRule, lostPhaseText, nextRule, phaseName, ruleOfGame, ruleRecord, ruleText, tagHint, tagLabel } from "./focus";
 
 const keys = en as Record<string, string>;
 /** A análise de exemplo do Rift com outro foco e outras mortes. */
@@ -116,5 +116,22 @@ describe("onde a partida foi perdida", () => {
   });
   it("as três fases têm nome", () => {
     expect([phaseName("early"), phaseName("mid"), phaseName("late")]).toEqual([keys["perf.phase.lane"], keys["perf.phase.mid"], keys["perf.phase.late"]]);
+  });
+});
+
+describe("regra para a próxima partida e a desta partida", () => {
+  it("a da inicial: só regra conhecida, com o \"cumprida em\"", () => {
+    expect(nextRule(mockHome.rule)).toEqual({ rule: "beforeObjective", games: 4, kept: 2 });
+    expect(ruleRecord("ownPlan.ruleRecord", 4, 2)).toBe("Kept in 2 of the last 4 games with it");
+    expect(nextRule({ rule: "algoNovo", games: 3, kept: 1 })).toBeNull();
+    expect(nextRule(null)).toBeNull();
+    expect(nextRule(undefined)).toBeNull();
+  });
+  it("a da partida (tela de carregamento e aviso do overlay): só regra conhecida", () => {
+    expect(knownRule("caught")).toBe("caught");
+    expect(knownRule("greedy")).toBe("greedy");
+    expect(knownRule("algoNovo")).toBeNull();
+    expect(knownRule("")).toBeNull();
+    expect(knownRule(null)).toBeNull();
   });
 });

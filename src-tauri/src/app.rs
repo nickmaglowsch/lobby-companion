@@ -164,6 +164,9 @@ pub struct Snapshot {
     /// Os dois times da partida em andamento, com o nome de quem o jogo mostra (`lineup.rs`). Só na
     /// partida: na seleção a janela usa `ally_picks`/`enemy_picks`, sem nomes.
     pub lineup: Option<crate::lineup::Lineup>,
+    /// A regra ativa (`career::live_rule`, `review.rule.<id>`) durante `GameStart`/`InProgress`/
+    /// `Reconnect` no Rift: a janela mostra na tela de carregamento. `None` fora da partida.
+    pub live_rule: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -568,6 +571,7 @@ async fn disconnect(app: &AppHandle, shared: &Shared) {
         update(app, shared, |s| {
             s.connected = false;
             s.phase = "None".into();
+            s.live_rule = None;
             s.in_champ_select = false;
             s.banning = false;
             s.can_ban = false;
@@ -644,7 +648,8 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
             crate::show_main(app);
         }
         "GameStart" | "InProgress" | "Reconnect" => {
-            update(app, shared, |s| enter_game(s, phase)).await;
+            let rule = crate::career::live_rule(shared).await;
+            update(app, shared, |s| enter_game(s, phase, rule)).await;
             start_lineup(app, shared).await;
             // Overlay: o laço espera a API da partida responder e termina com a partida.
             let (app, shared) = (app.clone(), shared.clone());
@@ -654,6 +659,7 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
             next_gen(&shared.lineup_gen);
             update(app, shared, |s| {
                 s.phase = phase.into();
+                s.live_rule = None;
                 // Só quem o jogo mostrava (sem nomes) fica, para o placar do fim.
                 if let Some(l) = s.lineup.take().filter(|l| l.game_id > 0)
                     && let Ok(mut last) = shared.last_shown.lock()
@@ -849,6 +855,7 @@ fn enter_champ_select(s: &mut Snapshot, shared: &Shared, phase: &str, switched: 
     }
     s.phase = phase.into();
     s.in_champ_select = true;
+    s.live_rule = None;
     s.borderless_switched = switched;
     s.post_game = 0;
     s.loading = false;
@@ -868,8 +875,11 @@ fn enter_champ_select(s: &mut Snapshot, shared: &Shared, phase: &str, switched: 
 }
 
 /// Partida começou: a seleção acabou (nada de ban ou pré-seleção pela janela).
-fn enter_game(s: &mut Snapshot, phase: &str) {
+/// Partida começando (ou reaberta): sai da seleção e põe a regra ativa `rule`, só no Rift (a regra é
+/// das suas partidas do Rift).
+fn enter_game(s: &mut Snapshot, phase: &str, rule: Option<&'static str>) {
     s.phase = phase.into();
+    s.live_rule = rule.filter(|_| s.mode == Mode::Rift);
     s.in_champ_select = false;
     s.banning = false;
     s.can_ban = false;
@@ -2744,9 +2754,16 @@ mod tests {
         ] {
             assert_eq!(g.load(Ordering::SeqCst), 1);
         }
-        enter_game(&mut s, "InProgress");
+        enter_game(&mut s, "InProgress", Some("greedy"));
         assert_eq!(s.phase, "InProgress");
         assert!(!s.in_champ_select && !s.banning && !s.can_ban && !s.can_pick);
+        // A regra ativa vai para a tela de carregamento só no Rift; a seleção seguinte a tira.
+        assert_eq!(s.live_rule, Some("greedy"));
+        enter_champ_select(&mut s, &shared, "ChampSelect", false);
+        assert_eq!(s.live_rule, None);
+        s.mode = Mode::Aram;
+        enter_game(&mut s, "GameStart", Some("greedy"));
+        assert_eq!(s.live_rule, None);
     }
 
     /// Cliente com uma página de runas do usuário, um conjunto de itens dele e você no Cho'Gath

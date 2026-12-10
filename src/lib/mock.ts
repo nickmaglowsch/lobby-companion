@@ -261,6 +261,8 @@ export const mockSettings: Settings = {
   importSpells: true, runeChoice: "pick", minGames: 200, replaceCurrentPage: false, flashSlot: 1, postGame: true,
   suggestBans: true, suggestPicks: true, matchupHistory: true, gamePlan: true, ownPlan: true, pickPool: "mastery", metric: "wpa", checkUpdates: true, layout: "phase",
   language: "", clientLocale: "pt_BR",
+  // Desligada, como no Rust (`&parada=1|hora` liga).
+  stopRule: { enabled: false, losses: 3, until: null },
   overlay: {
     enabled: true, inhibitors: true, nextItem: true, goldDiff: true, csPerMin: true, versus: true, versusTier: "", goldGraph: true, cards: true, offered: true, scout: true, opgg: false, spells: false, spellsCopy: true,
     skillOrder: true, objectives: true, waves: true, spawns: true, counterItems: true, opponent: true, stats: true, trinket: true,
