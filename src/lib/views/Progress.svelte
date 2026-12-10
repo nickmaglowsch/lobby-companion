@@ -6,7 +6,7 @@
   import { championIcon, championSplash } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { query } from "$lib/env";
-  import { t } from "$lib/i18n/index.svelte";
+  import { laneName, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import FocusGoal from "./parts/FocusGoal.svelte";
   import Medal from "./parts/Medal.svelte";
@@ -92,9 +92,9 @@
               {#if choosing}
                 <p class="muted small">{t("progress.choose")}</p>
                 <div class="chips">
-                  {#each PILLARS as x (x)}
-                    {@const s = p.pillars.find((y) => y.id === x)}
-                    <button class:on={picked.includes(x)} aria-pressed={picked.includes(x)} disabled={!s} onclick={() => toggle(x)}>
+                  <!-- Só os pilares da sua rota (`Pillar::fits`). -->
+                  {#each p.pillars.map((y) => y.id) as x (x)}
+                    <button class:on={picked.includes(x)} aria-pressed={picked.includes(x)} onclick={() => toggle(x)}>
                       {pillarName(x)}{#if x === suggested}<small>{" · "}{t("progress.suggested")}</small>{/if}
                     </button>
                   {/each}
@@ -131,7 +131,7 @@
           </section>
 
           <section class="lc-card box pillars" data-ui="progress-pillars">
-            <div class="row"><h2>{t("progress.pillars")}</h2><span class="muted small" title={t("progress.pillarsTip")}>{t("progress.pillarsHint")}</span></div>
+            <div class="row"><h2>{t("progress.pillars")}{#if p.lane}<span class="muted lane">{" · "}{laneName(p.lane)}</span>{/if}</h2><span class="muted small" title={t("progress.pillarsTip")}>{t("progress.pillarsHint")}</span></div>
             <div class="list">
               {#each p.pillars as s (s.id)}
                 {@const up = s.now !== null && s.before !== null ? better(s.now, s.before, s.lowerBetter, s.step) : null}

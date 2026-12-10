@@ -157,10 +157,16 @@ impl Store {
 
     /// Baixa um arquivo da loja, parando no limite (o tamanho anunciado não é confiável).
     async fn get(&self, path: &str, max: usize) -> Result<Vec<u8>, String> {
+        self.get_url(&format!("{}/{path}", self.base), max).await
+    }
+
+    /// Baixa um endereço fixo do app (o mesmo cliente: sem redirecionamento, com limite de tamanho).
+    /// Só endereços escritos no código, nunca um que veio de uma resposta.
+    pub(crate) async fn get_url(&self, url: &str, max: usize) -> Result<Vec<u8>, String> {
         let offline = |e: String| crate::t!("store.offline", error = e);
         let mut res = self
             .http
-            .get(format!("{}/{path}", self.base))
+            .get(url)
             .send()
             .await
             .map_err(|e| offline(e.without_url().to_string()))?;
@@ -212,6 +218,11 @@ impl Store {
         let item = self.item(id).await?;
         let bytes = self.get(&item.file, MAX_THEME).await?;
         serde_json::from_slice(&bytes).map_err(|_| crate::t!("store.bad"))
+    }
+
+    /// Pasta das cópias da loja (`official/` guarda o que o app usa sozinho).
+    pub(crate) fn official_dir(&self) -> PathBuf {
+        self.dir.join(OFFICIAL_DIR)
     }
 
     fn official_path(&self, id: &str) -> PathBuf {

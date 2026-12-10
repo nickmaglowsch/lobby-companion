@@ -2,7 +2,16 @@
 import { describe, expect, it } from "vitest";
 import type { Achievement } from "$lib/api";
 import { mockProgress } from "$lib/mockProgress";
+import { setLocale } from "$lib/i18n/index.svelte";
+import { useAchievements } from "./achievements.svelte";
 import { achName, achText, better, change, goalText, medalName, metricName, nextStep, PILLARS, pillarName, value } from "./progress";
+
+// As conquistas de verdade moram em `lobby-companion-achievements`; aqui, um catálogo de exemplo.
+useAchievements([
+  { id: "csLead", format: "int", text: { en: { name: "Lane owner", desc: "{n} CS ahead of your opponent at 10" }, pt_BR: { name: "Dono da rota", desc: "{n} de CS à frente do oponente aos 10" } } },
+  { id: "firstBlood", format: "int", text: { en: { name: "First blood", desc: "{n} first bloods", desc_one: "{n} first blood" } } },
+  { id: "earlyKp", format: "pct", text: { en: { name: "Everywhere", desc: "{n} kill participation until 14" } } },
+]);
 
 describe("value", () => {
   it("formata cada medida do jeito dela", () => {
@@ -85,14 +94,22 @@ describe("textos", () => {
     expect(goalText("deathsLate", 1.5, true)).toBe("Deaths after 25 ≤ 1.5");
     expect(goalText("kp", 0.55, false)).toBe("Kill participation ≥ 55.0%");
   });
-  it("conquistas com o número formatado", () => {
+  it("conquistas com o número no formato do catálogo", () => {
     expect(achName("csLead")).toBe("Lane owner");
     expect(achText("csLead", 15)).toBe("15 CS ahead of your opponent at 10");
+    expect(achText("earlyKp", 0.82)).toBe("82.0% kill participation until 14");
   });
   it("conquista com 1 vai no singular", () => {
     expect(achText("firstBlood", 1)).toBe("1 first blood");
     expect(achText("firstBlood", 5)).toBe("5 first bloods");
-    expect(achText("perfect", 1)).toBe("1 game without dying");
+  });
+  it("no idioma da janela, senão em inglês; fora do catálogo, o id", async () => {
+    await setLocale("pt_BR");
+    expect(achName("csLead")).toBe("Dono da rota");
+    expect(achName("firstBlood")).toBe("First blood");
+    await setLocale("en_US");
+    expect(achName("gone")).toBe("gone");
+    expect(achText("gone", 3)).toBe("3.0");
   });
   it("medalha 0 não tem nome", () => {
     expect(medalName(0)).toBe("");
@@ -102,7 +119,6 @@ describe("textos", () => {
   it("todo pilar e toda medida do exemplo têm nome traduzido", () => {
     for (const p of PILLARS) expect(pillarName(p)).not.toMatch(/^pillar\./);
     for (const p of mockProgress.pillars) expect(metricName(p.metric)).not.toMatch(/^progress\.metric\./);
-    for (const a of mockProgress.achievements) expect(achName(a.id)).not.toMatch(/^ach\./);
   });
   it("tem os 10 pilares, sem repetir", () => {
     expect(PILLARS).toHaveLength(10);

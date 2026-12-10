@@ -39,33 +39,44 @@ const DEATH_TIPS: [&str; 5] = [
 const MAX_DEATH_TIPS: usize = 3;
 
 // ----- Cortes da fase de rotas e das mortes: valem na partida (`moments`) e nos hábitos -----
-// (`recurring`), pelas funções abaixo, para os dois nunca contarem diferente. Quarto de cima de
-// 1.440 jogadores em 144 ranqueadas (2026-12-01).
+// (`recurring`), pelas funções abaixo, para os dois nunca contarem diferente. Um por rota, na ordem
+// de `LANES` (topo, selva, meio, atirador, suporte): quarto de cima de cada rota em 173 ranqueadas
+// (os 10 jogadores de cada uma), `lol calibrate lanes` do lol-review em 2026-12-10. Sem rota, o meio.
 
 /// Mortes antes deste tempo (ms) são cedo.
 const EARLY: i64 = 15 * 60_000;
-/// Mortes cedo que já são um ponto (o caçador, que roda o mapa, com uma a menos).
-const EARLY_DEATHS: usize = 4;
-const EARLY_DEATHS_JUNGLE: usize = 3;
+/// Mortes cedo que já são um ponto: o inteiro cujo "≥" fica mais perto do quarto de cima (≥ p75
+/// marcaria uns 40%). O caçador, que roda o mapa, com uma a menos.
+const EARLY_DEATHS: [usize; 5] = [4, 3, 4, 4, 4];
 /// Emboscadas/pegas numa partida que já são um ponto.
 const CAUGHT: usize = 2;
-/// Diferença com o oponente de rota: ouro aos 15 e CS aos 10.
-const LANE_GOLD: i64 = 1400;
-const LANE_CS: i64 = 20;
-/// Lanes em `LANES` com regra própria.
-const JUNGLE: usize = 1;
-const SUPPORT: usize = 4;
+/// Diferença com o oponente de rota (p75 da diferença absoluta): ouro aos 15 e CS aos 10. O CS do
+/// suporte não conta (a diferença é de poucas tropas e não diz nada da rota).
+const LANE_GOLD: [i64; 5] = [2000, 1300, 1600, 1700, 850];
+const LANE_CS: [Option<i64>; 5] = [Some(23), Some(21), Some(17), Some(17), None];
+/// Sem rota (`Player::lane` = `None`), os cortes do meio.
+const MIDDLE: usize = 2;
 /// Hábitos: das últimas `HABIT_GAMES` partidas do Rift com os fatos, o ponto que aparece em pelo
 /// menos `HABIT_MIN` delas e em um terço das que contam.
 const HABIT_GAMES: usize = 20;
 const HABIT_MIN: usize = 3;
 
+/// O corte da rota numa tabela por `LANES`.
+fn by_lane<T: Copy>(table: &[T; 5], lane: Option<usize>) -> T {
+    table[lane.filter(|l| *l < table.len()).unwrap_or(MIDDLE)]
+}
+
 fn early_deaths(n: usize, lane: Option<usize>) -> bool {
-    n >= if lane == Some(JUNGLE) {
-        EARLY_DEATHS_JUNGLE
-    } else {
-        EARLY_DEATHS
-    }
+    n >= by_lane(&EARLY_DEATHS, lane)
+}
+
+fn lane_gold(lane: Option<usize>) -> i64 {
+    by_lane(&LANE_GOLD, lane)
+}
+
+/// O corte do CS aos 10 contra o oponente (`None` = não vale para a rota: o suporte).
+fn lane_cs(lane: Option<usize>) -> Option<i64> {
+    by_lane(&LANE_CS, lane)
 }
 
 fn caught_often(n: usize) -> bool {
@@ -75,11 +86,6 @@ fn caught_often(n: usize) -> bool {
 /// A diferença com o oponente já conta (para cima ou para baixo).
 fn lane_gap(diff: f64, cut: i64) -> bool {
     diff.abs() >= cut as f64
-}
-
-/// O CS contra o oponente não vale para o suporte.
-fn cs_counts(lane: Option<usize>) -> bool {
-    lane != Some(SUPPORT)
 }
 
 // ----- O custo de cada morte (estimado: a timeline do cliente não traz o ouro dos eventos) -----
@@ -936,9 +942,9 @@ fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -> Vec<(bool
                 out.push((d < 0, tip));
             }
         };
-        lane_tip("laneGold", diff(15, |s| s.gold), LANE_GOLD, 15, 1.0);
-        if cs_counts(lane) {
-            lane_tip("laneCs", diff(10, |s| s.cs), LANE_CS, 10, minion_gold(0));
+        lane_tip("laneGold", diff(15, |s| s.gold), lane_gold(lane), 15, 1.0);
+        if let Some(cut) = lane_cs(lane) {
+            lane_tip("laneCs", diff(10, |s| s.cs), cut, 10, minion_gold(0));
         }
     }
     out
@@ -982,13 +988,12 @@ pub fn recurring(lines: &[Line]) -> Vec<Habit> {
             Some(early_deaths(count(f.deaths15), lane))
         }),
         ("caught", |_, f| Some(caught_often(count(f.caught)))),
-        ("laneGold", |_, f| {
-            f.gold_diff15.map(|d| behind(d, LANE_GOLD))
+        ("laneGold", |lane, f| {
+            f.gold_diff15.map(|d| behind(d, lane_gold(lane)))
         }),
         ("laneCs", |lane, f| {
-            f.cs_diff10
-                .filter(|_| cs_counts(lane))
-                .map(|d| behind(d, LANE_CS))
+            let cut = lane_cs(lane)?;
+            f.cs_diff10.map(|d| behind(d, cut))
         }),
     ];
     let mut out: Vec<Habit> = rules
@@ -1611,7 +1616,7 @@ mod tests {
         // CS atrás aos 10 não conta para o suporte (nem entra no total); o ouro conta.
         let behind = Facts {
             cs_diff10: Some(-30.0),
-            gold_diff15: Some(-1500.0),
+            gold_diff15: Some(-1800.0),
             ..Default::default()
         };
         let mut list: Vec<Line> = (1..=3)
@@ -1639,6 +1644,46 @@ mod tests {
             .map(|i| habit_line(i, "top", ahead.clone()))
             .collect();
         assert!(recurring(&list).is_empty());
+    }
+
+    /// Os pontos da fase de rotas de uma partida com você na rota `lane`, `gold` de ouro aos 15 e
+    /// `cs` de CS aos 10 contra o oponente (o mesmo do outro time).
+    fn lane_points(lane: usize, gold: i64, cs: i64) -> Vec<&'static str> {
+        let mut g = Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap();
+        let foe = g.opponent(1).unwrap();
+        g.players[1].lane = Some(lane);
+        g.players[foe].lane = Some(lane);
+        for f in &mut g.frames {
+            f.spots[1].gold = f.spots[foe].gold;
+            f.spots[1].cs = f.spots[foe].cs;
+        }
+        g.frames[15].spots[1].gold += gold;
+        g.frames[10].spots[1].cs += cs;
+        let ds = deaths(&g, 1);
+        moments(&g, 1, &ds, &points(&g, 1, None))
+            .into_iter()
+            .map(|(_, t)| t.id)
+            .filter(|id| matches!(*id, "laneGold" | "laneCs"))
+            .collect()
+    }
+
+    #[test]
+    fn lane_cuts_follow_the_role() {
+        // Ouro aos 15: 900 atrás já é ponto para o suporte, não para o atirador.
+        assert_eq!(lane_points(4, -900, 0), ["laneGold"]);
+        assert!(lane_points(3, -900, 0).is_empty());
+        assert_eq!(lane_points(3, -1700, 0), ["laneGold"]);
+        // CS aos 10: 20 atrás é ponto no meio, não no topo nem para o caçador (cortes próprios).
+        assert_eq!(lane_points(2, 0, -20), ["laneCs"]);
+        assert!(lane_points(0, 0, -20).is_empty());
+        assert!(lane_points(1, 0, -20).is_empty());
+        assert_eq!(lane_points(1, 0, -21), ["laneCs"]);
+        // O suporte não tem corte de CS.
+        assert!(lane_points(4, 0, -40).is_empty());
+        // Mortes cedo e cortes sem rota: os do meio.
+        assert!(early_deaths(3, Some(1)) && !early_deaths(3, Some(2)) && !early_deaths(3, None));
+        assert_eq!(lane_gold(None), LANE_GOLD[MIDDLE]);
+        assert_eq!(lane_cs(None), LANE_CS[MIDDLE]);
     }
 
     #[test]

@@ -1,22 +1,24 @@
 // Nomes e formatos do progresso (foco, pilares, conquistas e recordes), comuns à tela, à inicial, à
 // análise da partida e ao overlay. Tudo é contra você mesmo: nada de nota, nível ou ranking.
 import type { Achievement, Medal, Pillar } from "$lib/api";
-import { fixed, num, pct, t } from "$lib/i18n/index.svelte";
+import { fileFor, fixed, i18n, num, pct, t } from "$lib/i18n/index.svelte";
+import { achievementInfo } from "./achievements.svelte";
 
 export const PILLARS: Pillar[] = ["farm", "lane", "vision", "control", "objectives", "early", "mid", "late", "ganks", "map"];
 
 type Kind = "int" | "dec1" | "dec2" | "pct" | "signed";
-/** Formato de cada medida e de cada conquista (pelo id). */
+/** Formato de cada medida (pelo id). O das conquistas vem do catálogo delas. */
 const KIND: Record<string, Kind> = {
   csMin: "dec1", cs10: "int", csDiff10: "signed", visionMin: "dec2", epicShare: "pct", kp14: "pct", kp: "pct", goldMid: "signed",
   goldDiff15: "signed", deathsLate: "dec1", mapControl: "dec1", controlWards: "dec1", wardsKilled: "dec1", laneTakedowns15: "dec1", caught: "dec1",
-  // conquistas
-  csLead: "int", control: "int", sweeper: "int", epic: "int", dragons: "int", firstBlood: "int", earlyKp: "pct", comeback: "int",
-  cleanLane: "int", cleanLate: "int", gankKills: "int", noCaught: "int", perfect: "int", multi: "int", streak: "int",
 };
 
 export function value(id: string, x: number): string {
-  switch (KIND[id] ?? "dec1") {
+  return format(KIND[id] ?? "dec1", x);
+}
+
+function format(kind: Kind, x: number): string {
+  switch (kind) {
     case "int": return num(Math.round(x));
     case "dec2": return fixed(x, 2);
     case "pct": return pct(x * 100);
@@ -43,9 +45,21 @@ export function change(id: string, d: number): string {
 export const pillarName = (p: Pillar) => t(`pillar.${p}`);
 export const metricName = (m: string) => t(`progress.metric.${m}`);
 export const medalName = (m: Medal) => (m ? t(`medal.${m}`) : "");
-export const achName = (id: string) => t(`ach.${id}`);
-/** Com número inteiro vale o plural do idioma ("1 first blood", não "1 first bloods"). */
-export const achText = (id: string, n: number) => t(`ach.${id}.desc`, KIND[id] === "int" ? { n: value(id, n), count: Math.round(n) } : { n: value(id, n) });
+/** Os textos da conquista no idioma da janela (senão em inglês). */
+function achTexts(id: string): Record<string, string> | undefined {
+  const a = achievementInfo(id);
+  return a?.text[fileFor(i18n.locale)] ?? a?.text.en;
+}
+/** Nome da conquista (do catálogo; sem ele, o id). */
+export const achName = (id: string) => achTexts(id)?.name ?? id;
+/** "{n} CS aos 10". Com número inteiro vale o plural do idioma ("1 first blood", não "1 first bloods"). */
+export function achText(id: string, n: number): string {
+  const kind = achievementInfo(id)?.format ?? "dec1";
+  const tx = achTexts(id);
+  if (!tx) return format(kind, n);
+  const plural = kind === "int" ? tx[`desc_${i18n.plural.select(Math.round(n))}`] ?? tx.desc_other : undefined;
+  return (plural ?? tx.desc).replaceAll("{n}", format(kind, n));
+}
 
 /** "CS aos 10 ≥ 62". */
 export const goalText = (metric: string, target: number, lowerBetter: boolean) => `${metricName(metric)} ${lowerBetter ? "≤" : "≥"} ${value(metric, target)}`;

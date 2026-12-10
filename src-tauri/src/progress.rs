@@ -8,7 +8,13 @@
 //! ficam no `profile.json` junto da linha dela (`Detail::facts`). Conquistas, recordes e metas são
 //! refeitos a cada vez a partir das partidas, na ordem do tempo: do foco só se guarda o pilar e
 //! desde quando ele vale.
+//!
+//! Os pilares dependem da rota (pedido do usuário em 2026-12-10): o caçador não tem fase de rotas
+//! contra um oponente direto e o suporte não vive de tropas (`Pillar::fits`), e a fase de rotas do
+//! suporte se mede pelo ouro aos 15 (`Pillar::metric_in`). As conquistas vêm de um catálogo de fora
+//! (`achievements.rs`, repositório `lobby-companion-achievements`).
 
+use crate::achievements::{Catalog, Rule};
 use crate::game::{Game, Objective, RIFT_MAP, Zone, zone};
 use crate::live;
 use crate::profile::Line;
@@ -30,6 +36,14 @@ const PITS: [(f64, f64); 2] = [(9866.0, 4414.0), (5007.0, 10471.0)];
 const WEEK: i64 = 7 * 86_400_000;
 const WEEKS: i64 = 8;
 pub const MAX_FOCUS: usize = 2;
+/// Lanes em `scout::LANES` (topo, selva, meio, atirador, suporte) com pilares próprios.
+const JUNGLE: usize = 1;
+const SUPPORT: usize = 4;
+
+/// A lane de uma rota guardada ("support" → 4).
+fn lane_of(lane: Option<&str>) -> Option<usize> {
+    crate::scout::lane_index(lane?)
+}
 
 // ---------------------------------------------------------------- fatos de uma partida
 
@@ -223,9 +237,38 @@ impl Pillar {
     /// A medida da meta do foco: a do pilar, menos no farm (CS aos 10, que dá para acompanhar na
     /// partida e fecha num momento certo).
     pub fn goal_metric(self) -> Metric {
+        self.goal_metric_in(None)
+    }
+
+    /// O pilar vale na rota (`scout::LANES`; sem rota, todos). O caçador não tem fase de rotas
+    /// contra um oponente direto (o CS dele contra o outro caçador já aparece no farm e o que ele
+    /// faz nas rotas, nos ganks) e o suporte não vive de tropas: sem o farm.
+    pub fn fits(self, lane: Option<usize>) -> bool {
+        !matches!(
+            (self, lane),
+            (Self::Lane, Some(JUNGLE)) | (Self::Farm, Some(SUPPORT))
+        )
+    }
+
+    /// Os pilares de uma rota, na ordem de `ALL`.
+    pub fn of_lane(lane: Option<usize>) -> Vec<Self> {
+        Self::ALL.into_iter().filter(|p| p.fits(lane)).collect()
+    }
+
+    /// A medida do pilar na rota: a fase de rotas do suporte é o ouro aos 15 contra o oponente (o
+    /// CS não é dele, como na análise).
+    pub fn metric_in(self, lane: Option<usize>) -> Metric {
+        match (self, lane) {
+            (Self::Lane, Some(SUPPORT)) => Metric::GoldDiff15,
+            (p, _) => p.metric(),
+        }
+    }
+
+    /// A medida da meta do foco na rota.
+    pub fn goal_metric_in(self, lane: Option<usize>) -> Metric {
         match self {
             Self::Farm => Metric::Cs10,
-            p => p.metric(),
+            p => p.metric_in(lane),
         }
     }
 }
@@ -336,155 +379,7 @@ fn median(v: &[f64]) -> Option<f64> {
 }
 
 // ---------------------------------------------------------------- conquistas
-
-enum Rule {
-    /// O melhor valor numa partida.
-    Best(fn(&Facts) -> Option<f64>),
-    /// Quantas partidas cumprem.
-    Count(fn(&Facts) -> bool),
-    /// A soma em todas.
-    Total(fn(&Facts) -> f64),
-    /// A maior sequência de partidas batendo uma meta do foco.
-    Streak,
-}
-
-struct Def {
-    id: &'static str,
-    pillar: Option<Pillar>,
-    steps: [f64; 3],
-    /// Também acende na partida (`Live`).
-    live: bool,
-    rule: Rule,
-}
-
-const ACHIEVEMENTS: &[Def] = &[
-    Def {
-        id: "cs10",
-        pillar: Some(Pillar::Farm),
-        steps: [60.0, 70.0, 80.0],
-        live: true,
-        rule: Rule::Best(|f| f.cs10),
-    },
-    Def {
-        id: "csMin",
-        pillar: Some(Pillar::Farm),
-        steps: [7.0, 8.0, 9.0],
-        live: false,
-        rule: Rule::Best(|f| Some(f.cs_min)),
-    },
-    Def {
-        id: "cleanLane",
-        pillar: Some(Pillar::Lane),
-        steps: [1.0, 5.0, 15.0],
-        live: true,
-        rule: Rule::Count(|f| f.deaths15 == 0),
-    },
-    Def {
-        id: "csLead",
-        pillar: Some(Pillar::Lane),
-        steps: [10.0, 20.0, 30.0],
-        live: false,
-        rule: Rule::Best(|f| f.cs_diff10),
-    },
-    Def {
-        id: "visionMin",
-        pillar: Some(Pillar::Vision),
-        steps: [1.5, 2.0, 2.5],
-        live: false,
-        rule: Rule::Best(|f| Some(f.vision_min)),
-    },
-    Def {
-        id: "control",
-        pillar: Some(Pillar::Control),
-        steps: [2.0, 3.0, 4.0],
-        live: false,
-        rule: Rule::Best(|f| Some(f.control_wards as f64)),
-    },
-    Def {
-        id: "sweeper",
-        pillar: Some(Pillar::Control),
-        steps: [5.0, 10.0, 15.0],
-        live: false,
-        rule: Rule::Best(|f| Some(f.wards_killed as f64)),
-    },
-    Def {
-        id: "epic",
-        pillar: Some(Pillar::Objectives),
-        steps: [10.0, 50.0, 150.0],
-        live: false,
-        rule: Rule::Total(|f| f.epics_near as f64),
-    },
-    Def {
-        id: "dragons",
-        pillar: Some(Pillar::Objectives),
-        steps: [2.0, 3.0, 4.0],
-        live: false,
-        rule: Rule::Best(|f| Some(f.dragons_near as f64)),
-    },
-    Def {
-        id: "firstBlood",
-        pillar: Some(Pillar::Early),
-        steps: [1.0, 5.0, 15.0],
-        live: true,
-        rule: Rule::Count(|f| f.first_blood),
-    },
-    Def {
-        id: "earlyKp",
-        pillar: Some(Pillar::Early),
-        steps: [0.6, 0.7, 0.8],
-        live: false,
-        rule: Rule::Best(|f| f.kp14),
-    },
-    Def {
-        id: "comeback",
-        pillar: Some(Pillar::Mid),
-        steps: [2000.0, 4000.0, 6000.0],
-        live: false,
-        rule: Rule::Best(|f| f.team_gold20.filter(|_| f.win).map(|d| -d)),
-    },
-    Def {
-        id: "cleanLate",
-        pillar: Some(Pillar::Late),
-        steps: [1.0, 5.0, 15.0],
-        live: false,
-        rule: Rule::Count(|f| f.deaths_late == Some(0)),
-    },
-    Def {
-        id: "gankKills",
-        pillar: Some(Pillar::Ganks),
-        steps: [2.0, 3.0, 4.0],
-        live: false,
-        rule: Rule::Best(|f| Some(f.takedowns10 as f64)),
-    },
-    Def {
-        id: "noCaught",
-        pillar: Some(Pillar::Map),
-        steps: [3.0, 10.0, 30.0],
-        live: false,
-        rule: Rule::Count(|f| f.caught == 0),
-    },
-    Def {
-        id: "perfect",
-        pillar: None,
-        steps: [1.0, 3.0, 10.0],
-        live: false,
-        rule: Rule::Count(|f| f.deaths == 0),
-    },
-    Def {
-        id: "multi",
-        pillar: None,
-        steps: [2.0, 3.0, 4.0],
-        live: true,
-        rule: Rule::Best(|f| Some(f.multi as f64)),
-    },
-    Def {
-        id: "streak",
-        pillar: None,
-        steps: [3.0, 5.0, 10.0],
-        live: false,
-        rule: Rule::Streak,
-    },
-];
+// O catálogo (degraus, regras e textos) vem de `achievements.rs`.
 
 /// Recordes pessoais (o melhor valor numa partida).
 const RECORDS: [Metric; 5] = [
@@ -556,7 +451,7 @@ pub struct Goal {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Achievement {
-    pub id: &'static str,
+    pub id: String,
     pub pillar: Option<Pillar>,
     pub medal: u8,
     pub steps: [f64; 3],
@@ -598,6 +493,9 @@ pub struct Progress {
     pub games: usize,
     /// O pilar que o app sugere para o foco (`suggest`).
     pub suggested: Pillar,
+    /// A rota dos pilares (a mais jogada nas 20 últimas do Rift, `main_lane`): cada rota tem os
+    /// seus (`Pillar::of_lane`), e os números são só das partidas nela. `None` = todas.
+    pub lane: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -616,7 +514,7 @@ pub struct GameGoal {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Unlocked {
-    pub id: &'static str,
+    pub id: String,
     pub medal: u8,
 }
 
@@ -671,7 +569,9 @@ struct GoalRun {
 
 impl GoalRun {
     fn new(choice: &FocusChoice, list: &[(&Line, &Facts)]) -> Self {
-        let metric = choice.pillar.goal_metric();
+        let metric = choice
+            .pillar
+            .goal_metric_in(lane_of(choice.lane.as_deref()));
         let before: Vec<_> = list
             .iter()
             .filter(|(g, _)| g.created < choice.since)
@@ -755,19 +655,23 @@ impl GoalRun {
 }
 
 /// O progresso inteiro e o que cada partida trouxe. `games` como no `Account` (da mais nova para a
-/// mais velha); `reference_cs`: CS por minuto do próximo elo, se a tela inicial já calculou.
+/// mais velha); `reference_cs`: CS por minuto do próximo elo, se a tela inicial já calculou;
+/// `catalog`: as conquistas (`achievements::current()`).
 pub fn compute(
     games: &[Line],
     focus: &[FocusChoice],
     reference_cs: Option<f64>,
     now: i64,
+    catalog: &Catalog,
 ) -> (Progress, HashMap<i64, GameProgress>) {
     let list = chronological(games);
+    let main = main_lane(games);
+    let main_index = lane_of(main.as_deref());
     let mut per_game: HashMap<i64, GameProgress> = HashMap::new();
     let mut runs: Vec<GoalRun> = focus.iter().map(|c| GoalRun::new(c, &list)).collect();
     let (mut streak, mut best_streak) = (0u32, 0u32);
     // Por conquista: valor e medalha atuais, quando e em que partida subiu.
-    let mut ach: Vec<AchState> = vec![(0.0, 0, None); ACHIEVEMENTS.len()];
+    let mut ach: Vec<AchState> = vec![(0.0, 0, None); catalog.list.len()];
     let mut best: HashMap<Metric, (f64, &Line, Option<f64>)> = HashMap::new();
     let mut tried: Vec<(i64, bool)> = Vec::new();
     for (i, (line, f)) in list.iter().enumerate() {
@@ -782,19 +686,15 @@ pub fn compute(
             tried.push((line.created, hit));
         }
         out.streak = streak;
-        for (def, state) in ACHIEVEMENTS.iter().zip(ach.iter_mut()) {
-            state.0 = match def.rule {
-                Rule::Best(get) => get(f).map_or(state.0, |v| state.0.max(v)),
-                Rule::Count(get) => state.0 + f64::from(u8::from(get(f))),
-                Rule::Total(get) => state.0 + get(f),
-                Rule::Streak => f64::from(best_streak),
-            };
+        let facts = crate::achievements::row(f);
+        for (def, state) in catalog.list.iter().zip(ach.iter_mut()) {
+            state.0 = def.rule.next(state.0, &facts, f64::from(best_streak));
             let m = medal(&def.steps, state.0);
             if m > state.1 {
                 state.1 = m;
                 state.2 = Some((line.created, line.id));
                 out.unlocked.push(Unlocked {
-                    id: def.id,
+                    id: def.id.clone(),
                     medal: m,
                 });
             }
@@ -830,15 +730,17 @@ pub fn compute(
                 .map(|(_, g)| *g)
                 .collect()
         };
-        out.pillars = Pillar::ALL
-            .iter()
+        // Os pilares da rota da partida.
+        let lane = lane_of(Some(&line.lane));
+        out.pillars = Pillar::of_lane(lane)
+            .into_iter()
             .filter_map(|p| {
-                let metric = p.metric();
+                let metric = p.metric_in(lane);
                 let value = metric.of(f)?;
                 let prior: Vec<f64> = earlier.iter().filter_map(|g| metric.of(g)).collect();
                 let median = median(&prior)?;
                 Some(GamePillar {
-                    id: *p,
+                    id: p,
                     metric,
                     lower_better: metric.lower_better(),
                     value,
@@ -849,11 +751,17 @@ pub fn compute(
             .collect();
         per_game.insert(line.id, out);
     }
-    let pillars: Vec<PillarStat> = Pillar::ALL
+    // Os pilares da rota mais jogada, só com as partidas nela: as rotas não se misturam.
+    let in_main: Vec<&Facts> = list
         .iter()
+        .filter(|(g, _)| main.as_ref().is_none_or(|m| *m == g.lane))
+        .map(|(_, f)| *f)
+        .collect();
+    let pillars: Vec<PillarStat> = Pillar::of_lane(main_index)
+        .into_iter()
         .map(|p| {
-            let metric = p.metric();
-            let values: Vec<f64> = list.iter().filter_map(|(_, f)| metric.of(f)).collect();
+            let metric = p.metric_in(main_index);
+            let values: Vec<f64> = in_main.iter().filter_map(|f| metric.of(f)).collect();
             let n = values.len();
             let last = &values[n.saturating_sub(WINDOW)..];
             let prior = &values[n.saturating_sub(2 * WINDOW)..n.saturating_sub(WINDOW)];
@@ -862,22 +770,23 @@ pub fn compute(
                 (prior.len() >= 5).then(|| median(prior)).flatten(),
             );
             PillarStat {
-                id: *p,
+                id: p,
                 metric,
                 lower_better: metric.lower_better(),
                 now,
                 before,
-                reference: reference_cs.filter(|_| *p == Pillar::Farm),
+                reference: reference_cs.filter(|_| p == Pillar::Farm),
                 series: last.to_vec(),
                 step: metric.step(before.or(now).unwrap_or(0.0)),
             }
         })
         .collect();
-    let achievements = ACHIEVEMENTS
+    let achievements = catalog
+        .list
         .iter()
         .zip(&ach)
         .map(|(def, (value, m, when))| Achievement {
-            id: def.id,
+            id: def.id.clone(),
             pillar: def.pillar,
             medal: *m,
             steps: def.steps,
@@ -922,6 +831,7 @@ pub fn compute(
         streak,
         best_streak,
         games: list.len(),
+        lane: main,
     };
     (progress, per_game)
 }
@@ -1043,13 +953,23 @@ pub struct LivePlan {
     goals: Vec<(Metric, f64)>,
     /// Rota de cada meta que tem uma (`scout::lane_index`): em outra, ela não aparece nem fecha.
     lanes: HashMap<Metric, usize>,
-    /// Conquistas que acendem na partida: id → (valor, medalha, degraus).
-    achievements: HashMap<&'static str, (f64, u8, [f64; 3])>,
+    /// Conquistas que acendem na partida, na ordem do catálogo.
+    achievements: Vec<LiveAchievement>,
     best_cs10: Option<f64>,
 }
 
+/// Uma conquista que acende na partida: o valor de antes dela, a medalha de agora e a regra.
+#[derive(Debug, Clone)]
+struct LiveAchievement {
+    id: String,
+    base: f64,
+    medal: u8,
+    steps: [f64; 3],
+    rule: Rule,
+}
+
 impl LivePlan {
-    pub fn of(p: &Progress) -> Self {
+    pub fn of(p: &Progress, catalog: &Catalog) -> Self {
         Self {
             goals: p.focus.iter().map(|g| (g.metric, g.target)).collect(),
             lanes: p
@@ -1061,7 +981,16 @@ impl LivePlan {
                 .achievements
                 .iter()
                 .filter(|a| a.live)
-                .map(|a| (a.id, (a.value, a.medal, a.steps)))
+                .filter_map(|a| {
+                    let def = catalog.list.iter().find(|d| d.id == a.id)?;
+                    Some(LiveAchievement {
+                        id: a.id.clone(),
+                        base: a.value,
+                        medal: a.medal,
+                        steps: a.steps,
+                        rule: def.rule.clone(),
+                    })
+                })
                 .collect(),
             best_cs10: p
                 .records
@@ -1110,6 +1039,8 @@ pub struct Live {
     seen14: bool,
     clean15: bool,
     deaths25: Option<u32>,
+    /// Os fatos desta partida que já se sabem (o mesmo nome de `Facts`), para as conquistas.
+    facts: serde_json::Map<String, serde_json::Value>,
     /// Quando cada meta fechou e como.
     closed: HashMap<Metric, (f64, f64, bool)>,
     queue: VecDeque<LiveToast>,
@@ -1127,22 +1058,26 @@ impl Live {
         }
     }
 
-    /// Avisa se uma conquista subiu de medalha com o valor novo.
-    fn bump(&mut self, id: &'static str, value: f64) {
-        let Some((old, m, steps)) = self.plan.achievements.get(id).copied() else {
-            return;
-        };
-        let next = medal(&steps, value.max(old));
-        if next > m {
-            self.plan
-                .achievements
-                .insert(id, (value.max(old), next, steps));
-            self.queue.push_back(LiveToast {
-                kind: "achievement",
-                id: id.into(),
-                medal: next,
-                value,
-            });
+    /// Um fato da partida ficou conhecido (ou mudou, como o abate múltiplo): as conquistas ao vivo
+    /// que leem ele são refeitas a partir do valor de antes da partida, e avisa a que subiu de
+    /// medalha. Refazer do começo deixa o mesmo fato contar uma vez só.
+    fn learn(&mut self, fact: &str, value: f64) {
+        self.facts.insert(fact.into(), serde_json::json!(value));
+        for a in &mut self.plan.achievements {
+            if a.rule.fact() != Some(fact) {
+                continue;
+            }
+            let now = a.rule.next(a.base, &self.facts, 0.0);
+            let next = medal(&a.steps, now);
+            if next > a.medal {
+                a.medal = next;
+                self.queue.push_back(LiveToast {
+                    kind: "achievement",
+                    id: a.id.clone(),
+                    medal: next,
+                    value: now,
+                });
+            }
         }
     }
 
@@ -1194,15 +1129,10 @@ impl Live {
             self.last_kill = Some(t);
             if i.first_blood && !self.first_blood && self.kills == 0 {
                 self.first_blood = true;
-                let v = self
-                    .plan
-                    .achievements
-                    .get("firstBlood")
-                    .map_or(0.0, |a| a.0);
-                self.bump("firstBlood", v + 1.0);
+                self.learn("firstBlood", 1.0);
             }
             if self.burst >= 2 {
-                self.bump("multi", f64::from(self.burst));
+                self.learn("multi", f64::from(self.burst));
             }
         }
         self.first_blood |= i.first_blood;
@@ -1211,7 +1141,7 @@ impl Live {
         if t >= 600.0 && start < 600.0 && self.cs10.is_none() {
             let cs = f64::from(me.cs);
             self.cs10 = Some(cs);
-            self.bump("cs10", cs);
+            self.learn("cs10", cs);
             if self.plan.best_cs10.is_some_and(|b| cs > b) {
                 self.queue.push_back(LiveToast {
                     kind: "record",
@@ -1238,10 +1168,7 @@ impl Live {
         }
         if t >= 900.0 && start < 900.0 && !self.clean15 {
             self.clean15 = true;
-            if me.deaths == 0 {
-                let v = self.plan.achievements.get("cleanLane").map_or(0.0, |a| a.0);
-                self.bump("cleanLane", v + 1.0);
-            }
+            self.learn("deaths15", f64::from(me.deaths));
         }
         if t >= 1500.0 && start < 1500.0 && self.deaths25.is_none() {
             self.deaths25 = Some(me.deaths);
@@ -1406,6 +1333,7 @@ pub fn preview() -> (LiveGoal, LiveToast) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::achievements::tests::fixture;
     use crate::profile::Detail;
 
     fn line(id: i64, created: i64, f: Facts) -> Line {
@@ -1559,7 +1487,7 @@ mod tests {
             suggested: false,
             lane: None,
         }];
-        let (p, per) = compute(&list, &focus, None, 20_000);
+        let (p, per) = compute(&list, &focus, None, 20_000, &fixture());
         let g = &p.focus[0];
         assert_eq!(g.start, 50.0);
         // 50 + 3 (6% de 50, no mínimo 3) = 53; 54, 60 e 56 batem: sobe para 56 na 3ª.
@@ -1590,7 +1518,7 @@ mod tests {
 
     #[test]
     fn game_pillars_compare_with_same_lane() {
-        let (m, s) = ("middle", "support");
+        let (m, s) = ("middle", "top");
         let list = in_lanes(&[
             (m, 70.0),
             (m, 70.0),
@@ -1602,7 +1530,7 @@ mod tests {
             (s, 20.0),
             (m, 66.0),
         ]);
-        let (_, per) = compute(&list, &[], None, 20_000);
+        let (_, per) = compute(&list, &[], None, 20_000, &fixture());
         let farm = |id: i64| {
             per[&id]
                 .pillars
@@ -1611,12 +1539,84 @@ mod tests {
                 .unwrap()
                 .median
         };
-        // A primeira de suporte não tem 3 de suporte antes: contra todas (as do meio).
+        // A primeira do topo não tem 3 do topo antes: contra todas (as do meio).
         assert_eq!(farm(4), 7.0);
-        // Com 3 de suporte antes, só contra elas.
+        // Com 3 do topo antes, só contra elas.
         assert_eq!(farm(7), 2.0);
         // A do meio contra as do meio (todas juntas dariam 2,0).
         assert_eq!(farm(9), 7.0);
+    }
+
+    #[test]
+    fn each_lane_has_its_own_pillars() {
+        let all = Pillar::of_lane(None);
+        assert_eq!(all, Pillar::ALL);
+        let jungle = Pillar::of_lane(Some(JUNGLE));
+        let support = Pillar::of_lane(Some(SUPPORT));
+        assert!(!jungle.contains(&Pillar::Lane) && jungle.contains(&Pillar::Farm));
+        assert!(!support.contains(&Pillar::Farm) && support.contains(&Pillar::Lane));
+        assert_eq!(Pillar::of_lane(Some(0)), Pillar::ALL);
+        // A fase de rotas do suporte é o ouro aos 15; a meta do farm continua o CS aos 10.
+        assert_eq!(Pillar::Lane.metric_in(Some(SUPPORT)), Metric::GoldDiff15);
+        assert_eq!(Pillar::Lane.metric_in(Some(2)), Metric::CsDiff10);
+        assert_eq!(Pillar::Farm.goal_metric_in(Some(2)), Metric::Cs10);
+        // Sem rota (focos de antes), a medida de sempre.
+        assert_eq!(Pillar::Lane.goal_metric(), Metric::CsDiff10);
+    }
+
+    #[test]
+    fn pillars_follow_the_main_lane() {
+        let gold = |v: f64| Facts {
+            gold_diff15: Some(v),
+            ..cs(20.0)
+        };
+        let mut list: Vec<Line> = (1..=6)
+            .map(|i| Line {
+                lane: "support".into(),
+                ..line(i, i * 1000, gold(i as f64 * 100.0))
+            })
+            .collect();
+        list.push(Line {
+            lane: "middle".into(),
+            ..line(7, 7000, cs(80.0))
+        });
+        list.reverse();
+        let (p, per) = compute(&list, &[], None, 20_000, &fixture());
+        assert_eq!(p.lane.as_deref(), Some("support"));
+        assert!(p.pillars.iter().all(|x| x.id != Pillar::Farm));
+        let lane = p.pillars.iter().find(|x| x.id == Pillar::Lane).unwrap();
+        assert_eq!(lane.metric, Metric::GoldDiff15);
+        // Só as partidas de suporte (a do meio não entra na série).
+        assert_eq!(lane.series, [100.0, 200.0, 300.0, 400.0, 500.0, 600.0]);
+        // A partida do meio tem os pilares do meio.
+        assert!(per[&7].pillars.iter().any(|x| x.id == Pillar::Farm));
+        assert!(per[&6].pillars.iter().all(|x| x.id != Pillar::Farm));
+        // O app não sugere um pilar que a rota não tem.
+        assert!(p.suggested.fits(Some(SUPPORT)));
+    }
+
+    #[test]
+    fn support_goal_on_laning_is_gold_at_fifteen() {
+        let mut list: Vec<Line> = (1..=8)
+            .map(|i| Line {
+                lane: "support".into(),
+                ..line(
+                    i,
+                    i * 1000,
+                    Facts {
+                        gold_diff15: Some(if i <= 4 { 0.0 } else { 300.0 }),
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect();
+        list.reverse();
+        let focus = choose(&[], &[Pillar::Lane], 4500, Some("support"));
+        let (p, _) = compute(&list, &focus, None, 20_000, &fixture());
+        let g = &p.focus[0];
+        assert_eq!((g.metric, g.start), (Metric::GoldDiff15, 0.0));
+        // Meta 200 batida 3 vezes: subiu para 400.
+        assert_eq!((g.step, g.target), (2, 400.0));
     }
 
     /// Três do meio e duas de suporte antes do foco (6000); depois, meio, suporte, meio.
@@ -1639,7 +1639,7 @@ mod tests {
         let list = mixed();
         assert_eq!(main_lane(&list).as_deref(), Some("middle"));
         let focus = choose(&[], &[Pillar::Farm], 5500, main_lane(&list).as_deref());
-        let (p, per) = compute(&list, &focus, None, 20_000);
+        let (p, per) = compute(&list, &focus, None, 20_000, &fixture());
         let g = &p.focus[0];
         // Base: as do meio (mediana 50; com as de suporte seria 48). Meta 53: as duas do meio batem.
         assert_eq!((g.start, g.lane.as_deref()), (50.0, Some("middle")));
@@ -1656,7 +1656,7 @@ mod tests {
         let old: FocusChoice =
             serde_json::from_str(r#"{"pillar":"farm","since":5500,"suggested":true}"#).unwrap();
         assert_eq!(old.lane, None);
-        let (p, per) = compute(&mixed(), &[old], None, 20_000);
+        let (p, per) = compute(&mixed(), &[old], None, 20_000, &fixture());
         // Base de todas as rotas (48) e a de suporte é tentativa errada, que quebra a sequência.
         assert_eq!(p.focus[0].start, 48.0);
         assert_eq!(p.focus[0].tries.len(), 3);
@@ -1667,20 +1667,20 @@ mod tests {
     #[test]
     fn achievements_unlock_in_order_with_date() {
         let list = games(&[55.0, 61.0, 72.0]);
-        let (p, per) = compute(&list, &[], None, 10_000);
+        let (p, per) = compute(&list, &[], None, 10_000, &fixture());
         let a = p.achievements.iter().find(|a| a.id == "cs10").unwrap();
         assert_eq!((a.medal, a.value, a.game), (2, 72.0, Some(3)));
         assert_eq!(
             per[&2].unlocked,
             vec![Unlocked {
-                id: "cs10",
+                id: "cs10".into(),
                 medal: 1
             }]
         );
         assert_eq!(
             per[&3].unlocked[0],
             Unlocked {
-                id: "cs10",
+                id: "cs10".into(),
                 medal: 2
             }
         );
@@ -1689,7 +1689,7 @@ mod tests {
     #[test]
     fn records_remember_the_previous_best() {
         let list = games(&[55.0, 61.0, 58.0, 66.0]);
-        let (p, per) = compute(&list, &[], None, 10_000);
+        let (p, per) = compute(&list, &[], None, 10_000, &fixture());
         let r = p.records.iter().find(|r| r.id == Metric::Cs10).unwrap();
         assert_eq!((r.value, r.before, r.game), (66.0, Some(61.0), 4));
         assert!(per[&3].records.is_empty());
@@ -1800,11 +1800,23 @@ mod tests {
         LivePlan {
             goals: vec![(Metric::Cs10, 62.0)],
             achievements: [
-                ("cs10", (58.0, 0, [60.0, 70.0, 80.0])),
-                ("multi", (2.0, 1, [2.0, 3.0, 4.0])),
-                ("cleanLane", (0.0, 0, [1.0, 5.0, 15.0])),
+                ("cs10", 58.0, 0, [60.0, 70.0, 80.0]),
+                ("multi", 2.0, 1, [2.0, 3.0, 4.0]),
+                ("cleanLane", 0.0, 0, [1.0, 5.0, 15.0]),
             ]
             .into_iter()
+            .map(|(id, base, medal, steps)| LiveAchievement {
+                id: id.into(),
+                base,
+                medal,
+                steps,
+                rule: fixture()
+                    .list
+                    .into_iter()
+                    .find(|d| d.id == id)
+                    .unwrap()
+                    .rule,
+            })
             .collect(),
             best_cs10: Some(64.0),
             ..Default::default()

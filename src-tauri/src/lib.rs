@@ -2,6 +2,7 @@
 //! A janela abre na seleção e fecha quando a partida começa; na partida, só o overlay (`overlay.rs`)
 //! e o ícone na bandeja.
 
+pub mod achievements;
 pub mod app;
 pub mod assets;
 pub mod bans;
@@ -780,6 +781,7 @@ pub fn run() {
             tauri::async_runtime::spawn(app::worker(app.handle().clone()));
             tauri::async_runtime::spawn(update::watcher(app.handle().clone()));
             tauri::async_runtime::spawn(store::watch_official(app.handle().clone()));
+            tauri::async_runtime::spawn(achievements::watch(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -816,6 +818,7 @@ pub fn run() {
             web::web_action,
             store::store_items,
             store::official_themes,
+            achievements::achievement_catalog,
             match_players,
             match_opgg,
             store::store_theme,
