@@ -4,6 +4,7 @@
   import type { ReviewDeath } from "$lib/api";
   import { t } from "$lib/i18n/index.svelte";
   import { at, deathKindName } from "./profile";
+  import { deathTags, tagLabel } from "./focus";
 
   let { deaths, blue, selected, onpick }: { deaths: ReviewDeath[]; blue: boolean; selected: number | null; onpick: (t: number) => void } = $props();
 
@@ -13,6 +14,8 @@
   const most = $derived(Math.max(1, ...deaths.map((d) => d.loss.total)));
   const radius = (d: ReviewDeath) => 2.4 + 2.4 * Math.sqrt(d.loss.total / most);
   // A sua base embaixo à esquerda se você era do azul.
+  /** Dica de um ponto: a hora, o tipo e a causa ("12:34 · emboscada · Do lado deles"). */
+  const label = (d: ReviewDeath) => [at(d.t), deathKindName(d.kind), ...deathTags(d).map((x) => tagLabel(x, d.gold))].join(" · ");
   const [low, high] = $derived(blue ? ["var(--ally)", "var(--enemy)"] : ["var(--enemy)", "var(--ally)"]);
 </script>
 
@@ -29,12 +32,12 @@
       tabindex="0"
       class="dot"
       class:on
-      aria-label="{at(d.t)} · {deathKindName(d.kind)}"
+      aria-label={label(d)}
       aria-pressed={on}
       onclick={() => onpick(d.t)}
       onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onpick(d.t))}
     >
-      <title>{at(d.t)} · {deathKindName(d.kind)}</title>
+      <title>{label(d)}</title>
       <circle cx={px(d.x)} cy={100 - px(d.y)} r={radius(d)} />
     </g>
   {/each}

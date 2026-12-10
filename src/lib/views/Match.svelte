@@ -15,6 +15,8 @@
   import SummaryCards from "./parts/SummaryCards.svelte";
   import MatchProgress from "./parts/MatchProgress.svelte";
   import DeathMap from "./parts/DeathMap.svelte";
+  import DeathTags from "./parts/DeathTags.svelte";
+  import { focusView, ruleText } from "./parts/focus";
   import { ago, at, chanceText, clock, DEATH_TIPS, deathKindName, goldText, habitFor, habitText, kda, lossParts, objectiveList, objectiveName, queueName, rankName, statName, statValue, tierName, tipText, zoneName } from "./parts/profile";
 
   type Tab = "progress" | "summary" | "scoreboard" | "stats" | "graphs" | "timeline";
@@ -52,6 +54,8 @@
   const deathsGold = $derived(deaths.reduce((n, d) => n + d.loss.total, 0));
   /** A morte de um ponto que fala de uma só (para o detalhe embaixo dele). */
   const tipDeath = (x: ReviewTip) => (DEATH_TIPS.includes(x.id) && x.times.length === 1 ? deaths.find((d) => d.t === x.times[0]) : undefined);
+  /** O ponto em destaque com a regra para a próxima partida (null: sem pontos a melhorar). */
+  const focus = $derived(r ? focusView(r) : null);
   function openDeath(x: ReviewTip) {
     chosenDeath = x.times[0] ?? null;
     tab = "timeline";
@@ -126,6 +130,16 @@
       <main><MatchProgress id={app.matchId} /></main>
     {:else if shown === "summary"}
       <main class="summary">
+        {#if focus}
+          <section class="focus lc-card" data-ui="match-focus">
+            <div>
+              <span class="lc-label">{t("review.focus")}</span>
+              <p>{ruleText(focus.rule)}</p>
+              {#if focus.why.length}<span class="muted small why" title={focus.why.join(" · ")}>{focus.why.join(" · ")}</span>{/if}
+            </div>
+            {#if focus.tip}{@render cost(focus.tip)}{/if}
+          </section>
+        {/if}
         <SummaryCards {r} splash={look.splash as boolean} format={look.cards as string} art={look.cardArt as string} />
         <div class="cols" class:mirror={look.mirror}>
           <section>
@@ -137,7 +151,7 @@
               <div class="tip bad {look.tips}" data-ui="match-tip"><i>▼</i><div><b>{title}</b>{#if hint}<span class="muted">{hint}</span>{/if}
                 <!-- O mesmo ponto em outras partidas recentes: é hábito, não uma partida ruim. -->
                 {#if habit}<span class="loss">{habitText(habit)}</span>{/if}
-                {#if d}<span class="loss">{[d.kind !== "executed" && x.id !== "costlyDeath" ? deathKindName(d.kind) : "", ...lossParts(d)].filter(Boolean).join(" · ")}</span>{/if}
+                {#if d}<span class="loss">{[d.kind !== "executed" && x.id !== "costlyDeath" ? deathKindName(d.kind) : "", ...lossParts(d)].filter(Boolean).join(" · ")}</span><DeathTags death={d} />{/if}
                 {#if r.rift && DEATH_TIPS.includes(x.id) && x.times.length}<button class="link more" onclick={() => openDeath(x)}>{t("review.onMap")}</button>{/if}
               </div>{@render cost(x)}</div>
             {:else}<p class="muted small">{t(r.metrics.some((m) => m.verdict) ? "review.nothing" : "review.noBase")}</p>{/each}
@@ -204,6 +218,7 @@
                           {#each d.killers as c, i (i)}<img src={championIcon(c)} alt={app.champName(c)} title={app.champName(c)} />{/each}
                           {[zoneName(d.zone), ...lossParts(d), t("review.allies", { n: d.allies })].join(" · ")}
                         </span>
+                        <span class="why"><DeathTags death={d} /></span>
                       {/if}
                     </button>
                   {/each}
@@ -296,6 +311,13 @@
   .death .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .death .cost small { font-size: var(--t-2xs); }
   .death .loss { grid-column: 2 / -1; white-space: normal; }
+  .death .why { grid-column: 2 / -1; }
+  .tip :global([data-ui="death-tags"]) { margin-top: 2px; }
+  /* O foco: uma regra só, em destaque, antes dos cartões. */
+  .focus { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 10px 12px; border-inline-start: 3px solid var(--gold); }
+  .focus > div { display: grid; gap: 2px; min-width: 0; }
+  .focus p { margin: 0; font-size: var(--t-base); font-weight: 600; line-height: 1.35; }
+  .focus .why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .death img { width: 16px; height: 16px; border-radius: var(--r-icon); vertical-align: -3px; margin-inline-end: 2px; }
   .empty { padding: 60px 24px; text-align: center; }
   .hero.banner { padding: 22px 20px; }

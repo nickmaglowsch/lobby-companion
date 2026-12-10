@@ -8,6 +8,7 @@
   import { laneName, pts, t } from "$lib/i18n/index.svelte";
   import { OWN_PLAN_MIN, PHASES, ownPlanLines, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";
   import { clock, zoneName } from "./profile";
+  import { ruleText, tagHint } from "./focus";
 
   /** `compact`: só o essencial (layouts apertados). */
   let { compact = false }: { compact?: boolean } = $props();
@@ -77,6 +78,11 @@
             <span class="small">{t("ownPlan.risk", { deaths: l.deaths, early: l.early, from: clock(l.from), to: clock(l.to) })}</span>
           {:else if l.kind === "hotspot"}
             <span class="small">{t("ownPlan.hotspot", { zone: zoneName(l.key), n: l.n, total: l.total })}</span>
+          {:else if l.kind === "tag"}
+            <div class="rule" title={tagHint(l.key)}>
+              <span class="small">{t("ownPlan.tag", { tag: t(`review.tag.${l.key}`), n: l.n, total: l.total })}</span>
+              {#if !compact}<span class="muted small">{ruleText(l.key)}</span>{/if}
+            </div>
           {:else}
             <span class="small">{t("ownPlan.cause", { kind: t(`review.kind.${l.key}`), n: l.n, total: l.total })}</span>
           {/if}

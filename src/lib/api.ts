@@ -562,12 +562,25 @@ export type SeriesId = "gold" | "cs" | "level";
 export type Objective = "dragon" | "elder" | "baron" | "herald" | "grubs" | "atakhan" | "tower" | "inhibitor";
 export interface ReviewSide { kills: number; gold: number; towers: number; dragons: number; barons: number; heralds: number; grubs: number; bans: number[] }
 export type DeathKind = "solo" | "ganked" | "caught" | "skirmish" | "teamfight" | "executed";
+/** Causa de uma morte, pelo que a timeline mostra (`review::DeathTag`; uma morte pode ter várias ou nenhuma):
+ *  `behind` = quem matou tinha 2+ níveis ou muito ouro a mais; `beforeObjective` = o inimigo pegou um objetivo épico
+ *  logo depois; `revenge` = morreu de novo logo depois de renascer, no mesmo lugar ou para o mesmo campeão;
+ *  `firstInFight` = a primeira do seu time numa briga; `overextended` = do lado inimigo do mapa, sem aliado perto;
+ *  `greedy` = com muito ouro sem gastar (o `currentGold` do minuto antes). */
+export type DeathTag = "behind" | "beforeObjective" | "revenge" | "firstInFight" | "overextended" | "greedy";
+/** O ponto que mais custou na partida (`Review.focus`): `tip` é o id do ponto (`ReviewTip.id`) e `rule`, a regra
+ *  gatilho → ação para a próxima (`review.rule.<rule>`): a do ponto ou, se ele é sobre mortes e uma causa se repete
+ *  nelas, a da causa (`DeathTag`). `times`: os momentos (ms) do ponto. */
+export interface ReviewFocus { tip: string; rule: string; times: number[] }
 /** Ouro que uma morte entregou ou fez perder (`review::Loss`, estimado). */
 export interface DeathLoss { kill: number; cs: number; csGold: number; towers: number; towerGold: number; allies: number; alliesGold: number; total: number }
 /** Uma morte sua: onde (0–14870, o azul embaixo à esquerda), o tipo, o custo e quanto mexeu na chance de vitória (negativo = custou). */
 export interface ReviewDeath {
   t: number; zone: string; x: number; y: number; kind: DeathKind; level: number;
   killers: number[]; allies: number; caught: boolean; lost: Objective | null; loss: DeathLoss; chance: number;
+  tags: DeathTag[];
+  /** Ouro no bolso no minuto antes da morte (`currentGold` da timeline); null sem o dado. */
+  gold: number | null;
 }
 export interface ReviewSwing {
   from: number; to: number; before: number; after: number; kills: number; deaths: number; died: boolean;
@@ -591,6 +604,8 @@ export interface Review {
   kills: number[]; deaths: ReviewDeath[]; swings: ReviewSwing[]; rows: ReviewRow[];
   mine: ReviewSide; theirs: ReviewSide;
   recurring: Habit[];
+  /** Um só ponto em destaque, com a regra para a próxima partida; null sem pontos a melhorar. */
+  focus: ReviewFocus | null;
 }
 
 /** Um jogador no scout (`scout::Row`): nada que o identifique além do campeão. */
@@ -665,6 +680,8 @@ export interface HistoryPlan {
   hotspot: PlanShare<string> | null;
   /** Tipo de morte evitável mais comum (solo, emboscada, pego), contado entre as evitáveis: `total` = elas. */
   cause: PlanShare<DeathKind> | null;
+  /** Causa (etiqueta) mais comum nas suas mortes etiquetadas: `total` = mortes com a etiqueta calculada. */
+  tag: PlanShare<DeathTag> | null;
   /** Com o seu campeão nesta rota, em todas as partidas guardadas. */
   champion: { id: number; games: number; wins: number } | null;
 }

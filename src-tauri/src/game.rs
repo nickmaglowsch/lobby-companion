@@ -61,7 +61,11 @@ pub struct Player {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Spot {
+    /// Ouro total ganho até aqui (`totalGold`).
     pub gold: i64,
+    /// Ouro no bolso, sem gastar (`currentGold`; conferido em 2026-12-10 no cliente: vem em todo
+    /// quadro). `None` = a timeline não trouxe.
+    pub current_gold: Option<i64>,
     pub xp: i64,
     pub cs: i64,
     pub level: i64,
@@ -258,6 +262,7 @@ impl Game {
                     let at = |k: &str| v["position"][k].as_f64().unwrap_or(0.0);
                     Spot {
                         gold: int(v, "totalGold"),
+                        current_gold: v.get("currentGold").and_then(Value::as_i64),
                         xp: int(v, "xp"),
                         cs: int(v, "minionsKilled") + int(v, "jungleMinionsKilled"),
                         level: int(v, "level"),
@@ -634,6 +639,20 @@ pub(crate) mod tests {
         assert_eq!(g.team_diff(630_000).0, 1050.0);
         assert_eq!(g.frame_at(15).unwrap().t, 900_000);
         assert!(g.frame_at(31).is_none());
+    }
+
+    #[test]
+    fn gold_in_the_pocket_when_the_timeline_has_it() {
+        // Formato antigo (sem `currentGold`): nada.
+        let g = Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap();
+        assert!(g.frames.iter().all(|f| f.spots[1].current_gold.is_none()));
+        // Com o campo (números inventados).
+        let mut tl = timeline(Vec::new());
+        tl["frames"][3]["participantFrames"]["2"]["currentGold"] = json!(733);
+        let g = Game::parse(&details(), Some(&tl)).unwrap();
+        assert_eq!(g.frames[3].spots[1].current_gold, Some(733));
+        assert_eq!(g.frames[3].spots[0].current_gold, None);
+        assert_eq!(g.frames[3].spots[1].gold, 500 + 3 * 420);
     }
 
     #[test]
