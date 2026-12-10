@@ -554,6 +554,16 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_embedded_copy_is_read_whole() {
+        // Só com a cópia baixada (`npm run build`/`dev`); no `cargo test` do CI ela é `{}`.
+        if EMBEDDED.trim() != "{}" {
+            let c = Catalog::parse(EMBEDDED.as_bytes()).unwrap();
+            let raw: Value = serde_json::from_str(EMBEDDED).unwrap();
+            assert_eq!(c.list.len(), raw["achievements"].as_array().unwrap().len());
+        }
+    }
+
+    #[test]
     fn facts_have_the_names_the_catalog_uses() {
         // A mesma lista do `scripts/check.mjs` e do README do repositório de conquistas: fato novo
         // entra aqui primeiro, depois lá.

@@ -26,6 +26,7 @@
   function choose() {
     // Só os da rota: um pilar do foco que ela não tem (de antes) não teria botão para sair.
     picked = p?.focus.map((g) => g.pillar).filter((x) => p.pillars.some((y) => y.id === x)) ?? [];
+    app.progressError = null;
     choosing = true;
   }
   function toggle(x: Pillar) {
