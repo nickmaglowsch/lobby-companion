@@ -511,6 +511,16 @@ export interface Progress {
   games: number;
   /** O pilar que o app sugere para o foco. */
   suggested: Pillar;
+  /** Rota dos pilares (a mais jogada nas 20 últimas do Rift): cada rota tem os seus. null = todas. */
+  lane: string | null;
+}
+/** Nome, descrição e formato de uma conquista. O catálogo mora no repositório
+ *  `lobby-companion-achievements` (`achievements.rs`): `text` por arquivo de tradução (`en`, `pt_BR`…),
+ *  com `name`, `desc` e as formas de plural (`desc_one`…). */
+export interface AchievementInfo {
+  id: string;
+  format: "int" | "dec1" | "dec2" | "pct" | "signed";
+  text: Record<string, Record<string, string>>;
 }
 /** O que uma partida trouxe para o progresso (bloco da análise). */
 export interface GameProgress {
@@ -792,6 +802,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     if (cmd === "get_compare") return p.mockCompare(args?.ladder as Ladder) as T;
     return p.mockReview(args?.id as number, (args?.tier as string | null) ?? null) as T;
   }
+  if (cmd === "achievement_catalog") return (await import("./mockProgress")).mockAchievementCatalog() as T;
   if (cmd === "get_progress" || cmd === "game_progress" || cmd === "set_focus") {
     const p = await import("./mockProgress");
     if (cmd === "set_focus") return p.mockSetFocus(args?.pillars as Pillar[]) as T;
@@ -941,6 +952,9 @@ export const api = {
   storeImage: (id: string) => call<string>("store_image", { id }),
   /** Temas oficiais (o principal e o Voltagem) como o backend baixou da loja; vazio = ainda nenhum. */
   officialThemes: () => call<unknown[]>("official_themes"),
+  /** Textos e formato das conquistas (catálogo de fora; `achievements` avisa quando muda). */
+  achievementCatalog: () => call<AchievementInfo[]>("achievement_catalog"),
+  onAchievements: (cb: () => void) => on("achievements", cb),
   onOverlay: (cb: (f: OverlayFrame) => void) => on("overlay", cb),
   onOverlayOffered: (cb: (o: Offered[]) => void) => on("overlay-offered", cb),
   onOverlaySpells: (cb: (v: EnemySpell[]) => void) => on("overlay-spells", cb),

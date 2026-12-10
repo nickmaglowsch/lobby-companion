@@ -4,8 +4,8 @@
   "description": "",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/official-themes.mjs && vite dev",
-    "build": "node scripts/official-themes.mjs --required && vite build && node scripts/check-build.mjs",
+    "dev": "node scripts/official-themes.mjs && node scripts/official-achievements.mjs && vite dev",
+    "build": "node scripts/official-themes.mjs --required && node scripts/official-achievements.mjs --required && vite build && node scripts/check-build.mjs",
     "themes": "node scripts/theme-skill.mjs",
     "themes:check": "node scripts/theme-skill.mjs --check",
     "rules": "node scripts/check-rules.mjs",
@@ -15,7 +15,8 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
-    "themes:official": "node scripts/official-themes.mjs"
+    "themes:official": "node scripts/official-themes.mjs",
+    "achievements": "node scripts/official-achievements.mjs"
   },
   "license": "MIT",
   "dependencies": {

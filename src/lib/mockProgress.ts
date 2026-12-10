@@ -1,6 +1,6 @@
 // Progresso de exemplo para ver as telas no navegador (`npm run dev`, `?tela=progresso`). Números
 // inventados; as partidas são as do `mockProfile.ts` (ids 1 a 14).
-import type { Achievement, GameProgress, Goal, PersonalBest, Pillar, PillarStat, Progress } from "./api";
+import type { Achievement, AchievementInfo, GameProgress, Goal, PersonalBest, Pillar, PillarStat, Progress } from "./api";
 
 const DAY = 86_400_000;
 const now = Date.now();
@@ -19,9 +19,9 @@ const STEP: Record<string, number> = {
 const pillar = (id: Pillar, metric: string, now_: number | null, before: number | null, reference: number | null, series: number[], lowerBetter = false): PillarStat =>
   ({ id, metric, lowerBetter, now: now_, before, reference, series, step: STEP[metric] ?? 1 });
 
+// Os pilares do caçador (a rota do exemplo): sem a fase de rotas (`Pillar::fits`).
 const pillars: PillarStat[] = [
   pillar("farm", "csMin", 6.9, 6.2, 7.4, walk(6.1, 7.1, 0.5, 1)),
-  pillar("lane", "csDiff10", 4, -2, null, walk(-4, 6, 5, 0)),
   pillar("vision", "visionMin", 1.05, 0.92, 1.31, walk(0.85, 1.1, 0.15)),
   // Detectoras compradas + sentinelas destruídas por partida.
   pillar("control", "mapControl", 4.2, 3.1, null, walk(2.8, 4.4, 0.9, 1)),
@@ -88,7 +88,16 @@ export const mockProgress: Progress = {
   bestStreak: 5,
   games: 40,
   suggested: "vision",
+  lane: "jungle",
 };
+
+/** O catálogo das conquistas: o baixado do repositório delas (`npm run dev` baixa); sem ele, pelo id. */
+const official = import.meta.glob<{ achievements: AchievementInfo[] }>("/src-tauri/official/achievements.json", { eager: true, import: "default" });
+export function mockAchievementCatalog(): AchievementInfo[] {
+  const got = Object.values(official)[0]?.achievements;
+  if (got?.length) return got.map(({ id, format, text }) => ({ id, format, text }));
+  return achievements.map((a) => ({ id: a.id, format: "int", text: { en: { name: a.id, desc: "{n}" } } }));
+}
 
 /** O que cada partida trouxe: a mais nova (id 1) com conquista, recorde e as duas metas. */
 export function mockGameProgress(id: number): GameProgress {

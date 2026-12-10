@@ -6,7 +6,7 @@
   import { championIcon, championSplash } from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { query } from "$lib/env";
-  import { t } from "$lib/i18n/index.svelte";
+  import { laneName, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import FocusGoal from "./parts/FocusGoal.svelte";
   import Medal from "./parts/Medal.svelte";
@@ -24,7 +24,9 @@
   let choosing = $state(false);
   let picked = $state<Pillar[]>([]);
   function choose() {
-    picked = p?.focus.map((g) => g.pillar) ?? [];
+    // Só os da rota: um pilar do foco que ela não tem (de antes) não teria botão para sair.
+    picked = p?.focus.map((g) => g.pillar).filter((x) => p.pillars.some((y) => y.id === x)) ?? [];
+    app.progressError = null;
     choosing = true;
   }
   function toggle(x: Pillar) {
@@ -32,7 +34,8 @@
   }
   async function save() {
     await app.setFocus(picked);
-    choosing = false;
+    // Recusado: o seletor fica aberto, com o erro embaixo.
+    if (!app.progressError) choosing = false;
   }
   // O pilar sugerido: o seu mais abaixo do próximo elo (o exemplo marca na meta).
   const suggested = $derived(p?.suggested);
@@ -92,13 +95,14 @@
               {#if choosing}
                 <p class="muted small">{t("progress.choose")}</p>
                 <div class="chips">
-                  {#each PILLARS as x (x)}
-                    {@const s = p.pillars.find((y) => y.id === x)}
-                    <button class:on={picked.includes(x)} aria-pressed={picked.includes(x)} disabled={!s} onclick={() => toggle(x)}>
+                  <!-- Só os pilares da sua rota (`Pillar::fits`). -->
+                  {#each p.pillars.map((y) => y.id) as x (x)}
+                    <button class:on={picked.includes(x)} aria-pressed={picked.includes(x)} onclick={() => toggle(x)}>
                       {pillarName(x)}{#if x === suggested}<small>{" · "}{t("progress.suggested")}</small>{/if}
                     </button>
                   {/each}
                 </div>
+                {#if app.progressError}<p class="small bad" role="alert">{app.progressError}</p>{/if}
                 <div class="actions">
                   <button onclick={() => (choosing = false)}>{t("progress.cancel")}</button>
                   <button class="primary" disabled={!picked.length} onclick={save}>{t("progress.save")}</button>
@@ -131,7 +135,7 @@
           </section>
 
           <section class="lc-card box pillars" data-ui="progress-pillars">
-            <div class="row"><h2>{t("progress.pillars")}</h2><span class="muted small" title={t("progress.pillarsTip")}>{t("progress.pillarsHint")}</span></div>
+            <div class="row"><h2>{t("progress.pillars")}{#if p.lane}<span class="muted lane">{" · "}{laneName(p.lane)}</span>{/if}</h2><span class="muted small" title={t("progress.pillarsTip")}>{t("progress.pillarsHint")}</span></div>
             <div class="list">
               {#each p.pillars as s (s.id)}
                 {@const up = s.now !== null && s.before !== null ? better(s.now, s.before, s.lowerBetter, s.step) : null}
@@ -233,6 +237,7 @@
   main { min-height: 0; overflow-y: auto; padding: 10px 16px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(10px * var(--gap)); align-content: start; scrollbar-gutter: stable both-edges; }
   /* Visão geral e recordes ocupam a altura toda (a linha estica até o fim da janela). */
   main.t-overview, main.t-records { align-content: stretch; }
+  .bad { color: var(--bad); margin: 0; }
   h2 { margin: 0; font-size: calc(var(--t-sm) * var(--hs)); color: var(--h-color); font-family: var(--font-head); text-transform: var(--h-case); font-weight: var(--h-weight); letter-spacing: var(--h-space); }
   .small { font-size: var(--t-xs); }
   .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }

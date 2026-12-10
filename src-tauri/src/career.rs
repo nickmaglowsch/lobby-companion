@@ -495,7 +495,19 @@ pub async fn progress(shared: &Shared) -> Option<Progress> {
     let mut store = shared.career.store.lock().await;
     let t = now();
     let a = store.current_mut()?;
-    let (mut p, _) = progress::compute(&a.games, &a.focus, reference, t);
+    let catalog = crate::achievements::current();
+    // Foco que o app escolheu num pilar que não existe na rota dele (o farm do suporte, de antes
+    // dos pilares por rota; sem rota guardada, a mais jogada agora): o app escolhe de novo.
+    let main = progress::main_lane(&a.games);
+    if !a.focus.is_empty()
+        && a.focus.iter().all(|c| c.suggested)
+        && a.focus
+            .iter()
+            .any(|c| !progress::focus_fits(c, main.as_deref()))
+    {
+        a.focus.clear();
+    }
+    let (mut p, _) = progress::compute(&a.games, &a.focus, reference, t, &catalog);
     if !a.focus.is_empty() || p.games < AUTO_FOCUS {
         return Some(p);
     }
@@ -505,7 +517,7 @@ pub async fn progress(shared: &Shared) -> Option<Progress> {
         suggested: true,
         lane: progress::main_lane(&a.games),
     }];
-    p = progress::compute(&a.games, &a.focus, reference, t).0;
+    p = progress::compute(&a.games, &a.focus, reference, t, &catalog).0;
     shared.career.save(&mut store);
     Some(p)
 }
@@ -514,9 +526,15 @@ pub async fn progress(shared: &Shared) -> Option<Progress> {
 pub async fn game_progress(shared: &Shared, id: i64) -> Option<GameProgress> {
     let store = shared.career.store.lock().await;
     let a = store.current()?;
-    progress::compute(&a.games, &a.focus, None, now())
-        .1
-        .remove(&id)
+    progress::compute(
+        &a.games,
+        &a.focus,
+        None,
+        now(),
+        &crate::achievements::current(),
+    )
+    .1
+    .remove(&id)
 }
 
 /// Troca o foco (1 ou 2 pilares). Os que continuam guardam a meta; os novos começam agora.
@@ -534,7 +552,14 @@ pub async fn set_focus(
             .current_mut()
             .ok_or_else(|| crate::t!("err.clientClosed"))?;
         let lane = progress::main_lane(&a.games);
-        a.focus = progress::choose(&a.focus, pillars, now(), lane.as_deref());
+        // Só os pilares da sua rota (`Pillar::fits`): um que ela não tem sai (a janela só mostra os
+        // dela, mas um foco de antes pode vir junto).
+        let index = lane.as_deref().and_then(crate::scout::lane_index);
+        let pillars: Vec<Pillar> = pillars.iter().copied().filter(|p| p.fits(index)).collect();
+        if pillars.is_empty() {
+            return Err(format!("1 a {} pilares", progress::MAX_FOCUS));
+        }
+        a.focus = progress::choose(&a.focus, &pillars, now(), lane.as_deref());
         shared.career.save(&mut store);
     }
     changed(app);
@@ -546,7 +571,11 @@ pub async fn set_focus(
 pub async fn live_plan(shared: &Shared) -> LivePlan {
     let store = shared.career.store.lock().await;
     store.current().map_or_else(LivePlan::default, |a| {
-        LivePlan::of(&progress::compute(&a.games, &a.focus, None, now()).0)
+        let catalog = crate::achievements::current();
+        LivePlan::of(
+            &progress::compute(&a.games, &a.focus, None, now(), &catalog).0,
+            &catalog,
+        )
     })
 }
 
@@ -688,7 +717,8 @@ pub async fn progress_cli() {
         );
         a.merge(full);
     }
-    let (mut p, _) = progress::compute(&a.games, &a.focus, None, now());
+    let catalog = crate::achievements::current();
+    let (mut p, _) = progress::compute(&a.games, &a.focus, None, now(), &catalog);
     if p.games >= AUTO_FOCUS {
         a.focus = vec![FocusChoice {
             pillar: p.suggested,
@@ -696,7 +726,7 @@ pub async fn progress_cli() {
             suggested: true,
             lane: progress::main_lane(&a.games),
         }];
-        p = progress::compute(&a.games, &a.focus, None, now()).0;
+        p = progress::compute(&a.games, &a.focus, None, now(), &catalog).0;
         println!(
             "(foco de exemplo: {:?} valendo desde 7 dias atrás)",
             p.suggested
