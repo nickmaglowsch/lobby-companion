@@ -788,6 +788,10 @@ pub struct Home {
     pub lp_games: Vec<LpGame>,
     /// Pontos da partida que se repetem nas suas últimas partidas do Rift.
     pub recurring: Vec<crate::review::Habit>,
+    /// A regra ativa para a próxima partida, na rota mais jogada nas 20 últimas do Rift, e em quantas
+    /// das partidas desde que ela é a ativa ela foi cumprida (`history::next_rule`, a mesma conta do
+    /// "Seu plano").
+    pub rule: Option<crate::history::PlanRule>,
 }
 
 /// Uma ranqueada com o aviso de PDL: um ponto da evolução.
@@ -843,6 +847,7 @@ impl Home {
             season: a.season.clone(),
             lp_games,
             recurring: crate::review::recurring(&a.games),
+            rule: crate::history::next_rule(&a.games, crate::history::rule_lane(None, &a.games)),
         }
     }
 }
@@ -1001,6 +1006,29 @@ mod tests {
             damage: 20000,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn home_has_the_active_rule_of_the_main_lane() {
+        // Sem partidas, sem regra (e a chave vai para a janela como `null`).
+        let empty = serde_json::to_value(Home::of(&Account::default())).unwrap();
+        assert!(empty["rule"].is_null());
+        // A partida mais nova saiu com o foco "ganancioso": vira a regra da próxima, na selva.
+        let mut g = line(1, false);
+        g.detail = Some(Detail {
+            facts: Some(crate::progress::Facts {
+                focus: Some("greedy".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        let a = Account {
+            games: vec![g, line(2, true)],
+            ..Default::default()
+        };
+        let home = serde_json::to_value(Home::of(&a)).unwrap();
+        assert_eq!(home["rule"]["rule"], "greedy");
+        assert!(home["rule"]["games"].is_u64() && home["rule"]["kept"].is_u64());
     }
 
     #[test]

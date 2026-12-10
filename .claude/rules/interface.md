@@ -32,6 +32,8 @@ npm run dev                            # só a UI no navegador (dados sintético
                                        # &own=0 começa sem página própria (o mock tem uma para o Cho'Gath na selva)
                                        # &lang=ja_JP (qualquer locale do cliente; padrão pt_BR) para ver cada idioma
                                        # ?tela=progresso&aba=overview|achievements|records a tela de progresso; &foco=1 (com ?overlay=1) a meta e o aviso de conquista
+                                       # &aviso=regra|ouro (com ?overlay=1&foco=1) o aviso da regra desta partida ou do ouro no bolso
+                                       # &parada=1|hora (com ?tela=inicio) a regra de parada ligada e atingida pelas derrotas ou pelo horário
                                        # ?tela=inicio|tiers|partida a tela inicial, a tier list ou a de fim de partida (&aba=summary|scoreboard|stats|graphs|timeline)
                                        # &dialogo=config&secao=app|data|import|draft|overlay|runes|about as configurações
                                        # ?overlay=1 a janela do overlay com o quadro de exemplo de 1920×1080 (&edit=0 sem o modo de ajuste, &tab=0 sem o placar)
@@ -39,7 +41,7 @@ npm run dev                            # só a UI no navegador (dados sintético
                                        # &carregando=1 (com ?overlay=1) a tela de carregamento, só com o scout; &opgg=1 com a temporada do OP.GG
                                        # ?tema=voltagem qualquer tela com um tema; ?estudio=1 o estúdio; &dialogo=config|runas as janelas por cima
                                        # &modo=aram|mayhem a janela (ou o overlay) como numa sala desse modo
-                                       # &jogo=1 a partida começou (times com nomes inventados e link do OP.GG)
+                                       # &jogo=1 a partida começou (times com nomes inventados e link do OP.GG, e a regra desta partida em cima deles)
                                        # &janela=1 os botões da janela (minimizar, maximizar, fechar), que só aparecem no app
                                        # ?web=1 a barra de um widget de navegador (com o mouse em cima); &secao=webs nas configurações
 ```

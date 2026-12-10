@@ -482,11 +482,21 @@ pub async fn history_plan(shared: &Shared) -> Option<crate::history::HistoryPlan
     let position = crate::app::my_lane(shared).await;
     let store = shared.career.store.lock().await;
     let a = store.current()?;
-    let lane = position.or_else(|| progress::main_lane(&a.games));
-    let index = lane
-        .as_deref()
-        .and_then(|l| crate::scout::LANES.iter().position(|x| *x == l));
+    let index = crate::history::rule_lane(position.as_deref(), &a.games);
     Some(crate::history::plan(&a.games, index, champion))
+}
+
+/// A regra ativa para a partida que começa (`history::active_rule`, a mesma do "Seu plano"): a rota é
+/// a sua posição na seleção (sem ela, a mais jogada nas 20 últimas do Rift). Vai para o
+/// `Snapshot::live_rule` (tela de carregamento) e para o aviso do overlay (`LivePlan::rule`).
+pub async fn live_rule(shared: &Shared) -> Option<&'static str> {
+    let position = crate::app::my_lane(shared).await;
+    let store = shared.career.store.lock().await;
+    let a = store.current()?;
+    crate::history::active_rule(
+        &a.games,
+        crate::history::rule_lane(position.as_deref(), &a.games),
+    )
 }
 
 /// O que a tela inicial mostra. `None` = o app ainda não viu nenhuma conta.
@@ -701,16 +711,19 @@ pub async fn set_focus(
 }
 
 /// O que o overlay precisa do seu progresso na partida (metas do foco, conquistas que acendem ao
-/// vivo e o recorde de CS aos 10).
+/// vivo, o recorde de CS aos 10 e a regra ativa, `live_rule`).
 pub async fn live_plan(shared: &Shared) -> LivePlan {
+    let rule = live_rule(shared).await;
     let store = shared.career.store.lock().await;
-    store.current().map_or_else(LivePlan::default, |a| {
+    let mut plan = store.current().map_or_else(LivePlan::default, |a| {
         let catalog = crate::achievements::current();
         LivePlan::of(
             &progress::compute(&a.games, &a.focus, None, now(), &catalog).0,
             &catalog,
         )
-    })
+    });
+    plan.rule = rule;
+    plan
 }
 
 /// Partida que interessa: contra jogadores (fila), no Rift ou no ARAM.

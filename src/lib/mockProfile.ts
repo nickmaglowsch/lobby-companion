@@ -75,6 +75,8 @@ export const mockHome: Home = {
   },
   lpGames: games.filter((g) => g.lp).map((g) => ({ t: g.created + g.duration * 1000, queue: g.queue, champion: g.champion, win: g.win, lp: g.lp! })),
   recurring: HABITS,
+  // A regra ativa para a próxima partida (a mesma da seleção) e em quantas das partidas com ela foi cumprida.
+  rule: { rule: "beforeObjective", games: 4, kept: 2 },
 };
 
 export const mockCompare = (ladder: Ladder): Compare =>

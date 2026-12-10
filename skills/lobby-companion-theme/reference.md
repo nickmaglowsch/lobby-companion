@@ -334,6 +334,8 @@ In `css`, select with `[data-ui="name"]`:
 - `home-evolution`: rank chart card
 - `home-versus`: you vs the next rank
 - `home-progress`: focus goals card
+- `next-rule`: home card with the rule (one focus) for your next game
+- `stop-rule`: home line when your stop rule is reached (top of the session)
 - `progress`: progress screen
 - `progress-focus`: focus card
 - `progress-goal`: one focus goal
@@ -349,6 +351,7 @@ In `css`, select with `[data-ui="name"]`:
 - `rank-seasons`: season list of the rank screen
 - `rank-chart`: selected season: tiles and chart
 - `team-list`: both teams next to the build (champions; player names in game)
+- `live-rule`: this game's rule, above the teams while the game loads and runs
 - `tiers`: tier list screen
 - `tiers-filters`: lane, name and rank filters
 - `tiers-list`: tier list body

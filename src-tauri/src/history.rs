@@ -183,10 +183,7 @@ fn share(n: usize, total: usize, pct: usize) -> bool {
 /// O plano das suas partidas `lines` (da mais nova para a mais velha, como no `profile.json`), para
 /// a rota `lane` (índice em `LANES`; `None` = desconhecida) e o campeão `champion` (0 = nenhum).
 pub fn plan(lines: &[Line], lane: Option<usize>, champion: i64) -> HistoryPlan {
-    let rule = active_rule(lines, lane).map(|rule| {
-        let (games, kept) = record(lines, 0, rule);
-        PlanRule { rule, games, kept }
-    });
+    let rule = next_rule(lines, lane);
     let (lane, chosen) = chosen(lines, lane);
     let recent = &chosen[..chosen.len().min(HABIT_GAMES)];
     let before = &chosen[recent.len()..];
@@ -213,6 +210,23 @@ pub fn plan(lines: &[Line], lane: Option<usize>, champion: i64) -> HistoryPlan {
     out.tag = tag(recent);
     out.lost_phase = lost_phase(recent);
     out
+}
+
+/// A regra ativa para a próxima partida na rota `lane` (`active_rule` sobre todas as partidas
+/// guardadas) e, das partidas seguidas mais novas em que ela já era a ativa (até `RULE_GAMES`), em
+/// quantas dava para conferir e em quantas foi cumprida. A mesma no "Seu plano" (`HistoryPlan::rule`)
+/// e na inicial (`Home::rule`, com a rota mais jogada).
+pub fn next_rule(lines: &[Line], lane: Option<usize>) -> Option<PlanRule> {
+    let rule = active_rule(lines, lane)?;
+    let (games, kept) = record(lines, 0, rule);
+    Some(PlanRule { rule, games, kept })
+}
+
+/// A rota (índice em `LANES`) da regra e do plano: a sua posição na seleção, senão a mais jogada nas
+/// 20 últimas do Rift (`progress::main_lane`; a inicial, sem seleção, usa sempre esta).
+pub fn rule_lane(position: Option<&str>, lines: &[Line]) -> Option<usize> {
+    let main = crate::progress::main_lane(lines);
+    crate::scout::lane_index(position.or(main.as_deref())?)
 }
 
 /// As partidas que o plano usa (as mais novas primeiro, até `2 × HABIT_GAMES`: as de agora e as
@@ -944,6 +958,33 @@ mod tests {
 
     fn facts(l: &Line) -> &Facts {
         facts_of(l).unwrap()
+    }
+
+    #[test]
+    fn next_rule_is_the_plan_rule_in_the_lane_or_the_main_one() {
+        // Duas na selva com "pego" e uma no meio com "vingança" (a mais nova): a mais jogada é a selva.
+        let lines = vec![
+            with_focus(1, "middle", Some("revenge"), &[]),
+            with_focus(2, "jungle", Some("caught"), &[]),
+            with_focus(3, "jungle", Some("caught"), &[]),
+        ];
+        assert_eq!(rule_lane(None, &lines), Some(JUNGLE));
+        assert_eq!(rule_lane(Some("middle"), &lines), Some(MIDDLE));
+        assert_eq!(rule_lane(Some("nenhuma"), &lines), None);
+        assert_eq!(rule_lane(None, &[]), None);
+        // A inicial (rota mais jogada) e o "Seu plano" na mesma rota dão a mesma regra e o mesmo
+        // histórico; a partida no meio usa a regra do meio.
+        let home = next_rule(&lines, rule_lane(None, &lines)).unwrap();
+        assert_eq!(home.rule, "caught");
+        assert_eq!(plan(&lines, Some(JUNGLE), 0).rule, Some(home.clone()));
+        assert_eq!(
+            next_rule(&lines, rule_lane(Some("middle"), &lines)).map(|r| r.rule),
+            Some("revenge")
+        );
+        assert_eq!(next_rule(&[], None), None);
+        let json = serde_json::to_value(&home).unwrap();
+        assert_eq!(json["rule"], "caught");
+        assert!(json["games"].is_u64() && json["kept"].is_u64());
     }
 
     #[test]

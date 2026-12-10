@@ -13,6 +13,8 @@
   import { achName, goalText, medalName, pillarName } from "./parts/progress";
   import { date, day, dayName, HOME_HABITS, habitName, habitText, kda, rankName, session, STREAK_MIN, textWidth, tierName } from "./parts/profile";
   import { QUEUES, gaps, rankAxis, seasonList, seasonPoints, tierColor } from "./parts/seasons";
+  import { knownRule, nextRule, ruleRecord, ruleText } from "./parts/focus";
+  import { lastPlayed, stopHit, stopText } from "./parts/stopRule";
 
   const LADDERS: Ladder[] = ["solo", "flex"];
   const home = $derived(app.home);
@@ -65,6 +67,12 @@
     return () => clearInterval(id);
   });
   const current = $derived(session(home?.games ?? [], clock));
+  // A regra de parada que o jogador escolheu: só uma linha, nunca impede de jogar.
+  const stop = $derived(stopHit(app.settings?.stopRule, current, new Date(clock)));
+  const stopGame = $derived(stop && current ? lastPlayed(current) : null);
+  // Um foco para a próxima partida (a regra ativa, a mesma da seleção). Na partida, a dela fica junto dos times.
+  const rule = $derived(knownRule(app.snap?.liveRule) ? null : nextRule(home?.rule));
+  const ruleKept = $derived(rule ? ruleRecord("ownPlan.ruleRecord", rule.games, rule.kept) : null);
   let shown = $state(30);
   // Partidas por dia, com o saldo de cada um (as refeitas aparecem mas não contam).
   const groups = $derived.by(() => {
@@ -89,6 +97,17 @@
   }
 </script>
 
+{#snippet nextRuleCard()}
+  <!-- Um foco só para a próxima partida: a regra ativa (a mesma da seleção) e em quantas ela foi cumprida. -->
+  {#if rule}
+    <div class="card next" data-ui="next-rule" title={t("ownPlan.ruleTip")}>
+      <span class="lc-label">{t("home.nextRule")}</span>
+      <p class="rule-text">{ruleText(rule.rule)}</p>
+      {#if ruleKept}<span class="muted small">{ruleKept}</span>{/if}
+    </div>
+  {/if}
+{/snippet}
+
 <div class="home" data-ui="home">
   <TopBar />
   {#if !home}
@@ -96,13 +115,14 @@
   {:else}
     <main class:right={look.side === "right"}>
       <section class="side">
-        {#if app.snap?.lineup}
-          <!-- Partida em andamento: os dois times, com o OP.GG de quem o jogo mostra. -->
+        {#if app.snap?.lineup || knownRule(app.snap?.liveRule)}
+          <!-- Partida em andamento: a regra desta partida e os dois times, com o OP.GG de quem o jogo mostra. -->
           <div class="card">
             <h2>{t("team.title")} <button class="link small" onclick={() => (app.screen = "live")}>{t("nav.build")} ›</button></h2>
             <TeamList />
           </div>
         {/if}
+        {#if rule && !(look.sections as string[]).includes("ranks")}{@render nextRuleCard()}{/if}
         {#each look.sections as string[] as part (part)}
         {#if part === "profile"}
         <div class="me" data-ui="home-profile">
@@ -126,6 +146,7 @@
             </button>
           {/each}
         </div>
+        {#if rule}{@render nextRuleCard()}{/if}
         {:else if part === "progress"}
         {#if progress?.games}
         <div class="card focus" data-ui="home-progress">
@@ -212,7 +233,13 @@
         {#if current}
           <div class="day session"><b>{t("home.session")}</b><span>{t("home.record", { wins: current.wins, losses: current.losses })}</span>
             {#if current.lp !== null}<span class="lp" class:up={current.lp > 0} class:down={current.lp < 0}>{pts(current.lp, 0)} {t("home.lpShort")}</span>{/if}</div>
-          {#if current.streak >= STREAK_MIN}<p class="muted small pause">{t("home.lossStreak", { n: current.streak })}</p>{/if}
+          {#if stop}
+            <!-- A regra de parada do jogador (configurações): só lembra; a sugestão de pausa sai para não repetir. -->
+            <div class="muted small pause stop" data-ui="stop-rule">
+              <span title={stopText(stop)}>{stopText(stop)}</span>
+              {#if stopGame}<button class="link" onclick={() => app.openMatch(stopGame.id)}>{t("home.stopReview")} ›</button>{/if}
+            </div>
+          {:else if current.streak >= STREAK_MIN}<p class="muted small pause">{t("home.lossStreak", { n: current.streak })}</p>{/if}
         {/if}
         </div>
         <div class="scroll">
@@ -291,6 +318,12 @@
   .day .lp { margin-inline-start: auto; font-weight: 600; }
   .session { padding: 0 2px; }
   .pause { margin: 0; padding-inline: 2px; }
+  .stop { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .stop span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stop button { flex: none; font-size: var(--t-xs); padding: 0; white-space: nowrap; }
+  .next { display: grid; gap: 4px; }
+  .next .rule-text { margin: 0; padding-inline-start: 8px; border-inline-start: 2px solid var(--gold); font-size: var(--t-sm); font-weight: 600; line-height: 1.35;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .empty { padding: 60px 24px; text-align: center; }
   .rank { color: var(--rank-iron); }
   .rank.bronze { color: var(--rank-bronze); }

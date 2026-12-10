@@ -9,6 +9,7 @@
   import SettingsRow from "./SettingsRow.svelte";
   import WebWidgets from "./WebWidgets.svelte";
   import { tierName } from "./profile";
+  import { STOP_LOSSES_MAX, STOP_LOSSES_MIN, stopMinutes } from "./stopRule";
 
   let { section }: { section: string } = $props();
 
@@ -29,6 +30,12 @@
   let confirmDelete = $state<string | null>(null);
   /** Nome nativo de um locale do cliente ("pt_BR" → "Português (Brasil)"). */
   const localeName = (l: string) => LOCALES.find(([v]) => v === l)?.[1] ?? l;
+  /** Campo vazio = esse critério não vale; fora de 1–10, o mais perto. */
+  const lossesOf = (v: unknown): number | null => {
+    if (v === "" || v === null || v === undefined) return null;
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.min(STOP_LOSSES_MAX, Math.max(STOP_LOSSES_MIN, n)) : null;
+  };
 </script>
 
 {#if app.settings}
@@ -54,6 +61,22 @@
         <SettingsRow title={t("settings.postGame")} desc={t("settings.d.postGame")} bind:checked={settings.postGame} />
         <SettingsRow title={t("settings.t.checkUpdates")} desc={t("settings.checkUpdates")} name="checkUpdates" bind:checked={settings.checkUpdates} />
       </div>
+      <!-- Regra de parada: decidida antes de jogar; a inicial só lembra quando a sessão chega nela. -->
+      {#if settings.stopRule}
+      <div class="group">
+        <SettingsRow title={t("settings.t.stopRule")} desc={t("settings.stopRule")} bind:checked={settings.stopRule.enabled} />
+        {#if settings.stopRule.enabled}
+          <SettingsRow sub title={t("settings.stopLosses")} desc={t("settings.stopLossesHint")}>
+            <input type="number" min={STOP_LOSSES_MIN} max={STOP_LOSSES_MAX} step="1" placeholder="–" aria-label={t("settings.stopLosses")}
+              bind:value={() => settings.stopRule.losses ?? "", (v) => (settings.stopRule.losses = lossesOf(v))} />
+          </SettingsRow>
+          <SettingsRow sub title={t("settings.stopUntil")} desc={t("settings.stopUntilHint")}>
+            <input type="time" aria-label={t("settings.stopUntil")}
+              bind:value={() => settings.stopRule.until ?? "", (v) => (settings.stopRule.until = stopMinutes(v) === null ? null : v)} />
+          </SettingsRow>
+        {/if}
+      </div>
+      {/if}
     {:else if section === "data"}
       <div class="group">
         <SettingsRow title={t("settings.tier")} desc={t("settings.d.tier")}><select bind:value={settings.tier}>{#each tiers() as [v, l] (v)}<option value={v}>{l}</option>{/each}</select></SettingsRow>

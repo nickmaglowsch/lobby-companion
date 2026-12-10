@@ -80,3 +80,12 @@ export function lostPhaseText(r: Review): string | null {
   const phase = phaseName(x.phase);
   return x.gold < 0 ? t("review.lostGold", { phase, gold: num(Math.round(-x.gold)) }) : t("review.lostChance", { phase });
 }
+
+/** A regra ativa para a próxima partida (`Home.rule`, a mesma da seleção); null sem regra ou com uma que a janela
+ *  não conhece (backend mais novo). */
+export function nextRule(x: { rule: string; games: number; kept: number } | null | undefined) {
+  return x && RULES.includes(x.rule) ? x : null;
+}
+
+/** A regra desta partida (`Snapshot.liveRule`, `LiveToast.id` do aviso `rule`), se a janela a conhece. */
+export const knownRule = (rule: string | null | undefined): string | null => (rule && RULES.includes(rule) ? rule : null);
