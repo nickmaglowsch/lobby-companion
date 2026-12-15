@@ -4,14 +4,12 @@
 use super::map::{OBJECTIVE_WARN, inhib_timers, objective_timers};
 use super::me::Me;
 use super::skills::next_skill;
-use super::{ARAM_MAP, RIFT_GAME_MODE, RIFT_MAP};
 use crate::assets::Assets;
 use crate::enemy_spells;
 use crate::fit::Profile;
 use crate::hud::{self, HudConfig, Rect};
 use crate::live::{Game, Player, Team};
 use crate::mayhem::Cards;
-use crate::mode::MAYHEM_GAME_MODE;
 use crate::scout;
 use crate::settings::OverlaySettings;
 use crate::shop::{NextItem, items_value, next_item};
@@ -204,7 +202,7 @@ pub fn stats(game: &Game, me: &Player) -> Stats {
 
 /// Sem berloque depois do começo da partida (no Summoner's Rift).
 pub fn missing_trinket(game: &Game, me: &Player, assets: &Assets) -> bool {
-    game.map == RIFT_MAP
+    game.is_rift()
         && game.time >= TRINKET_GRACE
         && !me
             .items
@@ -328,49 +326,48 @@ pub struct Inputs<'a> {
 
 /// Monta o quadro da janela. `history` recebe o ponto de agora.
 pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
-    let (w, h, s) = (i.w, i.h, i.settings);
-    let me = i.me.find(i.game);
-    let my_team = me.map_or(Team::Order, |p| p.team);
+    frame_for(i, i.me.find(i.game), history)
+}
+
+/// `build_frame` com você já achado na partida (`Me::find`), para o laço usar o mesmo em tudo.
+pub(super) fn frame_for(i: &Inputs, you: Option<&Player>, history: &mut GoldHistory) -> Frame {
+    let (w, h, s, game) = (i.w, i.h, i.settings, i.game);
     let minimap = hud::minimap(w, h, &i.hud);
     let mut f = Frame {
         width: w,
         height: h,
         scale: hud::ui_scale(w, h),
-        game_time: i.game.time,
+        game_time: game.time,
         minimap: Some(minimap),
         scoreboard: Some(hud::scoreboard(w, h)),
         settings: s.clone(),
         ..Default::default()
     };
-    // Inibidores: posições do Summoner's Rift.
-    if s.inhibitors && i.game.map == 11 {
-        f.inhibitors = inhib_timers(i.game, my_team, &minimap);
+    // Inibidores: posições do Summoner's Rift (sem saber quem é você, o seu time é o azul).
+    if s.inhibitors && game.is_rift() {
+        let my_team = you.map_or(Team::Order, |p| p.team);
+        f.inhibitors = inhib_timers(game, my_team, &minimap);
     }
-    let aram = i.game.map == ARAM_MAP;
-    // Cartas: só no Desordem, e só as do campeão que você está jogando mesmo.
-    if s.cards && i.game.mode == MAYHEM_GAME_MODE {
-        f.cards = me.and_then(|p| i.me.cards_of(&p.alias)).cloned();
-    }
-    if s.objectives && i.game.map == RIFT_MAP {
-        f.objectives = objective_timers(i.game);
+    if s.objectives && game.is_rift() {
+        f.objectives = objective_timers(game);
     }
     // Nascimentos e ondas: regras do Summoner's Rift das partidas normais (não do treino de
     // outros modos no mesmo mapa).
-    let rift = i.game.map == RIFT_MAP && i.game.mode == RIFT_GAME_MODE;
-    if s.spawns && rift {
-        f.objectives.extend(
-            waves::spawns(i.game.time)
-                .into_iter()
-                .map(|(kind, seconds)| ObjectiveTimer {
-                    kind: kind.into(),
-                    seconds,
-                    soon: seconds <= OBJECTIVE_WARN,
-                }),
-        );
+    if s.spawns && game.is_rift_classic() {
+        f.objectives
+            .extend(
+                waves::spawns(game.time)
+                    .into_iter()
+                    .map(|(kind, seconds)| ObjectiveTimer {
+                        kind: kind.into(),
+                        seconds,
+                        soon: seconds <= OBJECTIVE_WARN,
+                    }),
+            );
     }
     if s.waves
-        && rift
-        && let Some((seconds, _)) = waves::next_cannon(i.game.time, waves::first_wave(i.game))
+        && game.is_rift_classic()
+        && let Some((seconds, _)) = waves::next_cannon(game.time, waves::first_wave(game))
     {
         f.objectives.push(ObjectiveTimer {
             kind: "cannon".into(),
@@ -378,71 +375,62 @@ pub fn build_frame(i: &Inputs, history: &mut GoldHistory) -> Frame {
             soon: false,
         });
     }
+    // Daqui em diante, só sabendo quem é você.
+    let Some(p) = you else {
+        return f;
+    };
+    let aram = game.is_aram();
+    // Cartas: só no Desordem, e só as do campeão que você está jogando mesmo.
+    if s.cards && game.is_mayhem() {
+        f.cards = i.me.cards_of(&p.alias).cloned();
+    }
     if s.skill_order
-        && me.is_some()
-        && let (Some(ranks), Some(level)) = (i.game.abilities, i.game.level)
+        && let (Some(ranks), Some(level)) = (game.abilities, game.level)
     {
         f.next_skill = next_skill(&i.me.skills, ranks, level);
     }
-    if s.stats
-        && let Some(p) = me
-    {
-        f.stats = Some(stats(i.game, p));
+    if s.stats {
+        f.stats = Some(stats(game, p));
     }
     // No ARAM não há rotas: CS por minuto e diferença por rota não dizem nada.
-    if s.cs_per_min
-        && !aram
-        && let Some(p) = me
-        && i.game.time >= 60.0
-    {
+    if s.cs_per_min && !aram && game.time >= 60.0 {
         f.cs = Some(Cs {
             total: p.cs,
-            per_min: f64::from(p.cs) / (i.game.time / 60.0),
+            per_min: f64::from(p.cs) / (game.time / 60.0),
         });
     }
-    if let Some(assets) = i.assets {
-        if s.next_item
-            && let Some(p) = me
-        {
-            f.next_item = next_item(i.me.active_path(p, assets), p, i.game.gold, assets);
-        }
-        if s.opponent
-            && !aram
-            && let Some(p) = me
-        {
-            f.opponent = opponent(i.game, p, assets);
-        }
-        // Rift e ARAM (na Arena os itens são outros).
-        if s.counter_items
-            && (i.game.map == RIFT_MAP || aram)
-            && let Some(p) = me
-        {
-            let style = Profile::of_game(
-                &p.items.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
-                i.me.plan(assets),
-                assets,
-            )
-            .and_then(|pr| pr.style());
-            f.counters = crate::counter::counters(i.game, p, style, assets);
-        }
-        if s.trinket
-            && let Some(p) = me
-        {
-            f.no_trinket = missing_trinket(i.game, p, assets);
-        }
-        if s.gold_diff && !aram && me.is_some() {
-            f.lanes = lane_diffs(i.game, my_team, assets, w, h);
-        }
-        if me.is_some() {
-            let diff = team_diff(i.game, my_team, assets);
-            history.push(i.game.time, diff);
-            if s.gold_graph {
-                f.graph = Some(Graph {
-                    rect: graph_rect(w, h),
-                    points: history.with_now(i.game.time, diff),
-                });
-            }
-        }
+    let Some(assets) = i.assets else {
+        return f;
+    };
+    if s.next_item {
+        f.next_item = next_item(i.me.active_path(p, assets), p, game.gold, assets);
+    }
+    if s.opponent && !aram {
+        f.opponent = opponent(game, p, assets);
+    }
+    // Rift e ARAM (na Arena os itens são outros).
+    if s.counter_items && (game.is_rift() || aram) {
+        let style = Profile::of_game(
+            &p.items.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            i.me.plan(assets),
+            assets,
+        )
+        .and_then(|pr| pr.style());
+        f.counters = crate::counter::counters(game, p, style, assets);
+    }
+    if s.trinket {
+        f.no_trinket = missing_trinket(game, p, assets);
+    }
+    if s.gold_diff && !aram {
+        f.lanes = lane_diffs(game, p.team, assets, w, h);
+    }
+    let diff = team_diff(game, p.team, assets);
+    history.push(game.time, diff);
+    if s.gold_graph {
+        f.graph = Some(Graph {
+            rect: graph_rect(w, h),
+            points: history.with_now(game.time, diff),
+        });
     }
     f
 }

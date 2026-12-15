@@ -383,7 +383,7 @@ fn replay_lines(text: &str, me: &Me, assets: Option<&Assets>) -> Vec<String> {
     for (game, frame) in replay_frames(text, me, assets) {
         if map != Some(game.map) {
             map = Some(game.map);
-            let note = if game.map == 11 {
+            let note = if game.is_rift() {
                 ""
             } else {
                 " (inibidores só no mapa 11)"

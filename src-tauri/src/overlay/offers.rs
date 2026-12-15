@@ -5,7 +5,7 @@ use super::OverlayState;
 use super::{LABEL, lock};
 use crate::app::Shared;
 #[cfg(windows)]
-use crate::win32::{self as win, GameRect};
+use crate::win32::GameRect;
 use std::sync::Arc;
 #[cfg(windows)]
 use std::sync::atomic::Ordering;
@@ -20,7 +20,7 @@ use tauri::Emitter;
 pub fn read_game_band(
     engine: &windows::Media::Ocr::OcrEngine,
 ) -> Option<(f64, f64, Vec<crate::offer::Word>)> {
-    let r = win::game_rect()?;
+    let r = super::game_area()?;
     let words = read_band(engine, r)?;
     Some((f64::from(r.w), f64::from(r.h), words))
 }

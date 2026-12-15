@@ -45,6 +45,7 @@ pub mod scout;
 pub mod settings;
 pub mod shop;
 pub mod store;
+pub mod sync_util;
 #[cfg(test)]
 mod testing;
 pub mod themes;

@@ -18,12 +18,17 @@ pub struct NextItem {
     pub part: Option<i64>,
 }
 
+/// Preço total do item (0 = fora do `items.json` do patch).
+pub fn price(id: i64, assets: &Assets) -> u32 {
+    assets.items.get(&id).map_or(0, |i| i.price)
+}
+
 /// Ouro em itens: preço total de cada item (sem consumíveis e berloques).
 pub fn items_value(items: &[(i64, u32)], assets: &Assets) -> u32 {
     items
         .iter()
         .filter(|(id, _)| !assets.item_has(*id, "Consumable") && !assets.item_has(*id, "Trinket"))
-        .map(|(id, _)| assets.items.get(id).map_or(0, |i| i.price))
+        .map(|(id, _)| price(*id, assets))
         .sum()
 }
 
@@ -36,8 +41,9 @@ fn cost_without(id: i64, owned: &mut Vec<i64>, assets: &Assets, depth: u8) -> u3
     if depth > 6 || item.from.is_empty() {
         return item.price;
     }
-    let price = |c: &i64| assets.items.get(c).map_or(0, |i| i.price);
-    let combine = item.price.saturating_sub(item.from.iter().map(price).sum());
+    let combine = item
+        .price
+        .saturating_sub(item.from.iter().map(|c| price(*c, assets)).sum());
     combine
         + item
             .from
@@ -134,15 +140,14 @@ pub fn next_item(path: &[i64], me: &Player, gold: f64, assets: &Assets) -> Optio
         return None;
     }
     let full = bag_full(me, assets);
-    let price = |id: i64| assets.items.get(&id).map_or(0, |i| i.price);
     // Com a mochila cheia, só cabe o componente que gasta algo dela (custa menos que o preço cheio).
-    let fits = |id: i64, cost: u32| !full || cost < price(id);
+    let fits = |id: i64, cost: u32| !full || cost < price(id, assets);
     // O item todo não dá: o componente mais caro que dá (pelo preço cheio, que é o quanto ele
     // adianta o item; empate, o que falta menos).
     let (part, cost) = missing_parts(target, &mut owned.clone(), assets, 0)
         .into_iter()
         .filter(|(id, cost)| *cost > 0 && gold >= f64::from(*cost) && fits(*id, *cost))
-        .max_by_key(|(id, cost)| (price(*id), std::cmp::Reverse(*cost)))?;
+        .max_by_key(|(id, cost)| (price(*id, assets), std::cmp::Reverse(*cost)))?;
     Some(NextItem {
         id: target,
         cost,

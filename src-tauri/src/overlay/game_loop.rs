@@ -1,28 +1,28 @@
 //! Laço da partida: a cada 1 s lê a API da partida, acha você, monta o quadro e manda para a
 //! janela; começa o scout, a leitura das cartas e a busca das médias da comparação ao vivo.
 
-use super::frame::{Frame, Inputs, build_frame, teams};
+use super::frame::{Frame, Inputs, frame_for, teams};
 use super::me::Me;
 use super::{
-    Board, Grab, LABEL, LAST, OverlayState, RETRY, RIFT_GAME_MODE, RIFT_MAP, Scan, VersusKey,
-    close_window, in_game, input, lock, offers, place_window, read_game_cfg,
+    Board, LABEL, OverlayState, RETRY, Scan, VersusKey, close_window, game_area, in_game, input,
+    lock, offers, place_window, publish, read_game_cfg,
 };
 use crate::app::Shared;
 use crate::assets::Assets;
 use crate::enemy_spells;
 use crate::fit::Profile;
 use crate::hud;
-use crate::live::{self, Game, Team};
+use crate::live::{self, Game, Player, Team};
 use crate::lola::averages;
-use crate::mode::MAYHEM_GAME_MODE;
+use crate::progress::{Live, LiveGoal, LiveInput, LiveToast};
 use crate::scout::{self, Scouting};
 use crate::settings::OverlaySettings;
 use crate::versus;
-use crate::win32::{self as win, GameRect};
+use crate::win32::GameRect;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 /// Diagnóstico no terminal (`npm run tauri dev`): só quando a mensagem muda, sem nomes.
 fn note(last: &mut String, msg: &str) {
@@ -75,7 +75,7 @@ pub(super) fn board(
     rect: GameRect,
     edit: bool,
 ) -> Option<Board> {
-    if !settings.enabled || !settings.spells || edit || game.map != RIFT_MAP {
+    if !settings.enabled || !settings.spells || edit || !game.is_rift() {
         return None;
     }
     let my_team = me.find(game)?.team;
@@ -141,7 +141,7 @@ async fn start_scout(shared: &Arc<Shared>, st: &Arc<OverlayState>, session: u32)
 /// As médias que a comparação ao vivo quer agora. `None` = desligada, fora das partidas normais do
 /// Summoner's Rift, sem saber quem é você ou sem rota (personalizada, treino).
 pub(super) fn versus_wanted(me: &Me, game: &Game, settings: &OverlaySettings) -> Option<VersusKey> {
-    if !settings.versus || game.map != RIFT_MAP || game.mode != RIFT_GAME_MODE {
+    if !settings.versus || !game.is_rift_classic() {
         return None;
     }
     let p = me.find(game)?;
@@ -195,6 +195,66 @@ fn scout_view(
     lock(&st.scout).view(game, &alias)
 }
 
+/// Diagnóstico de uma volta: a área do jogo e se você foi achado (só o seu campeão; sem nomes).
+fn game_note(rect: GameRect, game: &Game, me: &Me, you: Option<&Player>) -> String {
+    format!(
+        "jogo {}x{} em ({}, {}), em primeiro plano: {}; você: {}",
+        rect.w,
+        rect.h,
+        rect.x,
+        rect.y,
+        rect.foreground,
+        match you {
+            Some(p) => p.alias.clone(),
+            None => format!(
+                "NÃO achado (campeão da seleção: {}; {} jogadores; habilidades: {:?})",
+                me.alias.as_deref().unwrap_or("nenhum"),
+                game.players.len(),
+                game.ability_ids
+            ),
+        }
+    )
+}
+
+/// Diagnóstico do quadro: onde ficaram os inibidores, o próximo item, as cartas e os feitiços.
+fn frame_note(frame: &Frame, board: Option<&Board>) -> String {
+    format!(
+        "quadro: inibidores {:?}, próximo item {:?}, cartas {:?}, build {:?}, feitiços {:?}",
+        frame
+            .inhibitors
+            .iter()
+            .map(|t| (t.ally, t.x.round(), t.y.round()))
+            .collect::<Vec<_>>(),
+        frame.next_item.as_ref().map(|n| n.id),
+        frame.cards.as_ref().map(|c| c.champion_id),
+        frame.cards.as_ref().and_then(|c| c.style),
+        board.map(|b| {
+            b.slots
+                .iter()
+                .map(|s| (s.alias.clone(), s.spell, s.icon.x.round(), s.icon.y.round()))
+                .collect::<Vec<_>>()
+        })
+    )
+}
+
+/// Foco e avisos de conquista desta volta: só os seus números, os do seu time e o inimigo da sua
+/// rota.
+fn goals(tracker: &mut Live, game: &Game, p: &Player) -> (Option<LiveGoal>, Option<LiveToast>) {
+    let foe = game
+        .players
+        .iter()
+        .find(|x| x.team != p.team && !p.position.is_empty() && x.position == p.position);
+    tracker.tick(&LiveInput {
+        time: game.time,
+        me: p,
+        team: game.players.iter().filter(|x| x.team == p.team).collect(),
+        foe,
+        health: game.health,
+        first_blood: game.events.iter().any(|e| e.name == "FirstBlood"),
+        gold: game.gold,
+    })
+}
+
 /// Uma partida: até a fase sair de `GameStart`/`InProgress`/`Reconnect`.
 pub(super) async fn follow_game(
     app: &AppHandle,
@@ -202,23 +262,7 @@ pub(super) async fn follow_game(
     st: &Arc<OverlayState>,
     http: &reqwest::Client,
 ) {
-    // Nada da partida anterior: gráfico, tecla segurada, primeiro plano. O modo de ajuste aberto
-    // antes da partida também sai: com ele a janela pega o mouse na tela toda e o clique não chega
-    // ao jogo (na partida, ele só liga pela bandeja ou pelas configurações).
-    st.edit.store(false, Ordering::Relaxed);
-    lock(&st.history).clear();
-    st.tab.store(false, Ordering::Relaxed);
-    st.foreground.store(false, Ordering::Relaxed);
-    *lock(&st.scan) = None;
-    st.clear_board();
-    lock(&st.spells).clear();
-    *lock(&st.versus) = None;
-    *lock(&st.grab) = Grab::default();
-    let session = {
-        let mut scout = lock(&st.scout);
-        *scout = Scouting::default();
-        st.session.fetch_add(1, Ordering::SeqCst).wrapping_add(1)
-    };
+    let session = st.begin_session();
     input::watch_scoreboard(app, st, session);
     // Cartas oferecidas: a leitura da tela roda em outra thread.
     offers::start(app, shared, st, session).await;
@@ -238,7 +282,7 @@ pub(super) async fn follow_game(
     // Scout: já pedido nesta partida; e se a API já respondeu (o carregamento acabou).
     let (mut scout_asked, mut started) = (false, false);
     // Foco e avisos de conquista: o seu progresso visto no começo da partida.
-    let mut tracker = crate::progress::Live::new(crate::career::live_plan(shared).await);
+    let mut tracker = Live::new(crate::career::live_plan(shared).await);
     loop {
         if !in_game(&shared.snapshot.lock().await.phase) {
             break;
@@ -249,8 +293,7 @@ pub(super) async fn follow_game(
         if !settings.enabled && !edit {
             crate::web::sync(app, &settings, None, false);
             note(&mut last_state, "desligado nas configurações");
-            *lock(&st.scan) = None;
-            st.clear_board();
+            st.pause_inputs();
             if placed.take().is_some() {
                 close_window(app);
             }
@@ -269,7 +312,7 @@ pub(super) async fn follow_game(
         }
         let game = live::fetch(http).await.and_then(live::parse);
         started |= game.is_some();
-        let (game, rect) = match (game, win::game_rect()) {
+        let (game, rect) = match (game, game_area()) {
             (Some(game), Some(rect)) => (game, rect),
             (game, rect) => {
                 note(
@@ -281,8 +324,7 @@ pub(super) async fn follow_game(
                     },
                 );
                 st.foreground.store(false, Ordering::Relaxed);
-                *lock(&st.scan) = None;
-                st.clear_board();
+                st.pause_inputs();
                 crate::web::sync(app, &settings, rect, edit);
                 // Tela de carregamento: só o scout (a API da partida ainda não responde).
                 let assets = shared.assets.read().await.clone();
@@ -305,8 +347,7 @@ pub(super) async fn follow_game(
                     frame.loading = true;
                 }
                 if placed.is_some() {
-                    let _ = app.emit_to(LABEL, "overlay", &frame);
-                    *lock(&LAST) = Some(frame);
+                    publish(app, frame);
                 }
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
@@ -316,10 +357,14 @@ pub(super) async fn follow_game(
         lock(&st.grab).origin = (rect.x, rect.y);
         ensure_window(app, rect, edit, &mut placed);
         crate::web::sync(app, &settings, Some(rect), edit);
+        // Você nesta volta, o mesmo em tudo: a seleção e a importação mudam o `Me` em outra thread.
+        let me = lock(&st.me).clone();
+        let you = me.find(&game);
+        let assets = shared.assets.read().await.clone();
         if (settings.cards || settings.offered)
-            && game.mode == MAYHEM_GAME_MODE
-            && let Some(assets) = shared.assets.read().await.clone()
-            && let Some((alias, build)) = cards_wanted(&lock(&st.me), &game, &assets)
+            && game.is_mayhem()
+            && let Some(assets) = assets.as_deref()
+            && let Some((alias, build)) = cards_wanted(&me, &game, assets)
         {
             let key = build.as_ref().map(Profile::rounded);
             let again = cards_asked.as_ref().is_none_or(|(a, b, at)| {
@@ -337,71 +382,36 @@ pub(super) async fn follow_game(
                 });
             }
         }
-        let assets = shared.assets.read().await.clone();
-        let mut frame = {
-            let me = lock(&st.me);
-            let mayhem = settings.offered && rect.foreground && game.mode == MAYHEM_GAME_MODE;
-            *lock(&st.scan) = me
-                .find(&game)
-                .filter(|_| mayhem)
-                .and_then(|p| me.cards_of(&p.alias))
-                .map(|cards| Scan {
-                    rect,
-                    cards: cards.clone(),
-                });
-            note(
-                &mut last_state,
-                &format!(
-                    "jogo {}x{} em ({}, {}), em primeiro plano: {}; você: {}",
-                    rect.w,
-                    rect.h,
-                    rect.x,
-                    rect.y,
-                    rect.foreground,
-                    match me.find(&game) {
-                        Some(p) => p.alias.clone(),
-                        None => format!(
-                            "NÃO achado (campeão da seleção: {}; {} jogadores; habilidades: {:?})",
-                            me.alias.as_deref().unwrap_or("nenhum"),
-                            game.players.len(),
-                            game.ability_ids
-                        ),
-                    }
-                ),
-            );
-            build_frame(
-                &Inputs {
-                    game: &game,
-                    me: &me,
-                    assets: assets.as_deref(),
-                    hud: hud_cfg,
-                    settings: &settings,
-                    w: f64::from(rect.w),
-                    h: f64::from(rect.h),
-                },
-                &mut lock(&st.history),
-            )
+        let mayhem = settings.offered && rect.foreground && game.is_mayhem();
+        *lock(&st.scan) = you
+            .filter(|_| mayhem)
+            .and_then(|p| me.cards_of(&p.alias))
+            .map(|cards| Scan {
+                rect,
+                cards: cards.clone(),
+            });
+        note(&mut last_state, &game_note(rect, &game, &me, you));
+        let inputs = Inputs {
+            game: &game,
+            me: &me,
+            assets: assets.as_deref(),
+            hud: hud_cfg,
+            settings: &settings,
+            w: f64::from(rect.w),
+            h: f64::from(rect.h),
         };
-        let board = {
-            let me = lock(&st.me);
-            board(&game, &me, assets.as_deref(), &settings, rect, edit)
-        };
-        match board {
+        let mut frame = frame_for(&inputs, you, &mut lock(&st.history));
+        match board(&game, &me, assets.as_deref(), &settings, rect, edit) {
             Some(b) => frame.spells = st.set_board(b),
             None => st.clear_board(),
         }
-        if settings.scout && game.map == RIFT_MAP {
-            let mine = lock(&st.me).find(&game).map(|p| p.team);
-            frame.scout = scout_view(st, mine.map(|t| (&game, t)), assets.as_deref());
+        if settings.scout && game.is_rift() {
+            frame.scout = scout_view(st, you.map(|p| (&game, p.team)), assets.as_deref());
         }
-        let wanted = versus_wanted(&lock(&st.me), &game, &settings);
-        if let Some(key) = wanted {
+        if let Some(key) = versus_wanted(&me, &game, &settings) {
             let ready = lock(&st.versus).clone().filter(|(k, _)| *k == key);
             if let Some((_, reference)) = ready {
-                let me = lock(&st.me);
-                frame.versus = me
-                    .find(&game)
-                    .and_then(|p| versus::live_view(p, game.time, &reference));
+                frame.versus = you.and_then(|p| versus::live_view(p, game.time, &reference));
             } else if versus_asked
                 .as_ref()
                 .is_none_or(|(k, at)| *k != key || ticks.wrapping_sub(*at) >= RETRY)
@@ -418,25 +428,13 @@ pub(super) async fn follow_game(
         }
         // Foco e conquistas: só no Rift contra jogadores, só com números seus. O laço anda mesmo
         // com a opção desligada (ligar no meio da partida não inventa o que já passou).
-        if game.map == RIFT_MAP && game.mode == RIFT_GAME_MODE {
-            let me = lock(&st.me);
-            if let Some(p) = me.find(&game) {
-                let foe = game.players.iter().find(|x| {
-                    x.team != p.team && !p.position.is_empty() && x.position == p.position
-                });
-                let (goal, toast) = tracker.tick(&crate::progress::LiveInput {
-                    time: game.time,
-                    me: p,
-                    team: game.players.iter().filter(|x| x.team == p.team).collect(),
-                    foe,
-                    health: game.health,
-                    first_blood: game.events.iter().any(|e| e.name == "FirstBlood"),
-                    gold: game.gold,
-                });
-                if settings.goals {
-                    frame.goal = goal;
-                    frame.toast = toast;
-                }
+        if game.is_rift_classic()
+            && let Some(p) = you
+        {
+            let (goal, toast) = goals(&mut tracker, &game, p);
+            if settings.goals {
+                frame.goal = goal;
+                frame.toast = toast;
             }
         }
         // No ajuste, o aviso de exemplo mostra onde ele aparece.
@@ -445,29 +443,12 @@ pub(super) async fn follow_game(
         }
         note(
             &mut last_state_frame,
-            &format!(
-                "quadro: inibidores {:?}, próximo item {:?}, cartas {:?}, build {:?}, feitiços {:?}",
-                frame
-                    .inhibitors
-                    .iter()
-                    .map(|t| (t.ally, t.x.round(), t.y.round()))
-                    .collect::<Vec<_>>(),
-                frame.next_item.as_ref().map(|n| n.id),
-                frame.cards.as_ref().map(|c| c.champion_id),
-                frame.cards.as_ref().and_then(|c| c.style),
-                lock(&st.board).as_ref().map(|b| {
-                    b.slots
-                        .iter()
-                        .map(|s| (s.alias.clone(), s.spell, s.icon.x.round(), s.icon.y.round()))
-                        .collect::<Vec<_>>()
-                })
-            ),
+            &frame_note(&frame, lock(&st.board).as_ref()),
         );
         frame.edit = edit;
         frame.visible = rect.foreground || edit;
         frame.tab = st.tab.load(Ordering::Relaxed) || edit;
-        let _ = app.emit_to(LABEL, "overlay", &frame);
-        *lock(&LAST) = Some(frame);
+        publish(app, frame);
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
 }

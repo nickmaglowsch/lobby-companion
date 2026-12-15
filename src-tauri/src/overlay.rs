@@ -10,7 +10,9 @@
 //! Com a tecla do placar segurada, a janela aceita o mouse em cima das janelinhas (`grabs_mouse`):
 //! dá para arrastar e mudar o tamanho como no modo de ajuste; fora delas o clique continua passando.
 //!
-//! As contas ficam aqui (testáveis); a janela (`src/lib/overlay/`) só desenha o `Frame`.
+//! As contas ficam nos módulos de `overlay/` e no `shop.rs` (testáveis); a janela
+//! (`src/lib/overlay/`) só desenha o `Frame`. Aqui: o estado entre as voltas, a janela, o `game.cfg`
+//! e o começo e o fim do laço da partida (`overlay/game_loop.rs`).
 
 mod frame;
 mod game_loop;
@@ -40,21 +42,16 @@ use crate::live::{self, Team};
 use crate::lola::averages::Reference;
 use crate::mayhem::Cards;
 use crate::scout::Scouting;
+use crate::sync_util::lock;
 use crate::win32::{self as win, GameRect};
 use serde::Deserialize;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const LABEL: &str = "overlay";
-/// Mapa do Summoner's Rift na API da partida (`mapNumber`).
-const RIFT_MAP: i64 = 11;
-/// `gameMode` das partidas normais e ranqueadas do Rift.
-const RIFT_GAME_MODE: &str = "CLASSIC";
-/// Mapa do ARAM na API da partida (`mapNumber`).
-const ARAM_MAP: i64 = 12;
 /// Voltas do laço (≈ segundos) até pedir de novo as cartas ou as médias que não vieram.
 const RETRY: u32 = 60;
 
@@ -133,8 +130,18 @@ pub fn grabs_mouse(tab: bool, edit: bool, cursor: Option<(i32, i32)>, grab: &Gra
 /// Janela do overlay (0 = nenhuma): conta como o jogo em primeiro plano, se um clique nela a ativar.
 static OVERLAY_HWND: AtomicIsize = AtomicIsize::new(0);
 
-pub fn is_overlay(hwnd: isize) -> bool {
+fn is_overlay(hwnd: isize) -> bool {
     hwnd != 0 && OVERLAY_HWND.load(Ordering::Relaxed) == hwnd
+}
+
+/// Área do jogo agora. Contam como o jogo em primeiro plano o próprio jogo, um widget de navegador
+/// com o foco (`web.rs`: ele fica por cima) e o overlay (se um clique o ativou).
+fn game_area() -> Option<GameRect> {
+    let (rect, front) = win::game_rect()?;
+    Some(GameRect {
+        foreground: rect.foreground || crate::web::is_ours(front) || is_overlay(front),
+        ..rect
+    })
 }
 
 /// De quem são as médias da comparação ao vivo: campeão, lane e elo da configuração.
@@ -168,22 +175,12 @@ struct Scan {
     cards: Arc<Cards>,
 }
 
-/// Trava sem se importar com envenenamento (os dados continuam válidos: só números e textos).
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 impl OverlayState {
     /// Campeão travado na seleção (chamado pelo `app.rs`). Outro campeão: a ordem de compra
     /// guardada era do anterior (de outra partida ou de uma troca) e deixa de valer.
     pub fn set_champion(&self, alias: Option<String>) {
-        let Some(alias) = alias else {
-            return;
-        };
-        let mut me = lock(&self.me);
-        if me.alias.as_deref() != Some(alias.as_str()) {
-            me.alias = Some(alias);
-            me.forget_build();
+        if let Some(alias) = alias {
+            lock(&self.me).switch_to(alias);
         }
     }
     /// Seu lado na partida (`None` = partida nova, ainda sem a sessão lida).
@@ -232,27 +229,16 @@ impl OverlayState {
     /// Ordem de habilidades do build importado (chamado em toda importação, antes da ordem de compra).
     pub fn set_skills(&self, alias: Option<String>, skills: String) {
         let mut me = lock(&self.me);
-        if alias.is_some() && me.alias != alias {
-            me.alias = alias;
-            me.path.clear();
-            me.alt_path.clear();
-            me.shown_path.clear();
-            me.cards = None;
-            me.cards_build = None;
-            me.style = None;
+        if let Some(alias) = alias {
+            me.switch_to(alias);
         }
         me.skills = skills;
     }
     /// Ordens de compra das duas builds do conjunto importado (chamado na importação dos itens).
     pub fn set_path(&self, alias: Option<String>, path: Vec<i64>, alt: Vec<i64>) {
         let mut me = lock(&self.me);
-        if alias.is_some() && me.alias != alias {
-            me.alias = alias;
-            me.skills.clear();
-            me.shown_path.clear();
-            me.cards = None;
-            me.cards_build = None;
-            me.style = None;
+        if let Some(alias) = alias {
+            me.switch_to(alias);
         }
         me.path = path;
         me.alt_path = alt;
@@ -326,6 +312,38 @@ impl OverlayState {
     /// Sem placar para clicar (as contagens em andamento continuam).
     fn clear_board(&self) {
         *lock(&self.board) = None;
+    }
+    /// Nada para ler na tela nem placar para clicar (overlay desligado, sem a partida ou sem a
+    /// janela do jogo).
+    fn pause_inputs(&self) {
+        *lock(&self.scan) = None;
+        self.clear_board();
+    }
+    /// Partida nova: nada da anterior (gráfico, tecla segurada, primeiro plano, placar, feitiços,
+    /// comparação, scout). O modo de ajuste aberto antes da partida também sai: com ele a janela
+    /// pega o mouse na tela toda e o clique não chega ao jogo (na partida, ele só liga pela bandeja
+    /// ou pelas configurações). Devolve o número da sessão das threads desta partida.
+    fn begin_session(&self) -> u32 {
+        self.edit.store(false, Ordering::Relaxed);
+        lock(&self.history).clear();
+        self.tab.store(false, Ordering::Relaxed);
+        self.foreground.store(false, Ordering::Relaxed);
+        self.pause_inputs();
+        lock(&self.spells).clear();
+        *lock(&self.versus) = None;
+        *lock(&self.grab) = Grab::default();
+        let mut scout = lock(&self.scout);
+        *scout = Scouting::default();
+        self.session.fetch_add(1, Ordering::SeqCst).wrapping_add(1)
+    }
+    /// Fim da partida: as threads da tecla do placar e da leitura das cartas saem, o modo de ajuste
+    /// desliga e a janela e os widgets de navegador fecham.
+    fn end_session(&self, app: &AppHandle) {
+        self.session.fetch_add(1, Ordering::SeqCst);
+        self.edit.store(false, Ordering::Relaxed);
+        *lock(&LAST) = None;
+        close_window(app);
+        crate::web::stop(app);
     }
     /// Placar do quadro de agora e as contagens que ainda valem.
     fn set_board(&self, b: Board) -> Vec<enemy_spells::View> {
@@ -437,11 +455,6 @@ fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-/// Jogo aberto (mesmo minimizado).
-pub fn game_running() -> bool {
-    win::game_running()
-}
-
 /// Com o overlay ligado, troca a tela cheia do jogo por "Sem bordas" no `game.cfg` (pedido do
 /// usuário em 2026-11-27: em tela cheia exclusiva janela nenhuma aparece por cima, e desenhar
 /// dentro do jogo exigiria injeção). Só com o jogo fechado: ele regrava o arquivo ao sair. O
@@ -521,8 +534,7 @@ pub fn set_edit(app: &AppHandle, on: bool) {
                 Some((r, frame)) => {
                     show_window(&handle, r, true);
                     // A janela recém-criada pede o quadro com `overlay_frame` quando carrega.
-                    let _ = handle.emit_to(LABEL, "overlay", &frame);
-                    *lock(&LAST) = Some(frame);
+                    publish(&handle, frame);
                 }
                 None => {
                     destroy_window(&handle);
@@ -539,6 +551,12 @@ static LAST: Mutex<Option<Frame>> = Mutex::new(None);
 
 pub fn last_frame() -> Option<Frame> {
     lock(&LAST).clone()
+}
+
+/// Manda o quadro para a janela e guarda como o último.
+fn publish(app: &AppHandle, frame: Frame) {
+    let _ = app.emit_to(LABEL, "overlay", &frame);
+    *lock(&LAST) = Some(frame);
 }
 
 /// Laço da partida: começa em `GameStart`/`InProgress` e termina quando a partida acaba.
@@ -560,12 +578,7 @@ pub async fn run(app: AppHandle, shared: Arc<Shared>) {
     loop {
         follow_game(&app, &shared, &st, &http).await;
         eprintln!("[overlay] partida acabou");
-        // As threads da tecla do placar e da leitura das cartas saem.
-        st.session.fetch_add(1, Ordering::SeqCst);
-        st.edit.store(false, Ordering::Relaxed);
-        *lock(&LAST) = None;
-        close_window(&app);
-        crate::web::stop(&app);
+        st.end_session(&app);
         st.running.store(false, Ordering::SeqCst);
         // Um `run` chamado entre a última olhada na fase e a linha de cima voltou sem fazer nada
         // (este laço ainda contava como rodando). Se a fase voltou para a partida (cliente
@@ -598,7 +611,7 @@ pub(crate) mod tests {
     use crate::fit::{Profile, Style};
     use crate::hud::HudConfig;
     use crate::live::Event;
-    use crate::live::{Game, Player};
+    use crate::live::{ARAM_MAP, Game, Player, RIFT_GAME_MODE};
     use crate::settings::OverlaySettings;
     use crate::shop::NextItem;
     use std::collections::HashMap;

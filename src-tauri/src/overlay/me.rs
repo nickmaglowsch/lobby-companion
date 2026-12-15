@@ -7,7 +7,7 @@ use crate::live::{Game, Player, Team};
 use crate::mayhem::Cards;
 use std::sync::Arc;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Me {
     pub alias: Option<String>,
     pub path: Vec<i64>,
@@ -30,6 +30,14 @@ pub struct Me {
 }
 
 impl Me {
+    /// Outro campeão (`alias`): o build, as cartas e o estilo guardados eram do anterior (de outra
+    /// partida ou de uma troca) e deixam de valer. O mesmo campeão mantém tudo.
+    pub(super) fn switch_to(&mut self, alias: String) {
+        if self.alias.as_deref() != Some(alias.as_str()) {
+            self.alias = Some(alias);
+            self.forget_build();
+        }
+    }
     /// Esquece o build, as cartas e o estilo (campeão ou seleção nova).
     pub(super) fn forget_build(&mut self) {
         self.path.clear();

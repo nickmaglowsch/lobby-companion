@@ -49,8 +49,9 @@ mod imp {
         unsafe { FindWindowW(std::ptr::null(), TITLE.as_ptr()) }
     }
 
-    /// Área de desenho da janela do jogo.
-    pub fn game_rect() -> Option<GameRect> {
+    /// Área de desenho da janela do jogo (`foreground` = ele mesmo em primeiro plano) e a janela que
+    /// está em primeiro plano agora (quem chama decide se uma janela dele também conta como o jogo).
+    pub fn game_rect() -> Option<(GameRect, isize)> {
         let hwnd = find();
         // SAFETY: chamadas Win32 só de leitura, com buffers válidos durante a chamada.
         unsafe {
@@ -75,17 +76,15 @@ mod imp {
             if w < 100 || h < 100 {
                 return None;
             }
-            // Um widget de navegador com o foco (`web.rs`) conta como o jogo: ele fica por cima.
             let fg = GetForegroundWindow();
-            Some(GameRect {
+            let rect = GameRect {
                 x: p.x,
                 y: p.y,
                 w: w.unsigned_abs(),
                 h: h.unsigned_abs(),
-                foreground: fg == hwnd
-                    || crate::web::is_ours(fg as isize)
-                    || crate::overlay::is_overlay(fg as isize),
-            })
+                foreground: fg == hwnd,
+            };
+            Some((rect, fg as isize))
         }
     }
 
@@ -193,7 +192,7 @@ mod imp {
     }
     pub fn raise(_hwnd: isize) {}
     /// Fora do Windows (desenvolvimento) não há jogo: o overlay só abre no modo de ajuste.
-    pub fn game_rect() -> Option<GameRect> {
+    pub fn game_rect() -> Option<(GameRect, isize)> {
         None
     }
     pub fn game_running() -> bool {
