@@ -1,7 +1,8 @@
 <script lang="ts">
   // Uma linha por campeão ao longo da partida: a escolhida em destaque, as outras apagadas na cor do
   // time, o campeão no fim de cada uma e a lista dos dois times ao lado.
-  import { championIcon, type Review, type ReviewRow, type SeriesId } from "$lib/api";
+  import { championIcon } from "$lib/icons";
+  import type { Review, ReviewRow, SeriesId } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { num, t } from "$lib/i18n/index.svelte";
   import { at, compact } from "./profile";

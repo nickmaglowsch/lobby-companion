@@ -1,6 +1,6 @@
 // Linha do tempo da análise (`Match.svelte`, aba `timeline`): os momentos para rever no replay (`Review.replay`), o
 // que aconteceu sem você (`Review.missed`) e as marcas do gráfico, sem estado.
-import type { Objective, Review, ReviewMissed, ReviewMoment, ReviewSwing } from "$lib/api";
+import type { Objective, Review, ReviewMissed, ReviewMoment, ReviewSwing } from "$lib/types";
 import { num, pct, t } from "$lib/i18n/index.svelte";
 import { at, objectiveName } from "./profile";
 

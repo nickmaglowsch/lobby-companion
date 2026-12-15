@@ -1,6 +1,6 @@
 // Partes puras do estúdio de temas: telas da prévia, texto do arquivo e as regras da loja para publicar.
 import { beforeEach, describe, expect, it } from "vitest";
-import type { StoreItem } from "$lib/api";
+import type { StoreItem } from "$lib/types";
 import { compact, DEFAULT, normalize, type Theme } from "$lib/theme/schema";
 import { SCREENS } from "./screens";
 import { studio, text } from "./state.svelte";

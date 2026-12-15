@@ -1,6 +1,6 @@
 // Causa de cada morte e foco da partida (`focus.ts`), com os textos reais do `en.json`.
 import { describe, expect, it } from "vitest";
-import type { DeathTag, Review } from "$lib/api";
+import type { DeathTag, Review } from "$lib/types";
 import en from "$lib/i18n/locales/en.json";
 import { mockHome, mockReview } from "$lib/mockProfile";
 import { DEATH_TAGS, RULES, TIP_RULES, deathTags, focusView, isTag, knownRule, lostPhaseText, nextRule, phaseName, ruleOfGame, ruleRecord, ruleText, tagHint, tagLabel } from "./focus";

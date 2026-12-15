@@ -1,6 +1,6 @@
 // Temporadas da tela do elo e da evolução na inicial: os pontos de cada uma (elos lidos do cliente,
 // o PdL de cada ranqueada e os registros do OP.GG), o eixo e os nomes.
-import type { ClientSeason, Home, Ladder, Rank } from "$lib/api";
+import type { ClientSeason, Home, Ladder, Rank } from "$lib/types";
 import { i18n, t } from "$lib/i18n/index.svelte";
 import { pointsShort, pointsTier, rankPoints } from "./profile";
 

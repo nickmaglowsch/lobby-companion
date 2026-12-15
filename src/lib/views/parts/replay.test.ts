@@ -1,6 +1,6 @@
 // Momentos para rever no replay, o que foi sem você e as marcas do gráfico (`replay.ts`), com os textos do `en.json`.
 import { describe, expect, it } from "vitest";
-import type { Review, ReviewMoment } from "$lib/api";
+import type { Review, ReviewMoment } from "$lib/types";
 import { mockReview } from "$lib/mockProfile";
 import { missedView, replayView, swingAt, timelineMarks } from "./replay";
 

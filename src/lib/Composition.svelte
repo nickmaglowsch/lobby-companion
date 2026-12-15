@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { championIcon, icon, pct, type DamageType, type TeamMix } from "./api";
+  import { pct, t } from "./i18n/index.svelte";
+  import { championIcon, icon } from "./icons";
+  import type { DamageType, TeamMix } from "./types";
   import { app } from "./app.svelte";
-  import { t } from "./i18n/index.svelte";
 
   // Composição de dano dos dois times (tipo de dano do próprio cliente) e, quando o inimigo
   // concentra um tipo, os itens de armadura/resistência mágica do seu build. Só exibição.

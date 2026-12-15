@@ -1,6 +1,6 @@
 // Temporadas da tela do elo (`seasons.ts`): lista, pontos de cada uma, pico, trechos sem registro e eixos.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ClientSeason, Home, LpGame, Rank, RankPoint } from "$lib/api";
+import type { ClientSeason, Home, LpGame, Rank, RankPoint } from "$lib/types";
 import { mockHome } from "$lib/mockProfile";
 import { rankPoints } from "./profile";
 import { GAP, gaps, ladderShare, monthTicks, rankAxis, seasonList, seasonName, seasonPeak, seasonPoints, tierColor, type EloPoint, type Season } from "./seasons";
@@ -15,7 +15,7 @@ const game = (t: number, queue: number, tier: string, division: number, lp: numb
 });
 const emptyClient: ClientSeason = { id: 0, end: 0, peak: {}, lastEnd: {}, lastPeak: {} };
 const home = (over: Partial<Home>): Home => ({
-  name: "Invocador", tag: "BR1", icon: 0, level: 1, ranks: {}, games: [], seasons: [], currentSeason: 0, season: emptyClient, lpGames: [], ...over,
+  name: "Invocador", tag: "BR1", icon: 0, level: 1, ranks: {}, games: [], seasons: [], currentSeason: 0, season: emptyClient, lpGames: [], recurring: [], rule: null, ...over,
 });
 const season = (over: Partial<Season>): Season => ({ key: "x", id: 0, from: null, to: null, current: false, ...over });
 

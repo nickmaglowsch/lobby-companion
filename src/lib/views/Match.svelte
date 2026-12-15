@@ -2,11 +2,13 @@
   // Fim de partida (e qualquer partida do histórico): os seus números em cartões contra um elo à
   // escolha, o oponente ou a sua média, com o gráfico minuto a minuto do cartão escolhido, o que dava
   // para melhorar, o placar, as estatísticas e os gráficos dos dez campeões e a linha do tempo.
-  import { api, championIcon, championSplash, laneName, type Review, type ReviewDeath, type ReviewTip, type SeriesId } from "$lib/api";
+  import { api } from "$lib/api";
+  import { laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
+  import { championIcon, championSplash } from "$lib/icons";
+  import type { Review, ReviewDeath, ReviewTip, SeriesId } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { query } from "$lib/env";
   import { theme } from "$lib/theme/theme.svelte";
-  import { num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
   import PlayersChart from "./parts/PlayersChart.svelte";

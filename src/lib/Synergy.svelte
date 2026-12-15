@@ -1,8 +1,9 @@
 <script lang="ts">
   // Sinergia do seu campeão (escolhido ou declarado) com cada aliado declarado, pelo
   // `ep=build-team` do lolalytics: WR da dupla, o WR geral do seu campeão e a amostra.
-  import { championIcon, pct, pts, laneName, type Assets, type SynergyAdvice } from "./api";
-  import { t } from "./i18n/index.svelte";
+  import { pct, pts, laneName, t } from "./i18n/index.svelte";
+  import { championIcon } from "./icons";
+  import type { Assets, SynergyAdvice } from "./types";
 
   let { synergy, assets }: { synergy: SynergyAdvice; assets: Assets | null } = $props();
 

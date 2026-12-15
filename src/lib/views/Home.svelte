@@ -1,6 +1,8 @@
 <script lang="ts">
   // Tela inicial: elo da solo e da flex ao longo do tempo, você contra o próximo elo e o histórico.
-  import { api, championIcon, icon, type Ladder } from "$lib/api";
+  import { api } from "$lib/api";
+  import { championIcon, icon } from "$lib/icons";
+  import type { Ladder } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { num, pct, pts, t } from "$lib/i18n/index.svelte";
   import { theme } from "$lib/theme/theme.svelte";

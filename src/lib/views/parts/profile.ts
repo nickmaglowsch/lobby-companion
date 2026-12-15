@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Averages, DeathKind, Habit, MatchLine, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
+import type { Averages, DeathKind, Habit, MatchLine, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/types";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];

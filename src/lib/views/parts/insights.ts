@@ -1,5 +1,5 @@
 // Contas do plano de jogo, do "Seu plano" e do histórico no confronto (`DraftInsights.svelte`, `app.refreshInsights`), sem estado.
-import type { DeathKind, DeathTag, GameMode, GamePhase, GamePlan, HistoryPlan, MatchupRecord, PlanHabit, Settings } from "$lib/api";
+import type { DeathKind, DeathTag, GameMode, GamePhase, GamePlan, HistoryPlan, MatchupRecord, PlanHabit, Settings } from "$lib/types";
 import { RULES } from "./focus";
 
 export const PHASES: GamePhase[] = ["early", "mid", "late"];

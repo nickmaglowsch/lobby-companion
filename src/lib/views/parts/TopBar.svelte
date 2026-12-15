@@ -4,10 +4,10 @@
   // A janela não tem a moldura do Windows: a barra arrasta a janela (clique duplo maximiza; botões,
   // campos e itens de lista não arrastam) e guarda o canto dos botões da janela (`WindowControls`).
   import { onMount, type Snippet } from "svelte";
-  import { api, phaseName } from "$lib/api";
+  import { api } from "$lib/api";
+  import { phaseName, t } from "$lib/i18n/index.svelte";
   import { app } from "$lib/app.svelte";
   import logo from "$lib/assets/logo.png";
-  import { t } from "$lib/i18n/index.svelte";
   import { theme } from "$lib/theme/theme.svelte";
   import ModeSelect from "./ModeSelect.svelte";
   import Nav from "./Nav.svelte";

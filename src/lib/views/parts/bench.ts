@@ -1,5 +1,5 @@
 // Banco do ARAM (`BenchList`): a diferença para o seu campeão e onde o banco aparece no layout por fase.
-import type { BenchOption, GameMode } from "$lib/api";
+import type { BenchOption, GameMode } from "$lib/types";
 import type { Stage } from "$lib/app.svelte";
 
 /** Pontos de WR do campeão para o seu (arredondado a 1 casa, como o WR na tela). O seu, quem não

@@ -1,6 +1,6 @@
 // Métrica das sugestões de ban e pick e dos itens (`metric.rs`): textos, unidade e a conta dos itens.
 // No modo WR os textos são os mesmos de antes (chaves já existentes); os do WPA ficam em `metric.*`.
-import type { Combo, ItemStat } from "./api";
+import type { Combo, ItemStat } from "./types";
 import { fixed, pct, pts, t } from "./i18n/index.svelte";
 
 export type Metric = "wpa" | "wr";

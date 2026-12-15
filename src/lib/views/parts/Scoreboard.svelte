@@ -2,7 +2,9 @@
   // Placar dos dois times, com o que o cliente mostra no fim da partida, a colocação (MVP a 10º, pela
   // conta do app) e, ao abrir, nome, elo e hábitos de cada jogador (`postgame.rs`; quem o jogo
   // escondia ou tem perfil fechado fica só com o campeão). O nome abre o OP.GG com o clique.
-  import { api, championIcon, icon, type MatchPlayer, type Review, type ReviewRow } from "$lib/api";
+  import { api } from "$lib/api";
+  import { championIcon, icon } from "$lib/icons";
+  import type { MatchPlayer, Review, ReviewRow } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { fixed, num, pct, t } from "$lib/i18n/index.svelte";
   import ObjIcon from "./ObjIcon.svelte";

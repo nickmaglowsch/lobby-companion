@@ -1,6 +1,6 @@
 // Banco do ARAM (`bench.ts`).
 import { describe, expect, it } from "vitest";
-import type { BenchOption } from "$lib/api";
+import type { BenchOption } from "$lib/types";
 import { benchDiff, benchOnBuild, diffTone, stepDone } from "./bench";
 
 const opt = (championId: number, wr: number | null, mine = false): BenchOption =>

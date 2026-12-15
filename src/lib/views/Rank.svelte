@@ -2,7 +2,8 @@
   // Tela do elo (clique na evolução da inicial): a temporada inteira no eixo do tempo e as passadas,
   // na solo ou na flex. Os pontos são os elos lidos do cliente, o PdL de cada ranqueada e, com o OP.GG
   // ligado, os registros dele (inclusive o fim e o pico das temporadas passadas).
-  import { championIcon, type Ladder, type Rank } from "$lib/api";
+  import { championIcon } from "$lib/icons";
+  import type { Ladder, Rank } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";

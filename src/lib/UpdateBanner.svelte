@@ -2,13 +2,14 @@
   // Aviso de versão nova: aparece no topo quando `update.rs` acha uma release mais nova no GitHub.
   // Só instala no clique. "Depois" esconde esta versão por 24 h (guardado no navegador do app).
   import { onMount } from "svelte";
-  import { api, type UpdateInfo, type UpdateProgress } from "$lib/api";
+  import { api } from "$lib/api";
+  import type { UpdateInfo, UpdateProgress } from "$lib/types";
   import { t } from "$lib/i18n/index.svelte";
+  import { UPDATE_SNOOZE_KEY } from "$lib/app.svelte";
 
   // `floating`: nos layouts de uma tela, o aviso fica por cima, no canto de baixo.
   let { inChampSelect = false, floating = false }: { inChampSelect?: boolean; floating?: boolean } = $props();
 
-  const SNOOZE_KEY = "lc-update-later";
   const SNOOZE_MS = 24 * 3600 * 1000;
 
   let info = $state<UpdateInfo | null>(null);
@@ -23,7 +24,7 @@
 
   function snoozed(version: string): boolean {
     try {
-      const s = JSON.parse(localStorage.getItem(SNOOZE_KEY) ?? "null");
+      const s = JSON.parse(localStorage.getItem(UPDATE_SNOOZE_KEY) ?? "null");
       return s?.version === version && Date.now() < s.until;
     } catch {
       return false;
@@ -38,7 +39,7 @@
   function later() {
     if (!info) return;
     try {
-      localStorage.setItem(SNOOZE_KEY, JSON.stringify({ version: info.version, until: Date.now() + SNOOZE_MS }));
+      localStorage.setItem(UPDATE_SNOOZE_KEY, JSON.stringify({ version: info.version, until: Date.now() + SNOOZE_MS }));
     } catch {
       /* sem armazenamento: esconde só nesta janela */
     }

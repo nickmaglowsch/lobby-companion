@@ -4,7 +4,9 @@
   // Clicar na economia ou no combate mostra embaixo o gráfico minuto a minuto (CS ou ouro) contra a
   // mesma comparação, com um texto montado por regra. Nada de nota: o anel é a própria estatística e
   // a marca é a comparação.
-  import { championIcon, championSplash, REVIEW_TIERS, type Review, type ReviewMetric } from "$lib/api";
+  import { championIcon, championSplash } from "$lib/icons";
+  import { RANK_IDS } from "$lib/options";
+  import type { Review, ReviewMetric } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { i18n, num, pct, t } from "$lib/i18n/index.svelte";
   import Gauge from "./Gauge.svelte";
@@ -27,7 +29,7 @@
   // O elo na caixa: o pedido; sem pedido, o que veio ("master_plus" quando faltou gente no alvo).
   const ref = $derived(r.reference);
   const avg = $derived(ref?.averages);
-  const shownTier = $derived(app.reviewTier ?? (ref ? (REVIEW_TIERS.includes(ref.tier) ? ref.tier : "master") : null));
+  const shownTier = $derived(app.reviewTier ?? (ref ? (RANK_IDS.includes(ref.tier) ? ref.tier : "master") : null));
   const tierColor = $derived(`var(--rank-${(shownTier ?? "silver").replace("_plus", "")})`);
   let tierWidth = $state(0);
   function chooseTier(e: Event) {
@@ -217,7 +219,7 @@
           {shownTier ? tierName(shownTier.toUpperCase()) : "—"}<i>▾</i>
         </button>
         <select class="pick-tier" aria-label={t("perf.tier")} value={shownTier} style:width="{tierWidth}px" onclick={() => (picked = "reference")} onchange={chooseTier}>
-          {#each REVIEW_TIERS as x (x)}<option value={x}>{tierName(x.toUpperCase())}</option>{/each}
+          {#each RANK_IDS as x (x)}<option value={x}>{tierName(x.toUpperCase())}</option>{/each}
         </select>
       {/if}
       {#each bases.filter((b) => !(r.rift && b === "reference")) as b (b)}

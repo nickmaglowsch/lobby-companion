@@ -1,6 +1,8 @@
 <script lang="ts">
   // Formulário de configurações, uma seção por vez (o menu fica em `SettingsDialog.svelte`).
-  import { api, tiers, regions, patches, championIcon, RANK_IDS } from "$lib/api";
+  import { api } from "$lib/api";
+  import { championIcon } from "$lib/icons";
+  import { tiers, regions, patches, RANK_IDS } from "$lib/options";
   import { app, layouts } from "$lib/app.svelte";
   import { compare, LOCALES, t } from "$lib/i18n/index.svelte";
   import { theme } from "$lib/theme/theme.svelte";

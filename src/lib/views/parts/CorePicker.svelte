@@ -3,9 +3,10 @@
   // contra um inimigo (seletor como o do elo na tela da partida: os inimigos visíveis primeiro,
   // depois todos os campeões). O conjunto de itens, o lembrete do overlay e as posições na janela
   // seguem a escolhida; sem escolha, vale o núcleo mais jogado do build geral.
-  import { championIcon, laneName, pct, type CoreSet } from "$lib/api";
+  import type { CoreSet } from "$lib/buildRules";
+  import { laneName, pct, t } from "$lib/i18n/index.svelte";
+  import { championIcon } from "$lib/icons";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
   import { matchupWpa, pp, scoreText } from "$lib/metric";
   import { vsOptions } from "$lib/vs";
 

@@ -5,7 +5,9 @@
   // (posição salva em fração da tela) e mudam de tamanho pela alça do canto (escala salva por janelinha).
   // Na partida, o mesmo vale com a tecla do placar segurada (`loose`).
   import { onMount, untrack } from "svelte";
-  import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type ObjectiveKind, type Offered, type OverlayFrame, type OverlayWidget, type Rank, type ScoutRow } from "$lib/api";
+  import { api } from "$lib/api";
+  import { championIcon, icon } from "$lib/icons";
+  import type { Assets, Cards, LiveToast, ObjectiveKind, Offered, OverlayFrame, OverlayWidget, Rank, ScoutRow } from "$lib/types";
   import { fixed, num, pct, pts, setLocale, t } from "$lib/i18n/index.svelte";
   import { devBrowser, preview, query } from "$lib/env";
   import { nodeBindings, BINDINGS, MOVABLE, type CustomWidget, type Values } from "$lib/theme/schema";

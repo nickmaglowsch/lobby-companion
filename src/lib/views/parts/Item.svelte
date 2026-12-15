@@ -3,8 +3,9 @@
   // (WPA: ≥0,5 pp acima/abaixo do típico); apagado = amostra pequena; contorno verde = defesa
   // contra o dano do time inimigo. `from` = a lista de onde ele veio (para o WPA); `slot` = uma
   // linha por partida (posição, botas) ou várias (1ª volta, situacionais).
-  import { icon, pct, type ItemStat } from "$lib/api";
-  import { t } from "$lib/i18n/index.svelte";
+  import { pct, t } from "$lib/i18n/index.svelte";
+  import { icon } from "$lib/icons";
+  import type { ItemStat } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { itemWpa, pickText, pp } from "$lib/metric";
 

@@ -4,7 +4,8 @@
   // início, recarregar, volume, fixar/só no placar, esconder e a alça do tamanho (as bordas da janela
   // também mudam o tamanho). `data-lc-safe` com cores fixas: tema nenhum some com os botões.
   import { onMount } from "svelte";
-  import { api, type WebBarState } from "$lib/api";
+  import { api } from "$lib/api";
+  import type { WebBarState } from "$lib/types";
   import { mocked, webId } from "$lib/env";
   import { setLocale, t } from "$lib/i18n/index.svelte";
 

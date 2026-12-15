@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { num, type Damage } from "./api";
-  import { t } from "./i18n/index.svelte";
+  import { num, t } from "./i18n/index.svelte";
+  import type { Damage } from "./types";
 
   // Perfil de dano do campeão (dano médio por partida no lolalytics).
   let { damage }: { damage: Damage | null } = $props();

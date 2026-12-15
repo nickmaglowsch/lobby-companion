@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { icon, pct, runeTrees, type Assets, type RuneSet } from "./api";
-  import { t } from "./i18n/index.svelte";
+  import { runeTrees } from "./buildRules";
+  import { pct, t } from "./i18n/index.svelte";
+  import { icon } from "./icons";
+  import type { Assets, RuneSet } from "./types";
 
   let { set, assets }: { set: RuneSet; assets: Assets | null } = $props();
 

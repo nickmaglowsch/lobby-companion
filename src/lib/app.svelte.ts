@@ -1,10 +1,9 @@
 // Estado da janela e ações, compartilhados pelos layouts (Clássico, Grade, Abas, Por fase).
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import { warmIcons } from "$lib/warm";
-import {
-  api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot, winRuneSet,
-  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type GamePlan, type HistoryPlan, type MatchupRecord, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
-} from "./api";
+import { api } from "./api";
+import { chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot, winRuneSet, type CoreSet } from "./buildRules";
+import type { Assets, Build, Pillar, Progress, Compare, Home, Ladder, Layout, Review, Champion, Combo, Composition, GamePlan, HistoryPlan, MatchupRecord, ItemStat, GameMode, OwnPage, RuneChoice, Settings, Snapshot, TierList } from "./types";
 import { findChampion } from "./champSearch";
 import { mocked, query } from "./env";
 import { theme } from "./theme/theme.svelte";
@@ -13,7 +12,9 @@ import { comboWpa, scoreText, type Metric } from "./metric";
 import { insightRequest } from "./views/parts/insights";
 import { generalOf } from "./vs";
 
-export type Layout = "phase" | "grid" | "tabs" | "classic";
+/** Onde o "Depois" do aviso de versão nova guarda a versão adiada (`UpdateBanner`). */
+export const UPDATE_SNOOZE_KEY = "lc-update-later";
+
 /** Layouts com o nome no idioma da janela. */
 export const layouts = (): [Layout, string][] =>
   (["phase", "grid", "tabs", "classic"] as Layout[]).map((l) => [l, t(`layout.${l}`)]);
@@ -129,7 +130,7 @@ class AppState {
   );
   /** O da configuração ou, fora do clássico (que tem outro tamanho de janela), o que o tema pede. */
   layout = $derived<Layout>(
-    (this.settings?.layout !== "classic" && !query.get("layout") && (theme.t.draft.layout as Layout)) || (this.settings?.layout as Layout) || "phase",
+    (this.settings?.layout !== "classic" && !query.get("layout") && (theme.t.draft.layout as Layout)) || this.settings?.layout || "phase",
   );
   /** Ação no cliente esperando a confirmação (tema de outra pessoa com CSS próprio). */
   ask = $state.raw<{ text: string; run: () => void } | null>(null);
@@ -190,7 +191,7 @@ class AppState {
   coreText = (c: Combo) => {
     const b = this.generalBuild ?? this.build;
     if (!b) return "";
-    const list = b.core ?? [];
+    const list = b.core;
     const k = list.findIndex((x) => x.ids.join() === c.ids.join());
     return scoreText(this.metric, c.wr, k >= 0 ? comboWpa(list, b.wr)[k] : undefined);
   };
@@ -742,7 +743,7 @@ class AppState {
     show(t("app.updateChecking"));
     try {
       // Procurar à mão mostra o aviso de novo, mesmo se você clicou em "Depois".
-      try { localStorage.removeItem("lc-update-later"); } catch { /* sem armazenamento */ }
+      try { localStorage.removeItem(UPDATE_SNOOZE_KEY); } catch { /* sem armazenamento */ }
       const u = await api.checkUpdate();
       show(u ? t("app.updateFound", { version: u.version }) : t("app.updateNone"));
     } catch (e) {

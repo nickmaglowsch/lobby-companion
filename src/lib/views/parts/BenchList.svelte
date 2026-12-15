@@ -2,9 +2,11 @@
   // ARAM: o seu campeão e os do banco. Clicar só mostra o build (a troca é no cliente).
   // ARAM comum: WR do ARAM, do maior para o menor, e a diferença para o seu; Desordem: combos de
   // cartas (não há WR na base). `compact`: só os ícones e os números (o nome fica na dica).
-  import { api, championIcon, pct, type BenchOption } from "$lib/api";
+  import { api } from "$lib/api";
+  import { pct, pts, t } from "$lib/i18n/index.svelte";
+  import { championIcon } from "$lib/icons";
+  import type { BenchOption } from "$lib/types";
   import { app } from "$lib/app.svelte";
-  import { pts, t } from "$lib/i18n/index.svelte";
   import { benchDiff, diffTone } from "./bench";
 
   let { variant = "rows", max = 12 }: { variant?: "rows" | "cards" | "compact"; max?: number } = $props();

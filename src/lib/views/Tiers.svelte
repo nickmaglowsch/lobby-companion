@@ -2,10 +2,13 @@
   // Tier list navegável: os campeões de uma lane (ou do ARAM) no elo escolhido, com a faixa e a ordem
   // do lolalytics. Clicar num campeão só mostra o build dele.
   import { onMount } from "svelte";
-  import { api, championIcon, LANE_IDS, laneName, tiers, type TierEntry } from "$lib/api";
+  import { api } from "$lib/api";
+  import { laneName, compare, num, pct, pts, t } from "$lib/i18n/index.svelte";
+  import { championIcon } from "$lib/icons";
+  import { LANE_IDS, tiers } from "$lib/options";
+  import type { TierEntry } from "$lib/types";
   import { app, type TierSort } from "$lib/app.svelte";
   import { theme } from "$lib/theme/theme.svelte";
-  import { compare, num, pct, pts, t } from "$lib/i18n/index.svelte";
   import { matches } from "$lib/champSearch";
   import TopBar from "./parts/TopBar.svelte";
 

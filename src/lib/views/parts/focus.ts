@@ -1,7 +1,7 @@
 // Causa de cada morte (etiquetas de `ReviewDeath.tags`), o foco da partida (`Review.focus`), a regra que você
 // levou para ela (`Review.rule`) e a fase em que ela foi perdida (`Review.lostPhase`): que etiquetas mostrar, o
 // texto de cada uma e o "porquê" do foco, sem estado (`Match.svelte`, `DeathTags.svelte`, `DraftInsights.svelte`).
-import type { DeathTag, GamePhase, Review, ReviewDeath, ReviewRule, ReviewTip } from "$lib/api";
+import type { DeathTag, GamePhase, Review, ReviewDeath, ReviewRule, ReviewTip } from "$lib/types";
 import { num, t } from "$lib/i18n/index.svelte";
 import { tipText } from "./profile";
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Uma meta do foco: o número a bater, as 5 últimas tentativas e quanto falta para ela subir.
-  import type { Goal } from "$lib/api";
+  import type { Goal } from "$lib/types";
   import { laneName, t } from "$lib/i18n/index.svelte";
   import { goalText, metricName, pillarName, value } from "./progress";
 

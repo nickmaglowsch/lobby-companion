@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { t } from "$lib/i18n/index.svelte";
+  import { clampScale, onPreviewMessage } from "$lib/previewBridge";
   import { assetUrl } from "$lib/theme/apply";
   import { CUSTOM_LOOK, cssProblem, isFont, normalize, OVERLAY_STYLE, SPEC, WIDGETS, compact, type Field, type Node, type Section, type Theme, type Values } from "$lib/theme/schema";
   import FieldInput from "./FieldInput.svelte";
@@ -35,18 +36,16 @@
     void studio.init();
     // Uma IA pode estar salvando na pasta: olha de novo enquanto a janela está à vista.
     const poll = setInterval(() => document.visibilityState === "visible" && studio.ready && void studio.refresh(), 1500);
-    const onMessage = (e: MessageEvent) => {
-      // A prévia do overlay manda a posição arrastada ("lc-pos") e o tamanho da alça do canto ("lc-scale").
-      const kind = e.data?.kind;
-      if (e.origin !== location.origin || (kind !== "lc-pos" && kind !== "lc-scale") || studio.trial) return;
-      const { place, pos, scale } = e.data as { place: string; pos?: [number, number]; scale?: number };
+    // A prévia do overlay manda a posição arrastada ("lc-pos") e o tamanho da alça do canto ("lc-scale").
+    const stopMessages = onPreviewMessage(["lc-pos", "lc-scale"], (m) => {
+      if (studio.trial) return;
+      const place = m.place;
       const custom = place.startsWith("custom:") ? studio.draft.overlay.custom.find((x) => `custom:${x.id}` === place) : undefined;
       const target = custom ?? (Object.hasOwn(WIDGETS, place) ? studio.draft.overlay.widgets[place] : undefined);
       if (!target) return;
-      if (kind === "lc-pos" && pos) target.pos = pos;
-      else if (kind === "lc-scale" && typeof scale === "number" && Number.isFinite(scale)) (custom ? custom.style : (target as Values)).scale =Math.min(2.5, Math.max(0.5, scale));
-    };
-    window.addEventListener("message", onMessage);
+      if (m.kind === "lc-pos" && m.pos) target.pos = m.pos as [number, number];
+      else if (m.kind === "lc-scale" && typeof m.scale === "number" && Number.isFinite(m.scale)) (custom ? custom.style : (target as Values)).scale = clampScale(m.scale);
+    });
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key.toLowerCase() === "s") (e.preventDefault(), store.open || void studio.save());
     };
@@ -55,7 +54,7 @@
     window.addEventListener("beforeunload", leave);
     return () => {
       clearInterval(poll);
-      window.removeEventListener("message", onMessage);
+      stopMessages();
       window.removeEventListener("keydown", key);
       window.removeEventListener("beforeunload", leave);
     };
