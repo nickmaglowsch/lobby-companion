@@ -240,7 +240,7 @@ pub async fn cli(slug: String, lane: String, tier: String) {
     let Some(index) = LANES.iter().position(|(_, l)| *l == lane) else {
         return println!("lane: top, jungle, middle, bottom ou support");
     };
-    let lola = crate::lola::Lolalytics::new(std::env::temp_dir().join("lobby-companion-cli"));
+    let lola = crate::lola::Lolalytics::cli();
     match crate::lola::averages::fetch(&lola, &slug, &lane, &tier).await {
         Err(e) => println!("erro: {e}"),
         Ok(None) => println!("poucas partidas"),

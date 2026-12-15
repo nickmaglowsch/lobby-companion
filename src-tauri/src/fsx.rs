@@ -24,3 +24,32 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     }
     r
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn atomic_writes_never_mix_and_leave_no_temp_files() {
+        let dir = std::env::temp_dir().join(format!("lc-atomic-{}", std::process::id()));
+        let path = dir.join("icons").join("x.png");
+        // Várias gravações do mesmo arquivo ao mesmo tempo: no fim, uma delas inteira.
+        let threads: Vec<_> = (0..8u8)
+            .map(|i| {
+                let path = path.clone();
+                std::thread::spawn(move || write_atomic(&path, &[i; 4096]))
+            })
+            .collect();
+        for t in threads {
+            // No Windows, trocar enquanto outra troca acontece pode falhar: o arquivo continua
+            // inteiro (de outra gravação) e o temporário sai.
+            let _ = t.join().unwrap();
+        }
+        let got = std::fs::read(&path).unwrap();
+        assert_eq!(got.len(), 4096);
+        assert!(got.iter().all(|b| *b == got[0]));
+        let left = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
+        assert_eq!(left, 1, "sobrou arquivo temporário");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

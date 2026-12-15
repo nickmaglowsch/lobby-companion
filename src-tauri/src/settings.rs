@@ -418,7 +418,7 @@ impl Settings {
     }
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        crate::assets::write_atomic(path, &serde_json::to_vec_pretty(self).unwrap_or_default())
+        crate::fsx::write_atomic(path, &serde_json::to_vec_pretty(self).unwrap_or_default())
     }
 
     /// Tamanho da janela para o layout: (largura, altura, largura mínima, altura mínima).

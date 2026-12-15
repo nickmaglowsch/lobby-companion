@@ -70,7 +70,7 @@ pub async fn progress_cli() {
 pub fn plan_cli(lane: Option<String>, champion: i64) {
     let path = std::env::var_os("APPDATA")
         .map_or_else(std::env::temp_dir, PathBuf::from)
-        .join("dev.nickmaglowsch.lobbycompanion")
+        .join(crate::cli::APP_ID)
         .join("profile.json");
     let Some(store) = std::fs::read(&path)
         .ok()
@@ -153,7 +153,7 @@ pub async fn cli(id: Option<i64>, home: bool) {
             .map_or_else(|| id.to_string(), |c| c.name.clone())
     };
     let slug = |id: i64| assets.champion(id).map(|c| lolalytics_slug(&c.alias));
-    let lola = Lolalytics::new(std::env::temp_dir().join("lobby-companion-cli"));
+    let lola = Lolalytics::cli();
     if home {
         for l in Ladder::ALL {
             println!("{l:?}: {:?} → {}", a.rank(l), a.target(l));

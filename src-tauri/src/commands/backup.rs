@@ -11,14 +11,6 @@ use tauri_plugin_dialog::FilePath;
 
 type Dialog = tauri_plugin_dialog::FileDialogBuilder<tauri::Wry>;
 
-/// Código do problema da cópia do histórico para a janela (`backup.err.<código>`).
-fn backup_error(p: backup::Problem) -> String {
-    serde_json::to_value(p)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
-
 /// Diálogo de arquivo do Windows na frente da janela principal.
 fn backup_dialog(app: &AppHandle) -> Dialog {
     use tauri_plugin_dialog::DialogExt;
@@ -70,7 +62,7 @@ pub async fn backup_export(app: AppHandle, shared: State<'_, Arc<Shared>>) -> Re
     let Some(path) = pick_path(dialog, |d| d.blocking_save_file()).await? else {
         return Ok(false);
     };
-    backup::export(&shared, &path).await.map_err(backup_error)?;
+    backup::export(&shared, &path).await?;
     Ok(true)
 }
 
@@ -85,7 +77,7 @@ pub async fn backup_import(
     let Some(path) = pick_path(dialog, |d| d.blocking_pick_file()).await? else {
         return Ok(None);
     };
-    let added = backup::import(&shared, &path).await.map_err(backup_error)?;
+    let added = backup::import(&shared, &path).await?;
     let _ = tauri::Emitter::emit_to(&app, MAIN, "career", ());
     Ok(Some(added))
 }
@@ -133,7 +125,7 @@ pub async fn backup_forget_cloud(
     app: AppHandle,
     shared: State<'_, Arc<Shared>>,
 ) -> Result<Settings, String> {
-    backup::forget_cloud(&shared).await.map_err(backup_error)?;
+    backup::forget_cloud(&shared).await?;
     let settings = shared
         .edit_settings(|s| {
             s.cloud_backup = false;

@@ -311,7 +311,7 @@ impl Lolalytics {
 
     /// O das linhas de comando (`cargo run -- --…`): cache em `%TEMP%\lobby-companion-cli`.
     pub fn cli() -> Self {
-        Self::new(std::env::temp_dir().join("lobby-companion-cli"))
+        Self::new(crate::cli::cache_dir())
     }
 
     /// O cache, se tem menos de 6 h e dá para ler.
@@ -392,6 +392,13 @@ impl Lolalytics {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slugs() {
+        assert_eq!(lolalytics_slug("Chogath"), "chogath");
+        assert_eq!(lolalytics_slug("MonkeyKing"), "wukong");
+        assert_eq!(lolalytics_slug("KSante"), "ksante");
+    }
 
     /// O lolalytics não tem API pública: cache de 6 h, 1 s entre requisições e User-Agent nosso.
     #[test]

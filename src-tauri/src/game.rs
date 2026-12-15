@@ -14,6 +14,10 @@ use crate::scout::{LANES, int, past_lane, text};
 use serde_json::Value;
 
 pub const RIFT_MAP: i64 = 11;
+/// Mapa do ARAM (`mapNumber` na API da partida, `map.id` na sessão do cliente).
+pub const ARAM_MAP: i64 = 12;
+/// `gameMode` das partidas normais e ranqueadas do Rift.
+pub const RIFT_GAME_MODE: &str = "CLASSIC";
 pub const SOLO_QUEUE: i64 = 420;
 pub const FLEX_QUEUE: i64 = 440;
 /// Partida mais curta que isto (segundos) foi refeita.

@@ -7,15 +7,10 @@
 //! nenhum nome passa; um recurso que precise do nome de quem o jogo mostra amplia a lista, e quem o
 //! jogo esconde (modo streamer) continua fora (regra da Riot).
 
-use crate::game::RIFT_MAP;
+use crate::game::{ARAM_MAP, RIFT_GAME_MODE, RIFT_MAP};
 use crate::mode::MAYHEM_GAME_MODE;
 use serde_json::{Map, Value};
 use std::time::Duration;
-
-/// Mapa do ARAM na API da partida (`mapNumber`; o do Summoner's Rift é `game::RIFT_MAP`).
-pub const ARAM_MAP: i64 = 12;
-/// `gameMode` das partidas normais e ranqueadas do Rift.
-pub const RIFT_GAME_MODE: &str = "CLASSIC";
 
 pub const BASE: &str = "https://127.0.0.1:2999/liveclientdata";
 

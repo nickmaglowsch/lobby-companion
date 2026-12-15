@@ -3,14 +3,13 @@
 use super::Shared;
 use super::build::{fetch, fetch_build, query};
 use super::snapshot::{BanAdvice, Ticket};
-use crate::assets::lolalytics_slug;
 use crate::bans;
 use crate::champselect::Ally;
 use crate::lola::Ep;
 use crate::lola::extra;
+use crate::lola::lolalytics_slug;
 use crate::lola::model::Build;
 use crate::metric::Metric;
-use crate::picks;
 use crate::settings::Settings;
 use std::sync::Arc;
 use tauri::AppHandle;
@@ -184,7 +183,7 @@ async fn bans_by_tier(
     let advice = match result {
         // Ninguém declarou, nem você: a lista individual espera o seu campeão.
         Ok(list) => BanAdvice {
-            picks: picks::tier_bans(&list, unavailable, 5, metric),
+            picks: crate::bans::by_tier(&list, unavailable, 5, metric),
             metric,
             by_tier: true,
             lane: Some(lane),

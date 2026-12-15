@@ -80,7 +80,7 @@ pub async fn fetch_icon(shared: &Shared, path: &str) -> Result<(Vec<u8>, String)
         _ => {
             let lcu = shared.lcu().await.ok_or("cliente fechado")?;
             let got = lcu.get_bytes(path).await?;
-            let _ = crate::assets::write_atomic(&file, &got.0);
+            let _ = crate::fsx::write_atomic(&file, &got.0);
             got
         }
     };
@@ -115,7 +115,7 @@ fn refresh_icon(shared: &Shared, path: &str, file: PathBuf) {
         if let Ok((bytes, _)) = lcu.get_bytes(&path).await
             && !bytes.is_empty()
         {
-            let _ = crate::assets::write_atomic(&file, &bytes);
+            let _ = crate::fsx::write_atomic(&file, &bytes);
         }
     });
 }
@@ -139,6 +139,6 @@ async fn fetch_splash(shared: &Shared, id: i64) -> Result<(Vec<u8>, String), Str
         .await?;
     let path = crate::assets::splash_path(&champ).ok_or("sem arte")?;
     let (bytes, _) = lcu.get_bytes(path).await?;
-    let _ = crate::assets::write_atomic(&file, &bytes);
+    let _ = crate::fsx::write_atomic(&file, &bytes);
     Ok((bytes, "image/jpeg".into()))
 }

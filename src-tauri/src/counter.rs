@@ -11,6 +11,7 @@ use crate::assets::Assets;
 use crate::composition::{self, Defense};
 use crate::fit::Style;
 use crate::live::{Game, Player};
+use crate::shop::price;
 use serde::Serialize;
 
 /// Itens que dão Feridas Dolorosas (corte de cura). Ids estáveis há anos; só valem os que existem
@@ -46,10 +47,6 @@ const DEFENSES: [(Defense, &[i64], &[i64]); 2] = [
     (Defense::Armor, &[3047, 1031, 1029], &[1031, 1029]),
     (Defense::MagicResist, &[3111, 1057, 1033], &[1057, 1033]),
 ];
-
-fn price(id: i64, assets: &Assets) -> u32 {
-    assets.items.get(&id).map_or(0, |i| i.price)
-}
 
 /// O primeiro da lista que existe no patch.
 fn first_known(ids: &[i64], assets: &Assets) -> Option<i64> {

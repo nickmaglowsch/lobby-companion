@@ -789,7 +789,7 @@ impl Store {
 
     pub fn save(&mut self, path: &Path) -> std::io::Result<()> {
         self.version = VERSION;
-        crate::assets::write_atomic(path, &self.to_bytes())
+        crate::fsx::write_atomic(path, &self.to_bytes())
     }
 
     /// O histórico como fica no arquivo (na versão atual).

@@ -255,7 +255,7 @@ impl OwnPages {
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         let json = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
-        crate::assets::write_atomic(path, &json)
+        crate::fsx::write_atomic(path, &json)
     }
 
     pub fn get(&self, champion_id: i64, id: u32) -> Option<&OwnPage> {

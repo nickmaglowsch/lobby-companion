@@ -9,8 +9,9 @@ use crate::i18n::{self, Lang};
 use crate::lcu::ws::{self, LcuEvent};
 use crate::lcu::{self, Lcu};
 use crate::mode::{self, Mode};
+use crate::sync_util::lock;
 use serde_json::Value;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tokio::sync::mpsc;
@@ -88,11 +89,7 @@ pub async fn worker(app: AppHandle) {
                         prefetch_icons(&shared, &a).await
                     })
                 };
-                let old = shared
-                    .prefetch
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .replace(task.abort_handle());
+                let old = lock(&shared.prefetch).replace(task.abort_handle());
                 if let Some(old) = old {
                     old.abort();
                 }

@@ -9,12 +9,12 @@ pub(crate) mod clock;
 pub use cli::{cli, plan_cli, progress_cli};
 
 use crate::app::{Shared, update};
-use crate::assets::lolalytics_slug;
 use crate::game::{Game, RIFT_MAP};
 use crate::history::RuleCheck;
 use crate::lcu::{Lcu, LcuError};
 use crate::lola::Lolalytics;
 use crate::lola::averages::{self, Reference};
+use crate::lola::lolalytics_slug;
 use crate::opgg::{OpGg, RiotId};
 use crate::profile::{self, Account, Compare, Home, Ladder, Line, Store, Usual};
 use crate::progress::{self, FACTS_V, FocusChoice, GameProgress, LivePlan, Pillar, Progress};
@@ -113,10 +113,8 @@ fn changed(app: &AppHandle) {
 
 /// Na seleção e na partida o app não fica lendo partidas velhas.
 async fn busy(shared: &Shared) -> bool {
-    matches!(
-        shared.snapshot.lock().await.phase.as_str(),
-        "ChampSelect" | "GameStart" | "InProgress" | "Reconnect"
-    )
+    let phase = &shared.snapshot.lock().await.phase;
+    phase == "ChampSelect" || crate::mode::in_game(phase)
 }
 
 /// Lê do cliente a conta, o elo e as 20 últimas partidas e, com a opção ligada, o OP.GG (no

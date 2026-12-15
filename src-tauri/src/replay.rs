@@ -30,7 +30,7 @@ const END_AFTER: u32 = 30;
 pub fn data_dir() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map_or_else(std::env::temp_dir, PathBuf::from)
-        .join("dev.nickmaglowsch.lobbycompanion")
+        .join(crate::cli::APP_ID)
 }
 
 fn mmss(sec: f64) -> String {

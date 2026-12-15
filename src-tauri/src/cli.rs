@@ -365,7 +365,7 @@ async fn lola_cli(slug: String, lane: Option<String>, vs: Option<String>) {
     if aram {
         q = q.into_aram();
     }
-    let client = lola::Lolalytics::new(cache_dir());
+    let client = lola::Lolalytics::cli();
     match client
         .get(&q)
         .await
@@ -639,7 +639,7 @@ async fn picks_cli(lane: String, enemies: Vec<String>, allies: Vec<String>) {
         region: s.region.clone(),
         ..Default::default()
     };
-    let client = lola::Lolalytics::new(cache_dir());
+    let client = lola::Lolalytics::cli();
     let list = match client
         .get(&q(Ep::List, "", Some(lane.clone()), None))
         .await
@@ -739,7 +739,7 @@ async fn picks_cli(lane: String, enemies: Vec<String>, allies: Vec<String>) {
                 parts.join(" | ")
             );
         }
-        for b in picks::tier_bans(&list, &[], 5, metric) {
+        for b in crate::bans::by_tier(&list, &[], 5, metric) {
             let t = b.tier.as_ref();
             println!(
                 "ban pela tier list ({metric:?}): #{} +{:.3} (WR {:.2}%, PR {:.2}%, BR {:.2}%)",

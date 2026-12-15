@@ -278,8 +278,7 @@ impl Store {
             };
             let bytes = serde_json::to_vec(&out).map_err(|e| e.to_string())?;
             let _ = std::fs::create_dir_all(self.official_dir());
-            crate::assets::write_atomic(&self.official_path(id), &bytes)
-                .map_err(|e| e.to_string())?;
+            crate::fsx::write_atomic(&self.official_path(id), &bytes).map_err(|e| e.to_string())?;
             changed = true;
         }
         Ok(changed)
@@ -300,7 +299,7 @@ impl Store {
                 if !is_webp(&b) {
                     return Err(crate::t!("store.bad"));
                 }
-                let _ = crate::assets::write_atomic(&path, &b);
+                let _ = crate::fsx::write_atomic(&path, &b);
                 b
             }
         };

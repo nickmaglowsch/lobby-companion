@@ -171,7 +171,7 @@ async fn fetch_versus(shared: &Shared, st: &OverlayState, session: u32, key: Ver
             }
         }
     };
-    let slug = crate::assets::lolalytics_slug(&key.alias);
+    let slug = crate::lola::lolalytics_slug(&key.alias);
     match averages::fetch(&shared.lola, &slug, key.lane, tier).await {
         Ok(Some(r)) => {
             let mut versus = lock(&st.versus);

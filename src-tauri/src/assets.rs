@@ -7,8 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// Moram em `fsx.rs` e em `lola`; continuam acessíveis por aqui.
-pub use crate::fsx::write_atomic;
-pub use crate::lola::lolalytics_slug;
+use crate::fsx::write_atomic;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Champion {
@@ -536,37 +535,6 @@ mod tests {
             "cópia vazia não serve"
         );
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn atomic_writes_never_mix_and_leave_no_temp_files() {
-        let dir = std::env::temp_dir().join(format!("lc-atomic-{}", std::process::id()));
-        let path = dir.join("icons").join("x.png");
-        // Várias gravações do mesmo arquivo ao mesmo tempo: no fim, uma delas inteira.
-        let threads: Vec<_> = (0..8u8)
-            .map(|i| {
-                let path = path.clone();
-                std::thread::spawn(move || write_atomic(&path, &[i; 4096]))
-            })
-            .collect();
-        for t in threads {
-            // No Windows, trocar enquanto outra troca acontece pode falhar: o arquivo continua
-            // inteiro (de outra gravação) e o temporário sai.
-            let _ = t.join().unwrap();
-        }
-        let got = std::fs::read(&path).unwrap();
-        assert_eq!(got.len(), 4096);
-        assert!(got.iter().all(|b| *b == got[0]));
-        let left = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
-        assert_eq!(left, 1, "sobrou arquivo temporário");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn slugs() {
-        assert_eq!(lolalytics_slug("Chogath"), "chogath");
-        assert_eq!(lolalytics_slug("MonkeyKing"), "wukong");
-        assert_eq!(lolalytics_slug("KSante"), "ksante");
     }
 
     #[test]

@@ -96,7 +96,7 @@ pub fn save(dir: &Path, id: &str, theme: &Value) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(crate::t!("themes.tooBig"));
     }
-    crate::assets::write_atomic(&path, &bytes).map_err(|e| e.to_string())
+    crate::fsx::write_atomic(&path, &bytes).map_err(|e| e.to_string())
 }
 
 /// Nome de um arquivo exportado: só o que o estúdio gera, e sempre dentro de Downloads.
@@ -263,7 +263,7 @@ pub async fn save_download(app: AppHandle, name: String, base64: String) -> Resu
     }
     let dir = app.path().download_dir().map_err(|e| e.to_string())?;
     let path = free_path(&dir, name);
-    crate::assets::write_atomic(&path, &bytes).map_err(|e| e.to_string())?;
+    crate::fsx::write_atomic(&path, &bytes).map_err(|e| e.to_string())?;
     let _ = tauri_plugin_opener::reveal_item_in_dir(&path);
     Ok(path.display().to_string())
 }

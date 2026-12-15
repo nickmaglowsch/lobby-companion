@@ -35,7 +35,8 @@ pub const MIN_PCT_LANE: f64 = 5.0;
 pub const MIN_PR_TIER: f64 = 1.0;
 
 /// Os bans pela tier list moram em `bans.rs`.
-pub use crate::bans::by_tier as tier_bans;
+#[cfg(test)]
+use crate::bans::by_tier as tier_bans;
 
 /// Força do campeão na lane: WR − média, com o encolhimento pela amostra.
 pub fn base_delta(list: &TierList, e: &TierEntry) -> f64 {

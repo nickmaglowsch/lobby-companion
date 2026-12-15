@@ -357,7 +357,7 @@ fn adopt(dir: &Path, bytes: &[u8]) -> Result<bool, String> {
     }
     let c = Catalog::parse(bytes)?;
     let _ = std::fs::create_dir_all(dir);
-    crate::assets::write_atomic(&path, bytes).map_err(|e| e.to_string())?;
+    crate::fsx::write_atomic(&path, bytes).map_err(|e| e.to_string())?;
     set(c);
     Ok(true)
 }

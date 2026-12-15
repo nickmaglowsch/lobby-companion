@@ -6,6 +6,7 @@
 //! Filas e nomes conferidos no `queues.json`/`augment-lists.json` de 2026-11-30. No cliente, numa
 //! personalizada do Desordem (2026-11-30): fila 3270, `gameMode` "KIWI", mapa 12.
 
+use crate::game::{ARAM_MAP, RIFT_MAP};
 use crate::lcu::Lcu;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -27,8 +28,6 @@ pub enum Mode {
 pub const MAYHEM_GAME_MODE: &str = "KIWI";
 const MAYHEM_QUEUES: &[i64] = &[2400, 2401, 2403, 2405, 2410, 3240, 3270];
 const MAYHEM_CLASSIC_QUEUES: &[i64] = &[2450, 3280];
-const RIFT_MAP: i64 = 11;
-const ARAM_MAP: i64 = 12;
 
 /// Fase do gameflow com a partida começando, em andamento ou sendo reaberta.
 pub fn in_game(phase: &str) -> bool {

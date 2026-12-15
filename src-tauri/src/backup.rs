@@ -533,7 +533,7 @@ pub fn read_file(path: &Path) -> Result<Store, Problem> {
 
 /// Grava o histórico inteiro num arquivo (exportar e o arquivo deste PC na pasta).
 pub fn write_file(path: &Path, store: &Store) -> Result<(), Problem> {
-    crate::assets::write_atomic(path, &store.to_bytes()).map_err(|_| Problem::Folder)
+    crate::fsx::write_atomic(path, &store.to_bytes()).map_err(|_| Problem::Folder)
 }
 
 /// O que a pasta sincronizada tem.
@@ -655,7 +655,7 @@ async fn folder_sync(shared: &Shared, dir: &Path) -> Result<bool, Problem> {
     };
     if found.own.as_deref() != Some(bytes.as_slice()) {
         tauri::async_runtime::spawn_blocking(move || {
-            crate::assets::write_atomic(&path, &bytes).map_err(|_| Problem::Folder)
+            crate::fsx::write_atomic(&path, &bytes).map_err(|_| Problem::Folder)
         })
         .await
         .map_err(|_| Problem::Folder)??;

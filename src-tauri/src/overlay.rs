@@ -41,6 +41,7 @@ use crate::hud;
 use crate::live::{self, Team};
 use crate::lola::averages::Reference;
 use crate::mayhem::Cards;
+use crate::mode::in_game;
 use crate::scout::Scouting;
 use crate::sync_util::lock;
 use crate::win32::{self as win, GameRect};
@@ -491,10 +492,6 @@ pub fn ensure_borderless() -> bool {
     ok
 }
 
-fn in_game(phase: &str) -> bool {
-    matches!(phase, "GameStart" | "InProgress" | "Reconnect")
-}
-
 /// Liga ou desliga o modo de ajuste (bandeja, configurações ou o botão "Concluir" do overlay).
 pub fn set_edit(app: &AppHandle, on: bool) {
     let Some(st) = app.try_state::<Arc<OverlayState>>() else {
@@ -609,9 +606,10 @@ pub(crate) mod tests {
     use crate::assets::Assets;
     use crate::assets::Named;
     use crate::fit::{Profile, Style};
+    use crate::game::{ARAM_MAP, RIFT_GAME_MODE};
     use crate::hud::HudConfig;
     use crate::live::Event;
-    use crate::live::{ARAM_MAP, Game, Player, RIFT_GAME_MODE};
+    use crate::live::{Game, Player};
     use crate::settings::OverlaySettings;
     use crate::shop::NextItem;
     use std::collections::HashMap;

@@ -14,8 +14,7 @@ use std::collections::HashMap;
 
 pub const UID_PREFIX: &str = "lc-";
 pub const TITLE_PREFIX: &str = "LC:";
-const SR_MAP: i64 = 11;
-const ARAM_MAP: i64 = 12;
+use crate::game::{ARAM_MAP, RIFT_MAP as SR_MAP};
 const CONSUMABLES: &[i64] = &[2055, 2003]; // Sentinela de Controle, Poção de Vida
 const ARAM_CONSUMABLES: &[i64] = &[2003]; // sem sentinelas no ARAM
 /// Categorias do cliente que não são item de build (poções, sentinelas, berloques, itens de selva).
