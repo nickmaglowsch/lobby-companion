@@ -355,10 +355,11 @@
   {#if movable(p)}<span class="grip" role="presentation" onpointerdown={(e) => grab(e, p)} ondblclick={() => resetSize(p)}></span>{/if}
 {/snippet}
 
-<!-- Caixa de uma janelinha que se arrasta e muda de tamanho: `cls` = o nome e as variantes dela (vêm antes do
-     `skin-*`); o conteúdo é `body`, com a alça do canto no fim. -->
-{#snippet widget(p: Place, cls: string, v: Values, body: Snippet, extra: { title?: string; id?: string } = {})}
-  <div class="widget {cls} {skin(v)}" class:movable={movable(p)} data-ui={p.startsWith("custom:") ? "o-custom" : `o-${p}`} data-id={extra.id} style="{at(p)}{vars(v, p)}" use:inside={at(p) + vars(v, p)} role="presentation" onpointerdown={(e) => down(e, p)} onwheel={(e) => wheel(e, p)} title={extra.title}>
+<!-- Caixa de uma janelinha que se arrasta e muda de tamanho: `ui` = o gancho do tema (`data-ui`, escrito por extenso
+     na chamada: o `themes:check` procura cada um), `cls` = o nome e as variantes dela (vêm antes do `skin-*`); o
+     conteúdo é `body`, com a alça do canto no fim. -->
+{#snippet widget(ui: string, p: Place, cls: string, v: Values, body: Snippet, extra: { title?: string; id?: string } = {})}
+  <div class="widget {cls} {skin(v)}" class:movable={movable(p)} data-ui={ui} data-id={extra.id} style="{at(p)}{vars(v, p)}" use:inside={at(p) + vars(v, p)} role="presentation" onpointerdown={(e) => down(e, p)} onwheel={(e) => wheel(e, p)} title={extra.title}>
     {@render body()}
     {@render grip(p)}
   </div>
@@ -404,7 +405,7 @@
           {/if}
         {/each}
       {/snippet}
-      {@render widget("spells", `spells ${w.spells.variant}`, w.spells, spellsBody)}
+      {@render widget("o-spells", "spells", `spells ${w.spells.variant}`, w.spells, spellsBody)}
       {#if showTab}
         {#each f.spells as sp (`${sp.championId}:${sp.spell}`)}
           <div class="spell" data-ui="o-spells" style="left:{sp.x * r}px;top:{sp.y * r}px;{vars(w.spells)}">{mmss(sp.seconds)}</div>
@@ -448,7 +449,7 @@
           </div>
         {/if}
       {/snippet}
-      {@render widget("cs", "cs", w.cs, csBody)}
+      {@render widget("o-cs", "cs", "cs", w.cs, csBody)}
     {/if}
 
     {#if s.goals && (f.goal || toast) && w.goal.show}
@@ -489,7 +490,7 @@
           </div>
         {/if}
       {/snippet}
-      {@render widget("goal", `goal ${w.goal.variant}`, w.goal, goalBody)}
+      {@render widget("o-goal", "goal", `goal ${w.goal.variant}`, w.goal, goalBody)}
     {/if}
 
     <!-- Próximo item do build e, embaixo, o item contra a composição inimiga (quando o ouro dá ou com a tecla do placar). -->
@@ -520,7 +521,7 @@
           </span>
         {/each}
       {/snippet}
-      {@render widget("item", `item ${w.item.variant}${s.nextItem && nextItem ? "" : " only-counter"}`, w.item, itemBody)}
+      {@render widget("o-item", "item", `item ${w.item.variant}${s.nextItem && nextItem ? "" : " only-counter"}`, w.item, itemBody)}
     {/if}
 
     <!-- Suas estatísticas: KDA, participação em abates e visão por minuto (só os seus números). -->
@@ -531,7 +532,7 @@
         {#if st.killShare !== null}<span><span class="muted">{t("overlay.kp")}</span> <b>{pct(Math.round(st.killShare * 100))}</b></span>{/if}
         <span><span class="muted">{t("stat.vision")}</span> <b>{fixed(st.visionPerMin, 1)}</b></span>
       {/snippet}
-      {@render widget("stats", `stats ${w.stats.variant}`, w.stats, statsBody)}
+      {@render widget("o-stats", "stats", `stats ${w.stats.variant}`, w.stats, statsBody)}
     {/if}
 
     <!-- Você menos o inimigo da sua posição (o que o placar mostra). -->
@@ -544,7 +545,7 @@
         <span><span class="muted">{t("overlay.level")}</span> <b class={tone(o.level)}>{signed(o.level)}</b></span>
         <span><span class="muted">{t("stat.goldTotal")}</span> <b class={tone(o.gold)}>{signed(o.gold)}</b></span>
       {/snippet}
-      {@render widget("opponent", `opponent ${w.opponent.variant}`, w.opponent, opponentBody)}
+      {@render widget("o-opponent", "opponent", `opponent ${w.opponent.variant}`, w.opponent, opponentBody)}
     {/if}
 
     <!-- Volta do dragão e do Barão depois de um abate e nascimento das Vastilarvas e do Arauto (destaque no último
@@ -555,7 +556,7 @@
           <span class="obj" class:soon={o.soon} class:cannon={o.kind === "cannon"}>{t(OBJECTIVE[o.kind])} <b>{mmss(o.seconds)}</b></span>
         {/each}
       {/snippet}
-      {@render widget("objectives", `objectives ${w.objectives.variant}${objectives.some((o) => o.soon) ? " soon" : ""}`, w.objectives, objectivesBody)}
+      {@render widget("o-objectives", "objectives", `objectives ${w.objectives.variant}${objectives.some((o) => o.soon) ? " soon" : ""}`, w.objectives, objectivesBody)}
     {/if}
 
     <!-- Próxima habilidade pela ordem do build importado, só com ponto sobrando. -->
@@ -569,7 +570,7 @@
           <span class="txt"><span class="label">{t("overlay.skillUp")}</span><span class="muted">{sk.order.join(" › ")}</span></span>
         {/if}
       {/snippet}
-      {@render widget("skill", `skill ${w.skill.variant}`, w.skill, skillBody)}
+      {@render widget("o-skill", "skill", `skill ${w.skill.variant}`, w.skill, skillBody)}
     {/if}
 
     <!-- Sem berloque depois do começo da partida. -->
@@ -577,7 +578,7 @@
       {#snippet trinketBody()}
         <span class="warn">!</span>{#if w.trinket.variant !== "icon"}<span>{t("overlay.noTrinket")}</span>{/if}
       {/snippet}
-      {@render widget("trinket", `trinket ${w.trinket.variant}`, w.trinket, trinketBody, { title: t("overlay.noTrinket") })}
+      {@render widget("o-trinket", "trinket", `trinket ${w.trinket.variant}`, w.trinket, trinketBody, { title: t("overlay.noTrinket") })}
     {/if}
 
     <!-- Janelinhas próprias do tema. -->
@@ -586,7 +587,7 @@
         {#snippet customBody()}
           <NodeView n={c.node} {data} {numbers} itemIcon={nextItem ? icon(assets?.items[String(buyNow(nextItem))]?.icon) : ""} points={f.graph?.points ?? []} />
         {/snippet}
-        {@render widget(`custom:${c.id}`, "custom", c.style, customBody, { id: c.id })}
+        {@render widget("o-custom", `custom:${c.id}`, "custom", c.style, customBody, { id: c.id })}
       {/if}
     {/each}
 
@@ -612,7 +613,7 @@
         {/each}
         {#if opgg}<span class="muted foot credit" data-lc-safe>{t("scout.opgg")}</span>{/if}
       {/snippet}
-      {@render widget("scout", `scout ${mode}`, w.scout, scoutBody)}
+      {@render widget("o-scout", "scout", `scout ${mode}`, w.scout, scoutBody)}
     {/if}
 
     <!-- Cartas oferecidas agora: a posição entre elas e o motivo, em cima de cada carta. -->
@@ -644,7 +645,7 @@
         {/if}
         <span class="src credit" data-lc-safe>{cards.style ? `${t("cards.build")} ${t(`cards.style.${cards.style}`)} · ` : ""}arammayhem.com</span>
       {/snippet}
-      {@render widget("cards", `cards ${mode}`, w.cards, cardsBody)}
+      {@render widget("o-cards", "cards", `cards ${mode}`, w.cards, cardsBody)}
     {/if}
 
     {#if showTab && s.goldDiff && w.lane.show}
