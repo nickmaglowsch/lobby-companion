@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClientSeason, Home, LpGame, Rank, RankPoint } from "$lib/types";
 import { mockHome } from "$lib/mockProfile";
 import { rankPoints } from "./profile";
-import { GAP, gaps, ladderShare, monthTicks, rankAxis, seasonList, seasonName, seasonPeak, seasonPoints, tierColor, type EloPoint, type Season } from "./seasons";
+import { axisLeft, GAP, gaps, LADDERS, ladderShare, monthTicks, QUEUES, rankAxis, rankTip, seasonList, seasonName, seasonPeak, seasonPoints, tierColor, type EloPoint, type Season } from "./seasons";
 
 const DAY = 86_400_000;
 const T0 = new Date(2025, 5, 15, 12).getTime();
@@ -240,5 +240,39 @@ describe("ladderShare e tierColor", () => {
   });
   it("usa a cor do elo, com o Ferro de reserva", () => {
     expect(tierColor("EMERALD")).toBe("var(--rank-emerald, var(--rank-iron))");
+  });
+});
+
+describe("filas", () => {
+  it("solo e flex, cada uma com a fila do cliente", () => {
+    expect(LADDERS.map((l) => QUEUES[l])).toEqual([420, 440]);
+  });
+});
+
+describe("rankTip", () => {
+  const p = (over: Partial<EloPoint>): EloPoint => ({ t: T0, rank: { tier: "GOLD", division: 2, lp: 40 }, points: 0, delta: null, champion: null, client: true, ...over });
+  const name = (id: number) => (id === 31 ? "Cho'Gath" : "?");
+  it("o elo, os PdL e o dia; de uma ranqueada, o campeão e o ganho na frente", () => {
+    const plain = rankTip(p({}), name);
+    expect(plain).toMatch(/^Gold II · 40 LP · /);
+    expect(rankTip(p({ delta: 18, champion: 31 }), name)).toBe(`Cho'Gath +18 LP · ${plain}`);
+    expect(rankTip(p({ delta: -15 }), name)).toBe(`−15 LP · ${plain}`);
+  });
+  it("registro do OP.GG leva a fonte no fim", () => {
+    expect(rankTip(p({ client: false }), name)).toMatch(/ · OP\.GG$/);
+  });
+});
+
+describe("axisLeft", () => {
+  afterEach(() => void vi.unstubAllGlobals());
+  it("o maior nome do eixo mais 10 px, no mínimo 24", () => {
+    const width = new Map([["Gold", 30], ["Platinum IV", 62]]);
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "" }));
+    vi.stubGlobal("document", {
+      documentElement: {},
+      createElement: () => ({ getContext: () => ({ font: "", measureText: (s: string) => ({ width: width.get(s) ?? 0 }) }) }),
+    });
+    expect(axisLeft([{ label: "Gold" }, { label: "Platinum IV" }])).toBe(72);
+    expect(axisLeft([{ label: "x" }])).toBe(24);
   });
 });

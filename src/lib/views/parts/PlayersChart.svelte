@@ -5,6 +5,7 @@
   import type { Review, ReviewRow, SeriesId } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { num, t } from "$lib/i18n/index.svelte";
+  import { minuteTicks, niceStep, rungs } from "./chart";
   import { at, compact } from "./profile";
 
   let { r, id }: { r: Review; id: SeriesId } = $props();
@@ -25,15 +26,11 @@
     const top = Math.max(1, ...r.rows.map(last));
     const raw = top / 4;
     const mag = 10 ** Math.floor(Math.log10(raw));
-    return Math.max(1, [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x >= raw) ?? raw);
+    return Math.max(1, niceStep(top, rungs([1, 2, 2.5, 5, 10].map((x) => x * mag), 4), raw));
   });
   const max = $derived(Math.max(step, Math.ceil(Math.max(1, ...r.rows.map(last)) / step) * step));
   const ticks = $derived(Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step));
-  const minutes = $derived.by(() => {
-    const out: number[] = [];
-    for (let m = 5; m * 60000 <= end - 30000; m += 5) out.push(m);
-    return out;
-  });
+  const minutes = $derived(minuteTicks(end, { unit: 60000, margin: 30000, inclusive: true }));
   const sx = $derived((x: number) => LEFT + (x / Math.max(1, end)) * (width - LEFT - RIGHT));
   const sy = $derived((y: number) => TOP + (1 - y / max) * (height - TOP - BOTTOM));
   const path = (x: ReviewRow) => values(x).map((v, i) => `${i ? "L" : "M"}${sx(times[i]).toFixed(1)} ${sy(v).toFixed(1)}`).join("");

@@ -13,12 +13,11 @@
   import TeamList from "./parts/TeamList.svelte";
   import Medal from "./parts/Medal.svelte";
   import { achName, goalText, medalName, pillarName } from "./parts/progress";
-  import { date, day, dayName, HOME_HABITS, habitName, habitText, kda, rankName, session, STREAK_MIN, textWidth, tierName } from "./parts/profile";
-  import { QUEUES, gaps, rankAxis, seasonList, seasonPoints, tierColor } from "./parts/seasons";
+  import { date, dayName, HOME_HABITS, habitName, habitText, kda, rankName, session, STREAK_MIN, tierName } from "./parts/profile";
+  import { LADDERS, QUEUES, axisLeft, gaps, rankAxis, rankTip, seasonList, seasonPoints, tierColor } from "./parts/seasons";
   import { knownRule, nextRule, ruleRecord, ruleText } from "./parts/focus";
   import { lastPlayed, stopHit, stopText } from "./parts/stopRule";
 
-  const LADDERS: Ladder[] = ["solo", "flex"];
   const home = $derived(app.home);
   // Evolução como no Blitz: um ponto por ranqueada (o aviso de PdL que o app guarda no fim de cada
   // uma) junto com o elo lido do cliente e os registros do OP.GG, só da temporada atual. Um ponto por
@@ -29,13 +28,8 @@
   const points = $derived(history.map((p, i) => ({ x: i, y: p.points })));
   // Cada bolinha na cor do elo daquele ponto.
   const dots = $derived(history.map((p) => tierColor(p.rank.tier)));
-  // O espaço dos nomes do eixo é o do maior deles (antes, 62 px fixos empurravam o gráfico).
-  const left = $derived(Math.max(24, textWidth(axis.ticks.map((x) => x.label), 10) + 10));
-  const tip = (i: number) => {
-    const p = history[i];
-    const head = p.delta === null ? "" : `${p.champion ? app.champName(p.champion) + " " : ""}${t("home.lp", { n: pts(p.delta, 0) })} · `;
-    return `${head}${rankName(p.rank)} · ${t("home.lp", { n: num(p.rank.lp) })} · ${day(p.t)}${p.client ? "" : " · OP.GG"}`;
-  };
+  const left = $derived(axisLeft(axis.ticks));
+  const tip = (i: number) => rankTip(history[i], app.champName);
   const xTicks = $derived.by(() => {
     const n = history.length;
     if (n < 2) return [];

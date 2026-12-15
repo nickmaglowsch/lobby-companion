@@ -8,14 +8,14 @@
   import { RANK_IDS } from "$lib/options";
   import type { Review, ReviewMetric } from "$lib/types";
   import { app } from "$lib/app.svelte";
-  import { i18n, num, pct, t } from "$lib/i18n/index.svelte";
+  import { num, t } from "$lib/i18n/index.svelte";
   import Gauge from "./Gauge.svelte";
   import LineChart from "./LineChart.svelte";
   import { against, expected, statName, statValue, tierName, type Base } from "./profile";
+  import { avgCsAt, csPhases, gapOf, headline as headlineOf, otherValue, referenceCs, scaleEnd, signedPct, timeTicks, toneOf, usedBase, valueAxis, type Bar, type PhaseBar, type Tone } from "./summary";
 
   /** `art` = fundo da economia e do mapa (`match.cardArt` do tema): o combate tem a arte do campeão. */
   let { r, splash, format = "ring", art = "icons" }: { r: Review; splash: boolean; format?: string; art?: string } = $props();
-  type Tone = "good" | "even" | "bad";
 
   const bases = $derived<Base[]>([
     ...(r.reference ? ["reference" as Base] : []),
@@ -37,8 +37,6 @@
     app.setReviewTier((e.currentTarget as HTMLSelectElement).value);
   }
 
-  /** Uma barra: a métrica, o nome e como escrever o número. */
-  interface Bar { m: ReviewMetric; name: string }
   const metric = (id: string) => r.metrics.find((m) => m.id === id);
   const bar = (id: string): Bar[] => {
     const m = metric(id);
@@ -50,39 +48,11 @@
   // ----- minuto a minuto -----
   const xs = $derived(r.points.map((p) => p.t / 60000));
   const end = $derived(xs.at(-1) ?? 0);
-  /** Valor da série em `m` minutos (interpolado entre os quadros de cada minuto). */
-  function at(ys: number[], m: number): number {
-    if (!ys.length) return 0;
-    if (m <= xs[0]) return ys[0];
-    for (let i = 1; i < xs.length && i < ys.length; i++) {
-      if (xs[i] >= m) return ys[i - 1] + ((m - xs[i - 1]) / (xs[i] - xs[i - 1] || 1)) * (ys[i] - ys[i - 1]);
-    }
-    return ys[Math.min(ys.length, xs.length) - 1];
-  }
-
-  // CS da média do elo em `m` minutos: a curva da rota que vem pronta do Rust (a regra por duração
-  // de `expected` só vale para a partida inteira e dava CS demais no começo); sem ela, a regra.
-  const refCs = $derived(r.points.every((p) => p.referenceCs !== null) ? r.points.map((p) => p.referenceCs!) : null);
-  const avgCs = (m: number) => (refCs ? at(refCs, m) : avg ? expected(avg, "cs", m) : 0);
-
+  // CS da média do elo: a curva da rota que vem pronta do Rust; sem ela, a regra por duração.
+  const curves = $derived({ xs, refCs: referenceCs(r), avg });
+  const avgCs = (m: number) => avgCsAt(curves, m);
   // CS de cada fase: a média do elo pela curva da rota e o oponente pelos quadros dele.
-  const PHASES = [["lane", 0, 14], ["mid", 14, 25], ["late", 25, Infinity]] as const;
-  type Phase = (typeof PHASES)[number][0];
-  interface PhaseBar extends Bar { phase: Phase; from: number; to: number }
-  const phases = $derived.by((): PhaseBar[] => {
-    if (!r.rift || !metric("cs") || !me?.series.cs.length) return [];
-    return PHASES.filter(([, a]) => end > a + 1).map(([phase, a, b]) => {
-      const to = Math.min(b, end);
-      return {
-        phase, from: a, to, name: t(`perf.phase.${phase}`),
-        m: {
-          id: `cs${a}`, mine: at(me.series.cs, to) - at(me.series.cs, a), lowerBetter: false, verdict: null, usual: null,
-          reference: avg ? avgCs(to) - avgCs(a) : null,
-          opponent: foe?.series.cs.length ? at(foe.series.cs, to) - at(foe.series.cs, a) : null,
-        },
-      };
-    });
-  });
+  const phases = $derived(csPhases(r, curves, me, foe));
   // No ARAM não há visão: o dano do time vai para o combate e sobram dois cartões.
   const cards = $derived(
     [
@@ -91,24 +61,13 @@
       { id: "map", ring: metric("vision"), bars: [...bar("objectives"), ...bar("turrets"), ...bar("damageShare")] },
     ].filter((c) => c.ring),
   );
-  /** Fim da escala: um pouco além do maior valor conhecido (porcentagens vão até 100). */
-  const scale = (m: ReviewMetric, ring = false) => (ring && m.id === "kp" ? 1 : Math.max(m.mine, m.reference ?? 0, m.opponent ?? 0, m.usual ?? 0, 1e-9) * 1.15);
-  // Nem tudo existe em toda comparação (o lolalytics não tem visão nem dano a torres): sem o dado
-  // dela, vale o oponente e, por último, a sua média. O nome ou o ícone do lado diz qual foi.
-  const used = (m: ReviewMetric): Base | null => [base, "opponent" as Base, "usual" as Base].find((b): b is Base => !!b && m[b] !== null) ?? null;
-  const other = (m: ReviewMetric) => {
-    const b = used(m);
-    return b && m[b];
-  };
-  const tone = (m: ReviewMetric): Tone => {
-    const b = used(m);
-    return b ? against(m, b) : "even";
-  };
-  const gap = (m: ReviewMetric) => {
-    const o = other(m);
-    return o && o > 0 ? Math.round((m.mine / o - 1) * 100) : null;
-  };
-  const sign = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}%`;
+  const scale = scaleEnd;
+  // Sem o dado da comparação escolhida, vale o oponente e, por último, a sua média. O nome ou o ícone do lado diz qual foi.
+  const used = (m: ReviewMetric) => usedBase(m, base);
+  const other = (m: ReviewMetric) => otherValue(m, base);
+  const tone = (m: ReviewMetric): Tone => toneOf(m, base);
+  const gap = (m: ReviewMetric) => gapOf(m, base);
+  const sign = signedPct;
 
   // ----- o gráfico do cartão escolhido -----
   // Só a economia (CS) e o combate (ouro: o cliente não dá o dano minuto a minuto) têm curva.
@@ -130,68 +89,17 @@
   const points = $derived(mine.slice(0, xs.length).map((y, i) => ({ x: xs[i], y })));
   const refPoints = $derived(theirs.slice(0, points.length).map((y, i) => ({ x: xs[i], y })));
   const top = $derived(Math.max(1, ...points.map((p) => p.y), ...refPoints.map((p) => p.y)));
-  const step = $derived([25, 50, 100, 250, 500, 1000, 2500, 5000, 10000].find((s) => top / s <= 5) ?? 20000);
-  const ceil = $derived(Math.ceil((top * 1.04) / step) * step);
-  const ticks = $derived(Array.from({ length: Math.round(ceil / step) + 1 }, (_, i) => ({ y: i * step, label: stat === "gold" && i ? `${(i * step) / 1000}k` : num(i * step) })));
-  const xTicks = $derived.by(() => {
-    const out = [{ x: 0, label: "0" }];
-    for (let m = 5; m < end - 1; m += 5) out.push({ x: m, label: `${m}` });
-    return out;
-  });
+  const axis = $derived(valueAxis(top, stat === "gold"));
+  const ceil = $derived(axis.ceil);
+  const ticks = $derived(axis.ticks);
+  const xTicks = $derived(timeTicks(end));
   const phaseTone = (p: PhaseBar): Tone => (lineBase ? against(p.m, lineBase) : "even");
   const bands = $derived(cat === "farm" ? phases.filter((p) => phaseTone(p) !== "even").map((p) => ({ from: p.from, to: p.to, good: phaseTone(p) === "good" })) : []);
   const tip = (i: number) =>
     `${Math.round(xs[i])} min · ${t("perf.you")} ${num(Math.round(points[i].y))}${refPoints[i] ? ` · ${lineName} ${num(Math.round(refPoints[i].y))}` : ""}`;
 
   // ----- o texto (só contra a média do elo: as frases falam da média) -----
-  /** Partes de uma frase traduzida, com os números marcados para destacar. */
-  interface Part { text: string; hl: boolean }
-  function rich(key: string, params: Record<string, string | number> = {}): Part[] {
-    const marked = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, k === "tier" || k === "list" ? String(v) : `\u0002${v}\u0003`]));
-    return t(key, marked).split(/(\u0002[^\u0003]*\u0003)/).filter(Boolean).map((s) => (s.startsWith("\u0002") ? { text: s.slice(1, -1), hl: true } : { text: s, hl: false }));
-  }
-  const list = (ids: Phase[]) => new Intl.ListFormat(i18n.tag, { type: "conjunction" }).format(ids.map((id) => t(`perf.phase.${id}`)));
-  const headline = $derived.by((): Part[][] => {
-    if (!avg || lineBase !== "reference" || !cat) return [];
-    const tier = tierName(ref!.tier);
-    const out: Part[][] = [];
-    if (cat === "farm") {
-      const tones = phases.map((p) => ({ id: p.phase, tone: phaseTone(p) }));
-      const good = tones.filter((p) => p.tone === "good").map((p) => p.id);
-      const bad = tones.filter((p) => p.tone === "bad").map((p) => p.id);
-      const cs = metric("cs");
-      const total = cs ? against(cs, "reference") : "even";
-      if (tones.length && good.length === tones.length) out.push(rich("perf.farm.allGood", { tier }));
-      else if (tones.length && bad.length === tones.length) out.push(rich("perf.farm.allBad", { tier }));
-      else {
-        if (good.length) out.push(rich("perf.farm.above", { list: list(good) }));
-        if (bad.length) out.push(rich("perf.farm.below", { list: list(bad) }));
-        // Nenhuma fase passou do corte, mas o total pode passar (o anel): o texto segue o anel.
-        if (!good.length && !bad.length) out.push(rich(total === "good" ? "perf.farm.totalGood" : total === "bad" ? "perf.farm.totalBad" : "perf.farm.even", { tier }));
-      }
-      // A maior diferença para a média, na direção que mais pesou.
-      const diffs = points.map((p, i) => p.y - (refPoints[i]?.y ?? 0));
-      const hi = diffs.indexOf(Math.max(...diffs));
-      const lo = diffs.indexOf(Math.min(...diffs));
-      const ahead = diffs[hi] ?? 0;
-      const behind = -(diffs[lo] ?? 0);
-      if (ahead >= 8 && ahead >= behind) out.push(rich("perf.farm.ahead", { min: Math.round(xs[hi]), n: Math.round(ahead) }));
-      else if (behind >= 8) out.push(rich("perf.farm.behind", { min: Math.round(xs[lo]), n: Math.round(behind) }));
-      return out;
-    }
-    const dmg = metric("damage");
-    if (dmg?.reference) {
-      const x = against(dmg, "reference");
-      const diff = pct(Math.abs(dmg.mine / dmg.reference - 1) * 100);
-      out.push(rich(x === "good" ? "perf.combat.damageGood" : x === "bad" ? "perf.combat.damageBad" : "perf.combat.damageEven", { pct: diff, tier }));
-    }
-    const d = metric("deaths");
-    if (d?.reference) {
-      const x = against(d, "reference");
-      out.push(rich(x === "good" ? "perf.combat.deathsGood" : x === "bad" ? "perf.combat.deathsBad" : "perf.combat.deathsEven", { n: num(d.mine), avg: statValue("deaths", d.reference) }));
-    }
-    return out;
-  });
+  const headline = $derived(headlineOf({ r, cat, lineBase, phases, xs, points, refPoints }));
   function key(e: KeyboardEvent, c: Cat) {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
