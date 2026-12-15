@@ -190,7 +190,7 @@ pub struct Review {
     pub focus: Option<Focus>,
     /// Em derrota no Rift: a fase em que o ouro do time mais caiu (`lost_phase`).
     pub lost_phase: Option<LostPhase>,
-    /// Objetivos e lutas sem você (`missed`; só no Rift).
+    /// Objetivos e lutas sem você (`missed_in`; só no Rift).
     pub missed: Vec<Missed>,
     /// Até 3 momentos para rever no replay (`replay`; só no Rift) e se a partida ficou em aberto
     /// (`close`).
@@ -1388,7 +1388,7 @@ mod tests {
             ])),
         )
         .unwrap();
-        let m = missed(&g, 1);
+        let m = missed_in(&g, 1, &fights(&g));
         let got: Vec<_> = m.iter().map(|x| (x.t, x.objective, x.dead)).collect();
         assert_eq!(
             got,
@@ -1425,7 +1425,7 @@ mod tests {
         events.push(kill(1_799_000, 7, 2, &[]));
         events.extend(fight(1_800_000, 10_000, 10_000, &[]));
         let g = Game::parse(&details(), Some(&timeline(events))).unwrap();
-        let m = missed(&g, 1);
+        let m = missed_in(&g, 1, &fights(&g));
         assert_eq!(m.len(), 1, "{m:?}");
         assert_eq!(
             (m[0].t, m[0].kind, m[0].objective, m[0].dead, m[0].distance),

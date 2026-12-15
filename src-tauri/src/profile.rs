@@ -484,17 +484,8 @@ impl Account {
         Some(&self.ranks.get(&ladder)?.last()?.rank)
     }
 
-    /// Junta uma partida lida do cliente sem perder o que já se sabia dela. Mudou algo, refaz a
-    /// regra ativa de cada partida (`history::settle`): ela depende das mais velhas.
-    pub fn merge(&mut self, line: Line) -> bool {
-        let changed = self.put(line);
-        if changed {
-            crate::history::settle(&mut self.games);
-        }
-        changed
-    }
-
-    fn put(&mut self, mut line: Line) -> bool {
+    /// Junta uma partida lida do cliente sem perder o que já se sabia dela. `true` = algo mudou.
+    pub fn merge(&mut self, mut line: Line) -> bool {
         match self.games.iter_mut().find(|g| g.id == line.id) {
             Some(old) => {
                 line.lp = line.lp.or_else(|| old.lp.clone());
@@ -513,15 +504,10 @@ impl Account {
                 }
                 // A regra do foco que a análise mostrou (`set_game_focus`) vence a dos fatos
                 // refeitos, que não têm a referência do elo.
-                if let (Some(new), Some(was)) = (line.facts_mut(), old.facts()) {
-                    if was.focus.is_some() {
-                        new.focus.clone_from(&was.focus);
-                    }
-                    // A regra ativa vem das outras partidas (`history::settle`), não da releitura.
-                    if new.rule.is_none() {
-                        new.rule.clone_from(&was.rule);
-                        new.rule_kept = was.rule_kept;
-                    }
+                if let (Some(new), Some(was)) = (line.facts_mut(), old.facts())
+                    && was.focus.is_some()
+                {
+                    new.focus.clone_from(&was.focus);
                 }
                 let changed = *old != line;
                 *old = line;
@@ -577,7 +563,7 @@ impl Account {
                     mine.gone |= line.gone;
                 }
                 _ => {
-                    self.put(line);
+                    self.merge(line);
                 }
             }
         }
@@ -594,11 +580,7 @@ impl Account {
             self.focus = other.focus;
             self.focus_at = other.focus_at;
         }
-        let changed = *self != before;
-        if changed {
-            crate::history::settle(&mut self.games);
-        }
-        changed
+        *self != before
     }
 
     /// Guarda nos fatos da partida `id` a regra do foco que a análise mostrou
@@ -612,8 +594,6 @@ impl Account {
         match facts {
             Some(f) if f.focus.as_deref() != rule => {
                 f.focus = rule.map(str::to_string);
-                // O foco desta vira a regra ativa das mais novas.
-                crate::history::settle(&mut self.games);
                 true
             }
             _ => false,
@@ -1127,6 +1107,49 @@ mod tests {
         // Sem pontos a melhorar na análise: sem regra.
         assert!(a.set_game_focus(77, None));
         assert_eq!(facts(&a).focus, None);
+    }
+
+    #[test]
+    fn old_facts_with_the_removed_fields_still_load() {
+        // `profile.json` de antes guardava nos fatos o que aconteceu sem você e a regra da partida:
+        // a linha ainda lê, sem esses campos, e eles somem na próxima gravação.
+        let mut l = Line {
+            detail: Some(Detail {
+                facts: Some(crate::progress::Facts {
+                    deaths: 3,
+                    focus: Some("revenge".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..line(5, true)
+        };
+        let mut v = serde_json::to_value(&l).unwrap();
+        let old = json!({
+            "missedFights": 2,
+            "missedObjectives": 1,
+            "rule": "greedy",
+            "ruleKept": true,
+        });
+        let facts = v["detail"]["facts"].as_object_mut().unwrap();
+        facts.extend(old.as_object().unwrap().clone());
+        let back: Line = serde_json::from_value(v).unwrap();
+        assert_eq!(back, l);
+        let text = serde_json::to_string(&back).unwrap();
+        for k in ["missedFights", "missedObjectives", "\"rule\"", "ruleKept"] {
+            assert!(!text.contains(k), "{k}");
+        }
+        // A conta inteira também.
+        l.id = 6;
+        let mut a = serde_json::to_value(Account {
+            games: vec![l],
+            ..Default::default()
+        })
+        .unwrap();
+        let facts = a["games"][0]["detail"]["facts"].as_object_mut().unwrap();
+        facts.extend(old.as_object().unwrap().clone());
+        let a: Account = serde_json::from_value(a).unwrap();
+        assert_eq!(a.line(6).unwrap().facts().unwrap().deaths, 3);
     }
 
     #[test]

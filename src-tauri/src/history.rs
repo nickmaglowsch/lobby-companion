@@ -157,11 +157,6 @@ pub struct RuleCheck {
     pub kept_games: usize,
 }
 
-#[cfg(test)]
-fn facts_of(l: &Line) -> Option<&Facts> {
-    l.facts()
-}
-
 fn deaths_of(l: &Line) -> Option<&[DeathFact]> {
     l.facts()?.deaths_log.as_deref()
 }
@@ -420,35 +415,6 @@ pub(crate) fn game_rule(lines: &[Line], id: i64) -> Option<RuleCheck> {
         games,
         kept_games,
     })
-}
-
-/// Refaz `Facts::rule`/`rule_kept` de todas as partidas do Rift com os fatos (`lines` da mais nova
-/// para a mais velha). A regra de uma partida depende das mais velhas (hábitos e foco), então tudo é
-/// refeito sempre que os fatos de alguma mudam (`Account::merge`, `set_game_focus`): a ordem em que o
-/// `fill` relê as partidas não importa. `true` = algo mudou.
-pub(crate) fn settle(lines: &mut [Line]) -> bool {
-    let found: Vec<Option<(Option<String>, Option<bool>)>> = (0..lines.len())
-        .map(|i| {
-            let f = with_facts(&lines[i])?;
-            let lane = lines[i].lane_index();
-            let rule = active_rule(&lines[i + 1..], lane);
-            Some((
-                rule.map(str::to_string),
-                rule.and_then(|r| kept(r, f, lane)),
-            ))
-        })
-        .collect();
-    let mut changed = false;
-    for (l, v) in lines.iter_mut().zip(found) {
-        let (Some((rule, kept)), Some(f)) = (v, l.facts_mut()) else {
-            continue;
-        };
-        if f.rule != rule || f.rule_kept != kept {
-            (f.rule, f.rule_kept) = (rule, kept);
-            changed = true;
-        }
-    }
-    changed
 }
 
 /// A causa mais comum nas mortes das partidas com as causas (`FACTS_V`): pelo menos `TAG_MIN` e
@@ -954,10 +920,6 @@ mod tests {
         l
     }
 
-    fn facts(l: &Line) -> &Facts {
-        facts_of(l).unwrap()
-    }
-
     #[test]
     fn next_rule_is_the_plan_rule_in_the_lane_or_the_main_one() {
         // Duas na selva com "pego" e uma no meio com "vingança" (a mais nova): a mais jogada é a selva.
@@ -1281,33 +1243,7 @@ mod tests {
     }
 
     #[test]
-    fn settle_fills_the_rule_of_every_game_whatever_was_there() {
-        let mut lines = chain(&[
-            (None, true),
-            (Some("greedy"), false),
-            (Some("revenge"), false),
-        ]);
-        // Valores velhos (de antes de um `fill`) não importam: tudo é refeito.
-        let f = lines[2].detail.as_mut().unwrap().facts.as_mut().unwrap();
-        (f.rule, f.rule_kept) = (Some("caught".into()), Some(true));
-        assert!(settle(&mut lines));
-        let got: Vec<_> = lines
-            .iter()
-            .map(|l| (facts(l).rule.as_deref(), facts(l).rule_kept))
-            .collect();
-        assert_eq!(
-            got,
-            [
-                (Some("greedy"), Some(false)),
-                (Some("revenge"), Some(true)),
-                (None, None)
-            ]
-        );
-        assert!(!settle(&mut lines), "nada mudou");
-    }
-
-    #[test]
-    fn account_keeps_the_rules_settled() {
+    fn account_rules_do_not_depend_on_the_merge_order() {
         use crate::profile::Account;
         let lines = chain(&[
             (None, true),
@@ -1324,14 +1260,15 @@ mod tests {
             assert!(b.merge(l.clone()));
         }
         assert_eq!(a.games, b.games);
-        let rule = |a: &Account, id| facts(a.line(id).unwrap()).rule.clone();
-        assert_eq!(rule(&a, 1).as_deref(), Some("greedy"));
-        // Lida de novo (os fatos refeitos vêm sem a regra): nada muda.
+        let rule = |a: &Account, id| game_rule(&a.games, id).map(|r| (r.rule, r.kept));
+        assert_eq!(rule(&a, 1), Some(("greedy", false)));
+        assert_eq!(rule(&a, 2), Some(("revenge", true)));
+        assert_eq!(rule(&a, 3), None);
+        // Lida de novo: nada muda.
         assert!(!a.merge(lines[0].clone()));
         // A análise da 2 mostrou outra regra: ela vira a regra ativa da 1.
         assert!(a.set_game_focus(2, Some("caught")));
-        assert_eq!(rule(&a, 1).as_deref(), Some("caught"));
-        assert_eq!(facts(a.line(1).unwrap()).rule_kept, Some(true));
+        assert_eq!(rule(&a, 1), Some(("caught", true)));
     }
 
     #[test]
