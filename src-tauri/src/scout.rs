@@ -25,6 +25,12 @@ use std::time::Duration;
 
 /// Lanes na ordem do placar (os ids do app).
 pub(crate) const LANES: [&str; 5] = ["top", "jungle", "middle", "bottom", "support"];
+/// Índices em `LANES`.
+pub(crate) const TOP: usize = 0;
+pub(crate) const JUNGLE: usize = 1;
+pub(crate) const MIDDLE: usize = 2;
+pub(crate) const BOTTOM: usize = 3;
+pub(crate) const SUPPORT: usize = 4;
 const RIFT_MAP: i64 = 11;
 const SOLO_QUEUE: i64 = 420;
 const FLEX_QUEUE: i64 = 440;
