@@ -60,6 +60,13 @@ impl std::fmt::Display for LcuError {
 
 impl std::error::Error for LcuError {}
 
+/// `?` nas funções que devolvem o erro em texto para a janela: a mesma mensagem do `Display`.
+impl From<LcuError> for String {
+    fn from(e: LcuError) -> Self {
+        e.to_string()
+    }
+}
+
 impl From<reqwest::Error> for LcuError {
     fn from(e: reqwest::Error) -> Self {
         Self::Net(e)

@@ -31,7 +31,7 @@ pub async fn apply(lcu: &Lcu, champion_id: i64) -> Result<(), String> {
         .await
         .map_err(|_| crate::t!("ban.notInSelect"))?;
     let (path, body) = ban_request(&session, champion_id)?;
-    lcu.patch(&path, &body).await.map_err(|e| e.to_string())?;
+    lcu.patch(&path, &body).await?;
     Ok(())
 }
 

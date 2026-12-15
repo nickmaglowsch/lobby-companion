@@ -30,15 +30,8 @@ impl Me {
     }
 }
 
-/// Uma mudança feita na janela pode ir sozinha para o cliente?
-/// Nunca durante a partida; na seleção, só se a janela mostra o campeão do próprio jogador
-/// (olhar o build de outro campeão não pode trocar as runas de quem já escolheu).
-pub fn may_apply(phase: &str, in_select: bool, me: Option<&Me>, viewed: i64) -> bool {
-    if viewed <= 0 || matches!(phase, "GameStart" | "InProgress" | "Reconnect") {
-        return false;
-    }
-    !in_select || me.is_some_and(|m| m.current_champion() == viewed)
-}
+/// A regra da importação automática mora em `import` (é dela).
+pub use crate::import::may_apply;
 
 fn i(v: Option<&Value>) -> i64 {
     v.and_then(Value::as_i64).unwrap_or(0)
