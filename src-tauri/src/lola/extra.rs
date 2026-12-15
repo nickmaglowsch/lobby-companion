@@ -14,23 +14,11 @@
 //!   100); `d1 = wr − (wr(X) + wr(id))/2`; `d2 = wr − (wr(X) + wr(id) − avgWr)` = sinergia além da
 //!   força geral dos dois.
 
-use super::model::{status_error, u};
+use super::model::status_error;
+use super::table::{self, count as u, num_or_text as f, text as s};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
-
-/// Número que às vezes vem como texto (`"54.53"`).
-fn f(v: Option<&Value>) -> f64 {
-    v.and_then(|x| {
-        x.as_f64()
-            .or_else(|| x.as_str().and_then(|s| s.trim().parse().ok()))
-    })
-    .unwrap_or(0.0)
-}
-
-fn s(v: Option<&Value>) -> String {
-    v.and_then(Value::as_str).unwrap_or("").to_string()
-}
 
 /// Um campeão na tier list de uma lane.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -156,16 +144,7 @@ pub fn parse_counter(v: &Value) -> Result<Counters, String> {
             })
         })
         .collect();
-    let mut lanes: Vec<(String, f64)> = stats
-        .get("lanes")
-        .and_then(Value::as_object)
-        .map(|m| {
-            m.iter()
-                .map(|(k, x)| (k.clone(), x.as_f64().unwrap_or(0.0)))
-                .collect()
-        })
-        .unwrap_or_default();
-    lanes.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let lanes = table::lane_shares(stats.get("lanes"));
     Ok(Counters {
         champion_id: stats.get("cid").and_then(Value::as_i64).unwrap_or(0),
         lane: s(stats.get("lane")),
@@ -196,7 +175,7 @@ pub fn parse_build_team(v: &Value) -> Result<Team, String> {
     status_error(v)?;
     let team = v
         .get("team")
-        .and_then(Value::as_object)
+        .filter(|t| t.is_object())
         .ok_or_else(|| crate::t!("lola.missing", field = "team"))?;
     // Posição das colunas pelo cabeçalho (padrão: id, wr, d1, d2, pr, n).
     let header = v
@@ -217,27 +196,15 @@ pub fn parse_build_team(v: &Value) -> Result<Team, String> {
         col("d2", 3),
         col("n", 5),
     );
-    let lanes = team
-        .iter()
-        .map(|(lane, rows)| {
-            let list = rows
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|row| {
-                    let r = row.as_array()?;
-                    Some(PairStat {
-                        id: r.get(ci)?.as_i64()?,
-                        wr: f(r.get(cw)),
-                        d1: f(r.get(c1)),
-                        d2: f(r.get(c2)),
-                        n: u(r.get(cn)),
-                    })
-                })
-                .collect();
-            (lane.clone(), list)
+    let lanes = table::by_lane(Some(team), |r| {
+        Some(PairStat {
+            id: r.get(ci)?.as_i64()?,
+            wr: f(r.get(cw)),
+            d1: f(r.get(c1)),
+            d2: f(r.get(c2)),
+            n: u(r.get(cn)),
         })
-        .collect();
+    });
     Ok(Team { lanes })
 }
 

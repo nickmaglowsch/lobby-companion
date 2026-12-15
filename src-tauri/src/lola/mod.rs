@@ -9,23 +9,36 @@
 pub mod averages;
 pub mod extra;
 pub mod model;
+pub(crate) mod table;
 
+use crate::polite::{DiskCache, Gate};
+use crate::settings::Settings;
 use serde_json::Value;
 use std::fmt::{self, Write as _};
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime};
-use tokio::sync::Mutex;
+use std::path::PathBuf;
+use std::time::Duration;
+
+pub use crate::polite::USER_AGENT;
 
 const API: &str = "https://a1.lolalytics.com/mega/";
 /// Confronto (`/lol/<c>/vs/<vs>/build/`): outro servidor, mesmo formato, sem região (sempre global).
 const API_VS: &str = "https://a3.lolalytics.com/mega/";
 const TTL: Duration = Duration::from_secs(6 * 3600);
 const MIN_GAP: Duration = Duration::from_millis(1000);
-pub const USER_AGENT: &str = concat!(
-    "lobby-companion/",
-    env!("CARGO_PKG_VERSION"),
-    " (+https://github.com/nickmaglowsch/lobby-companion)"
-);
+
+/// Slug do campeão no lolalytics: alias em minúsculas só com letras/dígitos.
+/// Conferido em 2026-11-19 contra os 173 campeões do cliente; a única exceção é o Wukong.
+pub fn lolalytics_slug(alias: &str) -> String {
+    let slug: String = alias
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    match slug.as_str() {
+        "monkeyking" => "wukong".to_string(),
+        _ => slug,
+    }
+}
 
 /// Qual endpoint do `mega/` a consulta usa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -91,6 +104,33 @@ fn answered_queue(v: &Value) -> Option<i64> {
 pub const ARAM_QUEUE: i64 = 450;
 
 impl Query {
+    /// Consulta ao `ep` com esses filtros (elo, região, patch); o resto (campeão, lanes, confronto)
+    /// vem vazio, para completar com `..`.
+    pub fn filtered(
+        ep: Ep,
+        tier: impl Into<String>,
+        region: impl Into<String>,
+        patch: Option<String>,
+    ) -> Self {
+        Self {
+            ep,
+            tier: tier.into(),
+            region: region.into(),
+            patch,
+            ..Default::default()
+        }
+    }
+
+    /// Consulta ao `ep` com os filtros das configurações (elo, região, patch).
+    pub fn from_settings(settings: &Settings, ep: Ep) -> Self {
+        Self::filtered(
+            ep,
+            settings.tier.as_str(),
+            settings.region.as_str(),
+            settings.patch_opt(),
+        )
+    }
+
     /// A mesma consulta no ARAM: sem lane nem confronto, com todos os elos (o ARAM não tem elo; é
     /// também o padrão da página do site) e a amostra bem maior.
     pub fn into_aram(self) -> Self {
@@ -253,92 +293,78 @@ pub struct Fetched {
 
 pub struct Lolalytics {
     http: reqwest::Client,
-    cache_dir: PathBuf,
-    /// Início da última requisição. Quem busca no site fica com o lock do começo ao fim (espera
-    /// do intervalo, requisição e gravação no cache): as requisições saem uma por vez, a ≥1 s uma
-    /// da outra, e quem esperava pela mesma chave acha o cache novo em vez de repetir a busca.
-    last: Mutex<Option<Instant>>,
+    cache: DiskCache,
+    /// Quem busca no site fica com a vez do começo ao fim (espera do intervalo, requisição e
+    /// gravação no cache): as requisições saem uma por vez, a ≥1 s uma do início da outra, e quem
+    /// esperava pela mesma chave acha o cache novo em vez de repetir a busca.
+    gate: Gate,
 }
 
 impl Lolalytics {
     pub fn new(cache_dir: PathBuf) -> Self {
-        let http = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(Duration::from_secs(15))
-            .build()
-            .expect("cliente HTTP");
         Self {
-            http,
-            cache_dir,
-            last: Mutex::new(None),
+            http: crate::polite::client(Duration::from_secs(15), true).expect("cliente HTTP"),
+            cache: DiskCache::new(cache_dir, TTL),
+            gate: Gate::new(MIN_GAP),
         }
     }
 
-    /// Idade do arquivo do cache (sem ler o conteúdo).
-    fn cache_age(path: &Path) -> Option<Duration> {
-        let modified = std::fs::metadata(path).ok()?.modified().ok()?;
-        Some(
-            SystemTime::now()
-                .duration_since(modified)
-                .unwrap_or_default(),
-        )
-    }
-
-    fn read_cache(path: &Path) -> Option<Value> {
-        serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    /// O das linhas de comando (`cargo run -- --…`): cache em `%TEMP%\lobby-companion-cli`.
+    pub fn cli() -> Self {
+        Self::new(std::env::temp_dir().join("lobby-companion-cli"))
     }
 
     /// O cache, se tem menos de 6 h e dá para ler.
-    fn fresh(path: &Path) -> Option<Fetched> {
-        if Self::cache_age(path)? >= TTL {
-            return None;
-        }
+    fn fresh(&self, key: &str) -> Option<Fetched> {
         Some(Fetched {
-            data: Self::read_cache(path)?,
+            data: self.cache.fresh(key)?,
             stale_warning: None,
         })
     }
 
     /// Qualquer endpoint: cache de 6 h, depois o site; se o site falhar, o cache vencido.
     pub async fn get(&self, q: &Query) -> Result<Fetched, String> {
-        let path = self.cache_dir.join(q.cache_key());
-        if let Some(hit) = Self::fresh(&path) {
+        let key = q.cache_key();
+        if let Some(hit) = self.fresh(&key) {
             return Ok(hit);
         }
-        let mut last = self.last.lock().await;
+        let mut turn = self.gate.lock().await;
         // Outra tarefa pode ter buscado a mesma chave enquanto esta esperava a vez.
-        if let Some(hit) = Self::fresh(&path) {
+        if let Some(hit) = self.fresh(&key) {
             return Ok(hit);
         }
-        if let Some(wait) = last.and_then(|t| MIN_GAP.checked_sub(t.elapsed())) {
-            tokio::time::sleep(wait).await;
-        }
-        *last = Some(Instant::now());
-        let result = self.fetch(q, &path).await;
-        drop(last);
+        turn.wait().await;
+        let result = self.fetch(q, &key).await;
+        drop(turn);
         result
             .map(|data| Fetched {
                 data,
                 stale_warning: None,
             })
-            .or_else(
-                |e| match (Self::cache_age(&path), Self::read_cache(&path)) {
-                    (Some(age), Some(data)) => Ok(Fetched {
-                        data,
-                        stale_warning: Some(crate::t!(
-                            "lola.stale",
-                            error = e,
-                            hours = age.as_secs() / 3600
-                        )),
-                    }),
-                    _ => Err(e),
-                },
-            )
+            .or_else(|e| match (self.cache.age(&key), self.cache.read(&key)) {
+                (Some(age), Some(data)) => Ok(Fetched {
+                    data,
+                    stale_warning: Some(crate::t!(
+                        "lola.stale",
+                        error = e,
+                        hours = age.as_secs() / 3600
+                    )),
+                }),
+                _ => Err(e),
+            })
     }
 
-    /// Busca no site e grava no cache a resposta como veio (sem serializar de novo), num arquivo
-    /// ao lado que depois troca de nome: quem lê o cache nunca vê um arquivo pela metade.
-    async fn fetch(&self, q: &Query, path: &Path) -> Result<Value, String> {
+    /// [`get`](Self::get) já lido pelo parser do endpoint (sem o aviso de cópia vencida).
+    pub async fn get_as<T>(
+        &self,
+        q: &Query,
+        parse: impl FnOnce(&Value) -> Result<T, String>,
+    ) -> Result<T, String> {
+        self.get(q).await.and_then(|f| parse(&f.data))
+    }
+
+    /// Busca no site e grava no cache a resposta como veio.
+    async fn fetch(&self, q: &Query, key: &str) -> Result<Value, String> {
         let resp = self
             .http
             .get(q.api_url())
@@ -357,7 +383,7 @@ impl Lolalytics {
         }
         // Erros "de dados" ({"status": 404x}) não vão para o cache.
         if q.ep.valid(&data) {
-            let _ = crate::assets::write_atomic(path, &body);
+            self.cache.put(key, &body);
         }
         Ok(data)
     }
