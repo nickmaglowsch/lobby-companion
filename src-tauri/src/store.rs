@@ -131,6 +131,16 @@ fn is_webp(b: &[u8]) -> bool {
     b.len() > 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP"
 }
 
+/// A cópia de um tema oficial no disco (`official/<id>.json`). O tema fica como veio (quem confere é a
+/// janela); o `hash` é o do catálogo, para saber se mudou.
+#[derive(Serialize, Deserialize)]
+struct OfficialCopy {
+    /// Sem ele (arquivo de outro jeito), vazio: nunca igual ao do catálogo, então baixa de novo.
+    #[serde(default)]
+    hash: String,
+    theme: Value,
+}
+
 pub struct Store {
     http: reqwest::Client,
     base: String,
@@ -226,18 +236,20 @@ impl Store {
     }
 
     fn official_path(&self, id: &str) -> PathBuf {
-        self.dir.join(OFFICIAL_DIR).join(format!("{id}.json"))
+        self.official_dir().join(format!("{id}.json"))
     }
 
-    /// A última cópia baixada de cada tema oficial (`{hash, theme}` no disco; sem conferir: a janela confere).
+    /// A cópia guardada de um tema oficial (`None` = não há, ou ilegível).
+    fn official_copy(&self, id: &str) -> Option<OfficialCopy> {
+        let bytes = std::fs::read(self.official_path(id)).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    /// A última cópia baixada de cada tema oficial (sem conferir: a janela confere).
     pub fn official(&self) -> Vec<Value> {
         OFFICIAL
             .iter()
-            .filter_map(|id| {
-                let bytes = std::fs::read(self.official_path(id)).ok()?;
-                let mut v: Value = serde_json::from_slice(&bytes).ok()?;
-                Some(v.get_mut("theme")?.take())
-            })
+            .filter_map(|id| Some(self.official_copy(id)?.theme))
             .filter(Value::is_object)
             .collect()
     }
@@ -250,11 +262,8 @@ impl Store {
             let Some(item) = items.iter().find(|i| i.id == id) else {
                 continue;
             };
-            let path = self.official_path(id);
-            let had = std::fs::read(&path)
-                .ok()
-                .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
-            if had.is_some_and(|v| v["hash"] == item.hash.as_str() && v["theme"].is_object()) {
+            let had = self.official_copy(id);
+            if had.is_some_and(|c| c.hash == item.hash && c.theme.is_object()) {
                 continue;
             }
             let bytes = self.get(&item.file, MAX_THEME).await?;
@@ -263,9 +272,13 @@ impl Store {
             if !theme.is_object() {
                 return Err(crate::t!("store.bad"));
             }
-            let out = serde_json::json!({ "hash": item.hash, "theme": theme });
-            let _ = std::fs::create_dir_all(path.parent().unwrap_or(&self.dir));
-            crate::assets::write_atomic(&path, out.to_string().as_bytes())
+            let out = OfficialCopy {
+                hash: item.hash.clone(),
+                theme,
+            };
+            let bytes = serde_json::to_vec(&out).map_err(|e| e.to_string())?;
+            let _ = std::fs::create_dir_all(self.official_dir());
+            crate::assets::write_atomic(&self.official_path(id), &bytes)
                 .map_err(|e| e.to_string())?;
             changed = true;
         }
