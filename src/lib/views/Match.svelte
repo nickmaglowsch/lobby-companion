@@ -2,13 +2,16 @@
   // Fim de partida (e qualquer partida do histórico): os seus números em cartões contra um elo à
   // escolha, o oponente ou a sua média, com o gráfico minuto a minuto do cartão escolhido, o que dava
   // para melhorar, o placar, as estatísticas e os gráficos dos dez campeões e a linha do tempo.
-  import { api, championIcon, championSplash, laneName, type Review, type ReviewDeath, type ReviewTip, type SeriesId } from "$lib/api";
+  import { api } from "$lib/api";
+  import { laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
+  import { championIcon, championSplash } from "$lib/icons";
+  import type { Review, ReviewDeath, ReviewTip, SeriesId } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { query } from "$lib/env";
   import { theme } from "$lib/theme/theme.svelte";
-  import { num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
+  import { minuteTicks, niceStep } from "./parts/chart";
   import PlayersChart from "./parts/PlayersChart.svelte";
   import Scoreboard from "./parts/Scoreboard.svelte";
   import StatsTable from "./parts/StatsTable.svelte";
@@ -72,6 +75,8 @@
   const seriesIds = $derived<SeriesId[]>(r?.rift ? ["gold", "cs", "level"] : ["gold", "level"]);
 
   // ----- gráfico da linha do tempo -----
+  /** Passo do eixo do ouro (só o de cima e o de baixo aparecem). */
+  const GOLD_STEPS = [{ step: 1000, upTo: 2500 }, { step: 2000, upTo: 6000 }, { step: 5000, upTo: 12000 }];
   type Chart = "win" | "team" | "lane";
   let chart = $state<Chart>("win");
   const charts = $derived<Chart[]>(r?.points.some((p) => p.laneGold !== null) ? ["win", "team", "lane"] : ["win", "team"]);
@@ -79,18 +84,13 @@
   const value = (p: Review["points"][number]) => (pick === "win" ? (p.win ?? 0.5) * 100 : pick === "team" ? p.teamGold : (p.laneGold ?? 0));
   const points = $derived((r?.points ?? []).map((p) => ({ x: p.t, y: value(p) })));
   const limit = $derived(pick === "win" ? 100 : Math.max(1000, ...points.map((p) => Math.abs(p.y))) * 1.1);
-  const step = $derived(limit > 12000 ? 10000 : limit > 6000 ? 5000 : limit > 2500 ? 2000 : 1000);
+  const step = $derived(niceStep(limit, GOLD_STEPS, 10000));
   const ticks = $derived(
     pick === "win"
       ? [0, 50, 100].map((y) => ({ y, label: `${y}%` }))
       : [-1, 0, 1].map((s) => ({ y: s * step, label: s ? `${s > 0 ? "+" : "−"}${step / 1000}k` : "0" })),
   );
-  const xTicks = $derived.by(() => {
-    const end = r?.points.at(-1)?.t ?? 0;
-    const out = [];
-    for (let m = 5; m * 60000 < end - 60000; m += 5) out.push({ x: m * 60000, label: `${m}` });
-    return out;
-  });
+  const xTicks = $derived(minuteTicks(r?.points.at(-1)?.t ?? 0, { unit: 60000, margin: 60000 }).map((m) => ({ x: m * 60000, label: `${m}` })));
   const marks = $derived(r ? timelineMarks(r) : []);
   const tip = (i: number) => `${at(points[i].x)} · ${pick === "win" ? pct(points[i].y) : pts(Math.round(points[i].y), 0)}`;
 

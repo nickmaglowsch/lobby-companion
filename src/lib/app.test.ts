@@ -1,7 +1,7 @@
 // Partes puras do estado da janela (`app.svelte.ts`): o que é derivado do snapshot, dos dados do cliente
 // e das configurações. Nada aqui chama o backend: só atribui o estado e lê o resultado.
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Build, OwnPage, Snapshot } from "./api";
+import type { Build, OwnPage, Snapshot } from "./types";
 import { app, layouts } from "./app.svelte";
 import { mockAssets, mockSettings, mockSnapshot } from "./mock";
 

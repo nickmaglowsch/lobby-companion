@@ -1,7 +1,7 @@
 <script lang="ts">
   // As suas mortes no mapa: um desenho nosso do Summoner's Rift (rotas, rio e as duas bases nas cores
   // dos times), cada morte um ponto do tamanho do ouro que entregou. Clicar escolhe a morte.
-  import type { ReviewDeath } from "$lib/api";
+  import type { ReviewDeath } from "$lib/types";
   import { t } from "$lib/i18n/index.svelte";
   import { at, deathKindName } from "./profile";
   import { deathTags, tagLabel } from "./focus";

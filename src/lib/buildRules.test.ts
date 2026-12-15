@@ -1,11 +1,8 @@
-// Regras puras de `api.ts`: amostra mínima, itens do conjunto (as mesmas de `import/itemset.rs`),
-// runas próprias e listas de filtros. Itens e runas do `mock.ts`; números inventados.
-import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  championIcon, championSplash, chosenCore, coreOptions, coreSets, firstBack, icon, itemHas, minGamesFor, ownRuneSet, patches, perkStat,
-  regions, runeDiffs, runeTrees, situationalItems, slotItems, tiers, winRuneSet, bestSkillPath,
-  type Build, type Combo, type CoreFit, type CoreSet, type ItemStat, type OwnPage, type RuneSet, type RuneStats,
-} from "./api";
+// Regras puras do build em tela (`buildRules.ts`): amostra mínima, itens do conjunto (as mesmas de `import/itemset.rs`)
+// e runas próprias. Itens e runas do `mock.ts`; números inventados.
+import { describe, expect, it } from "vitest";
+import { chosenCore, coreOptions, coreSets, firstBack, itemHas, minGamesFor, ownRuneSet, perkStat, runeDiffs, runeTrees, situationalItems, slotItems, winRuneSet, bestSkillPath, type CoreSet } from "./buildRules";
+import type { Build, Combo, CoreFit, ItemStat, OwnPage, RuneSet, RuneStats } from "./types";
 import { mockAssets } from "./mock";
 
 const A = mockAssets;
@@ -14,7 +11,7 @@ const combo = (ids: number[], n: number, wr = 50, pr = 10): Combo => ({ ids: ids
 const build = (over: Partial<Build> = {}): Build => ({
   slug: "chogath", lane: "jungle", aram: false, patch: "16.23", wr: 50, pr: 5, br: 1, n: 50_000, rank: null, rankTotal: null,
   runesPick: null, runesWin: null, spells: [], skillPriority: [], skillOrder: null, startSets: [], boots: [], slots: [], lanes: [],
-  vs: null, core: [], winningItems: [], earlyItems: [], skill6: [], skill10: [], runeStats: null, trend: null, damage: null, ...over,
+  vs: null, core: [], winningItems: [], earlyItems: [], skill6: [], skill10: [], runeStats: null, trend: null, damage: null, coreFit: [], general: null, ...over,
 });
 const ids = (list: { id: number }[]) => list.map((x) => x.id);
 
@@ -239,32 +236,5 @@ describe("runas", () => {
     expect(runeDiffs(mine, mine, s)).toEqual([]);
     expect(runeDiffs(mine, null, s)).toEqual([]);
     expect(runeDiffs(mine, other, null).map((d) => d.delta)).toEqual([null, null]);
-  });
-});
-
-describe("ícones", () => {
-  afterEach(() => void vi.unstubAllGlobals());
-  it("sem caminho, nada", () => {
-    expect(icon("")).toBe("");
-    expect(icon(null)).toBe("");
-    expect(icon(undefined)).toBe("");
-  });
-  it("no Windows o protocolo vira http://lcu.localhost; fora dele, lcu://", () => {
-    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" });
-    expect(icon("/a.png")).toBe("http://lcu.localhost/a.png");
-    expect(championIcon(31)).toBe("http://lcu.localhost/lol-game-data/assets/v1/champion-icons/31.png");
-    expect(championSplash(31)).toBe("http://lcu.localhost/splash/31");
-    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (X11; Linux x86_64)" });
-    expect(icon("/a.png")).toBe("lcu://localhost/a.png");
-  });
-});
-
-describe("filtros", () => {
-  it("elos, regiões e períodos têm nome traduzido", () => {
-    expect(tiers().map(([v]) => v)).toEqual(["emerald_plus", "platinum_plus", "gold_plus", "diamond_plus", "d2_plus", "master_plus", "all"]);
-    expect(tiers()[0][1]).toBe("Emerald+");
-    expect(regions()[0]).toEqual(["all", "Global"]);
-    expect(patches()).toEqual([["", "Current patch"], ["7", "Last 7 days"], ["30", "Last 30 days"]]);
-    for (const [, name] of [...tiers(), ...regions(), ...patches()]) expect(name).not.toMatch(/^\w+\.\w+/);
   });
 });

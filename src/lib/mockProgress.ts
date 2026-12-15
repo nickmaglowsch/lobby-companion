@@ -1,6 +1,6 @@
 // Progresso de exemplo para ver as telas no navegador (`npm run dev`, `?tela=progresso`). Números
 // inventados; as partidas são as do `mockProfile.ts` (ids 1 a 14).
-import type { Achievement, AchievementInfo, GameProgress, Goal, PersonalBest, Pillar, PillarStat, Progress } from "./api";
+import type { Achievement, AchievementInfo, GameProgress, Goal, PersonalBest, Pillar, PillarStat, Progress } from "./types";
 
 const DAY = 86_400_000;
 const now = Date.now();

@@ -1,8 +1,9 @@
 <script lang="ts">
   // Uma partida do histórico. Clicar abre a análise.
-  import { championIcon, icon, laneName, type MatchLine } from "$lib/api";
+  import { laneName, fixed, num, pts, t } from "$lib/i18n/index.svelte";
+  import { championIcon, icon } from "$lib/icons";
+  import type { MatchLine } from "$lib/types";
   import { app } from "$lib/app.svelte";
-  import { fixed, num, pts, t } from "$lib/i18n/index.svelte";
   import { ago, clock, day, kda, queueName, rankName } from "./profile";
 
   let { g, look = "row" }: { g: MatchLine; look?: string } = $props();

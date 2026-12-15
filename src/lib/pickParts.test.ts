@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PickPart } from "./api";
+import type { PickPart } from "./types";
 import { addsKey, orderParts } from "./pickParts";
 
 const part = (kind: PickPart["kind"], championId: number, lane: string, delta: number): PickPart => ({ kind, championId, lane, delta, wr: 50, n: 1000 });

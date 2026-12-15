@@ -2,7 +2,8 @@
   // Widgets de navegador do overlay (`web.rs`) nas configurações: endereço, nome, quando aparece, tecla,
   // tamanho e volume. Os campos de texto gravam no `change` (sobe até o formulário); botões gravam aqui.
   // Lugar, tamanho, fixar e volume também mudam pela barra do widget, que manda a lista nova.
-  import { api, WEB_LIMIT, WEB_MAX, WEB_MIN, type WebWidget } from "$lib/api";
+  import { api } from "$lib/api";
+  import { WEB_LIMIT, WEB_MAX, WEB_MIN, type WebWidget } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
 

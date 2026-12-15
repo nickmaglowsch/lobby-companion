@@ -1,6 +1,6 @@
 // Textos e contas das telas inicial e de fim de partida (`profile.ts`), com os textos reais do `en.json`.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Averages, MatchLine, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
+import type { Averages, MatchLine, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/types";
 import { i18n, setLocale } from "$lib/i18n/index.svelte";
 import { mockHome, mockReview } from "$lib/mockProfile";
 import {

@@ -3,7 +3,8 @@
   // própria com a foto de cada um: acentos e pontuação não importam ("kaisa" acha Kai'Sa) e as
   // iniciais também valem ("mf", "tf"). Setas escolhem, Enter abre, Esc fecha; Ctrl+K foca.
   import { app } from "$lib/app.svelte";
-  import { championIcon, type Champion } from "$lib/api";
+  import { championIcon } from "$lib/icons";
+  import type { Champion } from "$lib/types";
   import { t } from "$lib/i18n/index.svelte";
   import { plain, searchChampions } from "$lib/champSearch";
 

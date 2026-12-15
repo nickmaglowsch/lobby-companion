@@ -1,7 +1,8 @@
 <script lang="ts">
   // Os dez campeões lado a lado, número por número: o maior de cada linha em branco, o seu no acento.
   // Só estatística do jogo: nada de nota, colocação ou melhor da partida.
-  import { championIcon, type Review, type ReviewRow } from "$lib/api";
+  import { championIcon } from "$lib/icons";
+  import type { Review, ReviewRow } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { num, t } from "$lib/i18n/index.svelte";
   import { compact, statName } from "./profile";

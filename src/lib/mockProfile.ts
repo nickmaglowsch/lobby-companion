@@ -1,6 +1,6 @@
 // Perfil, comparação e análise sintéticos para ver as telas no navegador (`npm run dev`,
 // `?tela=inicio|partida`). Números inventados.
-import type { Compare, DeathKind, DeathTag, Home, Ladder, MatchLine, MatchPlayer, Objective, RankPoint, Review, ReviewDeath, ReviewRow } from "./api";
+import type { Compare, DeathKind, DeathTag, Home, Ladder, MatchLine, MatchPlayer, Objective, RankPoint, Review, ReviewDeath, ReviewRow } from "./types";
 
 const DAY = 86_400_000;
 const now = Date.now();

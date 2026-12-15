@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GamePlan, HistoryPlan } from "$lib/api";
+import type { GamePlan, HistoryPlan } from "$lib/types";
 import { activeRule, insightRequest, ownPlanLines, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";
 
 const settings = { gamePlan: true, matchupHistory: true, ownPlan: true, tier: "emerald_plus", region: "all", patch: "" } as const;

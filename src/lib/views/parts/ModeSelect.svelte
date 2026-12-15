@@ -1,6 +1,6 @@
 <script lang="ts">
   // Modo do build em tela. A sala do cliente escolhe sozinha; aqui dá para olhar outro modo.
-  import type { GameMode } from "$lib/api";
+  import type { GameMode } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
 

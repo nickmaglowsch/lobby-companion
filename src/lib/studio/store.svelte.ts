@@ -1,19 +1,15 @@
 // Loja de temas (`store.rs`): o catálogo do repositório lobby-companion-themes. Só é lido com a loja
 // aberta. O tema baixado passa pelo mesmo `normalize` de qualquer outro antes de ser mostrado ou guardado.
-import { api, type StoreItem } from "$lib/api";
+import { api } from "$lib/api";
+import type { StoreItem } from "$lib/types";
 import { t } from "$lib/i18n/index.svelte";
 import { isOfficialId } from "$lib/theme/official.svelte";
 import { compact, normalize, type Theme } from "$lib/theme/schema";
+import { hashOf } from "$lib/theme/share";
 import { studio, text } from "./state.svelte";
 
 const REPO = "https://github.com/nickmaglowsch/lobby-companion-themes";
 export const MIN_DESCRIPTION = 10;
-
-/** Igual ao `hashOf` do repositório de temas: os 16 primeiros dígitos do SHA-256 do JSON compacto. */
-async function hashOf(th: Theme): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(compact(th))));
-  return [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 class Store {
   open = $state(false);

@@ -1,6 +1,6 @@
 // Nomes e formatos do progresso (`progress.ts`): medidas, diferenças, melhora e próximo degrau.
 import { describe, expect, it } from "vitest";
-import type { Achievement } from "$lib/api";
+import type { Achievement } from "$lib/types";
 import { mockProgress } from "$lib/mockProgress";
 import { setLocale } from "$lib/i18n/index.svelte";
 import { useAchievements } from "./achievements.svelte";

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { icon, pct, type Assets, type ItemStat } from "./api";
-  import { t } from "./i18n/index.svelte";
+  import { pct, t } from "./i18n/index.svelte";
+  import { icon } from "./icons";
+  import type { Assets, ItemStat } from "./types";
   import { app } from "./app.svelte";
   import { itemWpa, pickText, pp } from "./metric";
 

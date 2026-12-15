@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { pct, pts, type Trend } from "./api";
-  import { i18n, t } from "./i18n/index.svelte";
+  import { pct, pts, i18n, t } from "./i18n/index.svelte";
+  import type { Trend } from "./types";
 
   // Tendência do WR nos últimos ~30 dias (linha `all` do lolalytics = todos os elos).
   let { trend }: { trend: Trend | null } = $props();

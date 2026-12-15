@@ -1,8 +1,9 @@
 <script lang="ts">
   // Composição de dano compacta: barra físico × mágico de cada time e a dica de defesa.
-  import { championIcon, icon, pct, type TeamMix } from "$lib/api";
+  import { pct, t } from "$lib/i18n/index.svelte";
+  import { championIcon, icon } from "$lib/icons";
+  import type { TeamMix } from "$lib/types";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
 
   // mode: "full" = os dois times; "enemy" = só o inimigo e a defesa; "def" = só a dica de defesa.
   let { columns = false, mode = "full" }: { columns?: boolean; mode?: "full" | "enemy" | "def" } = $props();

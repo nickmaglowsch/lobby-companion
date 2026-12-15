@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { icon, pct, num, type Build } from "./api";
-  import { t } from "./i18n/index.svelte";
+  import { pct, num, t } from "./i18n/index.svelte";
+  import { icon } from "./icons";
+  import type { Build } from "./types";
   import { app } from "./app.svelte";
   import { comboWpa, pp } from "./metric";
 
@@ -12,9 +13,9 @@
   const sets = $derived(app.coreOptions);
   const many = $derived(sets.length > 1);
   // WPA contra o núcleo típico (todos os núcleos guardados, pelo pick rate)
-  const wpa = $derived(app.metric === "wpa" ? comboWpa(build.core ?? [], build.wr) : null);
+  const wpa = $derived(app.metric === "wpa" ? comboWpa(build.core, build.wr) : null);
   const scoreOf = (ids: string[]) => {
-    const k = (build.core ?? []).findIndex((c) => c.ids.join() === ids.join());
+    const k = build.core.findIndex((c) => c.ids.join() === ids.join());
     return wpa && k >= 0 ? wpa[k] : undefined;
   };
 </script>

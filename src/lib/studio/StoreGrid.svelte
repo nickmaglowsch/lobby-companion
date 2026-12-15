@@ -1,7 +1,7 @@
 <script lang="ts">
   // A loja de temas: um cartão por tema, com a foto tirada no repositório. Nome, autor e descrição são
   // de outras pessoas: só entram como texto.
-  import type { StoreItem } from "$lib/api";
+  import type { StoreItem } from "$lib/types";
   import { t } from "$lib/i18n/index.svelte";
   import { image, store } from "./store.svelte";
 

@@ -4,6 +4,15 @@ import { compact, MAX_BYTES, normalize, type Result, type Theme } from "./schema
 
 const PREFIX = "LCT1.";
 
+/** Os 16 primeiros dígitos (hex) do SHA-256 do texto. */
+export async function hashText(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Igual ao `hashOf` do repositório de temas: os 16 primeiros dígitos do SHA-256 do JSON compacto. */
+export const hashOf = (th: Theme): Promise<string> => hashText(JSON.stringify(compact(th)));
+
 export function toBase64(bytes: Uint8Array): string {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

@@ -2,15 +2,15 @@
   // Tela do elo (clique na evolução da inicial): a temporada inteira no eixo do tempo e as passadas,
   // na solo ou na flex. Os pontos são os elos lidos do cliente, o PdL de cada ranqueada e, com o OP.GG
   // ligado, os registros dele (inclusive o fim e o pico das temporadas passadas).
-  import { championIcon, type Ladder, type Rank } from "$lib/api";
+  import { championIcon } from "$lib/icons";
+  import type { Ladder, Rank } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import LineChart from "./parts/LineChart.svelte";
-  import { championPool, date, day, fullDate, POOL_COLOR, POOL_MIN, rankName, rankPoints, textWidth, type PoolStats } from "./parts/profile";
-  import { QUEUES, gaps, ladderShare, monthTicks, rankAxis, seasonList, seasonName, seasonPeak, seasonPoints, tierColor, type EloRank, type Season } from "./parts/seasons";
+  import { championPool, date, fullDate, POOL_COLOR, POOL_MIN, rankName, rankPoints, type PoolStats } from "./parts/profile";
+  import { LADDERS, QUEUES, axisLeft, gaps, ladderShare, monthTicks, rankAxis, rankTip, seasonList, seasonName, seasonPeak, seasonPoints, tierColor, type EloRank, type Season } from "./parts/seasons";
 
-  const LADDERS: Ladder[] = ["solo", "flex"];
   const DAY = 86_400_000;
   const home = $derived(app.home);
   const list = $derived(home ? seasonList(home) : []);
@@ -59,11 +59,7 @@
     const at = n > 6 ? [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1] : [0, n - 1];
     return at.map((i) => ({ x: i, label: date(points[i].t) }));
   });
-  const tip = (i: number) => {
-    const p = points[i];
-    const head = p.delta === null ? "" : `${p.champion ? app.champName(p.champion) + " " : ""}${t("home.lp", { n: pts(p.delta, 0) })} · `;
-    return `${head}${rankName(p.rank)} · ${t("home.lp", { n: num(p.rank.lp) })} · ${day(p.t)}${p.client ? "" : " · OP.GG"}`;
-  };
+  const tip = (i: number) => rankTip(points[i], app.champName);
 
   // Partidas: as do cliente na atual; nas passadas, as ranqueadas guardadas pelo app.
   const record = $derived.by(() => {
@@ -73,7 +69,7 @@
       return r ? { wins: r.wins, losses: r.losses } : null;
     }
     if (season.client) return null;
-    const queue = app.ladder === "solo" ? 420 : 440;
+    const queue = QUEUES[app.ladder];
     const games = (home.lpGames ?? []).filter((g) => g.queue === queue && (season.from === null || g.t > season.from) && (season.to === null || g.t <= season.to));
     return games.length ? { wins: games.filter((g) => g.win).length, losses: games.filter((g) => !g.win).length } : null;
   });
@@ -90,7 +86,7 @@
   const fromOpgg = $derived(points.some((p) => !p.client));
   const firstApp = $derived(points.find((p) => p.client)?.t ?? null);
   const show = (r: EloRank | null, lp: boolean) => (r ? `${rankName(r)}${lp ? ` · ${t("home.lp", { n: num(r.lp) })}` : ""}` : "—");
-  const left = $derived(Math.max(24, textWidth(axis.ticks.map((x) => x.label), 10) + 10));
+  const left = $derived(axisLeft(axis.ticks));
   const color = (r: { tier: string } | null | undefined) => (r ? tierColor(r.tier) : "var(--muted)");
   const fill = (r: Rank | EloRank) => ladderShare(rankPoints(r));
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Você contra o próximo elo: uma barra por métrica, com o zero no meio (para a direita é melhor) e
   // a margem de erro por cima. Cor só quando a diferença passa da variação normal entre partidas.
-  import type { Gap } from "$lib/api";
+  import type { Gap } from "$lib/types";
   import { pts, t } from "$lib/i18n/index.svelte";
   import { statName, statValue } from "./profile";
 

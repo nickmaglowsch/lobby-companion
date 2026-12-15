@@ -1,6 +1,6 @@
 <script lang="ts">
   // Medalha de uma conquista: hexágono na cor do degrau (bronze, prata, ouro); sem medalha, só o contorno.
-  import type { Medal } from "$lib/api";
+  import type { Medal } from "$lib/types";
   import { MEDAL_COLOR } from "./progress";
 
   let { medal, size = 32, glow = false }: { medal: Medal; size?: number; glow?: boolean } = $props();

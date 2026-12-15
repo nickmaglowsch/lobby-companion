@@ -1,5 +1,5 @@
 // Ordem e rótulos das partes de uma sugestão de pick (`PickSuggest.svelte`, `PickList.svelte`), sem estado.
-import type { DamageType, PickPart } from "./api";
+import type { DamageType, PickPart } from "./types";
 
 /** Partes na ordem de mostrar: o confronto direto (counter contra quem está na sua lane) primeiro, depois o
  *  resto na ordem que veio (do maior efeito para o menor). Assim uma sinergia grande de outra lane não tira

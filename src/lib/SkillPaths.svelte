@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { bestSkillPath, pct, num, type Build, type Combo } from "./api";
-  import { t } from "./i18n/index.svelte";
+  import { bestSkillPath } from "./buildRules";
+  import { pct, num, t } from "./i18n/index.svelte";
+  import type { Build, Combo } from "./types";
 
   // Habilidades até o nível 6 e até o 10: a mais jogada e, se for outra, a de maior WR com amostra
   // (pelo WR encolhido pela amostra, `bestSkillPath`).
