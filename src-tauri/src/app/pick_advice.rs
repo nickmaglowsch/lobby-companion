@@ -3,7 +3,7 @@
 use super::Shared;
 use super::aram::{bench_wanted, refresh_bench};
 use super::build::{fetch, query};
-use super::snapshot::{PickAdvice, SynergyAdvice, next_gen, update_if};
+use super::snapshot::{PickAdvice, SynergyAdvice, Ticket};
 use crate::assets::lolalytics_slug;
 use crate::champselect::{Ally, Draft};
 use crate::lola::Ep;
@@ -12,7 +12,6 @@ use crate::metric::Metric;
 use crate::picks::{self, PickSuggestion};
 use crate::plan;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use tauri::AppHandle;
 
 /// Maestria do jogador local (só GET; uma vez por seleção).
@@ -23,8 +22,7 @@ async fn mastery(shared: &Shared) -> Result<Vec<(i64, u64)>, String> {
     let lcu = shared.client().await?;
     let v = lcu
         .get("/lol-champion-mastery/v1/local-player/champion-mastery")
-        .await
-        .map_err(|e| e.to_string())?;
+        .await?;
     let m = extra::parse_mastery(&v);
     shared.select.lock().await.mastery = Some(m.clone());
     Ok(m)
@@ -34,10 +32,8 @@ async fn mastery(shared: &Shared) -> Result<Vec<(i64, u64)>, String> {
 /// (cache de 6 h): a tier list da sua lane, o `build-team` do seu campeão (sinergia), um
 /// `counter` por inimigo visível (até 5) e um `build-team` por aliado com lane (até 4).
 pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
-    let current = &shared.picks_gen;
-    let generation = next_gen(current);
     // Para de buscar assim que uma conta mais nova começa (as escritas também conferem).
-    let stale = || current.load(Ordering::SeqCst) != generation;
+    let ticket = Ticket::start(app, shared, &shared.picks_gen);
     let settings = shared.settings.lock().await.clone();
     let (in_select, mode) = {
         let s = shared.snapshot.lock().await;
@@ -45,33 +41,35 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
     };
     if !settings.suggest_picks || !in_select || mode.is_aram() {
         let bench = bench_wanted(in_select, mode);
-        update_if(app, shared, current, generation, |s| {
-            s.picks = None;
-            s.synergy = None;
-            if !bench {
-                s.bench = None;
-            }
-        })
-        .await;
+        ticket
+            .show(|s| {
+                s.picks = None;
+                s.synergy = None;
+                if !bench {
+                    s.bench = None;
+                }
+            })
+            .await;
         if bench {
-            refresh_bench(app, shared, &settings, mode, generation).await;
+            refresh_bench(shared, &ticket, &settings, mode).await;
         }
         return;
     }
-    update_if(app, shared, current, generation, |s| s.bench = None).await;
     let (lane, draft) = {
         let sel = shared.select.lock().await;
         (sel.my_lane.clone(), sel.draft.clone().unwrap_or_default())
     };
     let Some(lane) = lane else {
-        update_if(app, shared, current, generation, |s| {
-            s.picks = Some(PickAdvice {
-                note: Some(crate::t!("picks.noPosition")),
-                ..Default::default()
-            });
-            s.synergy = None;
-        })
-        .await;
+        ticket
+            .show(|s| {
+                s.bench = None;
+                s.picks = Some(PickAdvice {
+                    note: Some(crate::t!("picks.noPosition")),
+                    ..Default::default()
+                });
+                s.synergy = None;
+            })
+            .await;
         return;
     };
     let mates: Vec<Ally> = draft
@@ -82,26 +80,28 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
         .cloned()
         .collect();
     let enemies: Vec<i64> = draft.enemies.iter().take(5).copied().collect();
-    update_if(app, shared, current, generation, |s| {
-        let (prev, metric, blind) = s
-            .picks
-            .take()
-            .map(|p| (p.suggestions, p.metric, p.blind))
-            .unwrap_or_default();
-        s.picks = Some(PickAdvice {
-            loading: true,
-            lane: Some(lane.clone()),
-            pool: settings.pick_pool.clone(),
-            suggestions: prev,
-            metric,
-            blind,
-            enemies: enemies.clone(),
-            allies: mates.clone(),
-            ..Default::default()
-        });
-    })
-    .await;
-    let assets = shared.assets.read().await.clone();
+    ticket
+        .show(|s| {
+            let (prev, metric, blind) = s
+                .picks
+                .take()
+                .map(|p| (p.suggestions, p.metric, p.blind))
+                .unwrap_or_default();
+            s.bench = None;
+            s.picks = Some(PickAdvice {
+                loading: true,
+                lane: Some(lane.clone()),
+                pool: settings.pick_pool.clone(),
+                suggestions: prev,
+                metric,
+                blind,
+                enemies: enemies.clone(),
+                allies: mates.clone(),
+                ..Default::default()
+            });
+        })
+        .await;
+    let assets = shared.assets().await;
     let slug = |id: i64| {
         assets
             .as_ref()
@@ -112,17 +112,18 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
     let list = match fetch(shared, &list_q, extra::parse_list).await {
         Ok(l) => l,
         Err(e) => {
-            update_if(app, shared, current, generation, |s| {
-                if let Some(p) = s.picks.as_mut() {
-                    p.loading = false;
-                    p.note = Some(crate::t!("tierList.unavailable", error = e));
-                }
-            })
-            .await;
+            ticket
+                .show(|s| {
+                    if let Some(p) = s.picks.as_mut() {
+                        p.loading = false;
+                        p.note = Some(crate::t!("tierList.unavailable", error = e));
+                    }
+                })
+                .await;
             return;
         }
     };
-    if stale() {
+    if ticket.stale() {
         return;
     }
 
@@ -145,10 +146,7 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
         }
         _ => None,
     };
-    if update_if(app, shared, current, generation, |s| s.synergy = synergy)
-        .await
-        .is_none()
-    {
+    if ticket.show(|s| s.synergy = synergy).await.is_none() {
         return;
     }
 
@@ -194,7 +192,7 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
             Ok(c) => counters.push((e, e_lane, c)),
             Err(_) => notes.push(crate::t!("picks.noCounter", name = name)),
         }
-        if stale() {
+        if ticket.stale() {
             return;
         }
     }
@@ -208,7 +206,7 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
             Ok(t) => teams.push((a.champion_id, a_lane, t)),
             Err(_) => notes.push(crate::t!("picks.noSynergy", name = name)),
         }
-        if stale() {
+        if ticket.stale() {
             return;
         }
     }
@@ -241,32 +239,29 @@ pub async fn refresh_picks(app: &AppHandle, shared: &Arc<Shared>) {
     );
     tag_damage_mix(shared, &draft, &mut suggestions).await;
     let blind = picks::blind(&list, &enemies, &lane);
-    update_if(app, shared, current, generation, |s| {
-        s.picks = Some(PickAdvice {
-            loading: false,
-            lane: Some(lane),
-            pool: pool_kind,
-            suggestions,
-            metric,
-            enemies,
-            allies: mates,
-            blind,
-            note: (!notes.is_empty()).then(|| notes.join("; ")),
-            page_url: Some(list_q.page_url()),
+    ticket
+        .show(|s| {
+            s.picks = Some(PickAdvice {
+                loading: false,
+                lane: Some(lane),
+                pool: pool_kind,
+                suggestions,
+                metric,
+                enemies,
+                allies: mates,
+                blind,
+                note: (!notes.is_empty()).then(|| notes.join("; ")),
+                page_url: Some(list_q.page_url()),
+            })
         })
-    })
-    .await;
+        .await;
 }
 
 /// Rótulo "traz dano mágico/físico" nas sugestões mostradas (`picks::tag_damage`). O tipo de dano
 /// dos aliados (escolhidos ou declarados, sem você) e só das sugestões mostradas vem do cliente
 /// (GET local, cache em memória em `composition.rs`); nada no lolalytics. Com menos de 3 aliados,
 /// nem pergunta.
-async fn tag_damage_mix(
-    shared: &Shared,
-    draft: &Draft,
-    suggestions: &mut [PickSuggestion],
-) {
+async fn tag_damage_mix(shared: &Shared, draft: &Draft, suggestions: &mut [PickSuggestion]) {
     let allies: Vec<i64> = draft
         .allies
         .iter()
@@ -276,7 +271,7 @@ async fn tag_damage_mix(
     if allies.len() < 3 || suggestions.is_empty() {
         return;
     }
-    let lcu = shared.lcu.read().await.clone();
+    let lcu = shared.lcu().await;
     let ids: Vec<i64> = allies
         .iter()
         .copied()
@@ -307,7 +302,7 @@ pub async fn game_plan(shared: &Shared) -> Option<plan::GamePlan> {
     let draft = shared.select.lock().await.draft.clone()?;
     // O draft mudou no meio da conta (a janela já pediu outra): para de buscar os que sobraram.
     let stale = async || shared.select.lock().await.draft.as_ref() != Some(&draft);
-    let assets = shared.assets.read().await.clone();
+    let assets = shared.assets().await;
     let alias = |id: i64| Some(lolalytics_slug(&assets.as_ref()?.champion(id)?.alias));
     let get = async |id: i64, lane: Option<String>| -> (i64, Option<plan::Phases>) {
         let Some(slug) = alias(id) else {

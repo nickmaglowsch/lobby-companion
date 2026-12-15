@@ -6,6 +6,7 @@
 //! Filas e nomes conferidos no `queues.json`/`augment-lists.json` de 2026-11-30. No cliente, numa
 //! personalizada do Desordem (2026-11-30): fila 3270, `gameMode` "KIWI", mapa 12.
 
+use crate::lcu::Lcu;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -28,6 +29,11 @@ const MAYHEM_QUEUES: &[i64] = &[2400, 2401, 2403, 2405, 2410, 3240, 3270];
 const MAYHEM_CLASSIC_QUEUES: &[i64] = &[2450, 3280];
 const RIFT_MAP: i64 = 11;
 const ARAM_MAP: i64 = 12;
+
+/// Fase do gameflow com a partida começando, em andamento ou sendo reaberta.
+pub fn in_game(phase: &str) -> bool {
+    matches!(phase, "GameStart" | "InProgress" | "Reconnect")
+}
 
 impl Mode {
     /// Os builds deste modo são os do ARAM?
@@ -66,6 +72,12 @@ impl Mode {
             _ => Mode::Other,
         })
     }
+
+    /// Modo da sala aberta no cliente (só GET). `None` = sem sala ou sem resposta.
+    pub async fn of_room(lcu: &Lcu) -> Option<Self> {
+        let gs = lcu.get("/lol-gameflow/v1/session").await.ok()?;
+        Self::from_session(&gs)
+    }
 }
 
 #[cfg(test)]
@@ -96,6 +108,22 @@ mod tests {
         assert_eq!(m(9999, "NOVO", 12), Some(Mode::Aram));
         assert_eq!(m(0, "", 0), None);
         assert_eq!(Mode::from_session(&json!({})), None);
+    }
+
+    #[test]
+    fn game_phases() {
+        for p in ["GameStart", "InProgress", "Reconnect"] {
+            assert!(in_game(p), "{p}");
+        }
+        for p in [
+            "None",
+            "Lobby",
+            "ChampSelect",
+            "EndOfGame",
+            "WaitingForStats",
+        ] {
+            assert!(!in_game(p), "{p}");
+        }
     }
 
     #[test]

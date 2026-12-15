@@ -1,17 +1,18 @@
 //! O que a janela mostra ([`Snapshot`]) e como ele muda: com a trava segura ([`update`]) e só pela
-//! geração atual de cada conta ([`update_if`]).
+//! geração atual de cada conta ([`Ticket`]).
 
 use super::Shared;
-use super::import::ImportReport;
 use crate::bans::BanPick;
 use crate::champselect::Ally;
 use crate::fit::Style;
+use crate::import::ImportReport;
 use crate::lola::model::Build;
 use crate::mayhem::Cards;
 use crate::metric::Metric;
 use crate::mode::Mode;
 use crate::picks::{PickSuggestion, SynergyLine};
 use serde::Serialize;
+use std::ops::Deref;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter};
@@ -184,38 +185,106 @@ pub(crate) async fn update<R>(
     r
 }
 
-/// Como [`update`], mas só se `mine` ainda é a geração atual de `generation`. A conferência é
-/// feita com o snapshot travado: uma conta nova sobe o contador antes de escrever, então escreve
-/// depois desta; e uma conta velha nunca escreve por cima da nova.
-pub(super) async fn update_if<R>(
-    app: &AppHandle,
-    shared: &Shared,
-    generation: &AtomicU64,
-    mine: u64,
-    f: impl FnOnce(&mut Snapshot) -> R,
-) -> Option<R> {
-    let mut s = shared.snapshot.lock().await;
-    if generation.load(Ordering::SeqCst) != mine {
-        return None;
+/// Contador de geração de uma conta (build em tela, bans, picks, cartas, times da partida): quem
+/// começa uma conta sobe o contador, e só a geração atual escreve no snapshot ([`Ticket`]).
+#[derive(Default)]
+pub(super) struct Gen(AtomicU64);
+
+impl Deref for Gen {
+    type Target = AtomicU64;
+    fn deref(&self) -> &AtomicU64 {
+        &self.0
     }
-    let r = f(&mut s);
-    let _ = app.emit_to(crate::MAIN, "snapshot", &*s);
-    Some(r)
 }
 
-/// Começa uma geração nova (as contas em andamento da anterior deixam de escrever).
-pub(super) fn next_gen(generation: &AtomicU64) -> u64 {
+impl Gen {
+    /// Começa uma geração nova (as contas em andamento da anterior deixam de escrever).
+    pub(super) fn start(&self) -> u64 {
+        advance(&self.0)
+    }
+}
+
+/// Sobe o contador e devolve a geração nova (a sessão recebe só o `AtomicU64` do build).
+pub(super) fn advance(generation: &AtomicU64) -> u64 {
     generation.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+/// Uma conta em andamento: a geração `mine` de `generation`. Só ela escreve no snapshot, enquanto
+/// for a atual.
+pub(super) struct Ticket<'a> {
+    app: &'a AppHandle,
+    shared: &'a Shared,
+    generation: &'a Gen,
+    mine: u64,
+}
+
+impl<'a> Ticket<'a> {
+    /// Começa uma geração nova de `generation`.
+    pub(super) fn start(app: &'a AppHandle, shared: &'a Shared, generation: &'a Gen) -> Self {
+        let mine = generation.start();
+        Self::at(app, shared, generation, mine)
+    }
+
+    /// A geração `mine`, já começada por quem chama.
+    pub(super) fn at(
+        app: &'a AppHandle,
+        shared: &'a Shared,
+        generation: &'a Gen,
+        mine: u64,
+    ) -> Self {
+        Self {
+            app,
+            shared,
+            generation,
+            mine,
+        }
+    }
+
+    /// Uma conta mais nova já começou: esta para de buscar (as escritas também conferem).
+    pub(super) fn stale(&self) -> bool {
+        self.generation.load(Ordering::SeqCst) != self.mine
+    }
+
+    /// Como [`update`], mas só se esta ainda é a geração atual. A conferência é feita com o
+    /// snapshot travado: uma conta nova sobe o contador antes de escrever, então escreve depois
+    /// desta; e uma conta velha nunca escreve por cima da nova.
+    pub(super) async fn show<R>(&self, f: impl FnOnce(&mut Snapshot) -> R) -> Option<R> {
+        let mut s = self.shared.snapshot.lock().await;
+        if self.stale() {
+            return None;
+        }
+        let r = f(&mut s);
+        let _ = self.app.emit_to(crate::MAIN, "snapshot", &*s);
+        Some(r)
+    }
+}
+
+impl Snapshot {
+    /// A vez na seleção acabou: nada de ban ou pré-seleção pela janela.
+    fn end_turn(&mut self) {
+        self.in_champ_select = false;
+        self.banning = false;
+        self.can_ban = false;
+        self.can_pick = false;
+    }
+
+    /// Fora da seleção: além da vez, nem o seu campeão nem a trava.
+    pub(super) fn leave_select(&mut self) {
+        self.end_turn();
+        self.my_champion = 0;
+        self.locked = false;
+    }
+
+    /// Sem confronto: o build volta ao geral.
+    pub(super) fn clear_vs(&mut self) {
+        self.vs_champion_id = 0;
+        self.vs_lane = None;
+    }
 }
 
 /// Saiu da seleção (sessão encerrada): nada de vez de banir, escolher nem do time de antes.
 pub(super) fn left_session(s: &mut Snapshot) {
-    s.in_champ_select = false;
-    s.banning = false;
-    s.can_ban = false;
-    s.can_pick = false;
-    s.my_champion = 0;
-    s.locked = false;
+    s.leave_select();
     s.enemy_picks.clear();
     s.ally_picks.clear();
 }
@@ -229,7 +298,7 @@ pub(super) fn enter_champ_select(s: &mut Snapshot, shared: &Shared, phase: &str,
         &shared.picks_gen,
         &shared.cards_gen,
     ] {
-        next_gen(g);
+        g.start();
     }
     s.phase = phase.into();
     s.in_champ_select = true;
@@ -241,8 +310,7 @@ pub(super) fn enter_champ_select(s: &mut Snapshot, shared: &Shared, phase: &str,
     s.import = None;
     s.error = None;
     s.warning = None;
-    s.vs_champion_id = 0;
-    s.vs_lane = None;
+    s.clear_vs();
     s.enemy_picks.clear();
     s.ally_picks.clear();
     s.bans = None;
@@ -252,14 +320,10 @@ pub(super) fn enter_champ_select(s: &mut Snapshot, shared: &Shared, phase: &str,
     s.bench = None;
 }
 
-/// Partida começou: a seleção acabou (nada de ban ou pré-seleção pela janela).
-/// Partida começando (ou reaberta): sai da seleção e põe a regra ativa `rule`, só no Rift (a regra é
-/// das suas partidas do Rift).
+/// Partida começando (ou reaberta): sai da seleção (nada de ban ou pré-seleção pela janela) e põe
+/// a regra ativa `rule`, só no Rift (a regra é das suas partidas do Rift).
 pub(super) fn enter_game(s: &mut Snapshot, phase: &str, rule: Option<&'static str>) {
     s.phase = phase.into();
     s.live_rule = rule.filter(|_| s.mode == Mode::Rift);
-    s.in_champ_select = false;
-    s.banning = false;
-    s.can_ban = false;
-    s.can_pick = false;
+    s.end_turn();
 }

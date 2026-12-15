@@ -2,7 +2,7 @@
 
 use super::Shared;
 use super::build::{fetch, query, shown_path};
-use super::snapshot::{BenchAdvice, BenchOption, CardAdvice, next_gen, update, update_if};
+use super::snapshot::{BenchAdvice, BenchOption, CardAdvice, Ticket, update};
 use crate::champselect::{self, Me};
 use crate::fit::{Profile, Style};
 use crate::i18n::Lang;
@@ -36,13 +36,11 @@ pub(super) fn sort_bench(options: &mut [BenchOption]) {
 /// Desordem: combos de cartas de cada um (a base aberta não tem WR, e o do ARAM enganaria).
 /// Nunca troca de campeão: clicar só mostra o build.
 pub(super) async fn refresh_bench(
-    app: &AppHandle,
-    shared: &Arc<Shared>,
+    shared: &Shared,
+    ticket: &Ticket<'_>,
     settings: &Settings,
     mode: Mode,
-    generation: u64,
 ) {
-    let current = &shared.picks_gen;
     let (mine, mut ids) = {
         let sel = shared.select.lock().await;
         (
@@ -56,7 +54,7 @@ pub(super) async fn refresh_bench(
     if mine > 0 {
         ids.insert(0, mine);
     }
-    let lcu = shared.lcu.read().await.clone();
+    let lcu = shared.lcu().await;
     if ids.is_empty()
         && let Some(lcu) = lcu
         && let Ok(v) = lcu
@@ -68,15 +66,16 @@ pub(super) async fn refresh_bench(
     let mut seen = std::collections::HashSet::new();
     ids.retain(|id| seen.insert(*id));
     if ids.is_empty() {
-        update_if(app, shared, current, generation, |s| s.bench = None).await;
+        ticket.show(|s| s.bench = None).await;
         return;
     }
-    update_if(app, shared, current, generation, |s| {
-        let mut b = s.bench.take().unwrap_or_default();
-        b.loading = true;
-        s.bench = Some(b);
-    })
-    .await;
+    ticket
+        .show(|s| {
+            let mut b = s.bench.take().unwrap_or_default();
+            b.loading = true;
+            s.bench = Some(b);
+        })
+        .await;
     let option = |id: i64| BenchOption {
         champion_id: id,
         mine: id == mine,
@@ -90,7 +89,7 @@ pub(super) async fn refresh_bench(
         ..Default::default()
     };
     if mode == Mode::Mayhem {
-        let assets = shared.assets.read().await.clone();
+        let assets = shared.assets().await;
         match shared.mayhem.get().await {
             Ok(data) => {
                 for o in &mut advice.options {
@@ -116,7 +115,7 @@ pub(super) async fn refresh_bench(
         }
     }
     sort_bench(&mut advice.options);
-    update_if(app, shared, current, generation, |s| s.bench = Some(advice)).await;
+    ticket.show(|s| s.bench = Some(advice)).await;
 }
 
 /// Cartas do ARAM: Desordem para o campeão em tela (e para o overlay, se é o seu). Nos outros
@@ -131,33 +130,34 @@ pub(super) async fn refresh_cards(
     generation: u64,
     path: Option<&[i64]>,
 ) {
-    let current = &shared.cards_gen;
+    let ticket = Ticket::at(app, shared, &shared.cards_gen, generation);
     if mode != Mode::Mayhem {
-        update_if(app, shared, current, generation, |s| s.cards = None).await;
+        ticket.show(|s| s.cards = None).await;
         return;
     }
     // O estilo escolhido é do campeão em tela: outro campeão começa no automático.
-    let choice = update_if(app, shared, current, generation, |s| {
-        let choice = (s.cards.as_ref())
-            .filter(|c| c.champion_id == champ.id)
-            .and_then(|c| c.choice);
-        if path.is_none() {
-            s.cards = Some(CardAdvice {
-                champion_id: champ.id,
-                loading: true,
-                choice,
-                ..Default::default()
-            });
-        }
-        choice
-    })
-    .await
-    .flatten();
+    let choice = ticket
+        .show(|s| {
+            let choice = (s.cards.as_ref())
+                .filter(|c| c.champion_id == champ.id)
+                .and_then(|c| c.choice);
+            if path.is_none() {
+                s.cards = Some(CardAdvice {
+                    champion_id: champ.id,
+                    loading: true,
+                    choice,
+                    ..Default::default()
+                });
+            }
+            choice
+        })
+        .await
+        .flatten();
     if let Some(path) = path {
         shared.overlay.set_shown_path(&champ.alias, path.to_vec());
     }
     let data = shared.mayhem.get().await;
-    let assets = shared.assets.read().await.clone();
+    let assets = shared.assets().await;
     let advice = match (data, assets) {
         (Ok(data), Some(assets)) => {
             let build = choice
@@ -185,15 +185,16 @@ pub(super) async fn refresh_cards(
             ..Default::default()
         },
     };
-    update_if(app, shared, current, generation, |s| {
-        // A conta sem build não passa por cima da que já tem (as duas saem da mesma busca).
-        let ready = s.cards.as_ref().and_then(|c| c.cards.as_ref());
-        if path.is_none() && ready.is_some_and(|c| c.champion_id == champ.id && c.by_build) {
-            return;
-        }
-        s.cards = Some(advice);
-    })
-    .await;
+    ticket
+        .show(|s| {
+            // A conta sem build não passa por cima da que já tem (as duas saem da mesma busca).
+            let ready = s.cards.as_ref().and_then(|c| c.cards.as_ref());
+            if path.is_none() && ready.is_some_and(|c| c.champion_id == champ.id && c.by_build) {
+                return;
+            }
+            s.cards = Some(advice);
+        })
+        .await;
 }
 
 /// Estilo de build escolhido na janela para as cartas (`None` = o da build em tela): vale para o
@@ -203,8 +204,7 @@ pub async fn set_card_style(app: &AppHandle, shared: &Arc<Shared>, style: Option
         let s = shared.snapshot.lock().await;
         (s.mode, s.champion_id)
     };
-    let assets = shared.assets.read().await.clone();
-    let Some(champ) = assets.and_then(|a| a.champion(champion_id).cloned()) else {
+    let Some(champ) = shared.champion(champion_id).await else {
         return;
     };
     shared.overlay.set_style(&champ.alias, style);
@@ -212,7 +212,7 @@ pub async fn set_card_style(app: &AppHandle, shared: &Arc<Shared>, style: Option
         if let Some(c) = s.cards.as_mut() {
             c.choice = style;
         }
-        next_gen(&shared.cards_gen)
+        shared.cards_gen.start()
     })
     .await;
     let path = shown_path(shared, champion_id).await;
@@ -226,7 +226,7 @@ pub async fn cards_for(
     alias: &str,
     build: Option<&Profile>,
 ) -> Option<Arc<Cards>> {
-    let assets = shared.assets.read().await.clone()?;
+    let assets = shared.assets().await?;
     let champ = assets
         .champions
         .values()

@@ -1,18 +1,15 @@
 //! Laço principal: espera o cliente, assina o WebSocket e reage às fases.
 
 use super::Shared;
-use super::ban_advice::refresh_bans;
 use super::icons::prefetch_icons;
-use super::pick_advice::refresh_picks;
-use super::session::{Selection, handle_session};
-use super::snapshot::{enter_champ_select, enter_game, next_gen, update, update_if};
+use super::session::{Selection, handle_session, spawn_refresh_advice};
+use super::snapshot::{Ticket, enter_champ_select, enter_game, update};
 use crate::assets::Assets;
 use crate::i18n::{self, Lang};
 use crate::lcu::ws::{self, LcuEvent};
 use crate::lcu::{self, Lcu};
-use crate::mode::Mode;
+use crate::mode::{self, Mode};
 use serde_json::Value;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -32,11 +29,7 @@ pub async fn apply_locale(app: &AppHandle, shared: &Arc<Shared>) {
     // O idioma em vigor agora (não o lido acima): a última escrita no snapshot é sempre o atual.
     update(app, shared, |s| s.locale = Lang::current().locale.into()).await;
     crate::refresh_tray(app).await;
-    let (app, shared) = (app.clone(), shared.clone());
-    tauri::async_runtime::spawn(async move {
-        refresh_bans(&app, &shared).await;
-        refresh_picks(&app, &shared).await;
-    });
+    spawn_refresh_advice(app, shared);
 }
 
 /// Idioma do cliente (só GET): guarda nas configurações para abrir no mesmo idioma sem ele.
@@ -172,12 +165,7 @@ async fn disconnect(app: &AppHandle, shared: &Shared) {
             s.connected = false;
             s.phase = "None".into();
             s.live_rule = None;
-            s.in_champ_select = false;
-            s.banning = false;
-            s.can_ban = false;
-            s.can_pick = false;
-            s.my_champion = 0;
-            s.locked = false;
+            s.leave_select();
         })
         .await;
     }
@@ -185,9 +173,7 @@ async fn disconnect(app: &AppHandle, shared: &Shared) {
 
 /// Modo da sala aberta no cliente (só GET). `None` = sem sala ou sem resposta.
 async fn read_mode(shared: &Shared) -> Option<Mode> {
-    let lcu = shared.lcu.read().await.clone()?;
-    let gs = lcu.get("/lol-gameflow/v1/session").await.ok()?;
-    Mode::from_session(&gs)
+    Mode::of_room(&shared.lcu().await?).await
 }
 
 /// Ao entrar no lobby, o evento da fase chega antes de a sessão ter a fila e o mapa (visto no cliente
@@ -247,7 +233,7 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
             .await;
             crate::show_main(app);
         }
-        "GameStart" | "InProgress" | "Reconnect" => {
+        p if mode::in_game(p) => {
             let rule = crate::career::live_rule(shared).await;
             update(app, shared, |s| enter_game(s, phase, rule)).await;
             start_lineup(app, shared).await;
@@ -256,7 +242,7 @@ async fn handle_phase(app: &AppHandle, shared: &Arc<Shared>, phase: &str) {
             tauri::async_runtime::spawn(async move { crate::overlay::run(app, shared).await });
         }
         _ => {
-            next_gen(&shared.lineup_gen);
+            shared.lineup_gen.start();
             update(app, shared, |s| {
                 s.phase = phase.into();
                 s.live_rule = None;
@@ -290,30 +276,30 @@ async fn start_lineup(app: &AppHandle, shared: &Arc<Shared>) {
             loading: true,
             ..Default::default()
         });
-        next_gen(&shared.lineup_gen)
+        shared.lineup_gen.start()
     };
     // O lado era da partida anterior: o overlay só desempata pelo desta (`overlay::find_me`).
     shared.overlay.set_side(None);
-    let Some(lcu) = shared.lcu.read().await.clone() else {
+    let Some(lcu) = shared.lcu().await else {
         return;
     };
     let (app, shared) = (app.clone(), shared.clone());
     tauri::async_runtime::spawn(async move {
-        let gen_ = &shared.lineup_gen;
+        let ticket = Ticket::at(&app, &shared, &shared.lineup_gen, mine);
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let reading = crate::lineup::run(
             lcu,
-            || gen_.load(Ordering::SeqCst) == mine,
+            || !ticket.stale(),
             move |l| {
                 let _ = tx.send(l);
             },
         );
         let showing = async {
             while let Some(l) = rx.recv().await {
-                if gen_.load(Ordering::SeqCst) == mine {
+                if !ticket.stale() {
                     shared.overlay.set_side(l.side);
                 }
-                update_if(&app, &shared, gen_, mine, |s| s.lineup = Some(l)).await;
+                ticket.show(|s| s.lineup = Some(l)).await;
             }
         };
         futures_util::future::join(reading, showing).await;
@@ -322,8 +308,9 @@ async fn start_lineup(app: &AppHandle, shared: &Arc<Shared>) {
 
 /// Lê do cliente (só GET) a opção dos timers da selva e mostra na janela.
 async fn refresh_jungle_timers(app: &AppHandle, shared: &Shared) {
-    let lcu = shared.lcu.read().await.clone();
-    let Some(lcu) = lcu else { return };
+    let Some(lcu) = shared.lcu().await else {
+        return;
+    };
     if let Some(on) = crate::game_settings::read(&lcu).await {
         show_jungle_timers(app, shared, on).await;
     }

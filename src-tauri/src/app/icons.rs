@@ -78,8 +78,8 @@ pub async fn fetch_icon(shared: &Shared, path: &str) -> Result<(Vec<u8>, String)
             (bytes, content_type(path).to_string())
         }
         _ => {
-            let lcu = shared.lcu.read().await.clone().ok_or("cliente fechado")?;
-            let got = lcu.get_bytes(path).await.map_err(|e| e.to_string())?;
+            let lcu = shared.lcu().await.ok_or("cliente fechado")?;
+            let got = lcu.get_bytes(path).await?;
             let _ = crate::assets::write_atomic(&file, &got.0);
             got
         }
@@ -133,13 +133,12 @@ async fn fetch_splash(shared: &Shared, id: i64) -> Result<(Vec<u8>, String), Str
     if let Ok(bytes) = tokio::fs::read(&file).await {
         return Ok((bytes, "image/jpeg".into()));
     }
-    let lcu = shared.lcu.read().await.clone().ok_or("cliente fechado")?;
+    let lcu = shared.lcu().await.ok_or("cliente fechado")?;
     let champ = lcu
         .get(&format!("/lol-game-data/assets/v1/champions/{id}.json"))
-        .await
-        .map_err(|e| e.to_string())?;
+        .await?;
     let path = crate::assets::splash_path(&champ).ok_or("sem arte")?;
-    let (bytes, _) = lcu.get_bytes(path).await.map_err(|e| e.to_string())?;
+    let (bytes, _) = lcu.get_bytes(path).await?;
     let _ = crate::assets::write_atomic(&file, &bytes);
     Ok((bytes, "image/jpeg".into()))
 }

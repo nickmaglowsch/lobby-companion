@@ -1,8 +1,9 @@
 //! Páginas de runas próprias (`rune-pages.json`): salvar, apagar e escolher.
 
 use super::Shared;
-use super::import::{Outcome, Scope, apply_change};
+use super::import::spawn_apply;
 use super::snapshot::update;
+use crate::import::{Outcome, Scope};
 use crate::own_runes::{self, OwnEntry, OwnPage, OwnPages};
 use std::sync::Arc;
 use tauri::AppHandle;
@@ -26,6 +27,21 @@ pub(super) fn store_own(
     Ok(pages.entries())
 }
 
+/// Muda uma cópia das páginas com `edit` e, se ela disser que mudou (`Ok(true)`), grava
+/// ([`store_own`]). Devolve a lista para a janela e se mudou.
+async fn edit_own(
+    shared: &Shared,
+    edit: impl FnOnce(&mut OwnPages) -> Result<bool, String>,
+) -> Result<(Vec<OwnEntry>, bool), String> {
+    let mut pages = shared.own_runes.lock().await;
+    let mut next = pages.clone();
+    if edit(&mut next)? {
+        Ok((store_own(shared, &mut pages, next)?, true))
+    } else {
+        Ok((pages.entries(), false))
+    }
+}
+
 pub async fn own_pages(shared: &Shared) -> Vec<OwnEntry> {
     shared.own_runes.lock().await.entries()
 }
@@ -40,15 +56,13 @@ async fn store_page(
     page: OwnPage,
     import: bool,
 ) -> Result<Vec<OwnEntry>, String> {
-    let list = {
-        let mut pages = shared.own_runes.lock().await;
-        let mut next = pages.clone();
-        next.upsert(champion_id, page_id, page);
-        store_own(shared, &mut pages, next)?
-    };
+    let (list, _) = edit_own(shared, |pages| {
+        pages.upsert(champion_id, page_id, page);
+        Ok(true)
+    })
+    .await?;
     if import && view_champion(shared).await == Some(champion_id) {
-        let (app, shared) = (app.clone(), shared.clone());
-        tauri::async_runtime::spawn(async move { apply_change(&app, &shared, Scope::RUNES).await });
+        spawn_apply(app, shared, Scope::RUNES);
     }
     Ok(list)
 }
@@ -63,21 +77,16 @@ pub async fn save_own_runes(
     name: Option<String>,
 ) -> Result<Vec<OwnEntry>, String> {
     let lcu = shared
-        .lcu
-        .read()
+        .lcu()
         .await
-        .clone()
         .ok_or_else(|| crate::t!("own.needClient"))?;
-    let current = lcu
-        .get("/lol-perks/v1/currentpage")
-        .await
-        .map_err(|e| e.to_string())?;
+    let current = lcu.get("/lol-perks/v1/currentpage").await?;
     let mut page = OwnPage::from_client(&current, own_runes::now_secs())?;
     if let Some(n) = name.as_deref().and_then(own_runes::clean_name) {
         page.name = n;
     }
-    if let Some(a) = shared.assets.read().await.as_ref() {
-        page.check(a)?;
+    if let Some(a) = shared.assets().await {
+        page.check(&a)?;
     }
     // A página já está no cliente (é a atual): nada a importar, só o aviso.
     let list = store_page(app, shared, champion_id, page_id, page, false).await?;
@@ -106,10 +115,8 @@ pub async fn save_own_runes_page(
     let mut page = OwnPage::from_editor(primary_style, sub_style, perks, own_runes::now_secs())?;
     page.name = own_runes::clean_name(&name).unwrap_or_default();
     let assets = shared
-        .assets
-        .read()
+        .assets()
         .await
-        .clone()
         .ok_or_else(|| crate::t!("own.noAssets"))?;
     page.check(&assets)?;
     store_page(app, shared, champion_id, page_id, page, true).await
@@ -122,20 +129,50 @@ pub async fn delete_own_runes(
     champion_id: i64,
     page_id: u32,
 ) -> Result<Vec<OwnEntry>, String> {
-    let (list, was_active) = {
-        let mut pages = shared.own_runes.lock().await;
-        let mut next = pages.clone();
-        let old = next.remove(champion_id, page_id);
-        (
-            store_own(shared, &mut pages, next)?,
-            old.is_some_and(|(_, was)| was),
-        )
-    };
+    let mut was_active = false;
+    let (list, _) = edit_own(shared, |pages| {
+        was_active = pages
+            .remove(champion_id, page_id)
+            .is_some_and(|(_, was)| was);
+        Ok(true)
+    })
+    .await?;
     if was_active && view_champion(shared).await == Some(champion_id) {
-        let (app, shared) = (app.clone(), shared.clone());
-        tauri::async_runtime::spawn(async move { apply_change(&app, &shared, Scope::RUNES).await });
+        spawn_apply(app, shared, Scope::RUNES);
     }
     Ok(list)
+}
+
+/// Escolha de runas na janela.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum RuneChoice {
+    /// Mais jogada.
+    Pick,
+    /// Maior WR.
+    Win,
+    /// Uma página sua.
+    Own,
+}
+
+impl RuneChoice {
+    fn parse(choice: &str) -> Option<Self> {
+        match choice {
+            "pick" => Some(Self::Pick),
+            "win" => Some(Self::Win),
+            "own" => Some(Self::Own),
+            _ => None,
+        }
+    }
+
+    /// Como fica em `settings.rune_choice`, a escolha geral (`None`: a página sua vale só para o
+    /// campeão dela).
+    fn setting(self) -> Option<&'static str> {
+        match self {
+            Self::Pick => Some("pick"),
+            Self::Win => Some("win"),
+            Self::Own => None,
+        }
+    }
 }
 
 /// Mais jogada / Maior WR / uma página sua (`page_id`) no campeão em tela. A página sua vale só
@@ -146,31 +183,24 @@ pub async fn choose_runes(
     choice: String,
     page_id: Option<u32>,
 ) -> Result<Vec<OwnEntry>, String> {
-    if !matches!(choice.as_str(), "pick" | "win" | "own") {
+    let Some(choice) = RuneChoice::parse(&choice) else {
         return Err(crate::t!("own.unknownChoice", choice = choice));
-    }
+    };
+    let target = page_id.filter(|_| choice == RuneChoice::Own);
     let champion = view_champion(shared).await;
-    let mut changed;
-    let list = {
-        let mut pages = shared.own_runes.lock().await;
-        let target = if choice == "own" { page_id } else { None };
+    let (list, mut changed) = edit_own(shared, |pages| {
         if let Some(id) = target
             && !champion.is_some_and(|c| pages.get(c, id).is_some())
         {
             return Err(crate::t!("own.pageGone"));
         }
-        let mut next = pages.clone();
-        changed = champion.is_some_and(|c| next.set_active(c, target));
-        if changed {
-            store_own(shared, &mut pages, next)?
-        } else {
-            pages.entries()
-        }
-    };
-    if choice != "own" {
+        Ok(champion.is_some_and(|c| pages.set_active(c, target)))
+    })
+    .await?;
+    if let Some(general) = choice.setting() {
         let mut settings = shared.settings.lock().await;
-        if settings.rune_choice != choice {
-            settings.rune_choice = choice;
+        if settings.rune_choice != general {
+            settings.rune_choice = general.into();
             settings
                 .save(&shared.settings_path)
                 .map_err(|e| e.to_string())?;
@@ -178,8 +208,7 @@ pub async fn choose_runes(
         }
     }
     if changed {
-        let (app, shared) = (app.clone(), shared.clone());
-        tauri::async_runtime::spawn(async move { apply_change(&app, &shared, Scope::RUNES).await });
+        spawn_apply(app, shared, Scope::RUNES);
     }
     Ok(list)
 }

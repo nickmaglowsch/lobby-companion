@@ -2,7 +2,7 @@
 
 use super::Shared;
 use super::build::{fetch, fetch_build, query};
-use super::snapshot::{BanAdvice, next_gen, update_if};
+use super::snapshot::{BanAdvice, Ticket};
 use crate::assets::lolalytics_slug;
 use crate::bans;
 use crate::champselect::Ally;
@@ -13,7 +13,6 @@ use crate::metric::Metric;
 use crate::picks;
 use crate::settings::Settings;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use tauri::AppHandle;
 
 fn declare_note() -> String {
@@ -23,18 +22,22 @@ fn declare_note() -> String {
 /// Recalcula a sugestão de bans: na seleção, pelos campeões do seu time (escolhidos ou
 /// declarados); fora dela, pelo campeão em tela. Um build geral por campeão (cache de 6 h).
 pub async fn refresh_bans(app: &AppHandle, shared: &Arc<Shared>) {
-    let current = &shared.bans_gen;
-    let generation = next_gen(current);
+    let ticket = Ticket::start(app, shared, &shared.bans_gen);
     let settings = shared.settings.lock().await.clone();
+    let (aram, in_select, champion_id, lane) = {
+        let s = shared.snapshot.lock().await;
+        (
+            s.mode.is_aram(),
+            s.in_champ_select,
+            s.champion_id,
+            s.lane.clone(),
+        )
+    };
     // No ARAM não há bans.
-    if !settings.suggest_bans || shared.snapshot.lock().await.mode.is_aram() {
-        update_if(app, shared, current, generation, |s| s.bans = None).await;
+    if !settings.suggest_bans || aram {
+        ticket.show(|s| s.bans = None).await;
         return;
     }
-    let (in_select, champion_id, lane) = {
-        let s = shared.snapshot.lock().await;
-        (s.in_champ_select, s.champion_id, s.lane.clone())
-    };
     let (allies, unavailable, my_lane) = {
         let sel = shared.select.lock().await;
         let (allies, unavailable) = match &sel.draft {
@@ -52,43 +55,44 @@ pub async fn refresh_bans(app: &AppHandle, shared: &Arc<Shared>) {
         (allies, unavailable, sel.my_lane.clone())
     };
     if let Some(lane) = my_lane.filter(|_| in_select && allies.is_empty()) {
-        bans_by_tier(app, shared, generation, &settings, lane, &unavailable).await;
+        bans_by_tier(shared, &ticket, &settings, lane, &unavailable).await;
         return;
     }
     if allies.is_empty() {
-        update_if(app, shared, current, generation, |s| {
-            s.bans = in_select.then(|| BanAdvice {
-                note: Some(crate::t!("bans.declareAny")),
-                ..Default::default()
+        ticket
+            .show(|s| {
+                s.bans = in_select.then(|| BanAdvice {
+                    note: Some(crate::t!("bans.declareAny")),
+                    ..Default::default()
+                })
             })
-        })
-        .await;
+            .await;
         return;
     }
-    update_if(app, shared, current, generation, |s| {
-        // Os da tier list não valem para a conta pelo time.
-        let (picks, lane_picks, lane_for, metric) = s
-            .bans
-            .take()
-            .filter(|b| !b.by_tier)
-            .map(|b| (b.picks, b.lane_picks, b.lane_for, b.metric))
-            .unwrap_or_default();
-        s.bans = Some(BanAdvice {
-            loading: true,
-            based_on: allies.clone(),
-            picks,
-            lane_picks,
-            lane_for,
-            metric,
-            ..Default::default()
-        });
-    })
-    .await;
-    let assets = shared.assets.read().await.clone();
+    ticket
+        .show(|s| {
+            // Os da tier list não valem para a conta pelo time.
+            let (picks, lane_picks, lane_for, metric) = s
+                .bans
+                .take()
+                .filter(|b| !b.by_tier)
+                .map(|b| (b.picks, b.lane_picks, b.lane_for, b.metric))
+                .unwrap_or_default();
+            s.bans = Some(BanAdvice {
+                loading: true,
+                based_on: allies.clone(),
+                picks,
+                lane_picks,
+                lane_for,
+                metric,
+                ..Default::default()
+            });
+        })
+        .await;
     let mut builds: Vec<(Ally, Build)> = Vec::new();
     let mut missing: Vec<String> = Vec::new();
     for ally in allies.iter().take(5) {
-        let Some(c) = assets.as_ref().and_then(|a| a.champion(ally.champion_id)) else {
+        let Some(c) = shared.champion(ally.champion_id).await else {
             continue;
         };
         let q = query(
@@ -100,9 +104,9 @@ pub async fn refresh_bans(app: &AppHandle, shared: &Arc<Shared>) {
         );
         match fetch_build(shared, &q).await {
             Ok((b, _)) if !b.matchups.is_empty() => builds.push((ally.clone(), b)),
-            _ => missing.push(c.name.clone()),
+            _ => missing.push(c.name),
         }
-        if current.load(Ordering::SeqCst) != generation {
+        if ticket.stale() {
             return; // o time mudou enquanto buscava; a conta nova assume
         }
     }
@@ -129,51 +133,51 @@ pub async fn refresh_bans(app: &AppHandle, shared: &Arc<Shared>) {
         None
     };
     let note = (!missing.is_empty()).then(|| crate::t!("bans.noData", names = missing.join(", ")));
-    update_if(app, shared, current, generation, |s| {
-        s.bans = Some(BanAdvice {
-            loading: false,
-            based_on: allies,
-            picks,
-            note,
-            lane_picks,
-            lane_for,
-            lane_note,
-            metric,
-            ..Default::default()
+    ticket
+        .show(|s| {
+            s.bans = Some(BanAdvice {
+                loading: false,
+                based_on: allies,
+                picks,
+                note,
+                lane_picks,
+                lane_for,
+                lane_note,
+                metric,
+                ..Default::default()
+            })
         })
-    })
-    .await;
+        .await;
 }
 
 /// Ninguém do seu time declarou ainda: bans pela força geral na sua lane (uma tier list, com cache).
 /// A sua lane e não todas: o oponente direto é quem mais pesa no seu jogo, e a mesma tier list
 /// já serve para a sugestão de pick (sem requisição a mais).
 async fn bans_by_tier(
-    app: &AppHandle,
-    shared: &Arc<Shared>,
-    generation: u64,
+    shared: &Shared,
+    ticket: &Ticket<'_>,
     settings: &Settings,
     lane: String,
     unavailable: &[i64],
 ) {
-    let current = &shared.bans_gen;
-    update_if(app, shared, current, generation, |s| {
-        let (picks, metric) = s
-            .bans
-            .take()
-            .filter(|b| b.by_tier)
-            .map(|b| (b.picks, b.metric))
-            .unwrap_or_default();
-        s.bans = Some(BanAdvice {
-            loading: true,
-            picks,
-            metric,
-            by_tier: true,
-            lane: Some(lane.clone()),
-            ..Default::default()
-        });
-    })
-    .await;
+    ticket
+        .show(|s| {
+            let (picks, metric) = s
+                .bans
+                .take()
+                .filter(|b| b.by_tier)
+                .map(|b| (b.picks, b.metric))
+                .unwrap_or_default();
+            s.bans = Some(BanAdvice {
+                loading: true,
+                picks,
+                metric,
+                by_tier: true,
+                lane: Some(lane.clone()),
+                ..Default::default()
+            });
+        })
+        .await;
     let q = query(settings, Ep::List, String::new(), Some(lane.clone()), None);
     let metric = Metric::from_setting(&settings.metric);
     let result = fetch(shared, &q, extra::parse_list).await;
@@ -196,5 +200,5 @@ async fn bans_by_tier(
             ..Default::default()
         },
     };
-    update_if(app, shared, current, generation, |s| s.bans = Some(advice)).await;
+    ticket.show(|s| s.bans = Some(advice)).await;
 }

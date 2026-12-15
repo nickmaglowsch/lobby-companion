@@ -3,21 +3,23 @@
 use super::Shared;
 use super::aram::refresh_cards;
 use super::ban_advice::refresh_bans;
-use super::import::{Scope, apply_change, champion_alias, run_import_scoped, should_auto_apply};
-use super::pick_advice::refresh_picks;
-use super::snapshot::{Snapshot, next_gen, update, update_if};
-use crate::assets::lolalytics_slug;
+use super::import::{apply_change, run_import_scoped, should_auto_apply};
+use super::session::refresh_advice;
+use super::snapshot::{Snapshot, Ticket, update};
+use crate::assets::{Assets, lolalytics_slug};
 use crate::champselect;
 use crate::i18n::Lang;
-use crate::import::itemset;
+use crate::import::{Scope, itemset};
 use crate::lola::model::{self, Build};
 use crate::lola::{Ep, Query};
-use crate::mode::Mode;
+use crate::mode::{self, Mode};
 use crate::settings::Settings;
 use serde_json::Value;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use tauri::AppHandle;
+
+/// Build buscado, com o aviso de cache velho (se houver).
+type Fetched = Result<(Build, Option<String>), String>;
 
 /// Busca o build no lolalytics, mostra e (se pedido) importa.
 pub async fn load_build(
@@ -28,50 +30,54 @@ pub async fn load_build(
     do_import: bool,
     generation: u64,
 ) {
-    let current = &shared.build_gen;
+    let ticket = Ticket::at(app, shared, &shared.build_gen, generation);
     // O confronto vem do snapshot, lido junto com o início da busca.
-    let Some((vs, mode, cards_gen)) = update_if(app, shared, current, generation, |s| {
-        // No ARAM não há lane nem confronto.
-        let lane = lane.clone().filter(|_| !s.mode.is_aram());
-        if s.mode.is_aram() {
-            s.vs_champion_id = 0;
-            s.vs_lane = None;
-        }
-        // O build de outro campeão (ou de outro modo) não fica na tela com o nome deste.
-        let stale = |b: &Arc<Build>| b.aram != s.mode.is_aram();
-        if s.champion_id != champion_id || s.build.as_ref().is_some_and(stale) {
-            s.build = None;
-        }
-        if s.champion_id != champion_id {
-            s.core_choice = None;
-        }
-        s.champion_id = champion_id;
-        s.lane.clone_from(&lane);
-        s.loading = true;
-        s.error = None;
-        s.warning = None;
-        s.import = None;
-        let vs = (s.vs_champion_id > 0).then(|| (s.vs_champion_id, s.vs_lane.clone()));
-        // Com o snapshot travado: as cartas seguem a mesma ordem dos builds.
-        (vs, s.mode, next_gen(&shared.cards_gen))
-    })
-    .await
+    let Some((vs, mode, cards_gen)) = ticket
+        .show(|s| {
+            // No ARAM não há lane nem confronto.
+            let lane = lane.clone().filter(|_| !s.mode.is_aram());
+            if s.mode.is_aram() {
+                s.clear_vs();
+            }
+            // O build de outro campeão (ou de outro modo) não fica na tela com o nome deste.
+            let stale = |b: &Arc<Build>| b.aram != s.mode.is_aram();
+            if s.champion_id != champion_id || s.build.as_ref().is_some_and(stale) {
+                s.build = None;
+            }
+            if s.champion_id != champion_id {
+                s.core_choice = None;
+            }
+            s.champion_id = champion_id;
+            s.lane.clone_from(&lane);
+            s.loading = true;
+            s.error = None;
+            s.warning = None;
+            s.import = None;
+            let vs = (s.vs_champion_id > 0).then(|| (s.vs_champion_id, s.vs_lane.clone()));
+            // Com o snapshot travado: as cartas seguem a mesma ordem dos builds.
+            (vs, s.mode, shared.cards_gen.start())
+        })
+        .await
     else {
         return; // outra busca já começou
     };
-    let assets = shared.assets.read().await.clone();
-    let Some(champ) = assets.as_ref().and_then(|a| a.champion(champion_id)) else {
-        update_if(app, shared, current, generation, |s| {
-            s.loading = false;
-            // Sem o build antigo (de outro campeão) na tela, "Importar" não o manda com este nome.
-            s.build = None;
-            s.error = Some(crate::t!("err.unknownChampion"));
-        })
-        .await;
+    let assets = shared.assets().await;
+    let Some(champ) = assets
+        .as_ref()
+        .and_then(|a| a.champion(champion_id))
+        .cloned()
+    else {
+        ticket
+            .show(|s| {
+                s.loading = false;
+                // Sem o build antigo (de outro campeão) na tela, "Importar" não o manda com este nome.
+                s.build = None;
+                s.error = Some(crate::t!("err.unknownChampion"));
+            })
+            .await;
         return;
     };
     // Cartas do Desordem em paralelo: vêm de outro site e não esperam o build.
-    let cards_champ = champ.clone();
     {
         let (app, shared, champ) = (app.clone(), shared.clone(), champ.clone());
         tauri::async_runtime::spawn(async move {
@@ -79,10 +85,6 @@ pub async fn load_build(
         });
     }
     let settings = shared.settings.lock().await.clone();
-    let vs_champ = vs.and_then(|(id, l)| {
-        let c = assets.as_ref()?.champion(id)?;
-        Some((lolalytics_slug(&c.alias), &c.name, l))
-    });
     let mut q = query(
         &settings,
         Ep::BuildFull,
@@ -93,84 +95,42 @@ pub async fn load_build(
     if mode.is_aram() {
         q = q.into_aram();
     }
-    let result = match vs_champ {
-        Some((slug, vs_name, vs_lane)) if slug != q.slug => {
-            let vq = Query {
-                // Sem lane escolhida: o oponente na mesma lane que você.
-                vs_lane: vs_lane.or_else(|| q.lane.clone()),
-                vs: Some(slug),
-                ..q.clone()
-            };
-            match fetch_build(shared, &vq).await {
-                Ok((b, w)) if b.n > 0 => {
-                    // O confronto não traz núcleos: as builds da escolha vêm do geral (o mesmo
-                    // pedido dos bans, no cache de 6 h). Sem ele, só o confronto.
-                    let b = match fetch_build(shared, &q).await {
-                        Ok((mut g, _)) => {
-                            if let Some(a) = assets.as_ref() {
-                                g.fit_cores(a);
-                            }
-                            b.with_general(&g)
-                        }
-                        Err(_) => b,
-                    };
-                    q = vq;
-                    Ok((b, w))
-                }
-                _ => {
-                    let lane = vq
-                        .vs_lane
-                        .as_deref()
-                        .map(|l| champselect::lane_label(Lang::current(), l))
-                        .filter(|l| !l.is_empty());
-                    let msg = match lane {
-                        Some(lane) => crate::t!(
-                            "warn.noVsGamesLane",
-                            champion = champ.name,
-                            vs = vs_name,
-                            lane = lane
-                        ),
-                        None => crate::t!("warn.noVsGames", champion = champ.name, vs = vs_name),
-                    };
-                    fetch_build(shared, &q).await.map(|(b, w)| {
-                        let warn = match w {
-                            Some(w) => format!("{msg}. {w}"),
-                            None => msg,
-                        };
-                        (b, Some(warn))
-                    })
-                }
-            }
+    let vs_champ = vs.and_then(|(id, l)| Some((assets.as_ref()?.champion(id)?, l)));
+    let (mut q, result) = match vs_champ {
+        Some((vs, vs_lane)) if lolalytics_slug(&vs.alias) != q.slug => {
+            fetch_vs_build(shared, q, &champ.name, vs, vs_lane, assets.as_deref()).await
         }
-        _ => fetch_build(shared, &q).await,
+        _ => {
+            let result = fetch_fitted(shared, &q, assets.as_deref()).await;
+            (q, result)
+        }
     };
     let ok = result.is_ok();
     let shown = match result {
         Err(e) => {
-            update_if(app, shared, current, generation, |s| {
-                s.loading = false;
-                s.build = None;
-                s.error = Some(e);
-            })
-            .await
+            ticket
+                .show(|s| {
+                    s.loading = false;
+                    s.build = None;
+                    s.error = Some(e);
+                })
+                .await
         }
         Ok((mut build, warning)) => {
             build.slug.clone_from(&q.slug);
-            if let Some(a) = assets.as_ref() {
-                build.fit_cores(a);
-            }
             if !build.lane.is_empty() {
                 q.lane = Some(build.lane.clone());
             }
             let url = q.page_url();
-            update_if(app, shared, current, generation, |s| {
-                s.loading = false;
-                s.lane = q.lane;
-                s.page_url = Some(url);
-                s.warning = warning;
-                s.build = Some(Arc::new(build));
-            })
-            .await
+            ticket
+                .show(|s| {
+                    s.loading = false;
+                    s.lane = q.lane;
+                    s.page_url = Some(url);
+                    s.warning = warning;
+                    s.build = Some(Arc::new(build));
+                })
+                .await
         }
     };
     if shown.is_none() {
@@ -181,19 +141,19 @@ pub async fn load_build(
         let (app, shared) = (app.clone(), shared.clone());
         tauri::async_runtime::spawn(async move {
             let path = shown_path(&shared, champion_id).await;
-            refresh_cards(&app, &shared, mode, cards_champ, cards_gen, Some(&path)).await
+            refresh_cards(&app, &shared, mode, champ, cards_gen, Some(&path)).await
         });
     }
     if ok && do_import {
         // Só o build desta busca: se outra começou enquanto esperava a vez, ela decide o dela.
-        let still = |_: &Snapshot| current.load(Ordering::SeqCst) == generation;
+        let still = |_: &Snapshot| !ticket.stale();
         match run_import_scoped(shared, Scope::ALL, still).await {
             Ok(None) => {}
             Ok(Some(r)) => {
-                update_if(app, shared, current, generation, |s| s.import = Some(r)).await;
+                ticket.show(|s| s.import = Some(r)).await;
             }
             Err(e) => {
-                update_if(app, shared, current, generation, |s| s.warning = Some(e)).await;
+                ticket.show(|s| s.warning = Some(e)).await;
             }
         }
     }
@@ -203,10 +163,70 @@ pub async fn load_build(
     }
 }
 
-pub(super) async fn fetch_build(
+/// O build contra `vs` (na lane `vs_lane`; sem ela, a sua): com os núcleos do geral `q` (o
+/// confronto não traz núcleos). Sem partidas no confronto, o geral com o aviso. Devolve a consulta
+/// do que veio (a do confronto ou `q`).
+async fn fetch_vs_build(
     shared: &Shared,
-    q: &Query,
-) -> Result<(Build, Option<String>), String> {
+    q: Query,
+    champion: &str,
+    vs: &crate::assets::Champion,
+    vs_lane: Option<String>,
+    assets: Option<&Assets>,
+) -> (Query, Fetched) {
+    let vq = Query {
+        // Sem lane escolhida: o oponente na mesma lane que você.
+        vs_lane: vs_lane.or_else(|| q.lane.clone()),
+        vs: Some(lolalytics_slug(&vs.alias)),
+        ..q.clone()
+    };
+    match fetch_fitted(shared, &vq, assets).await {
+        Ok((b, w)) if b.n > 0 => {
+            // As builds da escolha vêm do geral (o mesmo pedido dos bans, no cache de 6 h). Sem
+            // ele, só o confronto.
+            let b = match fetch_fitted(shared, &q, assets).await {
+                Ok((g, _)) => b.with_general(&g),
+                Err(_) => b,
+            };
+            (vq, Ok((b, w)))
+        }
+        _ => {
+            let lane = vq
+                .vs_lane
+                .as_deref()
+                .map(|l| champselect::lane_label(Lang::current(), l))
+                .filter(|l| !l.is_empty());
+            let msg = match lane {
+                Some(lane) => crate::t!(
+                    "warn.noVsGamesLane",
+                    champion = champion,
+                    vs = vs.name,
+                    lane = lane
+                ),
+                None => crate::t!("warn.noVsGames", champion = champion, vs = vs.name),
+            };
+            let result = fetch_fitted(shared, &q, assets).await.map(|(b, w)| {
+                let warn = match w {
+                    Some(w) => format!("{msg}. {w}"),
+                    None => msg,
+                };
+                (b, Some(warn))
+            });
+            (q, result)
+        }
+    }
+}
+
+/// [`fetch_build`] com as builds de cada núcleo (`Build::fit_cores`, pelos dados do cliente).
+async fn fetch_fitted(shared: &Shared, q: &Query, assets: Option<&Assets>) -> Fetched {
+    let (mut build, warning) = fetch_build(shared, q).await?;
+    if let Some(a) = assets {
+        build.fit_cores(a);
+    }
+    Ok((build, warning))
+}
+
+pub(super) async fn fetch_build(shared: &Shared, q: &Query) -> Fetched {
     shared
         .lola
         .get(q)
@@ -253,11 +273,9 @@ pub(super) async fn shown_path(shared: &Shared, champion_id: i64) -> Vec<i64> {
         )
     };
     let min = shared.settings.lock().await.min_games;
-    match (build, shared.assets.read().await.as_ref()) {
+    match (build, shared.assets().await) {
         (Some(b), Some(a)) => {
-            let min = b.min_games(min);
-            let plan = itemset::Plan::new(&b, a, min, choice.as_deref());
-            itemset::build_path(&b, a, min, &plan)
+            itemset::Plan::new(&b, &a, b.min_games(min), choice.as_deref()).path()
         }
         _ => Vec::new(),
     }
@@ -268,29 +286,25 @@ pub(super) async fn shown_path(shared: &Shared, champion_id: i64) -> Vec<i64> {
 pub async fn set_core(app: &AppHandle, shared: &Arc<Shared>, ids: Option<Vec<String>>) {
     let (mode, champion_id, in_game) = update(app, shared, |s| {
         s.core_choice = ids;
-        let in_game = ["GameStart", "InProgress", "Reconnect"].contains(&s.phase.as_str());
-        (s.mode, s.champion_id, in_game)
+        (s.mode, s.champion_id, mode::in_game(&s.phase))
     })
     .await;
     apply_change(app, shared, Scope::ITEMS).await;
+    if !in_game && mode != Mode::Mayhem {
+        return;
+    }
+    let Some(champ) = shared.champion(champion_id).await else {
+        return;
+    };
+    let path = shown_path(shared, champion_id).await;
     // Na partida não há importação: o lembrete do próximo item passa direto para a escolhida
     // (só se o campeão em tela é o da partida).
-    if in_game && let Some(alias) = champion_alias(shared, champion_id).await {
-        let path = shown_path(shared, champion_id).await;
-        shared.overlay.choose_path(&alias, path);
+    if in_game {
+        shared.overlay.choose_path(&champ.alias, path.clone());
     }
     if mode == Mode::Mayhem {
-        let champ = shared
-            .assets
-            .read()
-            .await
-            .as_ref()
-            .and_then(|a| a.champion(champion_id).cloned());
-        if let Some(champ) = champ {
-            let generation = next_gen(&shared.cards_gen);
-            let path = shown_path(shared, champion_id).await;
-            refresh_cards(app, shared, mode, champ, generation, Some(&path)).await;
-        }
+        let generation = shared.cards_gen.start();
+        refresh_cards(app, shared, mode, champ, generation, Some(&path)).await;
     }
 }
 
@@ -299,16 +313,14 @@ pub async fn set_core(app: &AppHandle, shared: &Arc<Shared>, ids: Option<Vec<Str
 pub async fn set_mode(app: &AppHandle, shared: &Arc<Shared>, mode: Mode) {
     let champion_id = update(app, shared, |s| {
         s.mode = mode;
-        s.vs_champion_id = 0;
-        s.vs_lane = None;
+        s.clear_vs();
         s.champion_id
     })
     .await;
     if champion_id > 0 {
         lookup(app, shared, champion_id, None).await;
     }
-    refresh_bans(app, shared).await;
-    refresh_picks(app, shared).await;
+    refresh_advice(app, shared).await;
 }
 
 /// Escolhe (ou limpa) o campeão do outro lado e recarrega o build em tela.
@@ -335,7 +347,7 @@ pub async fn set_vs(
 /// Troca de campeão, lane ou filtro na janela: carrega e, quando pode, já leva para o cliente.
 pub async fn lookup(app: &AppHandle, shared: &Arc<Shared>, champion_id: i64, lane: Option<String>) {
     // A última escolhida vence: as buscas anteriores param de escrever e de importar.
-    let generation = next_gen(&shared.build_gen);
+    let generation = shared.build_gen.start();
     let apply = should_auto_apply(shared, champion_id).await;
     load_build(app, shared, champion_id, lane, apply, generation).await;
 }
@@ -351,8 +363,7 @@ pub async fn open_build(
     update(app, shared, |s| {
         if !s.in_champ_select && s.mode.is_aram() != aram {
             s.mode = if aram { Mode::Aram } else { Mode::Rift };
-            s.vs_champion_id = 0;
-            s.vs_lane = None;
+            s.clear_vs();
         }
     })
     .await;

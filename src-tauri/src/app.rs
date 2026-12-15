@@ -4,7 +4,7 @@
 //! Concorrência: o laço do WebSocket é o único que escreve o estado da seleção ([`Selection`]);
 //! buscas e contas rodam em tarefas soltas. Cada tipo de conta (build em tela, bans, picks) tem
 //! um contador de geração: quem começa sobe o contador, e só a geração atual escreve no snapshot
-//! (conferido com o snapshot travado, em [`update_if`]). Assim uma resposta atrasada nunca
+//! (conferido com o snapshot travado, em [`snapshot::Ticket`]). Assim uma resposta atrasada nunca
 //! escreve por cima de uma mais nova, nem deixa "carregando" para trás.
 //!
 //! Partes: [`snapshot`] (o que a janela mostra), [`worker`] (conexão e fases), [`session`] (a
@@ -22,11 +22,12 @@ mod session;
 mod snapshot;
 mod worker;
 
+pub use crate::import::{ImportReport, Outcome, Scope};
 pub use aram::{cards_for, set_card_style};
 pub use ban_advice::refresh_bans;
 pub use build::{load_build, lookup, open_build, set_core, set_mode, set_vs};
 pub use icons::fetch_icon;
-pub use import::{ImportReport, Outcome, Scope, apply_change, reimport};
+pub use import::{apply_change, reimport};
 pub use own_pages::{
     choose_runes, delete_own_runes, own_pages, save_own_runes, save_own_runes_page,
 };
@@ -37,7 +38,7 @@ pub use snapshot::{
 };
 pub use worker::{apply_locale, set_jungle_timers, worker};
 
-use crate::assets::Assets;
+use crate::assets::{Assets, Champion};
 use crate::i18n;
 use crate::import::{ban, pick};
 use crate::lcu::Lcu;
@@ -46,24 +47,26 @@ use crate::mayhem::Mayhem;
 use crate::own_runes::OwnPages;
 use crate::settings::Settings;
 use session::Selection;
+use snapshot::Gen;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::AtomicBool;
 use tokio::sync::{Mutex, RwLock};
 use tokio::task::AbortHandle;
 
 #[cfg(test)]
 use {
+    crate::import::may_import,
     crate::{champselect, lcu, mode::Mode, own_runes::OwnPage},
     aram::{bench_wanted, sort_bench},
     icons::{content_type, icon_file},
-    import::{may_import, run_import_scoped, should_auto_apply},
+    import::{run_import_scoped, should_auto_apply},
     own_pages::store_own,
     serde_json::Value,
     session::{Seen, show_session},
     snapshot::{enter_champ_select, enter_game, left_session},
-    std::sync::atomic::Ordering,
+    std::sync::atomic::{AtomicU64, Ordering},
 };
 
 pub struct Shared {
@@ -90,15 +93,15 @@ pub struct Shared {
     prefetch: std::sync::Mutex<Option<AbortHandle>>,
     select: Mutex<Selection>,
     /// Geração do build em tela (`load_build`): respostas atrasadas são descartadas.
-    build_gen: AtomicU64,
+    build_gen: Gen,
     /// Uma importação por vez: cliques rápidos não podem intercalar apagar/criar página.
     import_lock: Mutex<()>,
-    bans_gen: AtomicU64,
+    bans_gen: Gen,
     /// Geração da sugestão de pick e da sinergia.
-    picks_gen: AtomicU64,
-    cards_gen: AtomicU64,
+    picks_gen: Gen,
+    cards_gen: Gen,
     /// Busca dos times da partida (`lineup.rs`): sobe ao começar uma e ao sair da partida.
-    lineup_gen: AtomicU64,
+    lineup_gen: Gen,
     /// Quem o jogo mostrava na última partida, sem nomes (`Lineup::shown`): o placar do fim
     /// (`postgame.rs`) não identifica os outros.
     pub last_shown: std::sync::Mutex<Option<crate::lineup::Shown>>,
@@ -116,14 +119,28 @@ pub struct Shared {
 }
 
 impl Shared {
+    /// O cliente aberto (`None` = fechado).
+    pub async fn lcu(&self) -> Option<Lcu> {
+        self.lcu.read().await.clone()
+    }
+
     /// O cliente aberto; fechado, o erro que a janela mostra.
     async fn client(&self) -> Result<Lcu, String> {
-        self.lcu
-            .read()
+        self.lcu()
             .await
-            .clone()
             .ok_or_else(|| crate::t!("err.clientClosed"))
     }
+
+    /// Os dados do cliente (da conexão atual ou a cópia da última).
+    pub async fn assets(&self) -> Option<Arc<Assets>> {
+        self.assets.read().await.clone()
+    }
+
+    /// Um campeão dos dados do cliente.
+    pub async fn champion(&self, id: i64) -> Option<Champion> {
+        self.assets.read().await.as_ref()?.champion(id).cloned()
+    }
+
     pub fn new(settings_path: PathBuf, cache_dir: PathBuf) -> Self {
         let career = crate::career::Career::new(settings_path.with_file_name("profile.json"));
         let own_runes_path = settings_path.with_file_name("rune-pages.json");
@@ -156,12 +173,12 @@ impl Shared {
             data_dir,
             prefetch: std::sync::Mutex::default(),
             select: Mutex::default(),
-            build_gen: AtomicU64::new(0),
+            build_gen: Gen::default(),
             import_lock: Mutex::new(()),
-            bans_gen: AtomicU64::new(0),
-            picks_gen: AtomicU64::new(0),
-            cards_gen: AtomicU64::new(0),
-            lineup_gen: AtomicU64::new(0),
+            bans_gen: Gen::default(),
+            picks_gen: Gen::default(),
+            cards_gen: Gen::default(),
+            lineup_gen: Gen::default(),
             last_shown: std::sync::Mutex::new(None),
             own_runes: Mutex::new(OwnPages::load(&own_runes_path)),
             own_runes_path,

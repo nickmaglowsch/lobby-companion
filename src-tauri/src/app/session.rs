@@ -4,9 +4,8 @@
 use super::Shared;
 use super::ban_advice::refresh_bans;
 use super::build::load_build;
-use super::import::champion_alias;
 use super::pick_advice::refresh_picks;
-use super::snapshot::{Snapshot, left_session, next_gen, update};
+use super::snapshot::{Snapshot, advance, left_session, update};
 use crate::champselect::{self, Draft, Me};
 use serde_json::Value;
 use std::sync::Arc;
@@ -68,7 +67,7 @@ impl Selection {
                 let key = format!("{}:{}", me.champion_id, lane.unwrap_or("default"));
                 if self.auto_key.as_deref() != Some(key.as_str()) {
                     self.auto_key = Some(key);
-                    start = Some(next_gen(build_gen));
+                    start = Some(advance(build_gen));
                 }
             }
             self.me = Some(me.clone());
@@ -130,7 +129,10 @@ pub(super) async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, sessio
     let can_pick = champselect::my_pick_action(session).is_some();
     // Overlay: você na partida é achado pelo campeão (o app não lê nomes).
     if me.current_champion() > 0 {
-        let alias = champion_alias(shared, me.current_champion()).await;
+        let alias = shared
+            .champion(me.current_champion())
+            .await
+            .map(|c| c.alias);
         shared.overlay.set_champion(alias);
     }
     let lane = me
@@ -158,11 +160,7 @@ pub(super) async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, sessio
     })
     .await;
     if refresh {
-        let (app, shared) = (app.clone(), shared.clone());
-        tauri::async_runtime::spawn(async move {
-            refresh_bans(&app, &shared).await;
-            refresh_picks(&app, &shared).await;
-        });
+        spawn_refresh_advice(app, shared);
     }
     if let Some(generation) = start {
         let auto = shared.settings.lock().await.auto_import;
@@ -172,4 +170,17 @@ pub(super) async fn handle_session(app: &AppHandle, shared: &Arc<Shared>, sessio
             load_build(&app, &shared, me.champion_id, lane, auto, generation).await;
         });
     }
+}
+
+/// Refaz a sugestão de bans e depois a de picks (uma de cada vez: o lolalytics recebe 1 pedido por
+/// segundo).
+pub(super) async fn refresh_advice(app: &AppHandle, shared: &Arc<Shared>) {
+    refresh_bans(app, shared).await;
+    refresh_picks(app, shared).await;
+}
+
+/// [`refresh_advice`] em segundo plano.
+pub(super) fn spawn_refresh_advice(app: &AppHandle, shared: &Arc<Shared>) {
+    let (app, shared) = (app.clone(), shared.clone());
+    tauri::async_runtime::spawn(async move { refresh_advice(&app, &shared).await });
 }
