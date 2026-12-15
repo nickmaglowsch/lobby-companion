@@ -1,9 +1,10 @@
 <script lang="ts">
   // Layout "Por fase": a tela inteira é da etapa atual da seleção (bans → escolha → build).
   // A etapa segue o cliente sozinha; dá para olhar outra clicando nos passos de cima.
-  import { championIcon, icon, pct, laneName, api } from "$lib/api";
+  import { api } from "$lib/api";
+  import { pct, laneName, t } from "$lib/i18n/index.svelte";
+  import { championIcon, icon } from "$lib/icons";
   import { app, type Stage } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
   import { theme } from "$lib/theme/theme.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import Notices from "./parts/Notices.svelte";
@@ -194,7 +195,7 @@
         <div class="box lc-card">
         <h2>{t("vPhase.later")}</h2>
         <div class="table">
-          {#each [[t("common.boots"), b.boots, b.boots, true], [t("common.itemN", { n: 4 }), app.slotItems(b.slots[3] ?? []), b.slots[3] ?? [], true], [t("common.itemN", { n: 5 }), app.slotItems(b.slots[4] ?? []), b.slots[4] ?? [], true], [t("common.situationalShort"), app.situational, b.winningItems ?? [], false]] as const as [label, list, from, slot] (label)}
+          {#each [[t("common.boots"), b.boots, b.boots, true], [t("common.itemN", { n: 4 }), app.slotItems(b.slots[3] ?? []), b.slots[3] ?? [], true], [t("common.itemN", { n: 5 }), app.slotItems(b.slots[4] ?? []), b.slots[4] ?? [], true], [t("common.situationalShort"), app.situational, b.winningItems, false]] as const as [label, list, from, slot] (label)}
             {#if list.length}
               <span class="lbl">{label}</span>
               <div class="icons">{#each list.filter((i) => item(i.id)).slice(0, 3) as it (it.id)}<Item {it} {from} {slot} size={32} />{/each}</div>

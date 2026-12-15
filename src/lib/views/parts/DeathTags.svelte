@@ -1,6 +1,6 @@
 <script lang="ts">
   // A causa de uma morte em pílulas curtas (`ReviewDeath.tags`), com a explicação na dica do mouse.
-  import type { ReviewDeath } from "$lib/api";
+  import type { ReviewDeath } from "$lib/types";
   import { deathTags, tagHint, tagLabel } from "./focus";
 
   let { death }: { death: Pick<ReviewDeath, "tags" | "gold"> } = $props();

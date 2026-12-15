@@ -12,6 +12,7 @@
 //! avisa que desenhou (`main_ready`), ou depois de `REVEAL_AFTER` se o aviso não vier.
 
 use crate::app::Shared;
+use crate::settings::Settings;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
@@ -36,8 +37,35 @@ static HIDDEN: AtomicU64 = AtomicU64::new(0);
 /// A página da janela atual já desenhou (até lá, quem pede para abrir espera o aviso).
 static READY: AtomicBool = AtomicBool::new(false);
 
+/// Tamanho da janela pelo layout escolhido. Lê a cópia atômica do layout: com `try_lock` nas
+/// configurações, a janela abria no tamanho padrão quando outra tarefa as estava lendo.
+fn window_size(app: &AppHandle) -> (f64, f64, f64, f64) {
+    let Some(shared) = app.try_state::<Arc<Shared>>() else {
+        return Settings::window_size_for(false, None);
+    };
+    let theme = *shared.theme_size.lock().unwrap_or_else(|e| e.into_inner());
+    Settings::window_size_for(shared.classic_layout.load(Ordering::Relaxed), theme)
+}
+
+/// Troca o tamanho da janela aberta quando o layout muda.
+pub fn apply_window_size(app: &AppHandle, size: (f64, f64, f64, f64)) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = handle.get_webview_window(MAIN) {
+            let (width, height, min_w, min_h) = size;
+            let _ = w.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
+            let _ = w.set_size(tauri::LogicalSize::new(width, height));
+        }
+    });
+}
+
+/// Abre (ou traz para frente) a janela no tamanho do layout (cria só na primeira vez, depois só mostra).
+pub fn show_main(app: &AppHandle) {
+    show(app, window_size(app));
+}
+
 /// Abre (ou traz para frente) a janela. Cria o WebView só na primeira vez.
-pub fn show(app: &AppHandle, size: (f64, f64, f64, f64)) {
+fn show(app: &AppHandle, size: (f64, f64, f64, f64)) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(w) = handle.get_webview_window(MAIN) {

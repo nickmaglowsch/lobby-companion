@@ -2,9 +2,10 @@
   // Páginas de runas próprias (OTP, várias por campeão): o que a escolhida muda em relação à mais
   // jogada, em pontos de WR (estatística de cada runa naquele lugar da página), e os botões de
   // criar, editar, copiar do cliente e apagar. Copiar só LÊ a página atual do cliente.
-  import { icon, pts, runeDiffs, ownRuneSet, type RuneDiff } from "$lib/api";
+  import { runeDiffs, ownRuneSet, type RuneDiff } from "$lib/buildRules";
+  import { pts, i18n, t } from "$lib/i18n/index.svelte";
+  import { icon } from "$lib/icons";
   import { app } from "$lib/app.svelte";
-  import { i18n, t } from "$lib/i18n/index.svelte";
 
   /** `compact` = diferenças como ícones (Grade, Por fase); senão uma linha por runa (Abas, Clássico). */
   let { compact = true }: { compact?: boolean } = $props();

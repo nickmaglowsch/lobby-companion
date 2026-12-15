@@ -18,7 +18,7 @@
 //! uma sai de onde o nome dela foi lido.
 
 use crate::hud::{self, Rect};
-use crate::mayhem::{Ranked, Tag};
+use crate::mayhem::{Ranked, Tag, normalize};
 use serde::Serialize;
 
 /// Um pedaço de texto lido, em pixels da área do jogo.
@@ -54,34 +54,6 @@ const CARD_GAP: f64 = 45.0;
 /// Menos que isso reconhecido não é a tela das cartas.
 const MIN_CARDS: usize = 2;
 const MAX_CARDS: usize = 4;
-
-/// Minúsculas, sem acentos, espaços e pontuação: o que sobra de "Eu, Rei!" é "eurei".
-pub fn normalize(s: &str) -> String {
-    s.chars()
-        .flat_map(char::to_lowercase)
-        .filter_map(|c| {
-            let c = match c {
-                'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' | 'ą' | 'ă' => 'a',
-                'é' | 'è' | 'ê' | 'ë' | 'ę' | 'ě' => 'e',
-                'í' | 'ì' | 'î' | 'ï' | 'ı' => 'i',
-                'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'ő' => 'o',
-                'ú' | 'ù' | 'û' | 'ü' | 'ű' | 'ů' => 'u',
-                'ç' | 'ć' | 'č' => 'c',
-                'ñ' | 'ń' | 'ň' => 'n',
-                'ś' | 'š' | 'ş' | 'ș' => 's',
-                'ź' | 'ż' | 'ž' => 'z',
-                'ý' => 'y',
-                'ł' => 'l',
-                'ř' => 'r',
-                'ť' | 'ţ' | 'ț' => 't',
-                'ď' => 'd',
-                'ğ' => 'g',
-                c => c,
-            };
-            c.is_alphanumeric().then_some(c)
-        })
-        .collect()
-}
 
 /// Distância de edição (letras trocadas, a mais ou a menos).
 fn distance(a: &[char], b: &[char]) -> usize {

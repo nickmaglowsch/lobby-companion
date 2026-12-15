@@ -1,9 +1,10 @@
 <script lang="ts">
   // Layout "Grade": três colunas fixas (draft · runas · itens), tudo numa tela, sem rolagem.
   // A coluna da etapa atual da seleção fica destacada; detalhes ficam no tooltip.
-  import { icon, pct, laneName, api } from "$lib/api";
+  import { api } from "$lib/api";
+  import { pct, laneName, t } from "$lib/i18n/index.svelte";
+  import { icon } from "$lib/icons";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import ChampLine from "./parts/ChampLine.svelte";
   import Notices from "./parts/Notices.svelte";
@@ -137,7 +138,7 @@
           {#if app.situational.length}
             <div class="irow">
               <span class="lbl">{t("common.situationalShort")}</span>
-              <div class="icons">{#each app.situational.slice(0, 3) as it (it.id)}<Item {it} from={b.winningItems ?? []} slot={false} size={28} />{/each}</div>
+              <div class="icons">{#each app.situational.slice(0, 3) as it (it.id)}<Item {it} from={b.winningItems} slot={false} size={28} />{/each}</div>
             </div>
           {/if}
         </div>

@@ -21,12 +21,12 @@
 //!   link da partida no site (`lineup::opgg_match_url`), onde aparecem os dez jogadores. Nada dos
 //!   outros passa pelo app.
 
-use crate::lola::USER_AGENT;
+use crate::polite::{Gate, USER_AGENT};
 use crate::profile::Ladder;
 use crate::scout::Rank;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const URL: &str = "https://mcp-api.op.gg/mcp";
 const DELAY: Duration = Duration::from_secs(1);
@@ -93,7 +93,7 @@ pub struct Season {
 pub struct OpGg {
     http: reqwest::Client,
     region: String,
-    last: tokio::sync::Mutex<Option<Instant>>,
+    gate: Gate,
 }
 
 impl OpGg {
@@ -103,16 +103,11 @@ impl OpGg {
         if !REGIONS.contains(&region.as_str()) {
             return None;
         }
-        let http = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(10))
-            .build()
-            .ok()?;
+        let http = crate::polite::client(Duration::from_secs(10), false).ok()?;
         Some(Self {
             http,
             region,
-            last: tokio::sync::Mutex::new(None),
+            gate: Gate::new(DELAY),
         })
     }
 
@@ -161,13 +156,8 @@ impl OpGg {
         if id.name.is_empty() || id.tag.is_empty() {
             return None;
         }
-        {
-            let mut last = self.last.lock().await;
-            if let Some(wait) = last.and_then(|t| DELAY.checked_sub(t.elapsed())) {
-                tokio::time::sleep(wait).await;
-            }
-            *last = Some(Instant::now());
-        }
+        // A vez é só a espera: a consulta em si não segura a fila.
+        drop(self.gate.turn().await);
         if !allowed() {
             return None;
         }

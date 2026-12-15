@@ -255,7 +255,7 @@ impl OwnPages {
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         let json = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
-        crate::assets::write_atomic(path, &json)
+        crate::fsx::write_atomic(path, &json)
     }
 
     pub fn get(&self, champion_id: i64, id: u32) -> Option<&OwnPage> {
@@ -346,10 +346,51 @@ pub enum Chosen<'a> {
     None,
 }
 
+/// Escolha de runas na janela.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RuneChoice {
+    /// Mais jogada.
+    Pick,
+    /// Maior WR.
+    Win,
+    /// Uma página sua.
+    Own,
+}
+
+impl RuneChoice {
+    pub fn parse(choice: &str) -> Option<Self> {
+        match choice {
+            "pick" => Some(Self::Pick),
+            "win" => Some(Self::Win),
+            "own" => Some(Self::Own),
+            _ => None,
+        }
+    }
+
+    /// A escolha geral guardada em `settings.rune_choice` (texto desconhecido = mais jogada).
+    pub fn of_setting(setting: &str) -> Self {
+        if setting == "win" {
+            Self::Win
+        } else {
+            Self::Pick
+        }
+    }
+
+    /// Como fica em `settings.rune_choice`, a escolha geral (`None`: a página sua vale só para o
+    /// campeão dela).
+    pub fn setting(self) -> Option<&'static str> {
+        match self {
+            Self::Pick => Some("pick"),
+            Self::Win => Some("win"),
+            Self::Own => None,
+        }
+    }
+}
+
 /// A página escolhida do campeão vence; senão Maior WR (com a mais jogada de reserva)
 /// ou Mais jogada, como antes.
 pub fn choose<'a>(
-    rune_choice: &str,
+    rune_choice: RuneChoice,
     runes_pick: Option<&'a RuneSet>,
     runes_win: Option<&'a RuneSet>,
     active_own: Option<&'a OwnPage>,
@@ -359,7 +400,7 @@ pub fn choose<'a>(
     if let Some(p) = active_own {
         return Chosen::Own(p);
     }
-    let set = if rune_choice == "win" {
+    let set = if rune_choice == RuneChoice::Win {
         win_page(runes_pick, runes_win, champ_wr, min_games)
     } else {
         runes_pick
@@ -394,6 +435,16 @@ pub fn now_secs() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rune_choice_reads_the_window_and_the_setting() {
+        assert_eq!(RuneChoice::parse("own"), Some(RuneChoice::Own));
+        assert_eq!(RuneChoice::parse("outro"), None);
+        assert_eq!(RuneChoice::of_setting("win"), RuneChoice::Win);
+        assert_eq!(RuneChoice::of_setting("outro"), RuneChoice::Pick);
+        assert_eq!(RuneChoice::Win.setting(), Some("win"));
+        assert_eq!(RuneChoice::Own.setting(), None);
+    }
     use crate::assets::sample_assets;
     use serde_json::json;
 
@@ -628,17 +679,23 @@ mod tests {
         let own = page();
         let choose = |c, p, w, o| choose(c, p, w, o, 51.0, 200);
         assert_eq!(
-            choose("pick", Some(&pick), Some(&win), Some(&own)),
+            choose(RuneChoice::Pick, Some(&pick), Some(&win), Some(&own)),
             Chosen::Own(&own)
         );
-        assert_eq!(choose("win", None, None, Some(&own)), Chosen::Own(&own));
-        let got = choose("win", Some(&pick), Some(&win), None);
+        assert_eq!(
+            choose(RuneChoice::Win, None, None, Some(&own)),
+            Chosen::Own(&own)
+        );
+        let got = choose(RuneChoice::Win, Some(&pick), Some(&win), None);
         assert!(matches!(got, Chosen::Lola(s) if s.primary[0] == 8112));
-        let got = choose("pick", Some(&pick), Some(&win), None);
+        let got = choose(RuneChoice::Pick, Some(&pick), Some(&win), None);
         assert!(matches!(got, Chosen::Lola(s) if s.primary[0] == 9923));
-        let got = choose("win", Some(&pick), None, None);
+        let got = choose(RuneChoice::Win, Some(&pick), None, None);
         assert!(matches!(got, Chosen::Lola(s) if s.primary[0] == 9923));
-        assert_eq!(choose("pick", None, Some(&win), None), Chosen::None);
+        assert_eq!(
+            choose(RuneChoice::Pick, None, Some(&win), None),
+            Chosen::None
+        );
     }
 
     #[test]
@@ -654,8 +711,14 @@ mod tests {
             n,
             ..rs([8112, 8126, 8140, 8106])
         };
-        let got = |w: &RuneSet, min: u64| match choose("win", Some(&pick), Some(w), None, 51.0, min)
-        {
+        let got = |w: &RuneSet, min: u64| match choose(
+            RuneChoice::Win,
+            Some(&pick),
+            Some(w),
+            None,
+            51.0,
+            min,
+        ) {
             Chosen::Lola(s) => s.primary[0],
             _ => 0,
         };
@@ -670,7 +733,7 @@ mod tests {
         assert_eq!(got(&win(70.0, 150), 100), 8112);
         // sem a mais jogada, a única que há
         assert!(matches!(
-            choose("win", None, Some(&win(70.0, 5)), None, 51.0, 200),
+            choose(RuneChoice::Win, None, Some(&win(70.0, 5)), None, 51.0, 200),
             Chosen::Lola(s) if s.primary[0] == 8112
         ));
     }

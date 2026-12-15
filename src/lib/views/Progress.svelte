@@ -2,17 +2,16 @@
   // Progresso do jogador (gamificação, por enquanto com dados de exemplo): o foco (1 ou 2 pilares com
   // uma meta calibrada pela sua mediana), cada pilar agora contra antes, conquistas com medalhas e
   // recordes pessoais. Sempre contra você mesmo: nada de nota, nível ou ranking entre jogadores.
-  import type { Pillar } from "$lib/api";
-  import { championIcon, championSplash } from "$lib/api";
+  import type { Pillar } from "$lib/types";
+  import { championIcon, championSplash } from "$lib/icons";
   import { app } from "$lib/app.svelte";
   import { query } from "$lib/env";
-  import { laneName, t } from "$lib/i18n/index.svelte";
+  import { laneName, t, i18n } from "$lib/i18n/index.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import FocusGoal from "./parts/FocusGoal.svelte";
   import Medal from "./parts/Medal.svelte";
   import Spark from "./parts/Spark.svelte";
   import { ago } from "./parts/profile";
-  import { i18n } from "$lib/i18n/index.svelte";
   import { achName, achText, better, change, medalName, metricName, nextStep, pillarName, PILLARS, value } from "./parts/progress";
 
   type Tab = "overview" | "achievements" | "records";

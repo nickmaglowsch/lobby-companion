@@ -1,8 +1,8 @@
 <script lang="ts">
   // Campeão em tela numa linha: retrato, nome, lane (troca de lane no menu) e WR/rank.
-  import { championIcon, pct, laneName } from "$lib/api";
+  import { pct, laneName, t } from "$lib/i18n/index.svelte";
+  import { championIcon } from "$lib/icons";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
 
   const b = $derived(app.build);
   const lanes = $derived(app.lanes);

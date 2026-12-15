@@ -4,34 +4,24 @@
   // área do jogo, convertidas aqui para a janela (`r`). No modo de ajuste, as janelinhas se arrastam
   // (posição salva em fração da tela) e mudam de tamanho pela alça do canto (escala salva por janelinha).
   // Na partida, o mesmo vale com a tecla do placar segurada (`loose`).
-  import { onMount, untrack } from "svelte";
-  import { api, championIcon, icon, type Assets, type Cards, type LiveToast, type ObjectiveKind, type Offered, type OverlayFrame, type OverlayWidget, type Rank, type ScoutRow } from "$lib/api";
+  import { onMount, untrack, type Snippet } from "svelte";
+  import { api } from "$lib/api";
+  import { championIcon, icon } from "$lib/icons";
+  import type { Assets, Cards, LiveToast, ObjectiveKind, Offered, OverlayFrame, OverlayWidget, ScoutRow } from "$lib/types";
   import { fixed, num, pct, pts, setLocale, t } from "$lib/i18n/index.svelte";
   import { devBrowser, preview, query } from "$lib/env";
+  import { clampScale, postToStudio } from "$lib/previewBridge";
   import { nodeBindings, BINDINGS, MOVABLE, type CustomWidget, type Values } from "$lib/theme/schema";
   import { theme } from "$lib/theme/theme.svelte";
-  import { tierName } from "$lib/views/parts/profile";
+  import { clock, tierName } from "$lib/views/parts/profile";
   import NodeView from "./NodeView.svelte";
   import Ring from "./Ring.svelte";
   import Medal from "$lib/views/parts/Medal.svelte";
   import { achName, achText, chime, metricName, value as stat } from "$lib/views/parts/progress";
   import { knownRule, ruleText } from "$lib/views/parts/focus";
+  import { bars, DEFAULT_POS, graphPaths, rankName, short, soloRecord, whole, widgetPos, widgetSize, wrColor, type Place } from "./model";
 
   type Widget = OverlayWidget;
-  /** Janelinha que se arrasta: as de sempre, o gráfico e as próprias do tema ("custom:<id>"). */
-  type Place = Widget | "graph" | `custom:${string}`;
-  // As cartas e o scout ficam à esquerda do placar (em 16:9 cabem sem encostar nele), o scout em cima.
-  // Suas estatísticas e o adversário da rota ficam à esquerda do CS; a próxima habilidade e o berloque,
-  // à esquerda do próximo item (perto da barra de habilidades); os objetivos, em cima do minimapa.
-  const DEFAULT_POS: Record<Widget, [number, number]> = {
-    cs: [0.885, 0.055], item: [0.6, 0.8], cards: [0.008, 0.28], spells: [0.885, 0.155], scout: [0.004, 0.06], goal: [0.885, 0.205],
-    stats: [0.7, 0.055], opponent: [0.7, 0.095], skill: [0.33, 0.8], trinket: [0.45, 0.8], objectives: [0.86, 0.68],
-  };
-  /** Onde fica a posição salva de cada janelinha (`OverlaySettings`). */
-  const SAVED = {
-    cs: "csPos", item: "itemPos", cards: "cardsPos", spells: "spellsPos", scout: "scoutPos", goal: "goalPos",
-    skill: "skillPos", objectives: "objectivesPos", opponent: "opponentPos", stats: "statsPos", trinket: "trinketPos",
-  } as const satisfies Record<Widget, string>;
   const MARK = { strong: "★", combo: "◆", build: "●", class: "▲", popular: "" } as const;
   /** Quantas cartas por raridade cabem na janelinha. */
   const CARDS = 5;
@@ -155,20 +145,14 @@
       });
   });
 
-  function pos(p: Place): [number, number] | null {
-    const saved = p in SAVED ? s?.[SAVED[p as Widget]] : null;
-    const own = p.startsWith("custom:") ? look.custom.find((c) => `custom:${c.id}` === p)?.pos : (w[p]?.pos as [number, number] | null);
-    return moved[p] ?? saved ?? own ?? (p in DEFAULT_POS ? DEFAULT_POS[p as Widget] : null);
-  }
+  const pos = (p: Place) => widgetPos(p, moved, s, look);
   /** Um tema novo na prévia traz as próprias posições. */
   $effect(() => {
     void theme.t;
     if (preview) (moved = {}), (sized = {});
   });
   /** Tamanho que o jogador deu à janelinha (multiplica o do tema). No estúdio vale o `scale` do tema. */
-  function size(p: Place): number {
-    return sized[p] ?? (!preview && p in DEFAULT_POS ? s?.sizes?.[p as Widget] : undefined) ?? 1;
-  }
+  const size = (p: Place) => widgetSize(p, sized, s, preview);
 
   const skin = (v: Values) => `skin-${v.skin || look.style.skin}`;
   const at = (p: Place, fallback: [number, number] = [0.45, 0.45]) => {
@@ -180,16 +164,25 @@
     [`--k:${(k * (look.style.scale as number) * (v.scale as number) * (p ? size(p) : 1)).toFixed(4)}`, `--wo:${v.opacity}`,
       ...(["bg", "border", "text", "accent"] as const).filter((c) => v[c]).map((c) => `--w-${c}:${v[c]}`)].join(";");
 
-  /** Dados das janelinhas próprias: só o que o quadro traz e o jogador deixou ligado. */
-  const data = $derived.by((): Record<string, string | number | null> => {
+  /** Dados das janelinhas próprias (`data`: só o que o quadro traz e o jogador deixou ligado) e os mesmos em
+   *  número (`numbers`: barras e anéis). */
+  const bound = $derived.by((): { data: Record<string, string | number | null>; numbers: Record<string, number> } => {
     const f = frame;
-    if (!f || !s) return {};
+    const lines = Object.fromEntries(["cs", "takedowns", "deaths"].map((id) => [id, f?.versus?.lines.find((l) => l.id === id)]));
+    const inhibNext = f?.inhibitors.length ? Math.min(...f.inhibitors.map((i) => i.seconds)) : undefined;
+    const lastGold = f?.graph?.points.at(-1)?.[1];
+    const numbers = {
+      "cs.total": f?.cs?.total ?? 0, "cs.perMin": f?.cs?.perMin ?? 0, "item.cost": nextItem?.cost ?? 0,
+      ...Object.fromEntries(Object.entries(lines).flatMap(([id, l]) => [[`versus.${id}.mine`, l?.mine ?? 0], [`versus.${id}.reference`, l?.reference ?? 0]])),
+      "inhib.next": inhibNext ?? 0,
+      "gold.diff": Math.abs(lastGold ?? 0),
+    };
+    if (!f || !s) return { data: {}, numbers };
     const v = s.versus ? f.versus : null;
-    const stat = (id: string) => v?.lines.find((l) => l.id === id);
+    const stat = (id: string) => (v ? lines[id] : undefined);
     const show = (x: number | undefined, digits: number) => (x === undefined ? null : digits ? fixed(x, digits) : num(Math.round(x)));
-    const inhibs = s.inhibitors ? f.inhibitors.map((i) => i.seconds) : [];
-    const gold = s.goldGraph ? f.graph?.points.at(-1)?.[1] : undefined;
-    return {
+    const gold = s.goldGraph ? lastGold : undefined;
+    const data = {
       time: f.loading ? null : mmss(f.gameTime),
       "cs.total": s.csPerMin && f.cs ? num(f.cs.total) : null, "cs.perMin": s.csPerMin && f.cs ? fixed(f.cs.perMin, 1) : null,
       "item.name": s.nextItem && nextItem ? (assets?.items[String(buyNow(nextItem))]?.name ?? `#${buyNow(nextItem)}`) : null,
@@ -198,21 +191,13 @@
       "versus.cs.mine": show(stat("cs")?.mine, 0), "versus.cs.reference": show(stat("cs")?.reference, 0),
       "versus.takedowns.mine": show(stat("takedowns")?.mine, 0), "versus.takedowns.reference": show(stat("takedowns")?.reference, 1),
       "versus.deaths.mine": show(stat("deaths")?.mine, 0), "versus.deaths.reference": show(stat("deaths")?.reference, 1),
-      "inhib.next": inhibs.length ? mmss(Math.min(...inhibs)) : null,
+      "inhib.next": s.inhibitors && inhibNext !== undefined ? mmss(inhibNext) : null,
       "gold.diff": gold === undefined ? null : `${gold >= 0 ? "+" : "−"}${num(Math.abs(Math.round(gold)))}`,
     };
+    return { data, numbers };
   });
-  /** Os mesmos dados em número (barras e anéis). */
-  const numbers = $derived.by((): Record<string, number> => {
-    const f = frame;
-    const stat = (id: string) => f?.versus?.lines.find((l) => l.id === id);
-    return {
-      "cs.total": f?.cs?.total ?? 0, "cs.perMin": f?.cs?.perMin ?? 0, "item.cost": nextItem?.cost ?? 0,
-      ...Object.fromEntries(["cs", "takedowns", "deaths"].flatMap((id) => [[`versus.${id}.mine`, stat(id)?.mine ?? 0], [`versus.${id}.reference`, stat(id)?.reference ?? 0]])),
-      "inhib.next": f?.inhibitors.length ? Math.min(...f.inhibitors.map((i) => i.seconds)) : 0,
-      "gold.diff": Math.abs(f?.graph?.points.at(-1)?.[1] ?? 0),
-    };
-  });
+  const data = $derived(bound.data);
+  const numbers = $derived(bound.numbers);
   /** Com a tecla do placar só o que pede, e só com todos os dados que usa. */
   const customShown = (c: CustomWidget) => {
     const used = nodeBindings(c.node);
@@ -241,20 +226,8 @@
   };
   /** O que comprar agora: o componente (`part`) quando o item todo ainda não dá, senão o item. */
   const buyNow = (n: { id: number; part?: number }) => n.part ?? n.id;
-  const mmss = (sec: number) => {
-    const x = Math.max(0, Math.ceil(sec));
-    return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
-  };
-
-  /** "E2", "M 120": sigla do elo com a divisão, ou com os PdL de Mestre para cima. */
-  const TIERS: Record<string, string> = { IRON: "I", BRONZE: "B", SILVER: "S", GOLD: "G", PLATINUM: "P", EMERALD: "E", DIAMOND: "D", MASTER: "M", GRANDMASTER: "GM", CHALLENGER: "C" };
-  const rankName = (x: Rank) => `${TIERS[x.tier] ?? x.tier[0]}${x.division || ` ${num(x.lp)}`}`;
-  const whole = (wins: number, n: number) => `${Math.round((wins / n) * 100)}%`;
-  const short = (n: number) => (n >= 1e6 ? `${fixed(n / 1e6, 1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : num(n));
-  /** Cor do WR com o campeão, só com amostra. */
-  const wrColor = (n: number, w: number, min: number) => (n < min ? "" : w * 100 >= n * 55 ? "good" : w * 100 <= n * 45 ? "bad" : "");
-  /** Vitórias e derrotas na solo: do OP.GG, senão do cliente, se ele der as derrotas. */
-  const soloRecord = (x: ScoutRow, q: Rank): [number, number] | null => x.season?.solo ?? (q.losses > 0 ? [q.wins, q.losses] : null);
+  /** Segundos que faltam → "1:05" (arredonda para cima, nunca negativo). */
+  const mmss = (sec: number) => clock(Math.max(0, Math.ceil(sec)));
 
   // ----- foco e avisos -----
   /** Aviso na tela: o Rust só manda em momento calmo; aqui ele fica uns segundos e some (no ajuste, fica).
@@ -306,7 +279,7 @@
   const themeScale = (p: Place) =>
     ((p.startsWith("custom:") ? look.custom.find((c) => `custom:${c.id}` === p)?.style.scale : w[p]?.scale) as number | undefined) ?? 1;
   function saveSize(p: Place, f: number) {
-    if (preview) window.parent.postMessage({ kind: "lc-scale", place: p, scale: clampSize(Math.round(themeScale(p) * f * 20) / 20) }, location.origin);
+    if (preview) postToStudio({ kind: "lc-scale", place: p, scale: clampSize(Math.round(themeScale(p) * f * 20) / 20) });
     else if (p in DEFAULT_POS) api.saveOverlaySize(p as Widget, Math.round(f * 100) / 100);
   }
   /** Duplo clique na alça: o tamanho normal (no estúdio, o `scale` 1 do tema). */
@@ -344,36 +317,13 @@
     }
     if (!drag) return;
     const p = moved[drag.widget];
-    if (p && preview) window.parent.postMessage({ kind: "lc-pos", place: drag.widget, pos: p.map((v) => Math.round(v * 10000) / 10000) }, location.origin);
+    if (p && preview) postToStudio({ kind: "lc-pos", place: drag.widget, pos: p.map((v) => Math.round(v * 10000) / 10000) });
     else if (p && drag.widget in DEFAULT_POS) api.saveOverlayPos(drag.widget as Widget, p[0], p[1]);
     drag = null;
   }
   const clamp = (v: number) => Math.min(0.98, Math.max(0, v));
   /** O mesmo intervalo do `scale` do tema (e do `settings::widget_scale`). */
-  const clampSize = (v: number) => Math.min(2.5, Math.max(0.5, v));
-
-  /** Caminho do gráfico: x pelo tempo (0 → agora), y simétrico pelo maior valor. */
-  function graphPaths(points: [number, number][], w: number, h: number) {
-    const end = Math.max(60, points.at(-1)?.[0] ?? 60);
-    const top = Math.max(1000, ...points.map(([, v]) => Math.abs(v)));
-    const pad = 6;
-    const X = (t: number) => (t / end) * w;
-    const Y = (v: number) => h / 2 - (v / top) * (h / 2 - pad);
-    const line = points.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
-    const area = points.length ? `${line} L${X(points.at(-1)![0]).toFixed(1)},${h / 2} L${X(points[0][0]).toFixed(1)},${h / 2} Z` : "";
-    return { line, area, top, mid: h / 2 };
-  }
-  /** Barras do gráfico (até 40, a última de cada trecho). */
-  function bars(points: [number, number][], w: number, h: number) {
-    const top = Math.max(1000, ...points.map(([, v]) => Math.abs(v)));
-    const n = Math.min(40, points.length);
-    const step = w / Math.max(1, n);
-    return Array.from({ length: n }, (_, i) => {
-      const v = points[Math.floor(((i + 1) * points.length) / n) - 1][1];
-      const size = (Math.abs(v) / top) * (h / 2 - 6);
-      return { x: i * step + step * 0.15, y: v >= 0 ? h / 2 - size : h / 2, w: step * 0.7, h: size, ally: v >= 0 };
-    });
-  }
+  const clampSize = clampScale;
 </script>
 
 {#snippet scoutRow(e: ScoutRow, opgg: boolean, mode: string)}
@@ -405,6 +355,16 @@
   {#if movable(p)}<span class="grip" role="presentation" onpointerdown={(e) => grab(e, p)} ondblclick={() => resetSize(p)}></span>{/if}
 {/snippet}
 
+<!-- Caixa de uma janelinha que se arrasta e muda de tamanho: `ui` = o gancho do tema (`data-ui`, escrito por extenso
+     na chamada: o `themes:check` procura cada um), `cls` = o nome e as variantes dela (vêm antes do `skin-*`); o
+     conteúdo é `body`, com a alça do canto no fim. -->
+{#snippet widget(ui: string, p: Place, cls: string, v: Values, body: Snippet, extra: { title?: string; id?: string } = {})}
+  <div class="widget {cls} {skin(v)}" class:movable={movable(p)} data-ui={ui} data-id={extra.id} style="{at(p)}{vars(v, p)}" use:inside={at(p) + vars(v, p)} role="presentation" onpointerdown={(e) => down(e, p)} onwheel={(e) => wheel(e, p)} title={extra.title}>
+    {@render body()}
+    {@render grip(p)}
+  </div>
+{/snippet}
+
 <!-- Sem o menu do WebView2 (Voltar, Atualizar, Imprimir…) no botão direito: atrapalha no jogo. -->
 <svelte:window onpointermove={move} onpointerup={up} oncontextmenu={(e) => e.preventDefault()} />
 
@@ -432,7 +392,7 @@
     {/if}
 
     {#if s.spells && f.spells.length && w.spells.show}
-      <div class="widget spells {w.spells.variant} {skin(w.spells)}" class:movable={movable("spells")} data-ui="o-spells" style="{at('spells')}{vars(w.spells, "spells")}" use:inside={at('spells') + vars(w.spells, "spells")} role="presentation" onpointerdown={(e) => down(e, "spells")} onwheel={(e) => wheel(e, "spells")}>
+      {#snippet spellsBody()}
         {#each f.spells as sp (`${sp.championId}:${sp.spell}`)}
           {@const it = assets?.spells[String(sp.spell)]}
           <img class="champ" src={championIcon(sp.championId)} alt="" />
@@ -444,8 +404,8 @@
             <span class="muted">~{mmss(sp.ready)}</span>
           {/if}
         {/each}
-        {@render grip("spells")}
-      </div>
+      {/snippet}
+      {@render widget("o-spells", "spells", `spells ${w.spells.variant}`, w.spells, spellsBody)}
       {#if showTab}
         {#each f.spells as sp (`${sp.championId}:${sp.spell}`)}
           <div class="spell" data-ui="o-spells" style="left:{sp.x * r}px;top:{sp.y * r}px;{vars(w.spells)}">{mmss(sp.seconds)}</div>
@@ -454,7 +414,7 @@
     {/if}
 
     {#if ((s.csPerMin && f.cs) || (s.versus && f.versus)) && w.cs.show}
-      <div class="widget cs {skin(w.cs)}" class:movable={movable("cs")} data-ui="o-cs" style="{at('cs')}{vars(w.cs, "cs")}" use:inside={at('cs') + vars(w.cs, "cs")} role="presentation" onpointerdown={(e) => down(e, "cs")} onwheel={(e) => wheel(e, "cs")}>
+      {#snippet csBody()}
         {#if s.csPerMin && f.cs}
           <!-- O total sai daqui quando a comparação já mostra o CS (o suporte não tem essa linha). -->
           {@const total = !(s.versus && f.versus?.lines.some((l) => l.id === "cs"))}
@@ -488,13 +448,13 @@
             {/each}
           </div>
         {/if}
-        {@render grip("cs")}
-      </div>
+      {/snippet}
+      {@render widget("o-cs", "cs", "cs", w.cs, csBody)}
     {/if}
 
     {#if s.goals && (f.goal || toast) && w.goal.show}
       {@const g = f.goal}
-      <div class="widget goal {w.goal.variant} {skin(w.goal)}" class:movable={movable("goal")} data-ui="o-goal" style="{at('goal')}{vars(w.goal, "goal")}" use:inside={at('goal') + vars(w.goal, "goal")} role="presentation" onpointerdown={(e) => down(e, "goal")} onwheel={(e) => wheel(e, "goal")}>
+      {#snippet goalBody()}
         {#if g}
           {@const tone = g.state === "ahead" || g.state === "hit" ? "good" : g.state === "early" ? "wait" : "bad"}
           <span class="h">{t("overlay.focus")} · {metricName(g.metric)}</span>
@@ -529,13 +489,13 @@
             </span>
           </div>
         {/if}
-        {@render grip("goal")}
-      </div>
+      {/snippet}
+      {@render widget("o-goal", "goal", `goal ${w.goal.variant}`, w.goal, goalBody)}
     {/if}
 
     <!-- Próximo item do build e, embaixo, o item contra a composição inimiga (quando o ouro dá ou com a tecla do placar). -->
     {#if ((s.nextItem && nextItem) || counters.length) && w.item.show}
-      <div class="widget item {w.item.variant} {skin(w.item)}" class:movable={movable("item")} class:only-counter={!(s.nextItem && nextItem)} data-ui="o-item" style="{at('item')}{vars(w.item, "item")}" use:inside={at('item') + vars(w.item, "item")} role="presentation" onpointerdown={(e) => down(e, "item")} onwheel={(e) => wheel(e, "item")}>
+      {#snippet itemBody()}
         {#if s.nextItem && nextItem}
           {@const it = assets?.items[String(buyNow(nextItem))]}
           {@const goal = nextItem.part ? assets?.items[String(nextItem.id)] : undefined}
@@ -560,83 +520,84 @@
             <span class="amount" class:muted={!c.ready}>{num(c.cost)}</span>
           </span>
         {/each}
-        {@render grip("item")}
-      </div>
+      {/snippet}
+      {@render widget("o-item", "item", `item ${w.item.variant}${s.nextItem && nextItem ? "" : " only-counter"}`, w.item, itemBody)}
     {/if}
 
     <!-- Suas estatísticas: KDA, participação em abates e visão por minuto (só os seus números). -->
     {#if s.stats && f.stats && w.stats.show}
       {@const st = f.stats}
-      <div class="widget stats {w.stats.variant} {skin(w.stats)}" class:movable={movable("stats")} data-ui="o-stats" style="{at('stats')}{vars(w.stats, "stats")}" use:inside={at('stats') + vars(w.stats, "stats")} role="presentation" onpointerdown={(e) => down(e, "stats")} onwheel={(e) => wheel(e, "stats")}>
+      {#snippet statsBody()}
         <span><span class="muted">KDA</span> <b>{fixed(st.kda, 1)}</b> <span class="muted">{st.kills}/{st.deaths}/{st.assists}</span></span>
         {#if st.killShare !== null}<span><span class="muted">{t("overlay.kp")}</span> <b>{pct(Math.round(st.killShare * 100))}</b></span>{/if}
         <span><span class="muted">{t("stat.vision")}</span> <b>{fixed(st.visionPerMin, 1)}</b></span>
-        {@render grip("stats")}
-      </div>
+      {/snippet}
+      {@render widget("o-stats", "stats", `stats ${w.stats.variant}`, w.stats, statsBody)}
     {/if}
 
     <!-- Você menos o inimigo da sua posição (o que o placar mostra). -->
     {#if s.opponent && f.opponent && w.opponent.show}
       {@const o = f.opponent}
       {@const src = aliasIcon(o.alias)}
-      <div class="widget opponent {w.opponent.variant} {skin(w.opponent)}" class:movable={movable("opponent")} data-ui="o-opponent" style="{at('opponent')}{vars(w.opponent, "opponent")}" use:inside={at('opponent') + vars(w.opponent, "opponent")} role="presentation" onpointerdown={(e) => down(e, "opponent")} onwheel={(e) => wheel(e, "opponent")}>
+      {#snippet opponentBody()}
         <span class="who"><span class="muted">{t("review.vs")}</span>{#if src}<img src={src} alt={o.alias} />{:else}<span>{o.alias}</span>{/if}</span>
         <span><span class="muted">{t("stat.csTotal")}</span> <b class={tone(o.cs)}>{signed(o.cs)}</b></span>
         <span><span class="muted">{t("overlay.level")}</span> <b class={tone(o.level)}>{signed(o.level)}</b></span>
         <span><span class="muted">{t("stat.goldTotal")}</span> <b class={tone(o.gold)}>{signed(o.gold)}</b></span>
-        {@render grip("opponent")}
-      </div>
+      {/snippet}
+      {@render widget("o-opponent", "opponent", `opponent ${w.opponent.variant}`, w.opponent, opponentBody)}
     {/if}
 
     <!-- Volta do dragão e do Barão depois de um abate e nascimento das Vastilarvas e do Arauto (destaque no último
          minuto); a próxima onda com canhão. -->
     {#if objectives.length && w.objectives.show}
-      <div class="widget objectives {w.objectives.variant} {skin(w.objectives)}" class:soon={objectives.some((o) => o.soon)} class:movable={movable("objectives")} data-ui="o-objectives" style="{at('objectives')}{vars(w.objectives, "objectives")}" use:inside={at('objectives') + vars(w.objectives, "objectives")} role="presentation" onpointerdown={(e) => down(e, "objectives")} onwheel={(e) => wheel(e, "objectives")}>
+      {#snippet objectivesBody()}
         {#each objectives as o (o.kind)}
           <span class="obj" class:soon={o.soon} class:cannon={o.kind === "cannon"}>{t(OBJECTIVE[o.kind])} <b>{mmss(o.seconds)}</b></span>
         {/each}
-        {@render grip("objectives")}
-      </div>
+      {/snippet}
+      {@render widget("o-objectives", "objectives", `objectives ${w.objectives.variant}${objectives.some((o) => o.soon) ? " soon" : ""}`, w.objectives, objectivesBody)}
     {/if}
 
     <!-- Próxima habilidade pela ordem do build importado, só com ponto sobrando. -->
     {#if s.skillOrder && f.nextSkill && w.skill.show}
       {@const sk = f.nextSkill}
-      <div class="widget skill {w.skill.variant} {skin(w.skill)}" class:movable={movable("skill")} data-ui="o-skill" style="{at('skill')}{vars(w.skill, "skill")}" use:inside={at('skill') + vars(w.skill, "skill")} role="presentation" onpointerdown={(e) => down(e, "skill")} onwheel={(e) => wheel(e, "skill")}>
+      {#snippet skillBody()}
         {#if w.skill.variant === "line"}
           <span><span class="label">{t("overlay.skillUp")}</span> <b>{sk.key}</b> <span class="muted">{sk.order.join(" › ")}</span></span>
         {:else}
           <b class="key">{sk.key}</b>
           <span class="txt"><span class="label">{t("overlay.skillUp")}</span><span class="muted">{sk.order.join(" › ")}</span></span>
         {/if}
-        {@render grip("skill")}
-      </div>
+      {/snippet}
+      {@render widget("o-skill", "skill", `skill ${w.skill.variant}`, w.skill, skillBody)}
     {/if}
 
     <!-- Sem berloque depois do começo da partida. -->
     {#if s.trinket && f.noTrinket && w.trinket.show}
-      <div class="widget trinket {w.trinket.variant} {skin(w.trinket)}" class:movable={movable("trinket")} data-ui="o-trinket" style="{at('trinket')}{vars(w.trinket, "trinket")}" use:inside={at('trinket') + vars(w.trinket, "trinket")} role="presentation" onpointerdown={(e) => down(e, "trinket")} onwheel={(e) => wheel(e, "trinket")} title={t("overlay.noTrinket")}>
+      {#snippet trinketBody()}
         <span class="warn">!</span>{#if w.trinket.variant !== "icon"}<span>{t("overlay.noTrinket")}</span>{/if}
-        {@render grip("trinket")}
-      </div>
+      {/snippet}
+      {@render widget("o-trinket", "trinket", `trinket ${w.trinket.variant}`, w.trinket, trinketBody, { title: t("overlay.noTrinket") })}
     {/if}
 
     <!-- Janelinhas próprias do tema. -->
     {#each look.custom as c (c.id)}
       {#if customShown(c)}
-        <div class="widget custom {skin(c.style)}" class:movable={movable(`custom:${c.id}`)} data-ui="o-custom" data-id={c.id} style="{at(`custom:${c.id}`)}{vars(c.style, `custom:${c.id}`)}" use:inside={at(`custom:${c.id}`) + vars(c.style, `custom:${c.id}`)} role="presentation" onpointerdown={(e) => down(e, `custom:${c.id}`)} onwheel={(e) => wheel(e, `custom:${c.id}`)}>
+        {#snippet customBody()}
           <NodeView n={c.node} {data} {numbers} itemIcon={nextItem ? icon(assets?.items[String(buyNow(nextItem))]?.icon) : ""} points={f.graph?.points ?? []} />
-          {@render grip(`custom:${c.id}`)}
-        </div>
+        {/snippet}
+        {@render widget("o-custom", `custom:${c.id}`, "custom", c.style, customBody, { id: c.id })}
       {/if}
     {/each}
 
     <!-- Scout dos dois times: no carregamento e com a tecla do placar. -->
     {#if s.scout && f.scout && (f.loading || showTab) && w.scout.show}
-      {@const opgg = [...f.scout.enemies, ...f.scout.allies].some((e) => e.season)}
+      {@const scout = f.scout}
+      {@const opgg = [...scout.enemies, ...scout.allies].some((e) => e.season)}
       {@const mode = w.scout.variant as string}
-      <div class="widget scout {mode} {skin(w.scout)}" class:movable={movable("scout")} data-ui="o-scout" style="{at('scout')}{vars(w.scout, "scout")}" use:inside={at('scout') + vars(w.scout, "scout")} role="presentation" onpointerdown={(e) => down(e, "scout")} onwheel={(e) => wheel(e, "scout")}>
-        {#each [{ ally: false, rows: f.scout.enemies, hidden: f.scout.hiddenEnemies }, { ally: true, rows: f.scout.allies, hidden: f.scout.hiddenAllies }] as side (side.ally)}
+      {#snippet scoutBody()}
+        {#each [{ ally: false, rows: scout.enemies, hidden: scout.hiddenEnemies }, { ally: true, rows: scout.allies, hidden: scout.hiddenAllies }] as side (side.ally)}
           {#if side.rows.length || side.hidden}
             <span class="h team" class:ally={side.ally}>{t(side.ally ? "damageMix.allies" : "damageMix.enemy")}</span>
           {/if}
@@ -644,15 +605,15 @@
             {#if mode === "cards"}
               <div class="one" class:ally={side.ally}>{@render scoutRow(e, opgg, mode)}</div>
             {:else}
-              {#if mode === "table" && !i && !(side.ally && f.scout.enemies.length)}<span class="h"></span><span class="h">{t("scout.solo")}</span><span class="h">{t("scout.flex")}</span><span class="h">{t("scout.champion")}</span><span class="h"></span>{/if}
+              {#if mode === "table" && !i && !(side.ally && scout.enemies.length)}<span class="h"></span><span class="h">{t("scout.solo")}</span><span class="h">{t("scout.flex")}</span><span class="h">{t("scout.champion")}</span><span class="h"></span>{/if}
               {@render scoutRow(e, opgg, mode)}
             {/if}
           {/each}
           {#if side.hidden}<span class="muted foot">{t("scout.hidden", { n: side.hidden })}</span>{/if}
         {/each}
         {#if opgg}<span class="muted foot credit" data-lc-safe>{t("scout.opgg")}</span>{/if}
-        {@render grip("scout")}
-      </div>
+      {/snippet}
+      {@render widget("o-scout", "scout", `scout ${mode}`, w.scout, scoutBody)}
     {/if}
 
     <!-- Cartas oferecidas agora: a posição entre elas e o motivo, em cima de cada carta. -->
@@ -668,9 +629,10 @@
 
     <!-- Cartas do ARAM: Desordem: a lista fixa do campeão (sem WR), com a tecla do placar. -->
     {#if showTab && s.cards && f.cards && w.cards.show}
+      {@const cards = f.cards}
       {@const mode = w.cards.variant as string}
-      <div class="widget cards {mode} {skin(w.cards)}" class:movable={movable("cards")} data-ui="o-cards" style="{at('cards')}{vars(w.cards, "cards")}" use:inside={at('cards') + vars(w.cards, "cards")} role="presentation" onpointerdown={(e) => down(e, "cards")} onwheel={(e) => wheel(e, "cards")}>
-        {#each rarities(f.cards) as [rarity, list] (rarity)}
+      {#snippet cardsBody()}
+        {#each rarities(cards) as [rarity, list] (rarity)}
           <div class="rar {rarity}">
             <span class="r-name">{t(`cards.${rarity}`)}</span>
             {#each list.slice(0, CARDS) as c (c.name)}
@@ -678,12 +640,12 @@
             {/each}
           </div>
         {/each}
-        {#if f.cards.avoid.length}
-          <div class="rar avoid"><span class="r-name">{t("cards.avoid")}</span><span class="c-name">{f.cards.avoid.map((c) => c.name).join(", ")}</span></div>
+        {#if cards.avoid.length}
+          <div class="rar avoid"><span class="r-name">{t("cards.avoid")}</span><span class="c-name">{cards.avoid.map((c) => c.name).join(", ")}</span></div>
         {/if}
-        <span class="src credit" data-lc-safe>{f.cards.style ? `${t("cards.build")} ${t(`cards.style.${f.cards.style}`)} · ` : ""}arammayhem.com</span>
-        {@render grip("cards")}
-      </div>
+        <span class="src credit" data-lc-safe>{cards.style ? `${t("cards.build")} ${t(`cards.style.${cards.style}`)} · ` : ""}arammayhem.com</span>
+      {/snippet}
+      {@render widget("o-cards", "cards", `cards ${mode}`, w.cards, cardsBody)}
     {/if}
 
     {#if showTab && s.goldDiff && w.lane.show}

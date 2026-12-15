@@ -1,6 +1,6 @@
 <script lang="ts">
   // Ordem de habilidades por nível (até o 18) com a prioridade de cima.
-  import { pct } from "$lib/api";
+  import { pct } from "$lib/i18n/index.svelte";
   import { app } from "$lib/app.svelte";
 
   let { cell = 12, numbers = false }: { cell?: number; numbers?: boolean } = $props();

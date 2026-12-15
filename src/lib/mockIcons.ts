@@ -1,7 +1,7 @@
 // Só no navegador (`npm run dev`, fora do Tauri): completa os dados sintéticos com nomes e ícones
 // do CommunityDragon, que espelha os mesmos arquivos do cliente (`/lol-game-data/assets/...`).
 // No app de verdade os ícones vêm do próprio cliente pelo protocolo `lcu`.
-import type { Assets } from "./api";
+import type { Assets } from "./types";
 
 const CD = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/";
 

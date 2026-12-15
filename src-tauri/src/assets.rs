@@ -4,8 +4,10 @@ use crate::lcu::{Lcu, LcuError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::path::Path;
+
+/// Moram em `fsx.rs` e em `lola`; continuam acessíveis por aqui.
+use crate::fsx::write_atomic;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Champion {
@@ -91,28 +93,6 @@ pub struct Assets {
     pub augments: Vec<Augment>,
 }
 
-/// Grava num temporário ao lado e troca pelo nome final: quem lê (outra tarefa, ou o app na
-/// próxima abertura) nunca vê o arquivo pela metade, e duas gravações do mesmo arquivo ao mesmo
-/// tempo não se misturam (cada uma tem o seu temporário; vale a última troca).
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    static SEQ: AtomicU32 = AtomicU32::new(0);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(format!(
-        ".{}-{}.tmp",
-        std::process::id(),
-        SEQ.fetch_add(1, Ordering::Relaxed)
-    ));
-    let tmp = PathBuf::from(tmp);
-    let r = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
-    if r.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    r
-}
-
 /// Arte da aparência base no arquivo do campeão (`v1/champions/{id}.json`).
 pub fn splash_path(champion: &Value) -> Option<&str> {
     let skins = champion["skins"].as_array()?;
@@ -171,20 +151,6 @@ fn named_map(list: &Value) -> HashMap<i64, Named> {
             ))
         })
         .collect()
-}
-
-/// Slug do campeão no lolalytics: alias em minúsculas só com letras/dígitos.
-/// Conferido em 2026-11-19 contra os 173 campeões do cliente; a única exceção é o Wukong.
-pub fn lolalytics_slug(alias: &str) -> String {
-    let slug: String = alias
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .map(|c| c.to_ascii_lowercase())
-        .collect();
-    match slug.as_str() {
-        "monkeyking" => "wukong".to_string(),
-        _ => slug,
-    }
 }
 
 impl Assets {
@@ -569,37 +535,6 @@ mod tests {
             "cópia vazia não serve"
         );
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn atomic_writes_never_mix_and_leave_no_temp_files() {
-        let dir = std::env::temp_dir().join(format!("lc-atomic-{}", std::process::id()));
-        let path = dir.join("icons").join("x.png");
-        // Várias gravações do mesmo arquivo ao mesmo tempo: no fim, uma delas inteira.
-        let threads: Vec<_> = (0..8u8)
-            .map(|i| {
-                let path = path.clone();
-                std::thread::spawn(move || write_atomic(&path, &[i; 4096]))
-            })
-            .collect();
-        for t in threads {
-            // No Windows, trocar enquanto outra troca acontece pode falhar: o arquivo continua
-            // inteiro (de outra gravação) e o temporário sai.
-            let _ = t.join().unwrap();
-        }
-        let got = std::fs::read(&path).unwrap();
-        assert_eq!(got.len(), 4096);
-        assert!(got.iter().all(|b| *b == got[0]));
-        let left = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
-        assert_eq!(left, 1, "sobrou arquivo temporário");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn slugs() {
-        assert_eq!(lolalytics_slug("Chogath"), "chogath");
-        assert_eq!(lolalytics_slug("MonkeyKing"), "wukong");
-        assert_eq!(lolalytics_slug("KSante"), "ksante");
     }
 
     #[test]

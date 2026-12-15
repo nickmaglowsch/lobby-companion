@@ -3,7 +3,7 @@
   // do lolalytics), o "Seu plano" (o que as suas partidas dizem: hábitos viram regra, quando e onde você morre) e
   // o seu histórico contra cada inimigo como oponente de rota (só as suas partidas guardadas).
   // Os dados vêm de `app.gamePlan`/`app.historyPlan`/`app.matchups` (recalculados quando mudam os campeões).
-  import { championIcon } from "$lib/api";
+  import { championIcon } from "$lib/icons";
   import { app } from "$lib/app.svelte";
   import { laneName, pts, t } from "$lib/i18n/index.svelte";
   import { OWN_PLAN_MIN, PHASES, activeRule, ownPlanLines, phaseDiff, phaseScale, recordTone, tone, verdictKey } from "./insights";

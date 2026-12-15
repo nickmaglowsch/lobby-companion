@@ -1,6 +1,6 @@
 // Regra de parada da sessão (`stopRule.ts`), com os textos reais do `en.json`.
 import { describe, expect, it } from "vitest";
-import type { MatchLine } from "$lib/api";
+import type { MatchLine } from "$lib/types";
 import { mockHome } from "$lib/mockProfile";
 import { session, type Session } from "./profile";
 import { DAY_START, clockName, lastPlayed, stopHit, stopLosses, stopMinutes, stopText, type StopRule } from "./stopRule";

@@ -1,8 +1,10 @@
 <script lang="ts">
   // Layout "Clássico": a coluna completa com rolagem (a interface original).
-  import {
-    api, championIcon, icon, pct, LANE_IDS, laneName, phaseName, type BanPick, type RuneChoice,
-  } from "$lib/api";
+  import { api } from "$lib/api";
+  import { pct, laneName, phaseName, t, i18n } from "$lib/i18n/index.svelte";
+  import { championIcon, icon } from "$lib/icons";
+  import { LANE_IDS } from "$lib/options";
+  import type { BanPick, RuneChoice } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import Runes from "$lib/Runes.svelte";
   import ItemRow from "$lib/ItemRow.svelte";
@@ -15,7 +17,6 @@
   import PickSuggest from "$lib/PickSuggest.svelte";
   import OwnRunes from "./parts/OwnRunes.svelte";
   import { signed } from "./parts/fmt";
-  import { t, i18n } from "$lib/i18n/index.svelte";
   import MetricToggle from "./parts/MetricToggle.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import BenchList from "./parts/BenchList.svelte";
@@ -314,12 +315,12 @@
         </div>
       {/each}
       <CoreBuild {build} />
-      <ItemRow label={t("common.firstBack")} items={app.firstBackItems} from={build.earlyItems ?? []} slot={false} {assets} avgWr={build.wr} {minGames} />
+      <ItemRow label={t("common.firstBack")} items={app.firstBackItems} from={build.earlyItems} slot={false} {assets} avgWr={build.wr} {minGames} />
       <ItemRow label={t("common.boots")} items={build.boots} {assets} avgWr={build.wr} {minGames} highlight={defHighlight} />
       {#each build.slots as slot, i (i)}
         <ItemRow label={t("common.itemN", { n: i + 1 })} items={app.slotItems(slot)} from={slot} {assets} avgWr={build.wr} {minGames} highlight={defHighlight} />
       {/each}
-      <ItemRow label={t("common.situationalShort")} items={app.situational} from={build.winningItems ?? []} slot={false} {assets} avgWr={build.wr} {minGames} />
+      <ItemRow label={t("common.situationalShort")} items={app.situational} from={build.winningItems} slot={false} {assets} avgWr={build.wr} {minGames} />
       <p class="muted small">{itemLegend(app.metric, minGames)}</p>
     </section>
   {/if}

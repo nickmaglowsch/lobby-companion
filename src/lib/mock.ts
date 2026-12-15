@@ -1,7 +1,7 @@
 // Dados sintéticos para ver a interface no navegador (`npm run dev`), fora do Tauri.
 // Números inventados: não redistribuímos dados do lolalytics.
 import { query } from "./env";
-import type { Assets, Augment, BackupStatus, Cards, Composition, GamePlan, HistoryPlan, Lineup, MatchupRecord, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./api";
+import type { Assets, Augment, BackupStatus, Cards, Composition, GamePlan, HistoryPlan, Lineup, MatchupRecord, OverlayFrame, OwnPage, Settings, Snapshot, TierList, UpdateInfo } from "./types";
 
 const item = (name: string, categories: string[] = []) => ({ name, icon: "", categories });
 
@@ -63,6 +63,7 @@ export const mockSnapshot: Snapshot = {
   championId: 31,
   lane: "jungle",
   loading: false,
+  coreChoice: null,
   pageUrl: "https://lolalytics.com/lol/chogath/build/?tier=emerald_plus&lane=jungle",
   warning: null,
   error: null,
@@ -79,6 +80,7 @@ export const mockSnapshot: Snapshot = {
   jungleTimers: true,
   postGame: 0,
   lineup: null,
+  liveRule: null,
   vsChampionId: 0,
   vsLane: null,
   enemyPicks: [234, 122, 876, 62],
@@ -203,6 +205,7 @@ export const mockSnapshot: Snapshot = {
       wrPeriod: 52.9,
     },
     damage: { physical: 3100, magic: 14200, true: 2600 },
+    general: null,
   },
 };
 
@@ -402,7 +405,7 @@ mockCards.avoid = [aug("Shake Proteico", "kiwi:ProteinShake", "prismatic", 3, "p
 
 /** `set_vs`: o build contra o campeão escolhido (números inventados, amostra menor) ou o geral de volta. */
 // O build do confronto vem sem núcleos (`builtBootSet3` vazio no lolalytics); o backend junta os do geral (`general`).
-const generalBuild = { wr: mockSnapshot.build!.wr, n: mockSnapshot.build!.n, core: mockSnapshot.build!.core, coreFit: mockSnapshot.build!.coreFit ?? [] };
+const generalBuild = { wr: mockSnapshot.build!.wr, n: mockSnapshot.build!.n, core: mockSnapshot.build!.core, coreFit: mockSnapshot.build!.coreFit };
 export function mockVs(championId: number | null, lane: string | null) {
   // Um objeto novo a cada troca, como o que chega do backend (a janela guarda o build geral).
   const b = mockSnapshot.build!;

@@ -22,14 +22,15 @@
 //!   janelas existem na partida e no modo de ajuste; fechar a partida fecha todas (a música para).
 
 use crate::app::Shared;
-use crate::overlay::{GameRect, win};
 use crate::settings::{OverlaySettings, WEB_MAX, WEB_MIN, WebWidget};
+use crate::sync_util::lock;
+use crate::win32::{self as win, GameRect};
 use serde::Serialize;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
-use tauri::window::WindowBuilder;
+use tauri::window::{Window, WindowBuilder};
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Url,
     WebviewUrl, WindowEvent,
@@ -48,10 +49,6 @@ fn bar_label(id: u32) -> String {
 }
 fn page_label(id: u32) -> String {
     format!("webpage-{id}")
-}
-
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Endereço que o widget pode abrir: `http`/`https`, sem usuário e senha, nunca `localhost` ou
@@ -87,8 +84,11 @@ fn default_pos(index: usize) -> (f64, f64) {
     (0.30 + 0.03 * i, 0.12 + 0.04 * i)
 }
 
+/// Lugar de uma janela na tela, em pixels físicos: x, y, largura, altura.
+type Spot = (i32, i32, u32, u32);
+
 /// Lugar da janela (pixels físicos: x, y, largura, altura) dentro da área do jogo.
-fn place(area: GameRect, w: &WebWidget, index: usize, scale: f64) -> (i32, i32, u32, u32) {
+fn place(area: GameRect, w: &WebWidget, index: usize, scale: f64) -> Spot {
     let pw = (f64::from(w.width) * scale).round().max(1.0);
     let ph = ((f64::from(w.height) + BAR) * scale).round().max(1.0);
     let (fx, fy) = w.pos.unwrap_or_else(|| default_pos(index));
@@ -99,7 +99,7 @@ fn place(area: GameRect, w: &WebWidget, index: usize, scale: f64) -> (i32, i32, 
 }
 
 /// Posição (fração) e tamanho (pixels CSS da página) de um lugar na tela.
-fn geometry(area: GameRect, rect: (i32, i32, u32, u32), scale: f64) -> ((f64, f64), u32, u32) {
+fn geometry(area: GameRect, rect: Spot, scale: f64) -> ((f64, f64), u32, u32) {
     let fx = f64::from(rect.0 - area.x) / f64::from(area.w.max(1));
     let fy = f64::from(rect.1 - area.y) / f64::from(area.h.max(1));
     let r = |v: f64| (v * 10_000.0).round() / 10_000.0;
@@ -158,12 +158,92 @@ struct Live {
     shown: bool,
     hover: bool,
     /// Lugar na tela (pixels físicos), dos eventos da janela.
-    rect: (i32, i32, u32, u32),
+    rect: Spot,
     scale: f64,
     hwnd: isize,
     title: String,
     /// O jogador arrastou ou mudou o tamanho: grava quando ele parar.
     dirty: Option<Instant>,
+}
+
+/// O que mudar na janela de um widget que já existe (a configuração ou a tela do jogo mudaram).
+struct Change {
+    navigate: bool,
+    volume: bool,
+    /// Lugar novo da janela.
+    put: Option<Spot>,
+}
+
+impl Live {
+    /// Widget com a janela recém-criada em `rect`.
+    fn new(w: &WebWidget, url: &Url, rect: Spot, scale: f64, hwnd: isize) -> Self {
+        Self {
+            id: w.id,
+            url: url.to_string(),
+            volume: w.volume,
+            pos: w.pos,
+            size: (w.width, w.height),
+            open: w.pinned,
+            key_was: false,
+            shown: false,
+            hover: false,
+            rect,
+            scale,
+            hwnd,
+            title: String::new(),
+            dirty: None,
+        }
+    }
+
+    /// Passa a configuração `w` (endereço `url`, `index` na lista) para este widget e diz o que
+    /// mudar na janela. Mudou o lugar nas configurações (ou a tela do jogo mudou): põe no lugar.
+    /// Arrastando, quem manda é o jogador até gravar.
+    fn update(
+        &mut self,
+        w: &WebWidget,
+        url: &Url,
+        area: GameRect,
+        index: usize,
+        area_changed: bool,
+    ) -> Change {
+        let navigate = self.url != url.as_str();
+        if navigate {
+            self.url = url.to_string();
+        }
+        let volume = self.volume != w.volume;
+        self.volume = w.volume;
+        let moved = area_changed || self.pos != w.pos || self.size != (w.width, w.height);
+        let put = (self.dirty.is_none() && moved).then(|| place(area, w, index, self.scale));
+        if let Some(rect) = put {
+            self.pos = w.pos;
+            self.size = (w.width, w.height);
+            self.rect = rect;
+        }
+        Change {
+            navigate,
+            volume,
+            put,
+        }
+    }
+}
+
+/// Posição e tamanho arrastados de um widget, para gravar.
+struct Saved {
+    id: u32,
+    pos: (f64, f64),
+    width: u32,
+    height: u32,
+}
+
+/// Passa os lugares arrastados para a lista de widgets.
+fn apply_saves(list: &mut [WebWidget], saves: &[Saved]) {
+    for s in saves {
+        if let Some(c) = list.iter_mut().find(|c| c.id == s.id) {
+            c.pos = Some(s.pos);
+            c.width = s.width;
+            c.height = s.height;
+        }
+    }
 }
 
 #[derive(Default)]
@@ -234,76 +314,7 @@ fn state(app: &AppHandle) -> Option<Arc<Webs>> {
 
 /// Script em todos os quadros da página: volume de mídia e Web Audio vezes o do widget.
 fn volume_script(volume: u8) -> String {
-    const SCRIPT: &str = r#"(() => {
-  if (window.__lcVol) return;
-  let k = __K__;
-  const clamp = (v) => Math.min(1, Math.max(0, v));
-  const P = HTMLMediaElement.prototype;
-  const d = Object.getOwnPropertyDescriptor(P, "volume");
-  const want = new WeakMap();
-  const seen = new Set();
-  const put = (m) => {
-    try {
-      if (!want.has(m)) { want.set(m, d.get.call(m)); seen.add(new WeakRef(m)); }
-      d.set.call(m, clamp(want.get(m) * k));
-    } catch (e) {}
-  };
-  Object.defineProperty(P, "volume", {
-    configurable: true, enumerable: true,
-    get() { return want.has(this) ? want.get(this) : d.get.call(this); },
-    set(v) {
-      if (typeof v !== "number" || !(v >= 0 && v <= 1)) return d.set.call(this, v);
-      if (!want.has(this)) seen.add(new WeakRef(this));
-      want.set(this, v);
-      d.set.call(this, clamp(v * k));
-    },
-  });
-  const play = P.play;
-  P.play = function () { put(this); return play.apply(this, arguments); };
-  document.addEventListener("play", (e) => { if (e.target instanceof HTMLMediaElement) put(e.target); }, true);
-  const gains = new Set();
-  const B = window.BaseAudioContext && BaseAudioContext.prototype;
-  const dd = B && Object.getOwnPropertyDescriptor(B, "destination");
-  if (dd && dd.get) {
-    const own = new WeakMap();
-    Object.defineProperty(B, "destination", {
-      configurable: true, enumerable: true,
-      get() {
-        const real = dd.get.call(this);
-        if (window.OfflineAudioContext && this instanceof OfflineAudioContext) return real;
-        let g = own.get(this);
-        if (!g) {
-          try {
-            g = this.createGain();
-            g.gain.value = k;
-            g.connect(real);
-            Object.defineProperty(g, "maxChannelCount", { get: () => real.maxChannelCount });
-            own.set(this, g);
-            gains.add(new WeakRef(g));
-          } catch (e) { return real; }
-        }
-        return g;
-      },
-    });
-  }
-  const tell = (w) => { try { w.postMessage({ __lcVolume: k }, "*"); } catch (e) {} };
-  const set = (v) => {
-    if (typeof v !== "number" || !(v >= 0 && v <= 1)) return;
-    k = v;
-    document.querySelectorAll("video, audio").forEach(put);
-    for (const r of seen) { const m = r.deref(); if (m) put(m); else seen.delete(r); }
-    for (const r of gains) { const g = r.deref(); if (g) g.gain.value = k; else gains.delete(r); }
-    for (let i = 0; i < window.frames.length; i++) tell(window.frames[i]);
-  };
-  window.addEventListener("message", (e) => {
-    const m = e.data;
-    if (!m || typeof m !== "object") return;
-    if ("__lcVolume" in m && e.source === window.parent && window.parent !== window) set(+m.__lcVolume);
-    if (m.__lcAsk === 1 && e.source) tell(e.source);
-  });
-  if (window.parent !== window) { try { window.parent.postMessage({ __lcAsk: 1 }, "*"); } catch (e) {} }
-  Object.defineProperty(window, "__lcVol", { value: set });
-})();"#;
+    const SCRIPT: &str = include_str!("web/volume.js");
     SCRIPT.replace(
         "__K__",
         &format!("{:.2}", f64::from(volume.min(100)) / 100.0),
@@ -365,7 +376,7 @@ fn create(
     webs: &Arc<Webs>,
     w: &WebWidget,
     url: Url,
-    rect: (i32, i32, u32, u32),
+    rect: Spot,
 ) -> Option<(f64, isize)> {
     let id = w.id;
     let built = WindowBuilder::new(app, window_label(id))
@@ -488,8 +499,7 @@ fn create(
         }
         _ => {}
     });
-    let _ = window.set_position(PhysicalPosition::new(rect.0, rect.1));
-    let _ = window.set_size(PhysicalSize::new(rect.2, rect.3));
+    set_rect(&window, rect);
     // Com as webviews já lá: as bordas de mudar o tamanho (do Tauri, sem a moldura) ficam por cima.
     let _ = window.set_resizable(true);
     let _ = window.set_ignore_cursor_events(true);
@@ -507,6 +517,38 @@ fn destroy(app: &AppHandle, id: u32, hwnd: isize) {
     }
 }
 
+/// Põe a janela em `rect`.
+fn set_rect(window: &Window, rect: Spot) {
+    let _ = window.set_position(PhysicalPosition::new(rect.0, rect.1));
+    let _ = window.set_size(PhysicalSize::new(rect.2, rect.3));
+}
+
+/// Põe a janela do widget `id` em `rect`, se ela existe.
+fn put_window(app: &AppHandle, id: u32, rect: Spot) {
+    if let Some(window) = app.get_window(&window_label(id)) {
+        set_rect(&window, rect);
+    }
+}
+
+/// Cria a janela do widget `w` (o `index` na lista) no lugar dele dentro de `area`.
+fn open(app: &AppHandle, webs: &Arc<Webs>, w: &WebWidget, url: Url, area: GameRect, index: usize) {
+    let scale = app
+        .monitor_from_point(f64::from(area.x), f64::from(area.y))
+        .ok()
+        .flatten()
+        .map_or(1.0, |m| m.scale_factor());
+    let rect = place(area, w, index, scale);
+    let Some((scale, hwnd)) = create(app, webs, w, url.clone(), rect) else {
+        return;
+    };
+    // A escala certa é a da tela onde a janela abriu.
+    let rect = place(area, w, index, scale);
+    put_window(app, w.id, rect);
+    lock(&webs.inner)
+        .live
+        .push(Live::new(w, &url, rect, scale, hwnd));
+}
+
 /// Põe as janelas de acordo com a configuração e a área do jogo. Chamado pelo laço da partida a cada
 /// segundo, pelo modo de ajuste e depois de salvar as configurações. `area` = `None`: jogo
 /// minimizado ou fora da tela (as janelas ficam, escondidas: a música continua).
@@ -522,13 +564,15 @@ pub fn sync(app: &AppHandle, s: &OverlaySettings, area: Option<GameRect>, edit: 
     } else {
         Vec::new()
     };
-    let (gone, area_changed) = {
+    let (gone, area_changed, area_now) = {
         let mut g = lock(&webs.inner);
         let area_changed =
             g.area.map(|a| (a.x, a.y, a.w, a.h)) != area.map(|a| (a.x, a.y, a.w, a.h));
         g.config.clone_from(&wanted);
         if area.is_some() {
             g.area = area;
+        } else {
+            g.fg = false;
         }
         g.edit = edit;
         g.key = s.scoreboard_key;
@@ -536,100 +580,36 @@ pub fn sync(app: &AppHandle, s: &OverlaySettings, area: Option<GameRect>, edit: 
             .into_iter()
             .partition(|l| wanted.iter().any(|w| w.id == l.id));
         g.live = keep;
-        (gone, area_changed && area.is_some())
+        (gone, area_changed && area.is_some(), g.area)
     };
     for l in gone {
         destroy(app, l.id, l.hwnd);
     }
-    let area_now = lock(&webs.inner).area;
     if let Some(area) = area_now {
         for (index, w) in wanted.iter().enumerate() {
             let Some(url) = parse_url(&w.url) else {
                 continue;
             };
-            let existing = {
-                let g = lock(&webs.inner);
-                g.live.iter().find(|l| l.id == w.id).map(|l| {
-                    (
-                        l.url.clone(),
-                        l.volume,
-                        l.pos,
-                        l.size,
-                        l.scale,
-                        l.dirty.is_some(),
-                    )
-                })
-            };
-            match existing {
-                None => {
-                    let scale = app
-                        .monitor_from_point(f64::from(area.x), f64::from(area.y))
-                        .ok()
-                        .flatten()
-                        .map_or(1.0, |m| m.scale_factor());
-                    let rect = place(area, w, index, scale);
-                    if let Some((scale, hwnd)) = create(app, &webs, w, url.clone(), rect) {
-                        let rect = place(area, w, index, scale);
-                        if let Some(win) = app.get_window(&window_label(w.id)) {
-                            let _ = win.set_position(PhysicalPosition::new(rect.0, rect.1));
-                            let _ = win.set_size(PhysicalSize::new(rect.2, rect.3));
-                        }
-                        lock(&webs.inner).live.push(Live {
-                            id: w.id,
-                            url: url.to_string(),
-                            volume: w.volume,
-                            pos: w.pos,
-                            size: (w.width, w.height),
-                            open: w.pinned,
-                            key_was: false,
-                            shown: false,
-                            hover: false,
-                            rect,
-                            scale,
-                            hwnd,
-                            title: String::new(),
-                            dirty: None,
-                        });
+            let change = lock(&webs.inner)
+                .find(w.id)
+                .map(|l| l.update(w, &url, area, index, area_changed));
+            match change {
+                None => open(app, &webs, w, url, area, index),
+                Some(c) => {
+                    if c.navigate
+                        && let Some(p) = app.get_webview(&page_label(w.id))
+                    {
+                        let _ = p.navigate(url);
                     }
-                }
-                Some((cur, volume, pos, size, scale, dirty)) => {
-                    if cur != url.as_str() {
-                        if let Some(p) = app.get_webview(&page_label(w.id)) {
-                            let _ = p.navigate(url.clone());
-                        }
-                        if let Some(l) = lock(&webs.inner).find(w.id) {
-                            l.url = url.to_string();
-                        }
-                    }
-                    if volume != w.volume {
-                        if let Some(l) = lock(&webs.inner).find(w.id) {
-                            l.volume = w.volume;
-                        }
+                    if c.volume {
                         apply_volume(app, w.id, w.volume);
                     }
-                    // Mudou nas configurações (ou a tela do jogo mudou): põe no lugar. Arrastando,
-                    // quem manda é o jogador até gravar.
-                    if !dirty && (area_changed || pos != w.pos || size != (w.width, w.height)) {
-                        let rect = place(area, w, index, scale);
-                        if let Some(win) = app.get_window(&window_label(w.id)) {
-                            let _ = win.set_position(PhysicalPosition::new(rect.0, rect.1));
-                            let _ = win.set_size(PhysicalSize::new(rect.2, rect.3));
-                        }
-                        if let Some(l) = lock(&webs.inner).find(w.id) {
-                            l.pos = w.pos;
-                            l.size = (w.width, w.height);
-                            l.rect = rect;
-                        }
+                    if let Some(rect) = c.put {
+                        put_window(app, w.id, rect);
                     }
                 }
             }
             emit_bar(app, &webs, w.id);
-        }
-    }
-    {
-        let mut g = lock(&webs.inner);
-        if area.is_none() {
-            g.fg = false;
         }
     }
     refresh(app, &webs);
@@ -707,7 +687,7 @@ fn refresh(app: &AppHandle, webs: &Webs) {
 }
 
 fn start_thread(app: &AppHandle, webs: &Arc<Webs>) {
-    let mut alive = THREAD.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut alive = lock(&THREAD);
     let gen_now = webs.thread.load(Ordering::SeqCst);
     if *alive == Some(gen_now) {
         return;
@@ -797,19 +777,18 @@ fn poll(app: &AppHandle, webs: &Arc<Webs>) {
             for l in &mut g.live {
                 if l.dirty.is_some_and(|t| t.elapsed() >= SAVE_AFTER) && !left {
                     l.dirty = None;
-                    let (pos, w, h) = geometry(area, l.rect, l.scale);
+                    let (pos, width, height) = geometry(area, l.rect, l.scale);
                     l.pos = Some(pos);
-                    l.size = (w, h);
-                    save.push((l.id, pos, w, h));
+                    l.size = (width, height);
+                    save.push(Saved {
+                        id: l.id,
+                        pos,
+                        width,
+                        height,
+                    });
                 }
             }
-            for (id, pos, w, h) in &save {
-                if let Some(c) = g.config.iter_mut().find(|c| c.id == *id) {
-                    c.pos = Some(*pos);
-                    c.width = *w;
-                    c.height = *h;
-                }
-            }
+            apply_saves(&mut g.config, &save);
         }
         (off, on)
     };
@@ -837,16 +816,7 @@ fn poll(app: &AppHandle, webs: &Arc<Webs>) {
     if !save.is_empty() {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            update_settings(&app, |list| {
-                for (id, pos, w, h) in &save {
-                    if let Some(c) = list.iter_mut().find(|c| c.id == *id) {
-                        c.pos = Some(*pos);
-                        c.width = *w;
-                        c.height = *h;
-                    }
-                }
-            })
-            .await;
+            update_settings(&app, |list| apply_saves(list, &save)).await;
         });
     }
 }

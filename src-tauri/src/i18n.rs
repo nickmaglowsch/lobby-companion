@@ -11,12 +11,49 @@ use std::fmt::{Display, Write as _};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Locales do cliente do League (ddragon `languages.json`, conferido em 2026-11-26).
-pub const LOCALES: &[&str] = &[
-    "en_US", "en_GB", "en_AU", "en_PH", "en_SG", "es_ES", "es_MX", "es_AR", "pt_BR", "fr_FR",
-    "de_DE", "it_IT", "pl_PL", "ro_RO", "el_GR", "hu_HU", "cs_CZ", "ru_RU", "tr_TR", "ja_JP",
-    "ko_KR", "zh_CN", "zh_MY", "zh_TW", "th_TH", "vi_VN", "id_ID", "ar_AE",
+/// Locales do cliente do League (ddragon `languages.json`, conferido em 2026-11-26) e o arquivo de
+/// tradução de cada um (o mesmo mapeamento de `src/lib/i18n`; variantes iguais dividem o arquivo).
+const LOCALE_FILES: &[(&str, &str)] = &[
+    ("en_US", "en"),
+    ("en_GB", "en"),
+    ("en_AU", "en"),
+    ("en_PH", "en"),
+    ("en_SG", "en"),
+    ("es_ES", "es_ES"),
+    ("es_MX", "es_MX"),
+    ("es_AR", "es_MX"),
+    ("pt_BR", "pt_BR"),
+    ("fr_FR", "fr"),
+    ("de_DE", "de"),
+    ("it_IT", "it"),
+    ("pl_PL", "pl"),
+    ("ro_RO", "ro"),
+    ("el_GR", "el"),
+    ("hu_HU", "hu"),
+    ("cs_CZ", "cs"),
+    ("ru_RU", "ru"),
+    ("tr_TR", "tr"),
+    ("ja_JP", "ja"),
+    ("ko_KR", "ko"),
+    ("zh_CN", "zh_CN"),
+    ("zh_MY", "zh_CN"),
+    ("zh_TW", "zh_TW"),
+    ("th_TH", "th"),
+    ("vi_VN", "vi"),
+    ("id_ID", "id"),
+    ("ar_AE", "ar"),
 ];
+
+/// Os locales de `LOCALE_FILES`, na mesma ordem (`LOCALES[0]` = `FALLBACK`).
+pub const LOCALES: &[&str] = &{
+    let mut out = [""; LOCALE_FILES.len()];
+    let mut i = 0;
+    while i < out.len() {
+        out[i] = LOCALE_FILES[i].0;
+        i += 1;
+    }
+    out
+};
 
 pub const FALLBACK: &str = "en_US";
 
@@ -32,33 +69,12 @@ const FILES: &[(&str, &str)] = files!(
     "ja", "ko", "zh_CN", "zh_TW", "th", "vi", "id", "ar",
 );
 
-/// Arquivo de tradução de um locale do cliente (o mesmo mapeamento de `src/lib/i18n`).
+/// Arquivo de tradução de um locale do cliente (`LOCALE_FILES`); fora da lista, o inglês.
 pub fn file_for(locale: &str) -> &'static str {
-    match locale {
-        l if l.starts_with("en_") => "en",
-        "es_MX" | "es_AR" => "es_MX",
-        "es_ES" => "es_ES",
-        "pt_BR" => "pt_BR",
-        "zh_CN" | "zh_MY" => "zh_CN",
-        "zh_TW" => "zh_TW",
-        "fr_FR" => "fr",
-        "de_DE" => "de",
-        "it_IT" => "it",
-        "pl_PL" => "pl",
-        "ro_RO" => "ro",
-        "el_GR" => "el",
-        "hu_HU" => "hu",
-        "cs_CZ" => "cs",
-        "ru_RU" => "ru",
-        "tr_TR" => "tr",
-        "ja_JP" => "ja",
-        "ko_KR" => "ko",
-        "th_TH" => "th",
-        "vi_VN" => "vi",
-        "id_ID" => "id",
-        "ar_AE" => "ar",
-        _ => "en",
-    }
+    LOCALE_FILES
+        .iter()
+        .find(|(l, _)| *l == locale)
+        .map_or("en", |&(_, file)| file)
 }
 
 type Dict = HashMap<String, String>;

@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { icon, pct, pts, runeTrees, type Assets, type PerkStat, type RuneSet, type RuneStats } from "./api";
-  import { t } from "./i18n/index.svelte";
+  import { runeTrees } from "./buildRules";
+  import { pct, pts, t } from "./i18n/index.svelte";
+  import { icon } from "./icons";
+  import type { Assets, PerkStat, RuneSet, RuneStats } from "./types";
 
   // WR de cada runa escolhida e das alternativas da mesma fileira. Só exibição: não muda a importação.
   let { set, stats, assets, minGames, open = false }: {

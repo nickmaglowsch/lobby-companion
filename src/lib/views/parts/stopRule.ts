@@ -1,7 +1,7 @@
 // Regra de parada da sessão (`Settings.stopRule`): o jogador decide antes de jogar quando parar, e a inicial só
 // lembra quando ela foi atingida. Nunca bloqueia, fecha ou impede a fila: é só uma linha na tela. A conta é aqui
 // (a sessão já é calculada na janela, `session` de `profile.ts`); o Rust só guarda a opção.
-import type { MatchLine, Settings } from "$lib/api";
+import type { MatchLine, Settings } from "$lib/types";
 import { i18n, t } from "$lib/i18n/index.svelte";
 import type { Session } from "./profile";
 

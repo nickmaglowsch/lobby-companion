@@ -1,5 +1,5 @@
 // Seletor do confronto (`VsPicker.svelte`): quem aparece na lista e em que ordem.
-import type { Build, Champion } from "./api";
+import type { Build, Champion } from "./types";
 
 export interface VsOptions {
   /** Inimigos visíveis na seleção, na ordem do cliente. */

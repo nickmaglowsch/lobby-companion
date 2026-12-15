@@ -1,19 +1,21 @@
 // Estado da janela e ações, compartilhados pelos layouts (Clássico, Grade, Abas, Por fase).
 // Os dados vêm do backend (`api`): snapshot do cliente + build do lolalytics, assets e configurações.
 import { warmIcons } from "$lib/warm";
-import {
-  api, chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot, winRuneSet,
-  type Assets, type Build, type Pillar, type Progress, type Compare, type Home, type Ladder, type Review, type Champion, type Combo, type Composition, type CoreSet, type GamePlan, type HistoryPlan, type MatchupRecord, type ItemStat, type GameMode, type OwnPage, type RuneChoice, type Settings, type Snapshot, type TierList,
-} from "./api";
+import { api } from "./api";
+import { chosenCore, coreOptions as coreChoices, coreSets, firstBack, minGamesFor, ownRuneSet, situationalItems, slotItems as orderSlot, winRuneSet, type CoreSet } from "./buildRules";
+import type { Assets, Build, Pillar, Progress, Compare, Home, Ladder, Layout, Review, Champion, Combo, Composition, GamePlan, HistoryPlan, MatchupRecord, ItemStat, GameMode, OwnPage, RuneChoice, Settings, Snapshot, TierList } from "./types";
 import { findChampion } from "./champSearch";
 import { mocked, query } from "./env";
 import { theme } from "./theme/theme.svelte";
 import { compare, laneName, setLocale, t } from "./i18n/index.svelte";
 import { comboWpa, scoreText, type Metric } from "./metric";
+import { latest } from "./latest";
 import { insightRequest } from "./views/parts/insights";
 import { generalOf } from "./vs";
 
-export type Layout = "phase" | "grid" | "tabs" | "classic";
+/** Onde o "Depois" do aviso de versão nova guarda a versão adiada (`UpdateBanner`). */
+export const UPDATE_SNOOZE_KEY = "lc-update-later";
+
 /** Layouts com o nome no idioma da janela. */
 export const layouts = (): [Layout, string][] =>
   (["phase", "grid", "tabs", "classic"] as Layout[]).map((l) => [l, t(`layout.${l}`)]);
@@ -66,7 +68,7 @@ class AppState {
   banError = $state<string | null>(null);
   /** Erro da última pré-seleção (clique numa sugestão de pick). */
   pickError = $state<string | null>(null);
-  private pickSeq = 0;
+  private pickTurn = latest();
   /** Troca da opção dos timers da selva em andamento e o erro da última. */
   timersBusy = $state(false);
   timersError = $state<string | null>(null);
@@ -101,23 +103,23 @@ class AppState {
   tierError = $state<string | null>(null);
   tierSort = $state<TierSort>("rank");
   tierDown = $state(false);
-  private tierSeq = 0;
+  private tierTurn = latest();
   /** Do que é a lista em tela (lane, elo, região e período) e quando ela veio. */
   private tierKey = "";
   private tierAt = 0;
-  private compareSeq = 0;
-  private reviewSeq = 0;
-  private compSeq = 0;
+  private compareTurn = latest();
+  private reviewTurn = latest();
+  private compTurn = latest();
   private savedLanguage = "";
   private compKey = "";
-  private insightSeq = 0;
+  private insightTurn = latest();
   private insightKey = "";
   /** `get_assets` em andamento (um por vez, até vir). */
   private assetsLoad: Promise<void> | null = null;
   /** Gravações (configurações e páginas próprias) uma depois da outra, na ordem dos cliques. */
   private queue: Promise<unknown> = Promise.resolve();
-  private ownSeq = 0;
-  private updateSeq = 0;
+  private ownTurn = latest();
+  private updateTurn = latest();
 
   build = $derived(this.snap?.build ?? null);
   mode = $derived<GameMode>(this.snap?.mode ?? "rift");
@@ -129,7 +131,7 @@ class AppState {
   );
   /** O da configuração ou, fora do clássico (que tem outro tamanho de janela), o que o tema pede. */
   layout = $derived<Layout>(
-    (this.settings?.layout !== "classic" && !query.get("layout") && (theme.t.draft.layout as Layout)) || (this.settings?.layout as Layout) || "phase",
+    (this.settings?.layout !== "classic" && !query.get("layout") && (theme.t.draft.layout as Layout)) || this.settings?.layout || "phase",
   );
   /** Ação no cliente esperando a confirmação (tema de outra pessoa com CSS próprio). */
   ask = $state.raw<{ text: string; run: () => void } | null>(null);
@@ -190,7 +192,7 @@ class AppState {
   coreText = (c: Combo) => {
     const b = this.generalBuild ?? this.build;
     if (!b) return "";
-    const list = b.core ?? [];
+    const list = b.core;
     const k = list.findIndex((x) => x.ids.join() === c.ids.join());
     return scoreText(this.metric, c.wr, k >= 0 ? comboWpa(list, b.wr)[k] : undefined);
   };
@@ -317,8 +319,7 @@ class AppState {
     });
     if (req.key === this.insightKey) return;
     this.insightKey = req.key;
-    const mine = ++this.insightSeq;
-    const fresh = () => mine === this.insightSeq;
+    const fresh = this.insightTurn();
     this.matchupsAsked = req.matchups;
     if (req.matchups) api.matchups(s!.enemyPicks).then((m) => { if (fresh()) this.matchups = m; }, () => { if (fresh()) this.matchups = []; });
     else this.matchups = [];
@@ -357,14 +358,14 @@ class AppState {
     const key = JSON.stringify([allies, enemies, b?.slug, b?.lane, b?.vs?.championId, b?.n, this.minGames]);
     if (key === this.compKey) return;
     this.compKey = key;
-    const mine = ++this.compSeq;
+    const fresh = this.compTurn();
     if (!allies.length && !enemies.length) {
       this.composition = null;
       return;
     }
     api.composition(allies, enemies).then(
-      (c) => { if (mine === this.compSeq) this.composition = c; },
-      () => { if (mine === this.compSeq) this.composition = null; },
+      (c) => { if (fresh()) this.composition = c; },
+      () => { if (fresh()) this.composition = null; },
     );
   }
 
@@ -402,20 +403,20 @@ class AppState {
   }
 
   async loadCompare() {
-    const mine = ++this.compareSeq;
+    const fresh = this.compareTurn();
     if (!this.home) return;
     this.compareBusy = true;
     try {
       const c = await api.compare(this.ladder);
-      if (mine !== this.compareSeq) return;
+      if (!fresh()) return;
       this.compare = c;
       this.compareError = null;
     } catch (e) {
-      if (mine !== this.compareSeq) return;
+      if (!fresh()) return;
       this.compare = null;
       this.compareError = String(e);
     } finally {
-      if (mine === this.compareSeq) this.compareBusy = false;
+      if (fresh()) this.compareBusy = false;
     }
   }
 
@@ -472,20 +473,20 @@ class AppState {
   }
 
   private async loadTiers() {
-    const mine = ++this.tierSeq;
+    const fresh = this.tierTurn();
     this.tierBusy = true;
     this.tierError = null;
     try {
       const list = await api.tierList(this.tierLane === "aram" ? null : this.tierLane, this.tierElo);
-      if (mine !== this.tierSeq) return;
+      if (!fresh()) return;
       this.tierList = list;
       this.tierAt = Date.now();
     } catch (e) {
-      if (mine !== this.tierSeq) return;
+      if (!fresh()) return;
       this.tierList = null;
       this.tierError = String(e);
     } finally {
-      if (mine === this.tierSeq) this.tierBusy = false;
+      if (fresh()) this.tierBusy = false;
     }
   }
 
@@ -511,17 +512,17 @@ class AppState {
   }
 
   private async loadReview() {
-    const mine = ++this.reviewSeq;
+    const fresh = this.reviewTurn();
     this.reviewError = null;
     this.reviewLoading = true;
     try {
       const r = await api.review(this.matchId, this.reviewTier);
-      if (mine === this.reviewSeq) this.review = r;
+      if (fresh()) this.review = r;
     } catch (e) {
       // Uma nova tentativa que falha não apaga a análise que já está na tela.
-      if (mine === this.reviewSeq && !this.review) this.reviewError = String(e);
+      if (fresh() && !this.review) this.reviewError = String(e);
     } finally {
-      if (mine === this.reviewSeq) this.reviewLoading = false;
+      if (fresh()) this.reviewLoading = false;
     }
   }
 
@@ -650,16 +651,16 @@ class AppState {
       this.ask = { text: t("themes.confirmPick", { name: this.champName(championId) }), run: () => this.pick(championId, lane, true) };
       return;
     }
-    const mine = ++this.pickSeq;
+    const fresh = this.pickTurn();
     this.pickError = null;
     await this.lookup(championId, lane);
     if (!this.snap?.canPick) return;
     try {
       await api.pickChampion(championId);
       // O cliente confirma pelo WebSocket; o destaque já aparece (vale o último clique).
-      if (mine === this.pickSeq && this.snap) this.snap.myChampion = championId;
+      if (fresh() && this.snap) this.snap.myChampion = championId;
     } catch (e) {
-      if (mine === this.pickSeq) this.pickError = t("app.pickFailed", { error: String(e) });
+      if (fresh()) this.pickError = t("app.pickFailed", { error: String(e) });
     }
   }
 
@@ -708,8 +709,7 @@ class AppState {
 
   /** Comando das páginas próprias, na fila; a lista (e o erro) que vale é a da última chamada. */
   private async ownCall(f: () => Promise<OwnPage[]>) {
-    const mine = ++this.ownSeq;
-    const last = () => mine === this.ownSeq;
+    const last = this.ownTurn();
     this.ownBusy = true;
     this.ownError = null;
     try {
@@ -737,12 +737,12 @@ class AppState {
 
   async checkUpdateNow() {
     // Dois cliques seguidos: vale a resposta da última consulta.
-    const mine = ++this.updateSeq;
-    const show = (text: string) => void (mine === this.updateSeq && (this.updateCheck = text));
+    const fresh = this.updateTurn();
+    const show = (text: string) => void (fresh() && (this.updateCheck = text));
     show(t("app.updateChecking"));
     try {
       // Procurar à mão mostra o aviso de novo, mesmo se você clicou em "Depois".
-      try { localStorage.removeItem("lc-update-later"); } catch { /* sem armazenamento */ }
+      try { localStorage.removeItem(UPDATE_SNOOZE_KEY); } catch { /* sem armazenamento */ }
       const u = await api.checkUpdate();
       show(u ? t("app.updateFound", { version: u.version }) : t("app.updateNone"));
     } catch (e) {

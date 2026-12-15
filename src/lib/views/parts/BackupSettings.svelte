@@ -2,7 +2,8 @@
   // Cópia do histórico (issue 106; `backup.rs`): nuvem pela conta Riot, pasta sincronizada e arquivo.
   // A chave da nuvem nunca passa pela janela: aqui só o estado e os botões.
   import { onMount } from "svelte";
-  import { api, type BackupProblem, type BackupStatus } from "$lib/api";
+  import { api } from "$lib/api";
+  import type { BackupProblem, BackupStatus } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import SettingsRow from "./SettingsRow.svelte";

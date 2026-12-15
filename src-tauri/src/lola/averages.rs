@@ -7,7 +7,7 @@
 //! partidas do lol-review). São médias por partida, de vitórias e derrotas juntas: viram taxas por
 //! minuto com a duração média dessas faixas. Não há visão, CS aos 10 nem distribuição.
 
-use super::{Lolalytics, Query};
+use super::{Ep, Lolalytics, Query};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -171,10 +171,7 @@ pub async fn fetch(
         let q = Query {
             slug: slug.to_string(),
             lane: Some(lane.to_string()),
-            tier: tier.to_string(),
-            region: "all".into(),
-            patch: Some("30".into()),
-            ..Default::default()
+            ..Query::filtered(Ep::BuildFull, tier, "all", Some("30".into()))
         };
         let data = lola.get(&q).await?.data;
         if let Some(a) = parse(&data).filter(|a| a.n >= MIN_GAMES) {

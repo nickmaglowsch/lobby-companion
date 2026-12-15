@@ -2,6 +2,7 @@
 // aplica é sempre a janela (`normalize` → `applyTheme`), mesmo com um arquivo trocado à mão na pasta.
 import { api } from "$lib/api";
 import { mocked, preview, screen } from "$lib/env";
+import { onPreviewMessage, parentHost } from "$lib/previewBridge";
 import { applyTheme } from "./apply";
 import { official, officialTheme } from "./official.svelte";
 import { normalize, type Theme } from "./schema";
@@ -44,14 +45,12 @@ export async function startTheme() {
       const t = normalize(raw).theme;
       if (t) theme.set(t);
     };
-    window.addEventListener("message", (e) => {
-      if (e.origin === location.origin && e.source === window.parent && e.data?.kind === "lc-theme") take(e.data.theme);
-    });
+    onPreviewMessage(["lc-theme"], (m) => take(m.theme), true);
     // Sem a cópia dos ícones do cliente (app recém-instalado), um quadrado no lugar de imagem quebrada.
     document.addEventListener("error", (e) => {
       if (e.target instanceof HTMLImageElement && !e.target.src.startsWith("data:")) e.target.src = BLANK;
     }, true);
-    take((window.parent as unknown as { __lcTheme?: unknown }).__lcTheme);
+    take(parentHost().__lcTheme);
     return;
   }
   if (screen === "studio") {

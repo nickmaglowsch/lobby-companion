@@ -225,7 +225,8 @@ if (!process.argv.includes("--check")) {
   expect(Object.keys(S.compact(S.DEFAULT)).join() === "format,id,name,author", "o tema padrão tem campos fora do padrão");
   // Ganchos: cada um existe num componente, e todo data-ui do código está na lista.
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith(".svelte") ? [readFileSync(join(d, e.name), "utf8")] : []));
-  const used = new Set(walk(join(ROOT, "src", "lib")).flatMap((s) => [...s.matchAll(/data-ui="([\w-]+)"/g)].map((m) => m[1])));
+  // As janelinhas do overlay saem do snippet `widget`, com o gancho por extenso no começo da chamada.
+  const used = new Set(walk(join(ROOT, "src", "lib")).flatMap((s) => [...s.matchAll(/data-ui="([\w-]+)"|\{@render widget\("([\w-]+)"/g)].map((m) => m[1] ?? m[2])));
   const known = { ...S.HOOKS, ...S.OVERLAY_HOOKS };
   for (const h of Object.keys(known)) expect(used.has(h), `gancho sem componente: ${h}`);
   for (const h of used) expect(Object.hasOwn(known, h), `data-ui fora da lista de ganchos: ${h}`);

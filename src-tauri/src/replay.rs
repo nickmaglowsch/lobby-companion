@@ -13,8 +13,9 @@
 use crate::assets::Assets;
 use crate::hud::{self, HudConfig};
 use crate::live::{self, Game, Team};
-use crate::overlay::{self, Frame, GoldHistory, InhibTimer, Inputs, Me, NextItem, ObjectiveTimer};
+use crate::overlay::{self, Frame, GoldHistory, InhibTimer, Inputs, Me, ObjectiveTimer};
 use crate::settings::OverlaySettings;
+use crate::shop::NextItem;
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -29,7 +30,7 @@ const END_AFTER: u32 = 30;
 pub fn data_dir() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map_or_else(std::env::temp_dir, PathBuf::from)
-        .join("dev.nickmaglowsch.lobbycompanion")
+        .join(crate::cli::APP_ID)
 }
 
 fn mmss(sec: f64) -> String {
@@ -382,7 +383,7 @@ fn replay_lines(text: &str, me: &Me, assets: Option<&Assets>) -> Vec<String> {
     for (game, frame) in replay_frames(text, me, assets) {
         if map != Some(game.map) {
             map = Some(game.map);
-            let note = if game.map == 11 {
+            let note = if game.is_rift() {
                 ""
             } else {
                 " (inibidores só no mapa 11)"

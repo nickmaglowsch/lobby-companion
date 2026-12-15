@@ -18,11 +18,10 @@
 //! pelo pick rate da tier list) no mesmo draft. O counter pesa pela chance de o inimigo estar
 //! na lane usada (`lanes` do `ep=counter`). Cada parte mostra quanto a chance cai sem ela.
 
-use crate::bans::BanPick;
 use crate::champselect::Ally;
 use crate::composition::{self, DamageType};
 use crate::lola::extra::{Counters, PairStat, Team, TierEntry, TierList};
-use crate::metric::{self, Metric, SHRINK};
+use crate::metric::{self, Metric};
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -35,13 +34,13 @@ pub const MIN_PCT_LANE: f64 = 5.0;
 /// Na tier list, só quem aparece na lane (pick rate ≥ 1%).
 pub const MIN_PR_TIER: f64 = 1.0;
 
-fn shrunk(x: f64, n: u64) -> f64 {
-    x * n as f64 / (n as f64 + SHRINK)
-}
+/// Os bans pela tier list moram em `bans.rs`.
+#[cfg(test)]
+use crate::bans::by_tier as tier_bans;
 
 /// Força do campeão na lane: WR − média, com o encolhimento pela amostra.
 pub fn base_delta(list: &TierList, e: &TierEntry) -> f64 {
-    shrunk(e.wr - list.avg_wr, e.games)
+    (e.wr - list.avg_wr) * metric::shrink_factor(e.games)
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -184,44 +183,39 @@ fn lane_share(c: &Counters, lane: &str) -> f64 {
 
 /// Um counter (contra um inimigo visível) ou uma sinergia (com um aliado) do candidato.
 struct Pair<'a> {
+    kind: PartKind,
     champion_id: i64,
     lane: &'a str,
     row: &'a PairStat,
-    /// Só no counter: o `ep=counter` do inimigo (para a chance de ele estar na lane).
-    counters: Option<&'a Counters>,
+    /// −1 no counter (a linha é do ponto de vista do inimigo: o efeito do candidato é o oposto),
+    /// +1 na sinergia.
+    sign: f64,
+    /// Chance (0–1) de o inimigo estar na lane usada na conta; 1 na sinergia.
+    share: f64,
 }
 
 impl Pair<'_> {
     /// Efeito em log-odds (WPA); o counter pesa pela chance de o inimigo estar na lane.
     fn logit(&self) -> f64 {
-        match self.counters {
-            // A linha é do ponto de vista do inimigo: o efeito do candidato é o oposto.
-            Some(c) => -pair_logit(self.row) * lane_share(c, self.lane),
-            None => pair_logit(self.row),
-        }
+        self.sign * pair_logit(self.row) * self.share
     }
 
     /// Efeito em pontos de WR (já encolhido pela amostra).
     fn wr_delta(&self) -> f64 {
-        let d2 = if self.counters.is_some() {
-            -self.row.d2
-        } else {
-            self.row.d2
-        };
-        shrunk(d2, self.row.n)
+        self.sign * self.row.d2 * metric::shrink_factor(self.row.n)
     }
 
     fn part(&self, delta: f64) -> PickPart {
-        let (kind, wr) = match self.counters {
-            Some(_) => (PartKind::Counter, 100.0 - self.row.wr),
-            None => (PartKind::Synergy, self.row.wr),
-        };
         PickPart {
-            kind,
+            kind: self.kind,
             champion_id: self.champion_id,
             lane: self.lane.to_string(),
             delta,
-            wr,
+            // WR do candidato: no counter, o contrário do WR do inimigo contra ele.
+            wr: match self.kind {
+                PartKind::Counter => 100.0 - self.row.wr,
+                PartKind::Synergy => self.row.wr,
+            },
             n: self.row.n,
         }
     }
@@ -236,18 +230,22 @@ fn pairs<'a>(
 ) -> impl Iterator<Item = Pair<'a>> {
     let counters = enemies.iter().filter_map(move |e| {
         Some(Pair {
+            kind: PartKind::Counter,
             champion_id: e.champion_id,
             lane: &e.lane,
             row: e.counters.row(id).filter(|r| r.n > 0)?,
-            counters: Some(e.counters),
+            sign: -1.0,
+            share: lane_share(e.counters, &e.lane),
         })
     });
     let synergies = mates.iter().filter_map(move |m| {
         Some(Pair {
+            kind: PartKind::Synergy,
             champion_id: m.champion_id,
             lane: &m.lane,
             row: m.team.row(my_lane, id).filter(|r| r.n > 0)?,
-            counters: None,
+            sign: 1.0,
+            share: 1.0,
         })
     });
     counters.chain(synergies)
@@ -342,64 +340,6 @@ pub fn suggest(
     out
 }
 
-/// Bans sem campeões declarados no seu time: pela força geral na sua lane.
-/// - WR: `ganho = chance de ele estar na vaga (pr / soma dos pr) × (WR − média) × n/(n + 300)`,
-///   na mesma escala de `bans::suggest` (pontos de WR que você recupera, em média, sem ele).
-/// - WPA: a vaga do oponente é a tier list (sem os indisponíveis); o ganho é quanto a chance do
-///   oponente cai quando ela fica com os outros (`metric::ban_gains` do lado dele, invertido).
-pub fn tier_bans(list: &TierList, unavailable: &[i64], top: usize, metric: Metric) -> Vec<BanPick> {
-    let total = list.pr_total();
-    if total <= 0.0 {
-        return Vec::new();
-    }
-    let open: Vec<&TierEntry> = list
-        .entries
-        .values()
-        .filter(|e| !unavailable.contains(&e.id))
-        .collect();
-    // Ganho de cada um, na ordem de `open`.
-    let gains: Vec<f64> = match metric {
-        Metric::Wr => open
-            .iter()
-            .map(|e| e.pr / total * base_delta(list, e))
-            .collect(),
-        Metric::Wpa => {
-            let slot: Vec<(i64, f64, f64)> = open
-                .iter()
-                .map(|e| (e.id, e.pr, metric::shrunk_prob(list.avg_wr, e.wr, e.games)))
-                .collect();
-            // A vaga é a lane inteira (os pick rates somam ~200: dois por lane), menos os
-            // indisponíveis; quem faltar na lista entra com a média da lane.
-            let gone: f64 = list
-                .entries
-                .values()
-                .filter(|e| unavailable.contains(&e.id))
-                .map(|e| e.pr)
-                .sum();
-            metric::ban_gains(&slot, total.max(200.0) - gone, list.avg_wr)
-                .into_iter()
-                .map(|(_, g)| -g)
-                .collect()
-        }
-    };
-    let mut best: Vec<(&TierEntry, f64)> = open
-        .into_iter()
-        .zip(gains)
-        .filter(|(_, g)| *g > 0.0)
-        .collect();
-    best.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id)));
-    best.truncate(top);
-    // Só os que aparecem levam a cópia da linha da tier list.
-    best.into_iter()
-        .map(|(e, gain)| BanPick {
-            champion_id: e.id,
-            gain,
-            reasons: Vec::new(),
-            tier: Some(e.clone()),
-        })
-        .collect()
-}
-
 /// "você + Lux (meio): 55,0% · geral 53,4% · 300 partidas".
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -435,6 +375,7 @@ pub fn synergy_lines(team: &Team, allies: &[Ally]) -> Vec<SynergyLine> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bans::BanPick;
     use crate::lola::extra::tests::{counter_fixture, list_fixture, team_fixture};
     use crate::lola::extra::{parse_build_team, parse_counter, parse_list};
 

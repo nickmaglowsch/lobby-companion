@@ -2,9 +2,11 @@
   // Cartas (augments) do ARAM: Desordem para o campeão em tela, por raridade, da melhor para a pior.
   // Sem win rate: a Riot não permite para augments. `compact` = as melhores de
   // cada raridade numa linha (os ícones do jogo se repetem muito: sem o nome não dizem nada).
-  import { api, BUILD_STYLES, icon, pct, type Augment, type BuildStyle, type Cards } from "$lib/api";
+  import { api } from "$lib/api";
+  import { pct, t } from "$lib/i18n/index.svelte";
+  import { icon } from "$lib/icons";
+  import { BUILD_STYLES, type Augment, type BuildStyle, type Cards } from "$lib/types";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
 
   let { compact = false }: { compact?: boolean } = $props();
   const advice = $derived(app.snap?.cards ?? null);

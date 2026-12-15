@@ -1,7 +1,8 @@
 <script lang="ts">
   // Aba "Progresso" da análise: as metas do foco nesta partida, o que ela desbloqueou (medalhas e
   // recordes) e cada pilar contra a sua mediana. Só contra você mesmo.
-  import { api, type GameProgress } from "$lib/api";
+  import { api } from "$lib/api";
+  import type { GameProgress } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import Medal from "./Medal.svelte";

@@ -24,14 +24,14 @@
 use crate::assets::{Assets, Augment, Champion, augment_key};
 use crate::fit::{Profile, Style};
 use crate::i18n::Lang;
-use crate::lola::USER_AGENT;
-use crate::offer::normalize;
+use crate::lola::table::text;
+use crate::polite::{DiskCache, Gate};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 const BASE: &str = "https://arammayhem.com/data/v1/latest";
@@ -160,7 +160,7 @@ pub struct Cards {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ranked {
     pub name: String,
-    /// `offer::normalize(name)`.
+    /// [`normalize`]`(name)`.
     pub norm: String,
     /// Menor = melhor. `None` = o cliente tem a carta, mas a base não.
     pub order: Option<usize>,
@@ -207,11 +207,33 @@ pub struct Data {
     combos: Vec<Combo>,
 }
 
-fn text(v: &Value, ptr: &str) -> String {
-    v.pointer(ptr)
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string()
+/// Minúsculas, sem acentos, espaços e pontuação: o que sobra de "Eu, Rei!" é "eurei". É a chave
+/// de [`Ranked::norm`], com que o `offer.rs` casa o nome lido na tela.
+pub fn normalize(s: &str) -> String {
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .filter_map(|c| {
+            let c = match c {
+                'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' | 'ą' | 'ă' => 'a',
+                'é' | 'è' | 'ê' | 'ë' | 'ę' | 'ě' => 'e',
+                'í' | 'ì' | 'î' | 'ï' | 'ı' => 'i',
+                'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'ő' => 'o',
+                'ú' | 'ù' | 'û' | 'ü' | 'ű' | 'ů' => 'u',
+                'ç' | 'ć' | 'č' => 'c',
+                'ñ' | 'ń' | 'ň' => 'n',
+                'ś' | 'š' | 'ş' | 'ș' => 's',
+                'ź' | 'ż' | 'ž' => 'z',
+                'ý' => 'y',
+                'ł' => 'l',
+                'ř' => 'r',
+                'ť' | 'ţ' | 'ț' => 't',
+                'ď' => 'd',
+                'ğ' => 'g',
+                c => c,
+            };
+            c.is_alphanumeric().then_some(c)
+        })
+        .collect()
 }
 
 /// `rows` de um arquivo da base (só o formato que conhecemos, `schemaVersion` 1).
@@ -300,8 +322,8 @@ impl Data {
             })
             .collect();
         Some(Self {
-            patch: text(augments, "/meta/patch"),
-            date: text(augments, "/meta/statsDate"),
+            patch: text(augments.pointer("/meta/patch")),
+            date: text(augments.pointer("/meta/statsDate")),
             augs,
             combos,
         })
@@ -365,47 +387,70 @@ impl Data {
         lang: Lang,
         build: Option<&Profile>,
     ) -> Cards {
+        let s = Scorer::new(self, champ, assets, lang, build);
+        let order = s.order();
+        Cards {
+            champion_id: champ.id,
+            patch: self.patch.clone(),
+            date: self.date.clone(),
+            prismatic: s.top(&order, Rarity::Prismatic),
+            gold: s.top(&order, Rarity::Gold),
+            silver: s.top(&order, Rarity::Silver),
+            combos: s.combo_lines(),
+            avoid: s
+                .avoid
+                .iter()
+                .take(MAX_AVOID)
+                .map(|i| s.card(*i, Tag::Popular))
+                .collect(),
+            by_build: build.is_some(),
+            style: s.style,
+            ranked: s.ranked(&order),
+        }
+    }
+}
+
+/// A conta das cartas para um campeão (e a build): a nota e o selo de cada uma, as armadilhas e
+/// os combos. As cartas são as posições em `Data::augs`.
+struct Scorer<'a> {
+    data: &'a Data,
+    assets: &'a Assets,
+    /// Cartas do cliente pelo `key` (nome no idioma dele e ícone).
+    client: HashMap<&'a str, &'a Augment>,
+    /// Idioma da base ("pt-BR"), para a carta que o cliente não conhece.
+    locale: String,
+    style: Option<Style>,
+    /// Quanto cada carta combina com a build (`Profile::fit`; 1 sem build).
+    fits: Vec<f64>,
+    /// Afinidade de cada carta com a classe (`Data::class_lift`).
+    lift: Vec<f64>,
+    /// Armadilhas de uma carta só do campeão ("evite"), em ordem, sem repetir.
+    avoid: Vec<usize>,
+    /// Combos do campeão que dá para recomendar: completos, sem armadilha e sem carta de `avoid`.
+    good: Vec<&'a Combo>,
+    /// Cartas desses combos e o maior selo de cada uma.
+    in_combo: HashMap<usize, Tag>,
+}
+
+impl<'a> Scorer<'a> {
+    fn new(
+        data: &'a Data,
+        champ: &Champion,
+        assets: &'a Assets,
+        lang: Lang,
+        build: Option<&Profile>,
+    ) -> Self {
         let style = build.and_then(Profile::style);
-        let fits: Vec<f64> = self
+        let fits = data
             .augs
             .iter()
             .map(|a| build.map_or(1.0, |p| p.fit(&a.id)))
             .collect();
-        let client: HashMap<&str, &Augment> = assets
-            .augments
-            .iter()
-            .map(|a| (a.key.as_str(), a))
-            .collect();
-        let locale = lang.locale.replace('_', "-");
-        let card = |i: usize, tag: Tag| {
-            let a = &self.augs[i];
-            let (name, icon) = match client.get(a.key.as_str()) {
-                Some(c) => (c.name.clone(), c.icon.clone()),
-                None => (
-                    a.names
-                        .get(&locale)
-                        .or_else(|| a.names.get("en"))
-                        .unwrap_or(&a.id)
-                        .clone(),
-                    String::new(),
-                ),
-            };
-            Card {
-                name,
-                icon,
-                rarity: a.rarity,
-                pick_rate: a.pick_rate,
-                tag,
-                off: fits[i] < OFF_FIT,
-            }
-        };
-        let mine: Vec<&Combo> = self
+        let (traps, good): (Vec<&Combo>, Vec<&Combo>) = data
             .combos
             .iter()
             .filter(|c| c.complete && c.champion.eq_ignore_ascii_case(&champ.alias))
-            .collect();
-        let (traps, good): (Vec<&Combo>, Vec<&Combo>) =
-            mine.into_iter().partition(|c| c.kind == Kind::Trap);
+            .partition(|c| c.kind == Kind::Trap);
         let mut avoid: Vec<usize> = traps
             .iter()
             .filter(|c| c.augs.len() == 1)
@@ -430,65 +475,126 @@ impl Data {
                 *t = (*t).max(tag);
             }
         }
-        let lift = self.class_lift(champ, assets, style);
-        // Todas as cartas, da melhor para a pior; as armadilhas do campeão por último.
-        let order: Vec<(usize, Tag)> = {
-            let mut list: Vec<(usize, Tag, f64)> = (0..self.augs.len())
-                .map(|i| {
-                    let alone = if fits[i] >= BUILD_FIT {
-                        Tag::Build
-                    } else if lift[i] >= CLASS_LIFT && fits[i] >= COMBO_FIT && style.is_none() {
-                        Tag::Class
-                    } else {
-                        Tag::Popular
-                    };
-                    // Combo do campeão que é de outra build não conta.
-                    let tag = in_combo
-                        .get(&i)
-                        .copied()
-                        .filter(|_| fits[i] >= COMBO_FIT)
-                        .unwrap_or(alone);
-                    let bonus = if tag >= Tag::Combo { COMBO_BONUS } else { 1.0 };
-                    (i, tag, self.augs[i].pick_rate * lift[i] * bonus * fits[i])
-                })
-                .collect();
-            list.sort_by(|a, b| {
-                avoid
-                    .contains(&a.0)
-                    .cmp(&avoid.contains(&b.0))
-                    .then((b.1 == Tag::Strong).cmp(&(a.1 == Tag::Strong)))
-                    .then(b.2.total_cmp(&a.2))
-                    .then(a.0.cmp(&b.0))
-            });
-            list.into_iter().map(|(i, tag, _)| (i, tag)).collect()
-        };
-        let top = |rarity: Rarity| -> Vec<Card> {
-            order
+        Self {
+            data,
+            assets,
+            client: assets
+                .augments
                 .iter()
-                .filter(|(i, _)| self.augs[*i].rarity == rarity && !avoid.contains(i))
-                .take(PER_RARITY)
-                .map(|(i, tag)| card(*i, *tag))
-                .collect()
+                .map(|a| (a.key.as_str(), a))
+                .collect(),
+            locale: lang.locale.replace('_', "-"),
+            style,
+            fits,
+            lift: data.class_lift(champ, assets, style),
+            avoid,
+            good,
+            in_combo,
+        }
+    }
+
+    /// Não combina com a build.
+    fn off(&self, i: usize) -> bool {
+        self.fits[i] < OFF_FIT
+    }
+
+    /// O selo da carta e a nota dela: popularidade × classe × combo × build.
+    fn score(&self, i: usize) -> (Tag, f64) {
+        let fit = self.fits[i];
+        let alone = if fit >= BUILD_FIT {
+            Tag::Build
+        } else if self.lift[i] >= CLASS_LIFT && fit >= COMBO_FIT && self.style.is_none() {
+            Tag::Class
+        } else {
+            Tag::Popular
         };
-        // Com as do cliente que a base não tem: a leitura da tela precisa conhecer todas, para não
-        // confundir uma delas com outra de nome parecido.
-        let known: HashSet<&str> = self.augs.iter().map(|a| a.key.as_str()).collect();
-        let ranked: Vec<Ranked> = order
+        // Combo do campeão que é de outra build não conta.
+        let tag = self
+            .in_combo
+            .get(&i)
+            .copied()
+            .filter(|_| fit >= COMBO_FIT)
+            .unwrap_or(alone);
+        let bonus = if tag >= Tag::Combo { COMBO_BONUS } else { 1.0 };
+        (
+            tag,
+            self.data.augs[i].pick_rate * self.lift[i] * bonus * fit,
+        )
+    }
+
+    /// Todas as cartas, da melhor para a pior; as armadilhas do campeão por último.
+    fn order(&self) -> Vec<(usize, Tag)> {
+        let mut list: Vec<(usize, Tag, f64)> = (0..self.data.augs.len())
+            .map(|i| {
+                let (tag, score) = self.score(i);
+                (i, tag, score)
+            })
+            .collect();
+        list.sort_by(|a, b| {
+            self.avoid
+                .contains(&a.0)
+                .cmp(&self.avoid.contains(&b.0))
+                .then((b.1 == Tag::Strong).cmp(&(a.1 == Tag::Strong)))
+                .then(b.2.total_cmp(&a.2))
+                .then(a.0.cmp(&b.0))
+        });
+        list.into_iter().map(|(i, tag, _)| (i, tag)).collect()
+    }
+
+    /// A carta como a janela mostra: o nome e o ícone do cliente, ou o nome da base no idioma.
+    fn card(&self, i: usize, tag: Tag) -> Card {
+        let a = &self.data.augs[i];
+        let (name, icon) = match self.client.get(a.key.as_str()) {
+            Some(c) => (c.name.clone(), c.icon.clone()),
+            None => (
+                a.names
+                    .get(&self.locale)
+                    .or_else(|| a.names.get("en"))
+                    .unwrap_or(&a.id)
+                    .clone(),
+                String::new(),
+            ),
+        };
+        Card {
+            name,
+            icon,
+            rarity: a.rarity,
+            pick_rate: a.pick_rate,
+            tag,
+            off: self.off(i),
+        }
+    }
+
+    /// As melhores de uma raridade, fora as armadilhas.
+    fn top(&self, order: &[(usize, Tag)], rarity: Rarity) -> Vec<Card> {
+        order
+            .iter()
+            .filter(|(i, _)| self.data.augs[*i].rarity == rarity && !self.avoid.contains(i))
+            .take(PER_RARITY)
+            .map(|(i, tag)| self.card(*i, *tag))
+            .collect()
+    }
+
+    /// Todas na ordem, com as do cliente que a base não tem: a leitura da tela precisa conhecer
+    /// todas, para não confundir uma delas com outra de nome parecido.
+    fn ranked(&self, order: &[(usize, Tag)]) -> Vec<Ranked> {
+        let known: HashSet<&str> = self.data.augs.iter().map(|a| a.key.as_str()).collect();
+        order
             .iter()
             .enumerate()
             .map(|(n, (i, tag))| {
-                let name = card(*i, *tag).name;
+                let name = self.card(*i, *tag).name;
                 Ranked {
                     norm: normalize(&name),
                     name,
                     order: Some(n),
                     tag: *tag,
-                    avoid: avoid.contains(i),
-                    off: fits[*i] < OFF_FIT,
+                    avoid: self.avoid.contains(i),
+                    off: self.off(*i),
                 }
             })
             .chain(
-                assets
+                self.assets
                     .augments
                     .iter()
                     .filter(|a| !known.contains(a.key.as_str()))
@@ -501,44 +607,32 @@ impl Data {
                         off: false,
                     }),
             )
-            .collect();
-        let mut lines: Vec<&Combo> = good
+            .collect()
+    }
+
+    /// Os combos para montar: os que combinam com a build primeiro; depois os fortes; entre
+    /// iguais, o combo menor (mais fácil de completar).
+    fn combo_lines(&self) -> Vec<ComboLine> {
+        let mut lines: Vec<&Combo> = self
+            .good
             .iter()
             .copied()
             .filter(|c| (2..=MAX_COMBO_SIZE).contains(&c.augs.len()))
             .collect();
-        // Os que combinam com a build primeiro; depois os fortes; entre iguais, o combo menor (mais
-        // fácil de completar).
-        let off = |c: &Combo| c.augs.iter().any(|i| fits[*i] < COMBO_FIT);
+        let off = |c: &Combo| c.augs.iter().any(|i| self.fits[*i] < COMBO_FIT);
         lines.sort_by_key(|c| (off(c), c.kind != Kind::Strong, c.augs.len()));
-        Cards {
-            champion_id: champ.id,
-            patch: self.patch.clone(),
-            date: self.date.clone(),
-            prismatic: top(Rarity::Prismatic),
-            gold: top(Rarity::Gold),
-            silver: top(Rarity::Silver),
-            combos: lines
-                .into_iter()
-                .take(MAX_COMBOS)
-                .map(|c| {
-                    let strong = c.kind == Kind::Strong;
-                    let tag = if strong { Tag::Strong } else { Tag::Combo };
-                    ComboLine {
-                        cards: c.augs.iter().map(|i| card(*i, tag)).collect(),
-                        strong,
-                    }
-                })
-                .collect(),
-            avoid: avoid
-                .iter()
-                .take(MAX_AVOID)
-                .map(|i| card(*i, Tag::Popular))
-                .collect(),
-            by_build: build.is_some(),
-            style,
-            ranked,
-        }
+        lines
+            .into_iter()
+            .take(MAX_COMBOS)
+            .map(|c| {
+                let strong = c.kind == Kind::Strong;
+                let tag = if strong { Tag::Strong } else { Tag::Combo };
+                ComboLine {
+                    cards: c.augs.iter().map(|i| self.card(*i, tag)).collect(),
+                    strong,
+                }
+            })
+            .collect()
     }
 }
 
@@ -552,34 +646,19 @@ struct State {
 /// Cliente da base (cache em disco e na memória).
 pub struct Mayhem {
     http: reqwest::Client,
-    dir: PathBuf,
+    cache: DiskCache,
+    /// O intervalo conta do fim de uma resposta ao início da próxima.
+    gate: Gate,
     /// Fica travado do começo ao fim da busca: quem esperava acha os dados prontos.
     state: Mutex<State>,
 }
 
-fn age(path: &Path) -> Option<Duration> {
-    let modified = std::fs::metadata(path).ok()?.modified().ok()?;
-    Some(
-        SystemTime::now()
-            .duration_since(modified)
-            .unwrap_or_default(),
-    )
-}
-
-fn read(path: &Path) -> Option<Value> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
-}
-
 impl Mayhem {
     pub fn new(dir: PathBuf) -> Self {
-        let http = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(Duration::from_secs(20))
-            .build()
-            .expect("cliente HTTP");
         Self {
-            http,
-            dir,
+            http: crate::polite::client(Duration::from_secs(20), true).expect("cliente HTTP"),
+            cache: DiskCache::new(dir, TTL),
+            gate: Gate::new(MIN_GAP),
             state: Mutex::default(),
         }
     }
@@ -611,30 +690,25 @@ impl Mayhem {
     }
 
     async fn load(&self) -> Result<Data, String> {
-        let (augments, fetched) = self.file("augments").await?;
-        if fetched {
-            tokio::time::sleep(MIN_GAP).await;
-        }
-        let (combos, _) = self.file("combos").await?;
+        let augments = self.file("augments").await?;
+        let combos = self.file("combos").await?;
         Data::parse(&augments, &combos).ok_or_else(|| crate::t!("cards.invalid"))
     }
 
-    /// Um arquivo: cache de 12 h, depois o site; se o site falhar, o cache vencido.
-    /// O `bool` diz se houve requisição.
-    async fn file(&self, name: &str) -> Result<(Value, bool), String> {
-        let path = self.dir.join(format!("{name}.json"));
-        if age(&path).is_some_and(|a| a < TTL)
-            && let Some(v) = read(&path)
-        {
-            return Ok((v, false));
+    /// Um arquivo: cache de 12 h, depois o site (≥1 s depois da resposta anterior); se o site
+    /// falhar, o cache vencido.
+    async fn file(&self, name: &str) -> Result<Value, String> {
+        let key = format!("{name}.json");
+        if let Some(v) = self.cache.fresh(&key) {
+            return Ok(v);
         }
-        match self.fetch(name, &path).await {
-            Ok(v) => Ok((v, true)),
-            Err(e) => read(&path).map(|v| (v, true)).ok_or(e),
-        }
+        let mut turn = self.gate.turn().await;
+        let got = self.fetch(name, &key).await;
+        turn.mark_done();
+        got.or_else(|e| self.cache.read(&key).ok_or(e))
     }
 
-    async fn fetch(&self, name: &str, path: &Path) -> Result<Value, String> {
+    async fn fetch(&self, name: &str, key: &str) -> Result<Value, String> {
         let fail = |e: &dyn std::fmt::Display| crate::t!("cards.unavailable", error = e);
         let resp = self
             .http
@@ -649,7 +723,7 @@ impl Mayhem {
         if rows(&v).is_none() {
             return Err(crate::t!("cards.invalid"));
         }
-        let _ = crate::assets::write_atomic(path, &body);
+        self.cache.put(key, &body);
         Ok(v)
     }
 }

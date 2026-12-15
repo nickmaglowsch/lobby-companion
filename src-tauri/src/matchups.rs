@@ -4,11 +4,9 @@
 //! e a média das diferenças contra o oponente (CS aos 10, ouro aos 15). Nada sai do PC e nada novo
 //! é gravado: só lê o que a análise do fim de partida já guardou.
 
+use crate::game::RIFT_MAP;
 use crate::profile::Line;
 use serde::Serialize;
-
-/// Mapa do Summoner's Rift no histórico do cliente.
-const RIFT_MAP: i64 = 11;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

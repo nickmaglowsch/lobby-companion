@@ -96,7 +96,7 @@ pub fn save(dir: &Path, id: &str, theme: &Value) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(crate::t!("themes.tooBig"));
     }
-    crate::assets::write_atomic(&path, &bytes).map_err(|e| e.to_string())
+    crate::fsx::write_atomic(&path, &bytes).map_err(|e| e.to_string())
 }
 
 /// Nome de um arquivo exportado: só o que o estúdio gera, e sempre dentro de Downloads.
@@ -186,14 +186,15 @@ pub async fn choose(
     id: String,
     size: Option<(f64, f64)>,
 ) -> Result<(), String> {
-    let mut s = shared.settings.lock().await;
-    let before = s.window_size();
-    s.theme = id;
-    s.theme_size = size.map(Settings::clamp_size);
-    s.save(&shared.settings_path).map_err(|e| e.to_string())?;
-    let after = s.window_size();
-    shared.store_window(&s);
-    drop(s);
+    let (before, after) = shared
+        .edit_settings(|s| {
+            let before = s.window_size();
+            s.theme = id;
+            s.theme_size = size.map(Settings::clamp_size);
+            shared.store_window(s);
+            (before, s.window_size())
+        })
+        .await?;
     if before != after {
         crate::apply_window_size(app, after);
     }
@@ -262,7 +263,7 @@ pub async fn save_download(app: AppHandle, name: String, base64: String) -> Resu
     }
     let dir = app.path().download_dir().map_err(|e| e.to_string())?;
     let path = free_path(&dir, name);
-    crate::assets::write_atomic(&path, &bytes).map_err(|e| e.to_string())?;
+    crate::fsx::write_atomic(&path, &bytes).map_err(|e| e.to_string())?;
     let _ = tauri_plugin_opener::reveal_item_in_dir(&path);
     Ok(path.display().to_string())
 }
@@ -270,15 +271,12 @@ pub async fn save_download(app: AppHandle, name: String, base64: String) -> Resu
 /// Volta as janelinhas do overlay às posições e tamanhos do tema (esquece os ajustados).
 #[tauri::command]
 pub async fn reset_overlay_pos(shared: State<'_, Arc<Shared>>) -> Result<(), String> {
-    let mut s = shared.settings.lock().await;
-    s.overlay.cs_pos = None;
-    s.overlay.item_pos = None;
-    s.overlay.cards_pos = None;
-    s.overlay.spells_pos = None;
-    s.overlay.scout_pos = None;
-    s.overlay.goal_pos = None;
-    s.overlay.sizes.clear();
-    s.save(&shared.settings_path).map_err(|e| e.to_string())
+    shared
+        .edit_settings(|s| {
+            s.overlay.pos = Default::default();
+            s.overlay.sizes.clear();
+        })
+        .await
 }
 
 /// Guarda o tamanho da janela para abrir sem esperar a trava das configurações.

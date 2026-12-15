@@ -2,7 +2,9 @@
   // Os dois times ao lado da build. Na seleção, só os campeões (a Riot esconde os nomes e o app nunca
   // os lê); com a partida começando, o backend (`lineup.rs`) manda o Riot ID de quem o jogo mostra, e
   // o nome abre o perfil no OP.GG no navegador. Nada aqui é buscado: o link só abre com o clique.
-  import { api, championIcon, type LineupMember } from "$lib/api";
+  import { api } from "$lib/api";
+  import { championIcon } from "$lib/icons";
+  import type { LineupMember } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import { knownRule, ruleText } from "./focus";

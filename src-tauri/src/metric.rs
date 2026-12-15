@@ -89,6 +89,73 @@ pub fn ban_gains(rows: &[(i64, f64, f64)], slot: f64, rest: f64) -> Vec<(i64, f6
         .collect()
 }
 
+/// Uma vaga do inimigo para os bans: de onde vem o WR de cada um e como ele vira ganho.
+pub struct Slot {
+    /// WR de referência: o do seu campeão (bans pelo time) ou a média da lane (pela tier list).
+    pub base: f64,
+    /// Tamanho mínimo da vaga em pick rate: 100 (as suas partidas contra uma lane) ou 200 (uma
+    /// tier list: dois por lane). Quem falta na lista entra com o `base`.
+    pub min_size: f64,
+    /// Na conta por WR, o pick rate vira chance dividido por isto; `None` = a soma da lista.
+    pub share_of: Option<f64>,
+    /// O WR das linhas é o do inimigo (tier list), não o seu: o ganho é o oposto.
+    pub theirs: bool,
+}
+
+/// Uma linha da vaga: `(id, pr, wr, n)`.
+pub type SlotRow = (i64, f64, f64, u64);
+
+/// Ganho de banir cada linha disponível da vaga (as de `unavailable` saem da lista, mas continuam
+/// no tamanho da vaga), em pontos de WR na ordem de `rows`.
+/// - WR: `pr / share_of × (base − wr) × n/(n + 300)` (com o sinal trocado se `theirs`);
+/// - WPA: [`ban_gains`] com a vaga sem os indisponíveis.
+pub fn slot_gains<'a, T>(
+    rows: &'a [T],
+    row: impl Fn(&T) -> SlotRow,
+    slot: &Slot,
+    unavailable: &[i64],
+    metric: Metric,
+) -> Vec<(&'a T, f64)> {
+    let sign = if slot.theirs { -1.0 } else { 1.0 };
+    let open: Vec<&T> = rows
+        .iter()
+        .filter(|r| !unavailable.contains(&row(r).0))
+        .collect();
+    let listed = || rows.iter().map(|r| row(r).1).sum::<f64>();
+    match metric {
+        Metric::Wr => {
+            let share_of = slot.share_of.unwrap_or_else(listed);
+            open.into_iter()
+                .map(|r| {
+                    let (_, pr, wr, n) = row(r);
+                    let harm = sign * (slot.base - wr) * shrink_factor(n);
+                    (r, pr / share_of * harm)
+                })
+                .collect()
+        }
+        Metric::Wpa => {
+            let gone: f64 = rows
+                .iter()
+                .map(&row)
+                .filter(|r| unavailable.contains(&r.0))
+                .map(|r| r.1)
+                .sum();
+            let chances: Vec<(i64, f64, f64)> = open
+                .iter()
+                .map(|r| {
+                    let (id, pr, wr, n) = row(r);
+                    (id, pr, shrunk_prob(slot.base, wr, n))
+                })
+                .collect();
+            let size = listed().max(slot.min_size) - gone;
+            open.into_iter()
+                .zip(ban_gains(&chances, size, slot.base))
+                .map(|(r, (_, g))| (r, sign * g))
+                .collect()
+        }
+    }
+}
+
 /// WPA de cada linha `(wr, pr, n)` de uma lista de itens do build, em pontos percentuais: a chance
 /// com ela (encolhida em log-odds para o WR do campeão) menos o contrafactual.
 /// - `one_per_game` (posição da build, botas, início, núcleo: uma linha por partida): a média da

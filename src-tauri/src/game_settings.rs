@@ -38,7 +38,7 @@ pub fn read_file() -> Option<bool> {
 
 /// Troca a opção no cliente e devolve o valor que ficou lá (lido de novo).
 pub async fn set(lcu: &Lcu, on: bool) -> Result<bool, String> {
-    if crate::overlay::game_running() {
+    if crate::win32::game_running() {
         return Err(crate::t!("jungleTimers.inGame"));
     }
     lcu.patch(PATH, &patch_body(on))

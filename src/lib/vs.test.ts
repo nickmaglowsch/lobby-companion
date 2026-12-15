@@ -1,6 +1,6 @@
 // Seletor do confronto: inimigos visíveis primeiro, depois o resto, sem repetir nem o seu campeão.
 import { describe, expect, it } from "vitest";
-import type { Build } from "./api";
+import type { Build } from "./types";
 import { generalOf, vsOptions } from "./vs";
 
 const c = (id: number, name: string) => ({ id, name, alias: name });

@@ -136,10 +136,7 @@ struct Seen {
 /// Os dois times de uma sessão de partida: o quadro (só campeões) e quem pode ter o nome lido.
 /// `None` = a sessão ainda não tem os times ou não dá para saber o seu lado.
 fn teams(session: &Value, my_puuid: &str) -> Option<(Lineup, Vec<Seen>)> {
-    if !matches!(
-        text(session, "phase"),
-        "GameStart" | "InProgress" | "Reconnect"
-    ) {
+    if !crate::mode::in_game(text(session, "phase")) {
         return None;
     }
     let data = session.get("gameData")?;

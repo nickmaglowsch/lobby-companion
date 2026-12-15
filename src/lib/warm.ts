@@ -1,7 +1,8 @@
 // Ícones na memória da janela antes de aparecerem: depois dos dados do cliente, aos poucos e só com
 // a janela ociosa, os ícones de campeões, feitiços, runas e itens compráveis são decodificados. Assim a
 // tier list, a busca, os bans e o build aparecem já com as imagens (o backend serve do disco).
-import { championIcon, icon, type Assets } from "./api";
+import { championIcon, icon } from "./icons";
+import type { Assets } from "./types";
 
 const kept: HTMLImageElement[] = [];
 let done = false;

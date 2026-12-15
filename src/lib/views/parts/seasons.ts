@@ -1,9 +1,11 @@
 // Temporadas da tela do elo e da evolução na inicial: os pontos de cada uma (elos lidos do cliente,
 // o PdL de cada ranqueada e os registros do OP.GG), o eixo e os nomes.
-import type { ClientSeason, Home, Ladder, Rank } from "$lib/api";
-import { i18n, t } from "$lib/i18n/index.svelte";
-import { pointsShort, pointsTier, rankPoints } from "./profile";
+import type { ClientSeason, Home, Ladder, Rank } from "$lib/types";
+import { i18n, num, pts, t } from "$lib/i18n/index.svelte";
+import { day, pointsShort, pointsTier, rankName, rankPoints, textWidth } from "./profile";
 
+/** As duas filas ranqueadas, na ordem dos botões. */
+export const LADDERS: Ladder[] = ["solo", "flex"];
 export const QUEUES: Record<Ladder, number> = { solo: 420, flex: 440 };
 const DAY = 86_400_000;
 /** Mais que isto sem registro: o trecho do gráfico fica tracejado. */
@@ -132,3 +134,12 @@ export function monthTicks(from: number, to: number): { x: number; label: string
 
 /** 0–1: onde o elo cai entre o Ferro IV e o Mestre (a barra da lista de temporadas). */
 export const ladderShare = (points: number) => Math.min(1, Math.max(0.02, points / 2800));
+
+/** Dica de um ponto da evolução: o campeão e o PdL da partida (se veio de uma), o elo, o dia e a fonte. */
+export function rankTip(p: EloPoint, champName: (id: number) => string): string {
+  const head = p.delta === null ? "" : `${p.champion ? champName(p.champion) + " " : ""}${t("home.lp", { n: pts(p.delta, 0) })} · `;
+  return `${head}${rankName(p.rank)} · ${t("home.lp", { n: num(p.rank.lp) })} · ${day(p.t)}${p.client ? "" : " · OP.GG"}`;
+}
+
+/** Espaço dos nomes do eixo do elo: o do maior deles (antes, 62 px fixos empurravam o gráfico). */
+export const axisLeft = (ticks: { label: string }[]) => Math.max(24, textWidth(ticks.map((x) => x.label), 10) + 10);

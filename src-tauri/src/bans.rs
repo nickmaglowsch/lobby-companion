@@ -12,9 +12,9 @@
 //! fica com os outros (sem os indisponíveis, renormalizada).
 
 use crate::champselect::Ally;
-use crate::lola::extra::TierEntry;
+use crate::lola::extra::{TierEntry, TierList};
 use crate::lola::model::{Build, Matchup};
-use crate::metric::{self, Metric};
+use crate::metric::{self, Metric, Slot};
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -42,47 +42,76 @@ pub struct BanPick {
     /// Pontos de win rate que o time ganha, em média, se ele sair do jogo.
     pub gain: f64,
     pub reasons: Vec<Reason>,
-    /// Só nos bans pela tier list da lane (`picks::tier_bans`): WR, pick e ban rate dele.
+    /// Só nos bans pela tier list da lane ([`by_tier`]): WR, pick e ban rate dele.
     pub tier: Option<TierEntry>,
 }
 
-/// Ganho de banir cada inimigo de uma lane, para um campeão do seu time.
+/// Ganho de banir cada inimigo de uma lane, para um campeão do seu time: a vaga é a lane inteira
+/// (100% das suas partidas), menos quem já está indisponível.
 fn lane_gains<'a>(
     build: &Build,
     list: &'a [Matchup],
     unavailable: &[i64],
     metric: Metric,
 ) -> Vec<(&'a Matchup, f64)> {
-    let rows: Vec<&Matchup> = list
-        .iter()
-        .filter(|m| m.n > 0 && !unavailable.contains(&m.id))
-        .collect();
-    match metric {
-        Metric::Wr => rows
-            .into_iter()
-            .map(|m| {
-                let harm = (build.wr - m.wr) * metric::shrink_factor(m.n);
-                (m, m.pr / 100.0 * harm)
-            })
-            .collect(),
-        Metric::Wpa => {
-            // A vaga é a lane inteira (100% das suas partidas), menos quem já está indisponível.
-            let listed: f64 = list.iter().filter(|m| m.n > 0).map(|m| m.pr).sum();
-            let gone: f64 = list
-                .iter()
-                .filter(|m| m.n > 0 && unavailable.contains(&m.id))
-                .map(|m| m.pr)
-                .sum();
-            let slot: Vec<(i64, f64, f64)> = rows
-                .iter()
-                .map(|m| (m.id, m.pr, metric::shrunk_prob(build.wr, m.wr, m.n)))
-                .collect();
-            rows.into_iter()
-                .zip(metric::ban_gains(&slot, listed.max(100.0) - gone, build.wr))
-                .map(|(m, (_, g))| (m, g))
-                .collect()
-        }
+    let rows: Vec<&Matchup> = list.iter().filter(|m| m.n > 0).collect();
+    let slot = Slot {
+        base: build.wr,
+        min_size: 100.0,
+        share_of: Some(100.0),
+        theirs: false,
+    };
+    metric::slot_gains(
+        &rows,
+        |m| (m.id, m.pr, m.wr, m.n),
+        &slot,
+        unavailable,
+        metric,
+    )
+    .into_iter()
+    .map(|(m, g)| (*m, g))
+    .collect()
+}
+
+/// Bans sem campeões declarados no seu time: pela força geral na sua lane.
+/// - WR: `ganho = chance de ele estar na vaga (pr / soma dos pr) × (WR − média) × n/(n + 300)`,
+///   na mesma escala de [`suggest`] (pontos de WR que você recupera, em média, sem ele).
+/// - WPA: a vaga do oponente é a lane inteira da tier list (os pick rates somam ~200: dois por
+///   lane), sem os indisponíveis; quem faltar na lista entra com a média da lane. O ganho é quanto
+///   a chance do oponente cai quando ela fica com os outros.
+pub fn by_tier(list: &TierList, unavailable: &[i64], top: usize, metric: Metric) -> Vec<BanPick> {
+    if list.pr_total() <= 0.0 {
+        return Vec::new();
     }
+    let entries: Vec<&TierEntry> = list.entries.values().collect();
+    let slot = Slot {
+        base: list.avg_wr,
+        min_size: 200.0,
+        share_of: None,
+        theirs: true,
+    };
+    let mut best: Vec<(&TierEntry, f64)> = metric::slot_gains(
+        &entries,
+        |e| (e.id, e.pr, e.wr, e.games),
+        &slot,
+        unavailable,
+        metric,
+    )
+    .into_iter()
+    .map(|(e, g)| (*e, g))
+    .filter(|(_, g)| *g > 0.0)
+    .collect();
+    best.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id)));
+    best.truncate(top);
+    // Só os que aparecem levam a cópia da linha da tier list.
+    best.into_iter()
+        .map(|(e, gain)| BanPick {
+            champion_id: e.id,
+            gain,
+            reasons: Vec::new(),
+            tier: Some(e.clone()),
+        })
+        .collect()
 }
 
 pub fn suggest(

@@ -14,6 +14,10 @@ use crate::scout::{LANES, int, past_lane, text};
 use serde_json::Value;
 
 pub const RIFT_MAP: i64 = 11;
+/// Mapa do ARAM (`mapNumber` na API da partida, `map.id` na sessão do cliente).
+pub const ARAM_MAP: i64 = 12;
+/// `gameMode` das partidas normais e ranqueadas do Rift.
+pub const RIFT_GAME_MODE: &str = "CLASSIC";
 pub const SOLO_QUEUE: i64 = 420;
 pub const FLEX_QUEUE: i64 = 440;
 /// Partida mais curta que isto (segundos) foi refeita.
@@ -377,6 +381,49 @@ impl Game {
         (self.duration as f64 / 60.0).max(1.0)
     }
 
+    /// Fim da timeline (ms): o último quadro (0 sem a timeline).
+    pub fn end_ms(&self) -> i64 {
+        self.frames.last().map_or(0, |f| f.t)
+    }
+
+    /// Soma do time `team` (no mínimo 1, para dividir).
+    pub fn team_total(&self, team: i64, f: impl Fn(&Player) -> i64) -> f64 {
+        self.players
+            .iter()
+            .filter(|x| x.team == team)
+            .map(f)
+            .sum::<i64>()
+            .max(1) as f64
+    }
+
+    /// Participação nos abates do time, 0–1.
+    pub fn kill_share(&self, p: &Player) -> f64 {
+        (p.kills + p.assists) as f64 / self.team_total(p.team, |x| x.kills)
+    }
+
+    /// Parte do dano do time, 0–1.
+    pub fn damage_share(&self, p: &Player) -> f64 {
+        p.damage as f64 / self.team_total(p.team, |x| x.damage)
+    }
+
+    /// `f` do jogador `me` no quadro de `minute` minutos e a diferença dele com o oponente de rota
+    /// (`None` sem oponente). `None` = a partida não chegou lá.
+    pub fn vs_opponent_at(
+        &self,
+        me: usize,
+        minute: i64,
+        f: fn(&Spot) -> i64,
+    ) -> Option<(i64, Option<i64>)> {
+        let spots = &self.frame_at(minute)?.spots;
+        let mine = f(&spots[me]);
+        Some((mine, self.opponent(me).map(|i| mine - f(&spots[i]))))
+    }
+
+    /// Nível do jogador `i` no último quadro até `t` (ms), no mínimo 1.
+    pub fn level_before(&self, i: usize, t: i64) -> i64 {
+        self.spot_before(i, t).map_or(1, |s| s.level.max(1))
+    }
+
     /// O jogador no último quadro até `t` (ms).
     pub fn spot_before(&self, i: usize, t: i64) -> Option<Spot> {
         let n = self.frames.partition_point(|f| f.t <= t);
@@ -477,6 +524,16 @@ pub enum Zone {
 
 /// Centro de simetria do Summoner's Rift ×2: `(MIRROR.0 - x, MIRROR.1 - y)` é o ponto do outro lado.
 pub const MIRROR: (f64, f64) = (14800.0, 14900.0);
+
+/// O ponto `(x, y)` do ponto de vista do time `team`: espelhado no vermelho (a sua base sempre
+/// embaixo à esquerda).
+pub fn own_side(team: i64, x: f64, y: f64) -> (f64, f64) {
+    if team == 100 {
+        (x, y)
+    } else {
+        (MIRROR.0 - x, MIRROR.1 - y)
+    }
+}
 
 /// Zona do Summoner's Rift (mesmas contas de `zones.py` do lol-review, validadas com as torres e a
 /// posição dos caçadores). Ordem: base, rotas, rio, selva.

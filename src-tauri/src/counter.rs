@@ -8,8 +8,10 @@
 //! um id que o patch tirou da loja some sozinho (só vale o que está no `items.json`).
 
 use crate::assets::Assets;
+use crate::composition::{self, Defense};
 use crate::fit::Style;
 use crate::live::{Game, Player};
+use crate::shop::price;
 use serde::Serialize;
 
 /// Itens que dão Feridas Dolorosas (corte de cura). Ids estáveis há anos; só valem os que existem
@@ -38,34 +40,13 @@ pub struct Counter {
     pub amount: f64,
 }
 
-/// Defesa contra um tipo de dano: o que já defende e o que sugerir (sem e com bota completa).
-struct Defense {
-    kind: &'static str,
-    categories: &'static [&'static str],
-    without_boots: &'static [i64],
-    with_boots: &'static [i64],
-}
-
-/// Botas de armadura ou de resistência, senão a Cota de Malha ou a Capa da Anulação (e os
-/// componentes menores, se o patch tirar esses).
-const DEFENSES: [Defense; 2] = [
-    Defense {
-        kind: "armor",
-        categories: &["Armor"],
-        without_boots: &[3047, 1031, 1029],
-        with_boots: &[1031, 1029],
-    },
-    Defense {
-        kind: "magicResist",
-        categories: &["SpellBlock", "MagicResist"],
-        without_boots: &[3111, 1057, 1033],
-        with_boots: &[1057, 1033],
-    },
+/// O que sugerir contra cada tipo de defesa (sem e com bota completa): botas de armadura ou de
+/// resistência, senão a Cota de Malha ou a Capa da Anulação (e os componentes menores, se o patch
+/// tirar esses). O que já defende vem de [`composition::gives`].
+const DEFENSES: [(Defense, &[i64], &[i64]); 2] = [
+    (Defense::Armor, &[3047, 1031, 1029], &[1031, 1029]),
+    (Defense::MagicResist, &[3111, 1057, 1033], &[1057, 1033]),
 ];
-
-fn price(id: i64, assets: &Assets) -> u32 {
-    assets.items.get(&id).map_or(0, |i| i.price)
-}
 
 /// O primeiro da lista que existe no patch.
 fn first_known(ids: &[i64], assets: &Assets) -> Option<i64> {
@@ -114,7 +95,7 @@ pub fn counters(game: &Game, me: &Player, style: Option<Style>, assets: &Assets)
     let owned: Vec<i64> = me.items.iter().map(|(id, _)| *id).collect();
     let roots: Vec<i64> = owned.iter().map(|id| assets.item_root(*id)).collect();
     let has_any = |test: &dyn Fn(i64) -> bool| owned.iter().chain(&roots).any(|id| test(*id));
-    let cost = |id: i64| crate::overlay::remaining_cost(id, &owned, assets);
+    let cost = |id: i64| crate::shop::remaining_cost(id, &owned, assets);
     let mut out = Vec::new();
 
     let heal_items = enemies
@@ -141,18 +122,19 @@ pub fn counters(game: &Game, me: &Player, style: Option<Style>, assets: &Assets)
     let (ad, ap) = damage_gold(&enemies, assets);
     if ad + ap >= DAMAGE_MIN_GOLD {
         let boots = has_any(&|id| assets.is_finished_boots(id));
-        for d in DEFENSES {
-            let share = if d.kind == "armor" { ad } else { ap } / (ad + ap);
-            if share < DAMAGE_SHARE
-                || has_any(&|id| d.categories.iter().any(|c| assets.item_has(id, c)))
-            {
+        for (defense, without_boots, with_boots) in DEFENSES {
+            let damage = match defense {
+                Defense::Armor => ad,
+                Defense::MagicResist => ap,
+            };
+            let share = damage / (ad + ap);
+            if share < DAMAGE_SHARE || has_any(&|id| composition::gives(assets, id, defense)) {
                 continue;
             }
-            let (kind, without_boots, with_boots) = (d.kind, d.without_boots, d.with_boots);
             let list = if boots { with_boots } else { without_boots };
             if let Some(item) = first_known(list, assets) {
                 out.push(Counter {
-                    kind: kind.into(),
+                    kind: defense.key().into(),
                     item,
                     cost: cost(item),
                     ready: game.gold >= f64::from(cost(item)),

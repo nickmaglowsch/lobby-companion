@@ -1,6 +1,6 @@
 // Textos das telas inicial e de fim de partida: elo, fila, duração, métricas e pontos a melhorar.
 import { i18n, fixed, laneName, num, pct, pts, t } from "$lib/i18n/index.svelte";
-import type { Averages, DeathKind, Habit, MatchLine, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/api";
+import type { Averages, DeathKind, Habit, MatchLine, Objective, Review, ReviewDeath, ReviewMetric, ReviewRow, ReviewTip } from "$lib/types";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
@@ -104,7 +104,7 @@ export const againstName = (r: Review, against: ReviewTip["against"]) =>
 /** Métricas comparadas (o resto são momentos da partida, cada um com o seu texto). */
 const COMPARED = ["cs", "damage", "deaths", "kp", "vision"];
 /** [título, explicação] de um ponto. */
-/** Pontos que falam das suas mortes (`review::DEATH_TIPS`): levam ao mapa das mortes. */
+/** Pontos que falam das suas mortes (`TipId::about_deaths`): levam ao mapa das mortes. */
 export const DEATH_TIPS = ["deaths", "costlyDeath", "earlyDeaths", "objectiveDeaths", "caught"];
 export const deathKindName = (k: DeathKind) => t(`review.kind.${k}`);
 /** Ouro com sinal ("−1.259 de ouro") e a chance em pontos ("−11,1% de chance"). */

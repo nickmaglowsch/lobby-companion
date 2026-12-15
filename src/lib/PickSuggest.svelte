@@ -2,12 +2,11 @@
   // Cartão "Sugestão de pick". Clicar mostra o build do campeão e, antes de travar, marca ele no
   // cliente, sem travar (`app.pick`). A janela só importa sozinha o build do campeão que você
   // mesmo escolheu ou declarou (`may_apply`).
-  import {
-    api, championIcon, pct, pts, laneName,
-    type Assets, type PickAdvice, type PickPart, type SynergyAdvice,
-  } from "./api";
+  import { api } from "./api";
+  import { pct, pts, laneName, t } from "./i18n/index.svelte";
+  import { championIcon } from "./icons";
+  import type { Assets, PickAdvice, PickPart, SynergyAdvice } from "./types";
   import Synergy from "./Synergy.svelte";
-  import { t } from "./i18n/index.svelte";
   import MetricToggle from "./views/parts/MetricToggle.svelte";
   import { gainText, pickExplain } from "./metric";
   import { addsKey, orderParts } from "./pickParts";

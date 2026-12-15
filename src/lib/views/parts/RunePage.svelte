@@ -2,9 +2,10 @@
   // Página de runas compacta com a escolha entre as suas páginas do campeão (pelo nome),
   // Mais jogada e Maior WR (a escolha vai para o cliente).
   // `size` = tamanho das runas comuns.
-  import { icon, pct, perkStat, runeTrees } from "$lib/api";
+  import { perkStat, runeTrees } from "$lib/buildRules";
+  import { pct, i18n, t } from "$lib/i18n/index.svelte";
+  import { icon } from "$lib/icons";
   import { app } from "$lib/app.svelte";
-  import { i18n, t } from "$lib/i18n/index.svelte";
   import OwnRunes from "./OwnRunes.svelte";
 
   let { size = 28, layout = "rows", compact = true }: {

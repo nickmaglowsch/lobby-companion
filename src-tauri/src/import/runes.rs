@@ -126,42 +126,27 @@ pub fn identical_page(pages: &Value, body: &Value) -> Option<(i64, bool)> {
 }
 
 pub async fn apply(lcu: &Lcu, body: &Value, replace_current: bool) -> Result<String, String> {
-    let pages = lcu
-        .get("/lol-perks/v1/pages")
-        .await
-        .map_err(|e| e.to_string())?;
+    let pages = lcu.get("/lol-perks/v1/pages").await?;
     if let Some((id, current)) = identical_page(&pages, body) {
         if !current {
-            lcu.put("/lol-perks/v1/currentpage", &json!(id))
-                .await
-                .map_err(|e| e.to_string())?;
+            lcu.put("/lol-perks/v1/currentpage", &json!(id)).await?;
         }
         return Ok(crate::t!("runes.already"));
     }
-    let inventory = lcu
-        .get("/lol-perks/v1/inventory")
-        .await
-        .map_err(|e| e.to_string())?;
+    let inventory = lcu.get("/lol-perks/v1/inventory").await?;
     let msg = match plan(&pages, &inventory, replace_current) {
         Plan::ReplaceOurs(id) => {
-            lcu.delete(&format!("/lol-perks/v1/pages/{id}"))
-                .await
-                .map_err(|e| e.to_string())?;
+            lcu.delete(&format!("/lol-perks/v1/pages/{id}")).await?;
             crate::t!("runes.updated")
         }
         Plan::Create => crate::t!("runes.created"),
         Plan::ReplaceCurrent(id) => {
-            lcu.delete(&format!("/lol-perks/v1/pages/{id}"))
-                .await
-                .map_err(|e| e.to_string())?;
+            lcu.delete(&format!("/lol-perks/v1/pages/{id}")).await?;
             crate::t!("runes.replaced")
         }
         Plan::NoRoom => return Err(crate::t!("runes.noRoom")),
     };
-    let created = lcu
-        .post("/lol-perks/v1/pages", body)
-        .await
-        .map_err(|e| e.to_string())?;
+    let created = lcu.post("/lol-perks/v1/pages", body).await?;
     // `current: true` já seleciona; garantimos para clientes que ignoram o campo.
     if let Some(id) = created.get("id").and_then(Value::as_i64) {
         let _ = lcu.put("/lol-perks/v1/currentpage", &json!(id)).await;

@@ -1,7 +1,9 @@
 //! Feitiços de invocador: aplica a dupla mais jogada mantendo cada feitiço na tecla em que já está
 //! (o Flash não troca de D para F).
 
+use crate::champselect::Me;
 use crate::lcu::Lcu;
+use crate::lola::model::Build;
 use serde_json::json;
 
 pub const FLASH: i64 = 4;
@@ -31,13 +33,47 @@ pub fn arrange(rec: (i64, i64), cur: (i64, i64), flash_slot: u8) -> (i64, i64) {
     (out[0], out[1])
 }
 
+/// A dupla mais jogada do build (ids do lolalytics).
+pub fn recommended(build: &Build) -> Vec<i64> {
+    build
+        .spells
+        .first()
+        .map(|c| c.ids.iter().filter_map(|s| s.parse().ok()).collect())
+        .unwrap_or_default()
+}
+
+/// O que a importação faz com os feitiços.
+#[derive(Debug, PartialEq)]
+pub enum SpellStep {
+    /// O build não traz uma dupla.
+    Missing,
+    /// Você já está com a dupla do build.
+    Already,
+    /// Mandar esta dupla (D, F).
+    Apply((i64, i64)),
+}
+
+/// Feitiços só existem na seleção (`me` = você na sessão, `None` fora dela) e só valem para o
+/// campeão do próprio jogador: `None` = nada a fazer. `rec` = a dupla do build ([`recommended`]).
+pub fn choose(rec: &[i64], me: Option<&Me>, champion_id: i64, flash_slot: u8) -> Option<SpellStep> {
+    let me = me.filter(|m| m.current_champion() == champion_id)?;
+    let &[a, b] = rec else {
+        return Some(SpellStep::Missing);
+    };
+    let pair = arrange((a, b), (me.spell1, me.spell2), flash_slot);
+    Some(if pair == (me.spell1, me.spell2) {
+        SpellStep::Already
+    } else {
+        SpellStep::Apply(pair)
+    })
+}
+
 pub async fn apply(lcu: &Lcu, pair: (i64, i64)) -> Result<String, String> {
     lcu.patch(
         "/lol-champ-select/v1/session/my-selection",
         &json!({"spell1Id": pair.0, "spell2Id": pair.1}),
     )
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     Ok(crate::t!("import.spellsApplied"))
 }
 
@@ -61,5 +97,42 @@ mod tests {
         // recomendação repetida não derruba o app
         assert_eq!(arrange((4, 4), (4, 7), 1), (4, 7));
         assert_eq!(arrange((4, 4), (3, 7), 2), (3, 4));
+    }
+
+    #[test]
+    fn spells_only_for_your_champion_in_the_selection() {
+        let me = Me {
+            champion_id: 31,
+            hover_id: 0,
+            position: None,
+            spell1: 14,
+            spell2: 11,
+            locked: true,
+        };
+        // Fora da seleção, ou com a janela em outro campeão: nada.
+        assert_eq!(choose(&[4, 11], None, 31, 1), None);
+        assert_eq!(choose(&[4, 11], Some(&me), 62, 1), None);
+        // O build sem uma dupla.
+        assert_eq!(choose(&[4], Some(&me), 31, 1), Some(SpellStep::Missing));
+        assert_eq!(choose(&[], Some(&me), 31, 1), Some(SpellStep::Missing));
+        // A Smite fica onde está.
+        assert_eq!(
+            choose(&[4, 11], Some(&me), 31, 1),
+            Some(SpellStep::Apply((4, 11)))
+        );
+        assert_eq!(
+            choose(&[14, 11], Some(&me), 31, 1),
+            Some(SpellStep::Already)
+        );
+        // Antes de travar vale o campeão em destaque.
+        let hover = Me {
+            champion_id: 0,
+            hover_id: 62,
+            ..me
+        };
+        assert_eq!(
+            choose(&[14, 11], Some(&hover), 62, 1),
+            Some(SpellStep::Already)
+        );
     }
 }

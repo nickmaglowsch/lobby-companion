@@ -1,6 +1,6 @@
 // Nomes e formatos do progresso (foco, pilares, conquistas e recordes), comuns à tela, à inicial, à
 // análise da partida e ao overlay. Tudo é contra você mesmo: nada de nota, nível ou ranking.
-import type { Achievement, Medal, Pillar } from "$lib/api";
+import type { Achievement, Medal, Pillar } from "$lib/types";
 import { fileFor, fixed, i18n, num, pct, t } from "$lib/i18n/index.svelte";
 import { achievementInfo } from "./achievements.svelte";
 

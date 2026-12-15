@@ -1,8 +1,9 @@
 <script lang="ts">
   // Lista de bans em três tamanhos: "strip" (só ícones e pontos), "rows" (linha com nome) e
   // "cards" (cartão com o motivo). O porquê completo fica no tooltip.
-  import { championIcon, pct, laneName, type BanPick } from "$lib/api";
-  import { t } from "$lib/i18n/index.svelte";
+  import { pct, laneName, t } from "$lib/i18n/index.svelte";
+  import { championIcon } from "$lib/icons";
+  import type { BanPick } from "$lib/types";
   import { app } from "$lib/app.svelte";
   import { signed } from "./fmt";
   import { gainText } from "$lib/metric";

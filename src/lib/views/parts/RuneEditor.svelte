@@ -2,9 +2,11 @@
   // Editor da página de runas própria, por cima do layout. Funciona sem o cliente do League:
   // usa a cópia dos dados da última conexão e só grava no arquivo do app (rune-pages.json).
   // O WR de cada runa (naquele lugar da página) vem do build em tela, quando há.
-  import { icon, pct, perkStat, ownRuneSet, runeTrees, type Style } from "$lib/api";
+  import { perkStat, ownRuneSet, runeTrees } from "$lib/buildRules";
+  import { pct, t } from "$lib/i18n/index.svelte";
+  import { icon } from "$lib/icons";
+  import type { Style } from "$lib/types";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
 
   const styles = $derived(app.assets?.styles.filter((s) => s.slots.length >= 4 && s.slots[0].length) ?? []);
   const shardSlots = $derived(app.assets?.shardSlots ?? []);

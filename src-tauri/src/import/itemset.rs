@@ -14,8 +14,7 @@ use std::collections::HashMap;
 
 pub const UID_PREFIX: &str = "lc-";
 pub const TITLE_PREFIX: &str = "LC:";
-const SR_MAP: i64 = 11;
-const ARAM_MAP: i64 = 12;
+use crate::game::{ARAM_MAP, RIFT_MAP as SR_MAP};
 const CONSUMABLES: &[i64] = &[2055, 2003]; // Sentinela de Controle, Poção de Vida
 const ARAM_CONSUMABLES: &[i64] = &[2003]; // sem sentinelas no ARAM
 /// Categorias do cliente que não são item de build (poções, sentinelas, berloques, itens de selva).
@@ -25,14 +24,14 @@ const EXTRA_ITEMS: usize = 4;
 
 /// `0.84` → `"+0,8"`, `-0.4` → `"-0.4"` (uma casa, separador decimal do idioma; hífen comum,
 /// que a loja mostra bem).
-pub fn pp(lang: Lang, x: f64) -> String {
+fn pp(lang: Lang, x: f64) -> String {
     let r = (x * 10.0).round() / 10.0;
     let sign = if r < 0.0 { "-" } else { "+" };
     format!("{sign}{:.1}", r.abs()).replace('.', &lang.t("fmt.decimal"))
 }
 
 /// WPA (pp) de cada item de uma lista do build (`metric::list_wpa`).
-pub fn item_wpa(list: &[ItemStat], champ_wr: f64, one_per_game: bool) -> HashMap<i64, f64> {
+fn item_wpa(list: &[ItemStat], champ_wr: f64, one_per_game: bool) -> HashMap<i64, f64> {
     let rows: Vec<(f64, f64, u64)> = list.iter().map(|i| (i.wr, i.pr, i.n)).collect();
     list.iter()
         .map(|i| i.id)
@@ -41,7 +40,7 @@ pub fn item_wpa(list: &[ItemStat], champ_wr: f64, one_per_game: bool) -> HashMap
 }
 
 /// WPA (pp) de cada combinação (inícios, núcleos), na ordem da lista: uma por partida.
-pub fn combo_wpa(list: &[Combo], champ_wr: f64) -> Vec<f64> {
+fn combo_wpa(list: &[Combo], champ_wr: f64) -> Vec<f64> {
     let rows: Vec<(f64, f64, u64)> = list.iter().map(|c| (c.wr, c.pr, c.n)).collect();
     metric::list_wpa(&rows, champ_wr, true)
 }
@@ -75,9 +74,13 @@ fn block(title: String, items: Vec<Value>) -> Value {
 }
 
 /// A build escolhida: o núcleo (o mais jogado, ou o que o jogador escolheu na janela) e o que
-/// combina com ele (`Build::core_fit`).
+/// combina com ele (`Build::core_fit`). Calculada uma vez por importação: dela saem o conjunto de
+/// itens ([`item_set`]) e as ordens de compra do lembrete ([`Plan::paths`]).
 pub struct Plan<'a> {
-    pub core: Option<(&'a Combo, Vec<i64>)>,
+    build: &'a Build,
+    assets: &'a Assets,
+    min_games: u64,
+    core: Option<(&'a Combo, Vec<i64>)>,
     fit: &'a [i64],
     off: &'a [i64],
 }
@@ -87,7 +90,7 @@ impl<'a> Plan<'a> {
     /// pequena), vale o mais jogado.
     pub fn new(
         build: &'a Build,
-        assets: &Assets,
+        assets: &'a Assets,
         min_games: u64,
         choice: Option<&[String]>,
     ) -> Self {
@@ -95,21 +98,33 @@ impl<'a> Plan<'a> {
         let chosen = choice
             .and_then(|ids| sets.iter().position(|(_, c, _)| c.ids == ids))
             .unwrap_or(0);
-        match sets.into_iter().nth(chosen) {
-            None => Self {
-                core: None,
-                fit: &[],
-                off: &[],
-            },
-            Some((k, combo, ids)) => {
-                let f = build.core_fit.get(k);
-                Self {
-                    core: Some((combo, ids)),
-                    fit: f.map_or(&[], |f| &f.fit),
-                    off: f.map_or(&[], |f| &f.off),
-                }
-            }
+        let (core, f) = match sets.into_iter().nth(chosen) {
+            None => (None, None),
+            Some((k, combo, ids)) => (Some((combo, ids)), build.core_fit.get(k)),
+        };
+        Self {
+            build,
+            assets,
+            min_games,
+            core,
+            fit: f.map_or(&[], |f| &f.fit),
+            off: f.map_or(&[], |f| &f.off),
         }
+    }
+
+    /// Ordem de compra desta build ([`build_path`]).
+    pub fn path(&self) -> Vec<i64> {
+        build_path(self.build, self.assets, self.min_games, self)
+    }
+
+    /// Ordens de compra das duas builds do conjunto de itens, para o lembrete do overlay: esta e a
+    /// "Outra build" (vazia se não houver). Na partida, o lembrete segue a que você está comprando.
+    pub fn paths(&self) -> (Vec<i64>, Vec<i64>) {
+        let (build, assets, min_games) = (self.build, self.assets, self.min_games);
+        let alt = other_core(build, assets, min_games, self)
+            .map(|(c, _, _)| Plan::new(build, assets, min_games, Some(&c.ids)).path())
+            .unwrap_or_default();
+        (self.path(), alt)
     }
 
     /// 0 = combina com o núcleo, 1 = neutro, 2 = de outra build.
@@ -188,7 +203,7 @@ fn core_sets<'a>(
 /// com botas) e depois, de cada posição da build (`item1..item5`), o primeiro que ainda não entrou
 /// (os que combinam com o núcleo na frente), até 6. Sem núcleo, as botas mais jogadas entram
 /// depois do primeiro item.
-pub fn build_path(build: &Build, assets: &Assets, min_games: u64, plan: &Plan) -> Vec<i64> {
+fn build_path(build: &Build, assets: &Assets, min_games: u64, plan: &Plan) -> Vec<i64> {
     let mut path: Vec<i64> = plan
         .core
         .as_ref()
@@ -218,7 +233,7 @@ pub fn build_path(build: &Build, assets: &Assets, min_games: u64, plan: &Plan) -
 
 /// Primeira volta: os itens de `earlyItem` mais comprados com amostra mínima, sem consumíveis,
 /// berloques e o que já está nos inícios. Mesma regra na janela (`firstBack` em `api.ts`).
-pub fn first_back<'a>(build: &'a Build, assets: &Assets, min_games: u64) -> Vec<&'a ItemStat> {
+fn first_back<'a>(build: &'a Build, assets: &Assets, min_games: u64) -> Vec<&'a ItemStat> {
     let starts: Vec<i64> = build
         .start_sets
         .iter()
@@ -241,7 +256,7 @@ pub fn first_back<'a>(build: &'a Build, assets: &Assets, min_games: u64) -> Vec<
 ///   só os positivos.
 ///
 /// Mesma regra na janela (`situationalItems` em `api.ts`).
-pub fn situational<'a>(
+fn situational<'a>(
     build: &'a Build,
     assets: &Assets,
     min_games: u64,
@@ -316,19 +331,27 @@ fn wr_block(
     ))
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn build_item_set(
-    build: &Build,
-    champion_id: i64,
-    champion_name: &str,
-    lane_label: &str,
-    assets: &Assets,
-    min_games: u64,
-    lang: Lang,
-    metric: Metric,
-    choice: Option<&[String]>,
-) -> Value {
-    let plan = Plan::new(build, assets, min_games, choice);
+/// O que o conjunto mostra além da build: o campeão, o rótulo (lane ou confronto) no título, o
+/// idioma dos blocos e a métrica dos números.
+#[derive(Clone, Copy)]
+pub struct SetInfo<'a> {
+    pub champion_id: i64,
+    pub champion_name: &'a str,
+    pub lane_label: &'a str,
+    pub lang: Lang,
+    pub metric: Metric,
+}
+
+/// O conjunto de itens da build `plan`.
+pub fn item_set(plan: &Plan, info: &SetInfo) -> Value {
+    let (build, assets, min_games) = (plan.build, plan.assets, plan.min_games);
+    let SetInfo {
+        champion_id,
+        champion_name,
+        lane_label,
+        lang,
+        metric,
+    } = *info;
     let mut blocks: Vec<Value> = Vec::new();
     let champ = build.wr;
     let use_wpa = metric == Metric::Wpa;
@@ -415,7 +438,7 @@ pub fn build_item_set(
     blocks.extend(wr_block(
         lang,
         &lang.t("itemset.boots"),
-        &pick_items(&build.boots, assets, min_games, &plan),
+        &pick_items(&build.boots, assets, min_games, plan),
         &items(&build.boots, true),
         metric,
     ));
@@ -423,7 +446,7 @@ pub fn build_item_set(
         blocks.extend(wr_block(
             lang,
             &lang.tf("itemset.itemN", &[("n", &(i + 1))]),
-            &pick_items(slot, assets, min_games, &plan),
+            &pick_items(slot, assets, min_games, plan),
             &items(slot, true),
             metric,
         ));
@@ -431,12 +454,12 @@ pub fn build_item_set(
     blocks.extend(wr_block(
         lang,
         &lang.t("itemset.situational"),
-        &situational(build, assets, min_games, metric, &plan),
+        &situational(build, assets, min_games, metric, plan),
         &items(&build.winning_items, false),
         metric,
     ));
     // A outra build (o núcleo mais jogado de outro estilo), para quem muda de ideia na partida.
-    if let Some((core, ids, st)) = other_core(build, assets, min_games, &plan) {
+    if let Some((core, ids, st)) = other_core(build, assets, min_games, plan) {
         let name = lang.tf("itemset.otherBuild", &[("style", &style_name(lang, st))]);
         blocks.push(block(
             format!(
@@ -491,7 +514,7 @@ fn core_style(build: &Build, core: &Combo) -> Option<Style> {
 
 /// A outra build do conjunto de itens: o núcleo mais jogado de um estilo diferente do escolhido
 /// (só quando o escolhido tem estilo).
-pub fn other_core<'a>(
+fn other_core<'a>(
     build: &'a Build,
     assets: &Assets,
     min_games: u64,
@@ -504,25 +527,6 @@ pub fn other_core<'a>(
             let st = core_style(build, c).filter(|s| *s != chosen)?;
             Some((c, ids, st))
         })
-}
-
-/// Ordens de compra das duas builds do conjunto de itens, para o lembrete do overlay: a escolhida
-/// e a "Outra build" (vazia se não houver). Na partida, o lembrete segue a que você está comprando.
-pub fn build_paths(
-    build: &Build,
-    assets: &Assets,
-    min_games: u64,
-    choice: Option<&[String]>,
-) -> (Vec<i64>, Vec<i64>) {
-    let plan = Plan::new(build, assets, min_games, choice);
-    let path = build_path(build, assets, min_games, &plan);
-    let alt = other_core(build, assets, min_games, &plan)
-        .map(|(c, _, _)| {
-            let other = Plan::new(build, assets, min_games, Some(&c.ids));
-            build_path(build, assets, min_games, &other)
-        })
-        .unwrap_or_default();
-    (path, alt)
 }
 
 /// Nome do estilo da build no idioma (título dos blocos).
@@ -565,16 +569,13 @@ pub fn merge(existing: &Value, new_set: Value, now_ms: u64) -> Value {
 }
 
 pub async fn apply(lcu: &Lcu, new_set: Value) -> Result<String, String> {
-    let me = lcu
-        .get("/lol-summoner/v1/current-summoner")
-        .await
-        .map_err(|e| e.to_string())?;
+    let me = lcu.get("/lol-summoner/v1/current-summoner").await?;
     let sid = me
         .get("summonerId")
         .and_then(Value::as_u64)
         .ok_or_else(|| crate::t!("items.noSummoner"))?;
     let path = format!("/lol-item-sets/v1/item-sets/{sid}/sets");
-    let existing = lcu.get(&path).await.map_err(|e| e.to_string())?;
+    let existing = lcu.get(&path).await?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -583,9 +584,7 @@ pub async fn apply(lcu: &Lcu, new_set: Value) -> Result<String, String> {
         .get("blocks")
         .and_then(Value::as_array)
         .map_or(0, |b| b.len());
-    lcu.put(&path, &merge(&existing, new_set, now))
-        .await
-        .map_err(|e| e.to_string())?;
+    lcu.put(&path, &merge(&existing, new_set, now)).await?;
     Ok(crate::t!("items.saved", count = n_blocks))
 }
 
@@ -618,16 +617,15 @@ mod tests {
     fn block_titles_follow_the_language() {
         let b = parse_build_full(&fixture()).unwrap();
         let en = Lang { locale: "en_US" };
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Jungle",
-            &sample_assets(),
-            200,
-            en,
-            Metric::Wr,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &sample_assets(), 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Jungle",
+                lang: en,
+                metric: Metric::Wr,
+            },
         );
         let titles: Vec<&str> = set["blocks"]
             .as_array()
@@ -648,16 +646,15 @@ mod tests {
         let mut v = fixture();
         v["header"]["queue"] = json!(450);
         let b = parse_build_full(&v).unwrap();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "ARAM",
-            &sample_assets(),
-            200,
-            PT,
-            Metric::Wr,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &sample_assets(), 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "ARAM",
+                lang: PT,
+                metric: Metric::Wr,
+            },
         );
         assert_eq!(set["associatedMaps"], json!([12]));
         assert_eq!(set["title"], "LC: Cho'Gath ARAM · 16.23");
@@ -668,16 +665,15 @@ mod tests {
     #[test]
     fn builds_blocks_with_wr() {
         let b = parse_build_full(&fixture()).unwrap();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Selva",
-            &sample_assets(),
-            200,
-            PT,
-            Metric::Wr,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &sample_assets(), 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Selva",
+                lang: PT,
+                metric: Metric::Wr,
+            },
         );
         assert_eq!(set["uid"], "lc-31");
         assert_eq!(set["title"], "LC: Cho'Gath Selva · 16.23");
@@ -700,16 +696,15 @@ mod tests {
     fn core_first_back_and_situational_blocks() {
         let b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Selva",
-            &assets,
-            200,
-            PT,
-            Metric::Wr,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &assets, 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Selva",
+                lang: PT,
+                metric: Metric::Wr,
+            },
         );
         let blocks = set["blocks"].as_array().unwrap();
         let titles: Vec<&str> = blocks.iter().map(|b| b["type"].as_str().unwrap()).collect();
@@ -751,16 +746,15 @@ mod tests {
         let mut b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
         let titles = |b: &Build, min: u64| -> Vec<String> {
-            build_item_set(
-                b,
-                31,
-                "Cho'Gath",
-                "Selva",
-                &assets,
-                min,
-                PT,
-                Metric::Wr,
-                None,
+            item_set(
+                &Plan::new(b, &assets, min, None),
+                &SetInfo {
+                    champion_id: 31,
+                    champion_name: "Cho'Gath",
+                    lane_label: "Selva",
+                    lang: PT,
+                    metric: Metric::Wr,
+                },
             )["blocks"]
                 .as_array()
                 .unwrap()
@@ -806,16 +800,15 @@ mod tests {
     fn wpa_titles_and_situational() {
         let b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Selva",
-            &assets,
-            200,
-            PT,
-            Metric::Wpa,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &assets, 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Selva",
+                lang: PT,
+                metric: Metric::Wpa,
+            },
         );
         let titles: Vec<String> = set["blocks"]
             .as_array()
@@ -875,16 +868,15 @@ mod tests {
             },
         ];
         let choice: Vec<String> = ["3084", "3009", "3742"].map(String::from).into();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Selva",
-            &assets,
-            200,
-            PT,
-            Metric::Wr,
-            Some(&choice),
+        let set = item_set(
+            &Plan::new(&b, &assets, 200, Some(&choice)),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Selva",
+                lang: PT,
+                metric: Metric::Wr,
+            },
         );
         let blocks = set["blocks"].as_array().unwrap();
         let titles: Vec<&str> = blocks.iter().map(|b| b["type"].as_str().unwrap()).collect();
@@ -900,11 +892,11 @@ mod tests {
         assert_eq!(&path[..3], &[3084, 3009, 3742]);
         assert!(!path.contains(&3152));
         // As duas builds do conjunto, para o lembrete: a escolhida e a outra (núcleo de AP).
-        let (main, alt) = build_paths(&b, &assets, 200, Some(&choice));
+        let (main, alt) = Plan::new(&b, &assets, 200, Some(&choice)).paths();
         assert_eq!(main, path);
         assert_eq!(&alt[..3], &[3068, 3047, 2502]);
         assert_eq!(
-            build_paths(&b, &assets, 200, None).1[..3],
+            Plan::new(&b, &assets, 200, None).paths().1[..3],
             [3084, 3009, 3742]
         );
         // Núcleo fora da lista (outro build): vale o mais jogado, sem "outra build".

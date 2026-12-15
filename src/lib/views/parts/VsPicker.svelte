@@ -2,9 +2,10 @@
   // Confronto (aba do layout Abas): os inimigos visíveis em botões, busca e lane, e o resumo do WR e
   // do WPA contra o escolhido. Nos outros layouts, o inimigo é a última opção da escolha da build
   // (`CorePicker`).
-  import { championIcon, pct, LANE_IDS, laneName } from "$lib/api";
+  import { pct, laneName, t } from "$lib/i18n/index.svelte";
+  import { championIcon } from "$lib/icons";
+  import { LANE_IDS } from "$lib/options";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
   import { matchupWpa, pp } from "$lib/metric";
 
   let { size = 40 }: { size?: number } = $props();

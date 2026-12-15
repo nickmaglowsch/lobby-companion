@@ -15,8 +15,10 @@
 //!   arquivo ou janela) e morre com ela. Os erros do LCU trazem o caminho: são descartados;
 //! - só GET no cliente. Nada vai para fora do PC, a não ser a consulta ao OP.GG.
 
+use crate::game::{RIFT_GAME_MODE, RIFT_MAP};
 use crate::lcu::Lcu;
 use crate::live::{Game, Team};
+use crate::mode::in_game;
 use crate::opgg::{OpGg, RiotId, Season};
 use futures_util::future::{join, join_all, join3};
 use serde::{Deserialize, Serialize};
@@ -25,7 +27,12 @@ use std::time::Duration;
 
 /// Lanes na ordem do placar (os ids do app).
 pub(crate) const LANES: [&str; 5] = ["top", "jungle", "middle", "bottom", "support"];
-const RIFT_MAP: i64 = 11;
+/// Índices em `LANES`.
+pub(crate) const TOP: usize = 0;
+pub(crate) const JUNGLE: usize = 1;
+pub(crate) const MIDDLE: usize = 2;
+pub(crate) const BOTTOM: usize = 3;
+pub(crate) const SUPPORT: usize = 4;
 const SOLO_QUEUE: i64 = 420;
 const FLEX_QUEUE: i64 = 440;
 /// Filas do Rift que contam: normal, solo, às cegas, flex, rápida e relâmpago.
@@ -179,11 +186,9 @@ pub(crate) fn visible(p: &Value) -> bool {
 /// A sessão é de uma partida do Summoner's Rift já começando (e não da seleção), contra jogadores?
 fn rift_game(session: &Value) -> bool {
     let queue = &session["gameData"]["queue"];
-    matches!(
-        text(session, "phase"),
-        "GameStart" | "InProgress" | "Reconnect"
-    ) && int(&session["map"], "id") == RIFT_MAP
-        && text(queue, "gameMode") == "CLASSIC"
+    in_game(text(session, "phase"))
+        && int(&session["map"], "id") == RIFT_MAP
+        && text(queue, "gameMode") == RIFT_GAME_MODE
         && text(queue, "category") != "VersusAi"
 }
 
@@ -728,9 +733,7 @@ pub async fn diag(opgg: bool) {
     }
     let state = std::sync::Mutex::new(Scouting::default());
     let with = |f: &mut dyn FnMut(&mut Scouting)| {
-        f(&mut state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner));
+        f(&mut crate::sync_util::lock(&state));
     };
     let start = std::time::Instant::now();
     run(lcu, 0, opgg, || start.elapsed().as_secs() < 20, &with).await;

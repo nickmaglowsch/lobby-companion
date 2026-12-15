@@ -1,7 +1,8 @@
 // Nome, descrição e formato de cada conquista. O catálogo mora no repositório
 // `lobby-companion-achievements`: o Rust baixa, confere e manda (`achievement_catalog`), e avisa quando
 // muda (evento `achievements`). Cada janela que mostra conquistas carrega na primeira vez que precisa.
-import { api, type AchievementInfo } from "$lib/api";
+import { api } from "$lib/api";
+import type { AchievementInfo } from "$lib/types";
 
 let catalog = $state.raw<Map<string, AchievementInfo>>(new Map());
 let started = false;

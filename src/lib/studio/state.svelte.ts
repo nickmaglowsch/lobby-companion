@@ -1,6 +1,8 @@
 // Estado do estúdio de temas: a lista, o rascunho em edição e a pasta (que uma IA ou um editor de
 // texto pode estar escrevendo ao mesmo tempo).
-import { api, type Assets, type PreviewHost } from "$lib/api";
+import { api } from "$lib/api";
+import { ownHost as host, postToPreviews } from "$lib/previewBridge";
+import type { Assets } from "$lib/types";
 import { i18n, setLocale, t } from "$lib/i18n/index.svelte";
 import { isOfficialId, MAIN, official } from "$lib/theme/official.svelte";
 import { compact, FORMAT, normalize, type Theme } from "$lib/theme/schema";
@@ -12,7 +14,6 @@ export interface Incoming { theme: Theme | null; errors: string[]; warnings: str
 
 const copyOf = (th: Theme): Theme => JSON.parse(JSON.stringify(th));
 export const text = (th: Theme) => JSON.stringify(compact(th), null, 2);
-const host = () => window as unknown as PreviewHost;
 
 class Studio {
   private own = $state.raw<Row[]>([]);
@@ -101,7 +102,7 @@ class Studio {
   send() {
     const theme = compact(this.trial ?? ($state.snapshot(this.draft) as Theme));
     host().__lcTheme = theme;
-    for (const f of document.querySelectorAll("iframe")) f.contentWindow?.postMessage({ kind: "lc-theme", theme }, location.origin);
+    postToPreviews({ kind: "lc-theme", theme });
   }
 
   private freeId(base: string): string {

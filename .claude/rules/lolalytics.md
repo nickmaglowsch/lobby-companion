@@ -1,6 +1,7 @@
 ---
 paths:
   - "src-tauri/src/lola/**"
+  - "src-tauri/src/polite.rs"
   - "src-tauri/src/picks.rs"
   - "src-tauri/src/bans.rs"
   - "src-tauri/src/metric.rs"

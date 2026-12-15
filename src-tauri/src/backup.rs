@@ -15,6 +15,7 @@
 //! O segredo nunca é impresso, logado nem gravado no PC (`Secret` esconde no `Debug`).
 
 use crate::app::Shared;
+use crate::career::clock::{due_or_never as due, now_ms as now};
 use crate::lcu::Lcu;
 use crate::profile::{Account, Refused, Store, VERSION};
 use aes_gcm::aead::{Aead, AeadCore, OsRng, rand_core::RngCore};
@@ -79,6 +80,16 @@ pub enum Problem {
     NoKey,
     /// O servidor pediu para esperar (uma gravação por minuto por cópia).
     TooSoon,
+}
+
+/// O código da janela (`backup.err.<código>`): o nome do serde.
+impl From<Problem> for String {
+    fn from(p: Problem) -> Self {
+        serde_json::to_value(p)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default()
+    }
 }
 
 impl From<Refused> for Problem {
@@ -520,16 +531,9 @@ pub fn read_file(path: &Path) -> Result<Store, Problem> {
     Ok(Store::parse(&bytes)?)
 }
 
-/// O histórico como fica no arquivo.
-fn to_bytes(store: &Store) -> Vec<u8> {
-    let mut s = store.clone();
-    s.version = VERSION;
-    serde_json::to_vec(&s).unwrap_or_default()
-}
-
 /// Grava o histórico inteiro num arquivo (exportar e o arquivo deste PC na pasta).
 pub fn write_file(path: &Path, store: &Store) -> Result<(), Problem> {
-    crate::assets::write_atomic(path, &to_bytes(store)).map_err(|_| Problem::Folder)
+    crate::fsx::write_atomic(path, &store.to_bytes()).map_err(|_| Problem::Folder)
 }
 
 /// O que a pasta sincronizada tem.
@@ -609,14 +613,6 @@ impl Backup {
     }
 }
 
-fn now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()
-        .and_then(|d| i64::try_from(d.as_millis()).ok())
-        .unwrap_or(0)
-}
-
 /// A rodada pode passar? A forçada sempre passa; a automática só a cada `EVERY`. As duas marcam a
 /// hora.
 fn claim(at: &AtomicI64, force: bool, t: i64) -> bool {
@@ -627,13 +623,13 @@ fn claim(at: &AtomicI64, force: bool, t: i64) -> bool {
     due(at, EVERY, t)
 }
 
-/// Hora de uma rodada automática? Marca a rodada (só uma passa).
-fn due(at: &AtomicI64, every: i64, t: i64) -> bool {
-    let last = at.load(Ordering::SeqCst);
-    (last == 0 || t - last >= every)
-        && at
-            .compare_exchange(last, t, Ordering::SeqCst, Ordering::SeqCst)
-            .is_ok()
+/// Desliga `Backup::running` ao sair da rodada, também se ela entrar em pânico no meio.
+struct Running<'a>(&'a AtomicBool);
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 /// Junta a pasta sincronizada e grava o arquivo deste PC. A leitura e a gravação ficam fora da trava
@@ -655,11 +651,11 @@ async fn folder_sync(shared: &Shared, dir: &Path) -> Result<bool, Problem> {
         if changed {
             shared.career.save(&mut store);
         }
-        (changed, to_bytes(&store))
+        (changed, store.to_bytes())
     };
     if found.own.as_deref() != Some(bytes.as_slice()) {
         tauri::async_runtime::spawn_blocking(move || {
-            crate::assets::write_atomic(&path, &bytes).map_err(|_| Problem::Folder)
+            crate::fsx::write_atomic(&path, &bytes).map_err(|_| Problem::Folder)
         })
         .await
         .map_err(|_| Problem::Folder)??;
@@ -749,6 +745,7 @@ async fn round(app: &AppHandle, shared: &Arc<Shared>, force: bool, create: bool)
     if b.running.swap(true, Ordering::SeqCst) {
         return false;
     }
+    let running = Running(&b.running);
     let mut waiting = false;
     let mut changed = false;
     if !dir.is_empty() {
@@ -772,7 +769,7 @@ async fn round(app: &AppHandle, shared: &Arc<Shared>, force: bool, create: bool)
             Err(e) => s.cloud_error = Some(e),
         });
     }
-    b.running.store(false, Ordering::SeqCst);
+    drop(running);
     if changed {
         let _ = app.emit_to(crate::MAIN, "career", ());
     }

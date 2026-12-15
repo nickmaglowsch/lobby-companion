@@ -1,7 +1,9 @@
 <script lang="ts">
   // Layout "Abas": cabeçalho fixo com o campeão e o Importar; o corpo é uma aba por vez
   // (Draft · Build · Runas · Confronto). A aba segue a etapa da seleção até você clicar em outra.
-  import { championIcon, icon, pct, laneName, phaseName, api } from "$lib/api";
+  import { api } from "$lib/api";
+  import { pct, laneName, phaseName, t } from "$lib/i18n/index.svelte";
+  import { championIcon, icon } from "$lib/icons";
   import { app } from "$lib/app.svelte";
   import TopBar from "./parts/TopBar.svelte";
   import Notices from "./parts/Notices.svelte";
@@ -24,7 +26,6 @@
   import CardList from "./parts/CardList.svelte";
   import ModeSelect from "./parts/ModeSelect.svelte";
   import TeamList from "./parts/TeamList.svelte";
-  import { t } from "$lib/i18n/index.svelte";
 
   type Tab = "draft" | "build" | "runas" | "confronto" | "cartas";
   // ARAM: sem confronto; Desordem: aba das cartas.
@@ -176,7 +177,7 @@
           </div>
           {#if app.situational.length}
             <div class="irow"><span class="lbl">{t("common.situationalShort")}</span>
-              <div class="icons">{#each app.situational as it (it.id)}<Item {it} from={b.winningItems ?? []} slot={false} size={26} />{/each}</div></div>
+              <div class="icons">{#each app.situational as it (it.id)}<Item {it} from={b.winningItems} slot={false} size={26} />{/each}</div></div>
           {/if}
         </section>
         <section>

@@ -1,9 +1,10 @@
 <script lang="ts">
   // Sugestões de pick compactas. Clicar mostra o build e, antes de travar, marca o campeão no cliente
   // (sem travar).
-  import { championIcon, pct, laneName, type PickPart, type PickSuggestion } from "$lib/api";
+  import { pct, laneName, t } from "$lib/i18n/index.svelte";
+  import { championIcon } from "$lib/icons";
+  import type { PickPart, PickSuggestion } from "$lib/types";
   import { app } from "$lib/app.svelte";
-  import { t } from "$lib/i18n/index.svelte";
   import { signed } from "./fmt";
   import { gainText, pickExplain } from "$lib/metric";
   import { addsKey, orderParts } from "$lib/pickParts";

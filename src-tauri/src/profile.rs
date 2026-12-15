@@ -6,9 +6,14 @@
 //! do seu PUUID (o PUUID não é gravado). Só entram dados seus: das outras pessoas da partida fica no
 //! máximo o campeão do oponente de rota.
 
+mod home;
+
+pub use home::{Compare, Gap, Home, LpGame, Usual};
+
 use crate::game::{FLEX_QUEUE, Game, Player, RIFT_MAP, SOLO_QUEUE, is_remake, lane_name, player};
-use crate::lola::averages::{Averages, Reference, Stat, next_tier};
-use crate::scout::{Rank, int, rank, text};
+use crate::lola::averages::Stat;
+use crate::progress::Facts;
+use crate::scout::{LANES, Rank, int, rank, text};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -184,20 +189,8 @@ impl Line {
     /// Do detalhe da partida (com a timeline, se veio).
     pub fn from_game(g: &Game, me: usize) -> Self {
         let p = &g.players[me];
-        let team = |f: fn(&Player) -> i64| -> i64 {
-            g.players
-                .iter()
-                .filter(|x| x.team == p.team)
-                .map(f)
-                .sum::<i64>()
-                .max(1)
-        };
         let foe = g.opponent(me);
-        let at = |minute: i64, f: fn(&crate::game::Spot) -> i64| {
-            let spots = &g.frame_at(minute)?.spots;
-            Some((f(&spots[me]), foe.map(|i| f(&spots[me]) - f(&spots[i]))))
-        };
-        let cs10 = at(10, |s| s.cs);
+        let cs10 = g.vs_opponent_at(me, 10, |s| s.cs);
         Self {
             created: g.created,
             queue: g.queue,
@@ -206,12 +199,12 @@ impl Line {
             patch: g.patch.clone(),
             remake: g.remake,
             detail: Some(Detail {
-                kp: (p.kills + p.assists) as f64 / team(|x| x.kills) as f64,
-                damage_share: p.damage as f64 / team(|x| x.damage) as f64,
+                kp: g.kill_share(p),
+                damage_share: g.damage_share(p),
                 opponent: foe.map_or(0, |i| g.players[i].champion),
                 cs10: cs10.map(|x| x.0),
                 cs_diff10: cs10.and_then(|x| x.1),
-                gold_diff15: at(15, |s| s.gold).and_then(|x| x.1),
+                gold_diff15: g.vs_opponent_at(me, 15, |s| s.gold).and_then(|x| x.1),
                 facts: crate::progress::facts(g, me),
             }),
             ..Self::new(g.id, p)
@@ -241,6 +234,30 @@ impl Line {
 
     pub fn rift(&self) -> bool {
         self.map == RIFT_MAP && !self.lane.is_empty()
+    }
+
+    /// Partida que conta: do Rift, sem refeita.
+    pub fn counts(&self) -> bool {
+        self.map == RIFT_MAP && !self.remake
+    }
+
+    /// Partida que conta e com a rota (`rift`), sem refeita.
+    pub fn counts_with_lane(&self) -> bool {
+        !self.remake && self.rift()
+    }
+
+    /// A rota em `LANES` (`None` fora do Rift ou desconhecida).
+    pub fn lane_index(&self) -> Option<usize> {
+        LANES.iter().position(|x| *x == self.lane)
+    }
+
+    /// Os fatos do progresso, se a partida já foi lida com a timeline.
+    pub fn facts(&self) -> Option<&Facts> {
+        self.detail.as_ref()?.facts.as_ref()
+    }
+
+    pub fn facts_mut(&mut self) -> Option<&mut Facts> {
+        self.detail.as_mut()?.facts.as_mut()
     }
 }
 
@@ -467,17 +484,8 @@ impl Account {
         Some(&self.ranks.get(&ladder)?.last()?.rank)
     }
 
-    /// Junta uma partida lida do cliente sem perder o que já se sabia dela. Mudou algo, refaz a
-    /// regra ativa de cada partida (`history::settle`): ela depende das mais velhas.
-    pub fn merge(&mut self, line: Line) -> bool {
-        let changed = self.put(line);
-        if changed {
-            crate::history::settle(&mut self.games);
-        }
-        changed
-    }
-
-    fn put(&mut self, mut line: Line) -> bool {
+    /// Junta uma partida lida do cliente sem perder o que já se sabia dela. `true` = algo mudou.
+    pub fn merge(&mut self, mut line: Line) -> bool {
         match self.games.iter_mut().find(|g| g.id == line.id) {
             Some(old) => {
                 line.lp = line.lp.or_else(|| old.lp.clone());
@@ -496,18 +504,10 @@ impl Account {
                 }
                 // A regra do foco que a análise mostrou (`set_game_focus`) vence a dos fatos
                 // refeitos, que não têm a referência do elo.
-                if let (Some(new), Some(was)) = (
-                    line.detail.as_mut().and_then(|d| d.facts.as_mut()),
-                    old.detail.as_ref().and_then(|d| d.facts.as_ref()),
-                ) {
-                    if was.focus.is_some() {
-                        new.focus.clone_from(&was.focus);
-                    }
-                    // A regra ativa vem das outras partidas (`history::settle`), não da releitura.
-                    if new.rule.is_none() {
-                        new.rule.clone_from(&was.rule);
-                        new.rule_kept = was.rule_kept;
-                    }
+                if let (Some(new), Some(was)) = (line.facts_mut(), old.facts())
+                    && was.focus.is_some()
+                {
+                    new.focus.clone_from(&was.focus);
                 }
                 let changed = *old != line;
                 *old = line;
@@ -552,12 +552,8 @@ impl Account {
             match self.games.iter_mut().find(|g| g.id == line.id) {
                 Some(mine) if richness(mine) >= richness(&line) => {
                     // A regra do foco que a análise mostrou no outro PC (`set_game_focus`) fica.
-                    let their_focus = line
-                        .detail
-                        .as_ref()
-                        .and_then(|d| d.facts.as_ref())
-                        .and_then(|f| f.focus.clone());
-                    if let Some(f) = mine.detail.as_mut().and_then(|d| d.facts.as_mut())
+                    let their_focus = line.facts().and_then(|f| f.focus.clone());
+                    if let Some(f) = mine.facts_mut()
                         && f.focus.is_none()
                     {
                         f.focus = their_focus;
@@ -567,7 +563,7 @@ impl Account {
                     mine.gone |= line.gone;
                 }
                 _ => {
-                    self.put(line);
+                    self.merge(line);
                 }
             }
         }
@@ -584,27 +580,21 @@ impl Account {
             self.focus = other.focus;
             self.focus_at = other.focus_at;
         }
-        let changed = *self != before;
-        if changed {
-            crate::history::settle(&mut self.games);
-        }
-        changed
+        *self != before
     }
 
     /// Guarda nos fatos da partida `id` a regra do foco que a análise mostrou
     /// (`Facts::focus`). `false` = nada mudou (sem a partida, sem os fatos ou a mesma regra).
-    pub fn set_game_focus(&mut self, id: i64, rule: Option<&str>) -> bool {
+    pub fn set_game_focus(&mut self, id: i64, rule: Option<crate::review::RuleId>) -> bool {
+        let rule = rule.map(|r| r.to_string());
         let facts = self
             .games
             .iter_mut()
             .find(|g| g.id == id)
-            .and_then(|g| g.detail.as_mut())
-            .and_then(|d| d.facts.as_mut());
+            .and_then(Line::facts_mut);
         match facts {
-            Some(f) if f.focus.as_deref() != rule => {
-                f.focus = rule.map(str::to_string);
-                // O foco desta vira a regra ativa das mais novas.
-                crate::history::settle(&mut self.games);
+            Some(f) if f.focus != rule => {
+                f.focus = rule;
                 true
             }
             _ => false,
@@ -692,55 +682,9 @@ impl Account {
     }
 }
 
-/// Suas médias: totais numa partida desta duração; participações de 0 a 1.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Usual {
-    pub games: usize,
-    totals: [f64; STATS.len()],
-    pub kp: Option<f64>,
-    pub damage_share: Option<f64>,
-}
-
-const STATS: [Stat; 6] = [
-    Stat::Cs,
-    Stat::Gold,
-    Stat::Damage,
-    Stat::Takedowns,
-    Stat::Deaths,
-    Stat::Vision,
-];
-
-impl Usual {
-    fn of(list: &[&Line], minutes: f64) -> Self {
-        let details: Vec<&Detail> = list.iter().filter_map(|g| g.detail.as_ref()).collect();
-        let mean = |f: fn(&Detail) -> f64| {
-            (details.len() >= MIN_AVERAGE)
-                .then(|| details.iter().map(|d| f(d)).sum::<f64>() / details.len() as f64)
-        };
-        Self {
-            games: list.len(),
-            totals: STATS.map(|s| {
-                let sum: f64 = list
-                    .iter()
-                    .map(|g| s.scale(g.total(s), g.minutes(), minutes))
-                    .sum();
-                sum / list.len() as f64
-            }),
-            kp: mean(|d| d.kp),
-            damage_share: mean(|d| d.damage_share),
-        }
-    }
-
-    /// Seu total médio, na duração pedida.
-    pub fn expected(&self, stat: Stat) -> f64 {
-        self.totals[STATS.iter().position(|s| *s == stat).unwrap_or(0)]
-    }
-}
-
 /// Quanto uma cópia da partida sabe: com o detalhe, e com fatos de versão mais nova.
 fn richness(l: &Line) -> (bool, i16) {
-    let facts = l.detail.as_ref().and_then(|d| d.facts.as_ref());
-    (l.detail.is_some(), facts.map_or(-1, |f| i16::from(f.v)))
+    (l.detail.is_some(), l.facts().map_or(-1, |f| i16::from(f.v)))
 }
 
 /// Por que um histórico de fora não entra.
@@ -826,7 +770,25 @@ impl Store {
 
     pub fn save(&mut self, path: &Path) -> std::io::Result<()> {
         self.version = VERSION;
-        crate::assets::write_atomic(path, &serde_json::to_vec(self).unwrap_or_default())
+        crate::fsx::write_atomic(path, &self.to_bytes())
+    }
+
+    /// O histórico como fica no arquivo (na versão atual).
+    pub fn to_bytes(&self) -> Vec<u8> {
+        /// Os campos de `Store` emprestados, com a versão de agora: o mesmo JSON sem copiar tudo.
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct File<'a> {
+            version: u32,
+            last: &'a str,
+            accounts: &'a BTreeMap<String, Account>,
+        }
+        serde_json::to_vec(&File {
+            version: VERSION,
+            last: &self.last,
+            accounts: &self.accounts,
+        })
+        .unwrap_or_default()
     }
 
     pub fn current(&self) -> Option<&Account> {
@@ -884,211 +846,11 @@ pub fn parse_lp(v: &Value, game: i64) -> Option<LpChange> {
     })
 }
 
-/// O que a tela inicial mostra.
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Home {
-    pub name: String,
-    pub tag: String,
-    pub icon: i64,
-    pub level: i64,
-    pub ranks: BTreeMap<Ladder, Vec<RankPoint>>,
-    pub games: Vec<Line>,
-    pub seasons: Vec<SeasonEnd>,
-    pub current_season: i64,
-    pub season: ClientSeason,
-    /// Partidas guardadas com o aviso de PDL, para a tela do elo (todas, não só as `SHOWN`).
-    pub lp_games: Vec<LpGame>,
-    /// Pontos da partida que se repetem nas suas últimas partidas do Rift.
-    pub recurring: Vec<crate::review::Habit>,
-    /// A regra ativa para a próxima partida, na rota mais jogada nas 20 últimas do Rift, e em quantas
-    /// das partidas desde que ela é a ativa ela foi cumprida (`history::next_rule`, a mesma conta do
-    /// "Seu plano").
-    pub rule: Option<crate::history::PlanRule>,
-}
-
-/// Uma ranqueada com o aviso de PDL: um ponto da evolução.
-#[derive(Debug, Clone, Default, Serialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LpGame {
-    /// Quando acabou (ms).
-    pub t: i64,
-    pub queue: i64,
-    pub champion: i64,
-    pub win: bool,
-    pub lp: LpChange,
-}
-
-impl Home {
-    pub fn of(a: &Account) -> Self {
-        let lp_games = a
-            .games
-            .iter()
-            .filter(|g| g.ladder().is_some() && !g.remake)
-            .filter_map(|g| {
-                let lp = g.lp.clone().filter(|lp| !lp.tier.is_empty())?;
-                Some(LpGame {
-                    t: g.created + g.duration * 1000,
-                    queue: g.queue,
-                    champion: g.champion,
-                    win: g.win,
-                    lp,
-                })
-            })
-            .collect();
-        Self {
-            name: a.name.clone(),
-            tag: a.tag.clone(),
-            icon: a.icon,
-            level: a.level,
-            ranks: a.ranks.clone(),
-            games: a
-                .games
-                .iter()
-                .take(SHOWN)
-                .map(|g| {
-                    // As mortes de cada partida são do plano da seleção: a inicial não usa.
-                    let mut g = g.clone();
-                    if let Some(f) = g.detail.as_mut().and_then(|d| d.facts.as_mut()) {
-                        f.deaths_log = None;
-                    }
-                    g
-                })
-                .collect(),
-            seasons: a.seasons.clone(),
-            current_season: a.current_season,
-            season: a.season.clone(),
-            lp_games,
-            recurring: crate::review::recurring(&a.games),
-            rule: crate::history::next_rule(&a.games, crate::history::rule_lane(None, &a.games)),
-        }
-    }
-}
-
-/// Uma métrica sua contra o próximo elo, nas partidas recentes.
-#[derive(Debug, Clone, Serialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct Gap {
-    pub id: &'static str,
-    /// Suas taxas por minuto e as da referência (mesmos campeões, mesmas partidas).
-    pub mine: f64,
-    pub reference: f64,
-    /// Diferença em fração da referência e o erro padrão dela (pela variação entre as partidas).
-    pub diff: f64,
-    pub error: f64,
-    /// Menos é melhor (mortes).
-    pub lower_better: bool,
-    /// A diferença passa de 2 erros padrão: dificilmente é só sorte.
-    pub sure: bool,
-}
-
-/// Você contra o próximo elo numa fila.
-#[derive(Debug, Clone, Default, Serialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct Compare {
-    /// Elo da referência ("platinum").
-    pub tier: String,
-    /// Partidas recentes na fila e quantas entraram na conta (as dos campeões com referência).
-    pub games: usize,
-    pub used: usize,
-    pub gaps: Vec<Gap>,
-}
-
-/// Métricas comparáveis com o lolalytics.
-const METRICS: [(&str, Stat); 5] = [
-    ("cs", Stat::Cs),
-    ("gold", Stat::Gold),
-    ("damage", Stat::Damage),
-    ("takedowns", Stat::Takedowns),
-    ("deaths", Stat::Deaths),
-];
-
-impl Account {
-    /// Ranqueadas recentes da fila que valem para a comparação.
-    pub fn recent(&self, ladder: Ladder) -> Vec<&Line> {
-        self.games
-            .iter()
-            .filter(|g| g.ladder() == Some(ladder) && !g.remake && g.rift())
-            .take(RECENT)
-            .collect()
-    }
-
-    /// Elo da referência da fila (o próximo).
-    pub fn target(&self, ladder: Ladder) -> &'static str {
-        next_tier(self.rank(ladder).map_or("", |r| r.tier.as_str()))
-    }
-
-    /// `(campeão, lane)` das ranqueadas recentes, dos mais jogados para os menos.
-    pub fn combos(&self, ladder: Ladder) -> Vec<(i64, String)> {
-        let mut count: BTreeMap<(i64, String), usize> = BTreeMap::new();
-        for g in self.recent(ladder) {
-            *count.entry((g.champion, g.lane.clone())).or_default() += 1;
-        }
-        let mut list: Vec<_> = count.into_iter().collect();
-        list.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-        list.into_iter().map(|(k, _)| k).collect()
-    }
-
-    /// Compara as ranqueadas recentes com a referência de cada campeão.
-    pub fn compare(&self, ladder: Ladder, refs: &BTreeMap<(i64, String), Reference>) -> Compare {
-        let recent = self.recent(ladder);
-        let pairs: Vec<(&Line, &Averages)> = recent
-            .iter()
-            .filter_map(|g| {
-                let r = refs.get(&(g.champion, g.lane.clone()))?;
-                Some((*g, &r.averages))
-            })
-            .collect();
-        let n = pairs.len() as f64;
-        let gaps = if pairs.len() < MIN_AVERAGE {
-            Vec::new()
-        } else {
-            METRICS
-                .iter()
-                .filter_map(|(id, stat)| {
-                    // O que a referência teria feito em cada partida, na duração dela.
-                    let expected: Option<Vec<f64>> = pairs
-                        .iter()
-                        .map(|(g, a)| a.expected(*stat, g.minutes()))
-                        .collect();
-                    let expected = expected?;
-                    let reference: f64 = expected.iter().sum();
-                    let mine: f64 = pairs.iter().map(|(g, _)| g.total(*stat)).sum();
-                    let minutes: f64 = pairs.iter().map(|(g, _)| g.minutes()).sum();
-                    // Razão dos totais, com o erro padrão do estimador de razão.
-                    let ratio = mine / reference;
-                    let squares: f64 = pairs
-                        .iter()
-                        .zip(&expected)
-                        .map(|((g, _), e)| (g.total(*stat) - ratio * e).powi(2))
-                        .sum();
-                    let diff = ratio - 1.0;
-                    let error = (squares / (n * (n - 1.0))).sqrt() / (reference / n);
-                    Some(Gap {
-                        id,
-                        mine: mine / minutes,
-                        reference: reference / minutes,
-                        diff,
-                        error,
-                        lower_better: *stat == Stat::Deaths,
-                        sure: diff.abs() > 2.0 * error && diff.abs() >= 0.02,
-                    })
-                })
-                .collect()
-        };
-        Compare {
-            tier: self.target(ladder).into(),
-            games: recent.len(),
-            used: pairs.len(),
-            gaps,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::game::tests::{details, kill, timeline};
+    use crate::lola::averages::{Averages, Reference};
     use serde_json::json;
 
     fn gold(division: u8, lp: i64) -> Rank {
@@ -1332,12 +1094,12 @@ mod tests {
             .clone();
         a.merge(full.clone());
         // A análise mostrou outra regra: grava uma vez só.
-        assert!(a.set_game_focus(77, Some("revenge")));
-        assert!(!a.set_game_focus(77, Some("revenge")));
-        assert!(
-            !a.set_game_focus(99, Some("revenge")),
-            "partida que não está aqui"
-        );
+        let revenge = Some(crate::review::RuleId::Cause(
+            crate::review::DeathTag::Revenge,
+        ));
+        assert!(a.set_game_focus(77, revenge));
+        assert!(!a.set_game_focus(77, revenge));
+        assert!(!a.set_game_focus(99, revenge), "partida que não está aqui");
         // Lida de novo (a análise aberta outra vez, o `fill`): a regra mostrada fica, sem mudar nada.
         assert!(!a.merge(full));
         let facts = |a: &Account| a.line(77).unwrap().detail.clone().unwrap().facts.unwrap();
@@ -1346,6 +1108,49 @@ mod tests {
         // Sem pontos a melhorar na análise: sem regra.
         assert!(a.set_game_focus(77, None));
         assert_eq!(facts(&a).focus, None);
+    }
+
+    #[test]
+    fn old_facts_with_the_removed_fields_still_load() {
+        // `profile.json` de antes guardava nos fatos o que aconteceu sem você e a regra da partida:
+        // a linha ainda lê, sem esses campos, e eles somem na próxima gravação.
+        let mut l = Line {
+            detail: Some(Detail {
+                facts: Some(crate::progress::Facts {
+                    deaths: 3,
+                    focus: Some("revenge".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..line(5, true)
+        };
+        let mut v = serde_json::to_value(&l).unwrap();
+        let old = json!({
+            "missedFights": 2,
+            "missedObjectives": 1,
+            "rule": "greedy",
+            "ruleKept": true,
+        });
+        let facts = v["detail"]["facts"].as_object_mut().unwrap();
+        facts.extend(old.as_object().unwrap().clone());
+        let back: Line = serde_json::from_value(v).unwrap();
+        assert_eq!(back, l);
+        let text = serde_json::to_string(&back).unwrap();
+        for k in ["missedFights", "missedObjectives", "\"rule\"", "ruleKept"] {
+            assert!(!text.contains(k), "{k}");
+        }
+        // A conta inteira também.
+        l.id = 6;
+        let mut a = serde_json::to_value(Account {
+            games: vec![l],
+            ..Default::default()
+        })
+        .unwrap();
+        let facts = a["games"][0]["detail"]["facts"].as_object_mut().unwrap();
+        facts.extend(old.as_object().unwrap().clone());
+        let a: Account = serde_json::from_value(a).unwrap();
+        assert_eq!(a.line(6).unwrap().facts().unwrap().deaths, 3);
     }
 
     #[test]
