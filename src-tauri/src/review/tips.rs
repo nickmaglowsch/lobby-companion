@@ -2,6 +2,153 @@
 //! (`Tip`), o foco e os momentos da linha do tempo que viram pontos.
 
 use super::*;
+use std::fmt;
+
+/// O id de uma métrica e do ponto (a melhorar ou destaque) que vem dela ou de um momento da
+/// partida. A janela usa o nome do serde (`review.tip.<id>`, `review.rule.<id>`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TipId {
+    // Métricas (`metrics`).
+    Cs,
+    Gold,
+    Damage,
+    Deaths,
+    Takedowns,
+    Kp,
+    DamageShare,
+    Vision,
+    Objectives,
+    Turrets,
+    // Momentos da partida (`moments`).
+    EarlyDeaths,
+    ObjectiveDeaths,
+    Caught,
+    CostlyDeath,
+    Thrown,
+    FarmDrop,
+    ControlWards,
+    LaneGold,
+    LaneCs,
+}
+
+impl TipId {
+    /// Todos, na ordem da declaração.
+    #[cfg(test)]
+    pub(crate) const ALL: [Self; 19] = [
+        Self::Cs,
+        Self::Gold,
+        Self::Damage,
+        Self::Deaths,
+        Self::Takedowns,
+        Self::Kp,
+        Self::DamageShare,
+        Self::Vision,
+        Self::Objectives,
+        Self::Turrets,
+        Self::EarlyDeaths,
+        Self::ObjectiveDeaths,
+        Self::Caught,
+        Self::CostlyDeath,
+        Self::Thrown,
+        Self::FarmDrop,
+        Self::ControlWards,
+        Self::LaneGold,
+        Self::LaneCs,
+    ];
+
+    /// A métrica vira ponto (`pick`)? Ouro repete CS e abates; dano a objetivos e torres depende
+    /// demais do campeão. Só estas nunca viram ponto, nem regra.
+    pub fn becomes_tip(self) -> bool {
+        !matches!(
+            self,
+            Self::Gold | Self::Takedowns | Self::Objectives | Self::Turrets | Self::DamageShare
+        )
+    }
+
+    /// Pontos que falam das mesmas mortes (no máximo `MAX_DEATH_TIPS` deles na lista).
+    pub fn about_deaths(self) -> bool {
+        matches!(
+            self,
+            Self::Deaths
+                | Self::CostlyDeath
+                | Self::EarlyDeaths
+                | Self::ObjectiveDeaths
+                | Self::Caught
+        )
+    }
+
+    /// O que a métrica pesa na hora de escolher o que mostrar.
+    fn weight(self) -> f64 {
+        match self {
+            Self::Deaths => 1.2,
+            Self::Cs => 1.1,
+            Self::Damage => 0.9,
+            Self::Kp | Self::Vision => 0.8,
+            _ => 0.6,
+        }
+    }
+}
+
+/// Uma regra (gatilho → ação, texto da janela em `review.rule.<id>`): a de um ponto a melhorar ou a
+/// de uma causa de morte. No JSON é só o nome do ponto ou da causa (eles nunca se repetem).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum RuleId {
+    Tip(TipId),
+    Cause(DeathTag),
+}
+
+impl From<TipId> for RuleId {
+    fn from(t: TipId) -> Self {
+        Self::Tip(t)
+    }
+}
+
+impl From<DeathTag> for RuleId {
+    fn from(t: DeathTag) -> Self {
+        Self::Cause(t)
+    }
+}
+
+impl RuleId {
+    /// A regra guardada como texto (`Facts::focus`); `None` se o app não a conhece (de uma versão
+    /// mais nova, por exemplo: o texto fica guardado como veio).
+    pub fn parse(s: &str) -> Option<Self> {
+        use serde::de::{IntoDeserializer, value::Error};
+        Self::deserialize(IntoDeserializer::<Error>::into_deserializer(s)).ok()
+    }
+}
+
+#[cfg(test)]
+impl RuleId {
+    /// Todas as regras que a janela conhece: a de cada ponto (`TipId::becomes_tip`) e a de cada
+    /// causa de morte.
+    pub(crate) fn all() -> Vec<Self> {
+        TipId::ALL
+            .into_iter()
+            .filter(|t| t.becomes_tip())
+            .map(Self::Tip)
+            .chain(DeathTag::ALL.map(Self::Cause))
+            .collect()
+    }
+}
+
+/// O nome do serde (o da janela), para guardar como texto e para a linha de comando.
+impl fmt::Display for RuleId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match serde_json::to_value(self) {
+            Ok(serde_json::Value::String(s)) => f.write_str(&s),
+            _ => Err(fmt::Error),
+        }
+    }
+}
+
+impl fmt::Display for TipId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        RuleId::Tip(*self).fmt(f)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -15,7 +162,7 @@ pub enum Verdict {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Metric {
-    pub id: &'static str,
+    pub id: TipId,
     pub mine: f64,
     /// Campeão na lane no próximo elo.
     pub reference: Option<f64>,
@@ -28,10 +175,10 @@ pub struct Metric {
 }
 
 /// Um ponto a melhorar (ou um destaque). O texto é da janela (`review.tip.<id>`), com estes números.
-#[derive(Debug, Clone, Serialize, PartialEq, Default)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Tip {
-    pub id: &'static str,
+    pub id: TipId,
     pub value: f64,
     /// Com o que se compara.
     pub target: f64,
@@ -47,15 +194,31 @@ pub struct Tip {
     pub(super) weight: f64,
 }
 
+impl Tip {
+    /// O ponto `id` sem números (o resto vem de quem o cria).
+    pub(super) fn of(id: TipId) -> Self {
+        Self {
+            id,
+            value: 0.0,
+            target: 0.0,
+            against: "",
+            times: Vec::new(),
+            gold: None,
+            chance: None,
+            weight: 0.0,
+        }
+    }
+}
+
 /// O ponto que mais custou na partida e a regra (gatilho → ação, texto da janela em
 /// `review.rule.<rule>`) para a próxima.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Focus {
     /// O id do ponto (`Tip::id`).
-    pub tip: &'static str,
-    /// O id do ponto ou, se ele é sobre mortes e uma causa se repete nelas, a da causa (`DeathTag`).
-    pub rule: &'static str,
+    pub tip: TipId,
+    /// A do ponto ou, se ele é sobre mortes e uma causa se repete nelas, a da causa (`DeathTag`).
+    pub rule: RuleId,
     /// Os momentos do ponto (ms); para a métrica de mortes, todas as suas.
     pub times: Vec<i64>,
 }
@@ -63,20 +226,20 @@ pub struct Focus {
 /// Uma causa que aparece em pelo menos tantas mortes de um ponto vira a regra do foco.
 const FOCUS_TAG_MIN: usize = 2;
 
-/// O foco: o primeiro de `tips` (já na ordem de `top`). Se ele é sobre mortes (`DEATH_TIPS`) e uma
+/// O foco: o primeiro de `tips` (já na ordem de `top`). Se ele é sobre mortes (`about_deaths`) e uma
 /// causa aparece em 2 ou mais das mortes dele (as de `times`; para a métrica `deaths`, todas), a
 /// regra é a causa mais comum (empate: a ordem de `DeathTag`); senão, a do próprio ponto.
 pub(crate) fn focus(tips: &[Tip], deaths: &[Death]) -> Option<Focus> {
     let tip = tips.first()?;
     let mut out = Focus {
         tip: tip.id,
-        rule: tip.id,
+        rule: tip.id.into(),
         times: tip.times.clone(),
     };
-    if !DEATH_TIPS.contains(&tip.id) {
+    if !tip.id.about_deaths() {
         return Some(out);
     }
-    let mine: Vec<&Death> = if tip.id == "deaths" {
+    let mine: Vec<&Death> = if tip.id == TipId::Deaths {
         out.times = deaths.iter().map(|d| d.t).collect();
         deaths.iter().collect()
     } else {
@@ -86,20 +249,9 @@ pub(crate) fn focus(tips: &[Tip], deaths: &[Death]) -> Option<Focus> {
         mine.iter().filter(|d| d.tags.contains(&tag)).count()
     });
     if let Some((tag, _)) = best.filter(|(_, n)| *n >= FOCUS_TAG_MIN) {
-        out.rule = tag.id();
+        out.rule = tag.into();
     }
     Some(out)
-}
-
-/// O que cada métrica pesa na hora de escolher o que mostrar.
-fn weight(id: &str) -> f64 {
-    match id {
-        "deaths" => 1.2,
-        "cs" => 1.1,
-        "damage" => 0.9,
-        "kp" | "vision" => 0.8,
-        _ => 0.6,
-    }
 }
 
 fn verdict(mine: f64, other: f64, lower_better: bool) -> Verdict {
@@ -117,14 +269,14 @@ fn verdict(mine: f64, other: f64, lower_better: bool) -> Verdict {
 }
 
 impl Metric {
-    pub(super) fn new(id: &'static str, mine: f64) -> Self {
+    pub(super) fn new(id: TipId, mine: f64) -> Self {
         Self {
             id,
             mine,
             reference: None,
             opponent: None,
             usual: None,
-            lower_better: id == "deaths",
+            lower_better: id == TipId::Deaths,
             verdict: None,
         }
     }
@@ -140,7 +292,7 @@ impl Metric {
     pub(super) fn judge(mut self) -> Self {
         // Uma morte a mais ou a menos não diz nada: a diferença precisa passar de uma.
         self.verdict = self.base().map(|(other, _)| {
-            if self.id == "deaths" && (self.mine - other).abs() < 1.5 {
+            if self.id == TipId::Deaths && (self.mine - other).abs() < 1.5 {
                 Verdict::Even
             } else {
                 verdict(self.mine, other, self.lower_better)
@@ -157,12 +309,11 @@ impl Metric {
             0.0
         };
         Some(Tip {
-            id: self.id,
             value: self.mine,
             target,
             against,
-            weight: off.min(1.0) * weight(self.id),
-            ..Default::default()
+            weight: off.min(1.0) * self.id.weight(),
+            ..Tip::of(self.id)
         })
     }
 }
@@ -198,52 +349,57 @@ pub(super) fn metrics(
     // CS não é função do suporte; no ARAM as tropas são de todos.
     if !support && g.map == RIFT_MAP {
         add(
-            "cs",
+            TipId::Cs,
             &|x| x.cs as f64 / minutes,
             rate(expected(Stat::Cs)),
             rate(mine(Stat::Cs)),
         );
     }
     add(
-        "gold",
+        TipId::Gold,
         &|x| x.gold as f64 / minutes,
         rate(expected(Stat::Gold)),
         rate(mine(Stat::Gold)),
     );
     add(
-        "damage",
+        TipId::Damage,
         &|x| x.damage as f64 / minutes,
         rate(expected(Stat::Damage)),
         rate(mine(Stat::Damage)),
     );
     add(
-        "deaths",
+        TipId::Deaths,
         &|x| x.deaths as f64,
         expected(Stat::Deaths),
         mine(Stat::Deaths),
     );
     add(
-        "takedowns",
+        TipId::Takedowns,
         &|x| (x.kills + x.assists) as f64,
         expected(Stat::Takedowns),
         mine(Stat::Takedowns),
     );
-    add("kp", &kp, None, usual.and_then(|u| u.kp));
+    add(TipId::Kp, &kp, None, usual.and_then(|u| u.kp));
     add(
-        "damageShare",
+        TipId::DamageShare,
         &share,
         None,
         usual.and_then(|u| u.damage_share),
     );
     if g.map == RIFT_MAP {
         add(
-            "vision",
+            TipId::Vision,
             &|x| x.vision as f64 / minutes,
             None,
             rate(mine(Stat::Vision)),
         );
-        add("objectives", &|x| x.objective_damage as f64, None, None);
-        add("turrets", &|x| x.turret_damage as f64, None, None);
+        add(
+            TipId::Objectives,
+            &|x| x.objective_damage as f64,
+            None,
+            None,
+        );
+        add(TipId::Turrets, &|x| x.turret_damage as f64, None, None);
     }
     out
 }
@@ -285,7 +441,7 @@ fn deaths_cost(deaths: &[Death], f: impl Fn(&Death) -> bool) -> (Option<f64>, Op
 /// Ouro e chance de um ponto que vem de uma métrica (CS e mortes; o resto fica sem custo).
 pub(super) fn price(g: &Game, me: usize, deaths: &[Death], tip: &mut Tip) {
     match tip.id {
-        "cs" => {
+        TipId::Cs => {
             // O total da comparação espalhado pela partida com a forma da curva da rota.
             let lane = g.players[me].lane.unwrap_or(MIDDLE);
             let end = g.minutes();
@@ -293,7 +449,7 @@ pub(super) fn price(g: &Game, me: usize, deaths: &[Death], tip: &mut Tip) {
             let (gold, chance) = farm_cost(g, me, |m| Some(versus::cs_along(total, lane, end, m)));
             (tip.gold, tip.chance) = (Some(gold), Some(chance));
         }
-        "deaths" => (tip.gold, tip.chance) = deaths_cost(deaths, |_| true),
+        TipId::Deaths => (tip.gold, tip.chance) = deaths_cost(deaths, |_| true),
         _ => {}
     }
 }
@@ -309,14 +465,13 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
     let death_tip = |id, value: f64, target: f64, f: &dyn Fn(&Death) -> bool, weight: f64| {
         let (gold, chance) = deaths_cost(deaths, f);
         Tip {
-            id,
             value,
             target,
             times: times(f),
             gold,
             chance,
             weight,
-            ..Default::default()
+            ..Tip::of(id)
         }
     };
     let lane = g.players[me].lane;
@@ -325,7 +480,7 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
     if early_deaths(n, lane) {
         bad(
             &mut out,
-            death_tip("earlyDeaths", n as f64, 0.0, &early, 0.7),
+            death_tip(TipId::EarlyDeaths, n as f64, 0.0, &early, 0.7),
         );
     }
     let lost = |d: &Death| d.lost.is_some();
@@ -333,7 +488,7 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
     if n > 0.0 {
         bad(
             &mut out,
-            death_tip("objectiveDeaths", n, 0.0, &lost, 0.3 + 0.2 * n),
+            death_tip(TipId::ObjectiveDeaths, n, 0.0, &lost, 0.3 + 0.2 * n),
         );
     }
     let caught = |d: &Death| d.caught;
@@ -342,7 +497,7 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
         let (n, total) = (n as f64, deaths.len() as f64);
         bad(
             &mut out,
-            death_tip("caught", n, total, &caught, 0.2 + 0.15 * n),
+            death_tip(TipId::Caught, n, total, &caught, 0.2 + 0.15 * n),
         );
     }
     // A morte que mais custou, com o detalhe dela na janela (achada pelo tempo), se ela já não é o
@@ -357,7 +512,7 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
         let one = |x: &Death| x.t == d.t;
         bad(
             &mut out,
-            death_tip("costlyDeath", d.loss.total as f64, 0.0, &one, 0.5),
+            death_tip(TipId::CostlyDeath, d.loss.total as f64, 0.0, &one, 0.5),
         );
     }
     // Vantagem jogada fora.
@@ -371,11 +526,10 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
         bad(
             &mut out,
             Tip {
-                id: "thrown",
                 value: win,
                 times: vec![t],
                 weight: 0.5,
-                ..Default::default()
+                ..Tip::of(TipId::Thrown)
             },
         );
     }
@@ -393,13 +547,12 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
             bad(
                 &mut out,
                 Tip {
-                    id: "farmDrop",
                     value: after,
                     target: before,
                     gold: Some(gold),
                     chance: Some(chance),
                     weight: 0.45,
-                    ..Default::default()
+                    ..Tip::of(TipId::FarmDrop)
                 },
             );
         }
@@ -411,10 +564,9 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
             bad(
                 &mut out,
                 Tip {
-                    id: "controlWards",
                     target: foe as f64,
                     weight: 0.25,
-                    ..Default::default()
+                    ..Tip::of(TipId::ControlWards)
                 },
             );
         }
@@ -430,19 +582,24 @@ pub(super) fn moments(g: &Game, me: usize, deaths: &[Death], points: &[Point]) -
                     ..Default::default()
                 };
                 let tip = Tip {
-                    id,
                     value: d as f64,
                     gold: Some(gold),
                     chance: Some(winprob::cost(g, team, minute * 60_000, &shift)),
                     weight: 0.35 + 0.15 * (d.abs() as f64 / cut as f64).min(3.0),
-                    ..Default::default()
+                    ..Tip::of(id)
                 };
                 out.push((d < 0, tip));
             }
         };
-        lane_tip("laneGold", diff(15, |s| s.gold), lane_gold(lane), 15, 1.0);
+        lane_tip(
+            TipId::LaneGold,
+            diff(15, |s| s.gold),
+            lane_gold(lane),
+            15,
+            1.0,
+        );
         if let Some(cut) = lane_cs(lane) {
-            lane_tip("laneCs", diff(10, |s| s.cs), cut, 10, minion_gold(0));
+            lane_tip(TipId::LaneCs, diff(10, |s| s.cs), cut, 10, minion_gold(0));
         }
     }
     out

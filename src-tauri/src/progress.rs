@@ -1515,7 +1515,9 @@ mod tests {
     #[test]
     fn rule_shows_once_at_the_start_and_stays_longer() {
         let ruled = || LivePlan {
-            rule: Some("greedy"),
+            rule: Some(crate::review::RuleId::Cause(
+                crate::review::DeathTag::Greedy,
+            )),
             ..plan()
         };
         let p = me(0, 0, 0);

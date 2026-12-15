@@ -585,15 +585,16 @@ impl Account {
 
     /// Guarda nos fatos da partida `id` a regra do foco que a análise mostrou
     /// (`Facts::focus`). `false` = nada mudou (sem a partida, sem os fatos ou a mesma regra).
-    pub fn set_game_focus(&mut self, id: i64, rule: Option<&str>) -> bool {
+    pub fn set_game_focus(&mut self, id: i64, rule: Option<crate::review::RuleId>) -> bool {
+        let rule = rule.map(|r| r.to_string());
         let facts = self
             .games
             .iter_mut()
             .find(|g| g.id == id)
             .and_then(Line::facts_mut);
         match facts {
-            Some(f) if f.focus.as_deref() != rule => {
-                f.focus = rule.map(str::to_string);
+            Some(f) if f.focus != rule => {
+                f.focus = rule;
                 true
             }
             _ => false,
@@ -1093,12 +1094,12 @@ mod tests {
             .clone();
         a.merge(full.clone());
         // A análise mostrou outra regra: grava uma vez só.
-        assert!(a.set_game_focus(77, Some("revenge")));
-        assert!(!a.set_game_focus(77, Some("revenge")));
-        assert!(
-            !a.set_game_focus(99, Some("revenge")),
-            "partida que não está aqui"
-        );
+        let revenge = Some(crate::review::RuleId::Cause(
+            crate::review::DeathTag::Revenge,
+        ));
+        assert!(a.set_game_focus(77, revenge));
+        assert!(!a.set_game_focus(77, revenge));
+        assert!(!a.set_game_focus(99, revenge), "partida que não está aqui");
         // Lida de novo (a análise aberta outra vez, o `fill`): a regra mostrada fica, sem mudar nada.
         assert!(!a.merge(full));
         let facts = |a: &Account| a.line(77).unwrap().detail.clone().unwrap().facts.unwrap();

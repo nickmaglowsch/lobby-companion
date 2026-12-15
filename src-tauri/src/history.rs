@@ -15,7 +15,7 @@ use crate::game::Zone;
 use crate::profile::Line;
 use crate::progress::{DeathFact, FACTS_V, Facts};
 use crate::review::{
-    self, DeathKind, DeathTag, GamePhase, HABIT_GAMES, HABIT_RULES, Habit, HabitRule,
+    self, DeathKind, DeathTag, GamePhase, HABIT_GAMES, HABIT_RULES, Habit, HabitRule, RuleId, TipId,
 };
 use crate::scout::{LANES, SUPPORT};
 use serde::Serialize;
@@ -76,7 +76,7 @@ const ZONES: [Zone; 8] = [
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanHabit {
-    pub id: &'static str,
+    pub id: TipId,
     pub games: usize,
     pub total: usize,
     pub fixed: bool,
@@ -140,7 +140,7 @@ pub struct HistoryPlan {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanRule {
-    pub rule: &'static str,
+    pub rule: RuleId,
     pub games: usize,
     pub kept: usize,
 }
@@ -151,7 +151,7 @@ pub struct PlanRule {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RuleCheck {
-    pub rule: &'static str,
+    pub rule: RuleId,
     pub kept: bool,
     pub games: usize,
     pub kept_games: usize,
@@ -287,22 +287,22 @@ fn lost_phase(recent: &[&Line]) -> Option<PlanShare<GamePhase>> {
 /// Partidas com foco olhadas para a regra ativa sem hábito (`active_rule`).
 const FOCUS_GAMES: usize = 5;
 
-pub(crate) fn active_rule(before: &[Line], lane: Option<usize>) -> Option<&'static str> {
+pub(crate) fn active_rule(before: &[Line], lane: Option<usize>) -> Option<RuleId> {
     let (_, chosen) = chosen(before, lane);
     let recent = &chosen[..chosen.len().min(HABIT_GAMES)];
     if recent.len() >= MIN_GAMES
         && let Some(h) = review::habits(recent.iter().copied()).first()
     {
-        return Some(h.id);
+        return Some(h.id.into());
     }
     let wanted = lane.and_then(|i| LANES.get(i)).copied();
     // Empate: a que apareceu primeiro (a mais recente).
     let focus = |same: bool| {
-        let rules: Vec<&'static str> = before
+        let rules: Vec<RuleId> = before
             .iter()
             .filter(|l| l.counts() && (!same || Some(l.lane.as_str()) == wanted))
-            .filter_map(|l| review::rule_id(l.facts()?.focus.as_deref()?))
-            .filter(|r| checkable(r))
+            .filter_map(|l| RuleId::parse(l.facts()?.focus.as_deref()?))
+            .filter(|r| checkable(*r))
             .take(FOCUS_GAMES)
             .collect();
         // Uma repetida nunca passa a primeira vez dela (`most_common` só troca com mais).
@@ -326,7 +326,7 @@ pub(crate) fn active_rule(before: &[Line], lane: Option<usize>) -> Option<&'stat
 /// - As métricas contra a referência do elo ou o oponente (CS, dano, mortes, participação, visão),
 ///   a morte que mais custou, a vantagem jogada fora e a queda do farm dependem do que os fatos não
 ///   guardam: `None`.
-pub(crate) fn kept(rule: &str, f: &Facts, lane: Option<usize>) -> Option<bool> {
+pub(crate) fn kept(rule: RuleId, f: &Facts, lane: Option<usize>) -> Option<bool> {
     let deaths = f.deaths_log.as_deref();
     match check_of(rule)? {
         Check::Habit(fired) => fired(lane, f).map(|x| !x),
@@ -350,23 +350,21 @@ enum Check {
 }
 
 /// Como conferir a regra pelos fatos; `None` = não dá.
-fn check_of(rule: &str) -> Option<Check> {
-    if let Some((_, fired)) = HABIT_RULES.iter().find(|(id, _)| *id == rule) {
-        return Some(Check::Habit(*fired));
-    }
-    if let Some(tag) = DeathTag::ALL.into_iter().find(|t| t.id() == rule) {
-        return Some(Check::Cause(tag));
-    }
+fn check_of(rule: RuleId) -> Option<Check> {
     match rule {
-        "objectiveDeaths" => Some(Check::ObjectiveDeaths),
-        "controlWards" => Some(Check::ControlWards),
-        _ => None,
+        RuleId::Cause(tag) => Some(Check::Cause(tag)),
+        RuleId::Tip(TipId::ObjectiveDeaths) => Some(Check::ObjectiveDeaths),
+        RuleId::Tip(TipId::ControlWards) => Some(Check::ControlWards),
+        RuleId::Tip(tip) => HABIT_RULES
+            .iter()
+            .find(|(id, _)| *id == tip)
+            .map(|(_, fired)| Check::Habit(*fired)),
     }
 }
 
 /// Dá para conferir a regra pelos fatos (`kept` não devolve sempre `None`): as dos hábitos, as
 /// causas de morte, as mortes em objetivo e as detectoras.
-pub(crate) fn checkable(rule: &str) -> bool {
+pub(crate) fn checkable(rule: RuleId) -> bool {
     check_of(rule).is_some()
 }
 
@@ -377,7 +375,7 @@ fn with_facts(l: &Line) -> Option<&Facts> {
 
 /// Das partidas a partir de `from` (ela inclusive, para as mais velhas), as seguidas com os fatos em
 /// que `rule` era a ativa (até `RULE_GAMES`): em quantas dava para conferir e em quantas foi cumprida.
-fn record(lines: &[Line], from: usize, rule: &str) -> (usize, usize) {
+fn record(lines: &[Line], from: usize, rule: RuleId) -> (usize, usize) {
     let (mut seen, mut games, mut kept_n) = (0, 0, 0);
     for j in from..lines.len() {
         let Some(f) = with_facts(&lines[j]) else {
@@ -537,6 +535,9 @@ mod tests {
     use crate::progress::Facts;
 
     const JUNGLE: usize = 1;
+    const GREEDY: RuleId = RuleId::Cause(DeathTag::Greedy);
+    const REVENGE: RuleId = RuleId::Cause(DeathTag::Revenge);
+    const CAUGHT: RuleId = RuleId::Tip(TipId::Caught);
 
     fn death(t: i64, zone: Zone, kind: DeathKind) -> DeathFact {
         DeathFact {
@@ -773,10 +774,10 @@ mod tests {
         assert_eq!(
             got,
             [
-                ("caught", 10, 20, false),
-                ("earlyDeaths", 7, 20, false),
+                (TipId::Caught, 10, 20, false),
+                (TipId::EarlyDeaths, 7, 20, false),
                 // Corrigido: era hábito antes e agora não aparece.
-                ("laneGold", 0, 20, true),
+                (TipId::LaneGold, 0, 20, true),
             ]
         );
     }
@@ -935,11 +936,11 @@ mod tests {
         // A inicial (rota mais jogada) e o "Seu plano" na mesma rota dão a mesma regra e o mesmo
         // histórico; a partida no meio usa a regra do meio.
         let home = next_rule(&lines, rule_lane(None, &lines)).unwrap();
-        assert_eq!(home.rule, "caught");
+        assert_eq!(home.rule, CAUGHT);
         assert_eq!(plan(&lines, Some(JUNGLE), 0).rule, Some(home.clone()));
         assert_eq!(
             next_rule(&lines, rule_lane(Some("middle"), &lines)).map(|r| r.rule),
-            Some("revenge")
+            Some(REVENGE)
         );
         assert_eq!(next_rule(&[], None), None);
         let json = serde_json::to_value(&home).unwrap();
@@ -957,9 +958,12 @@ mod tests {
                 l
             })
             .collect();
-        assert_eq!(active_rule(&lines, Some(JUNGLE)), Some("earlyDeaths"));
+        assert_eq!(
+            active_rule(&lines, Some(JUNGLE)),
+            Some(TipId::EarlyDeaths.into())
+        );
         // Com 4 partidas não há hábito: vale o foco da mais nova.
-        assert_eq!(active_rule(&lines[1..], Some(JUNGLE)), Some("greedy"));
+        assert_eq!(active_rule(&lines[1..], Some(JUNGLE)), Some(GREEDY));
         // Sem hábito: o foco da partida mais nova da mesma rota que tem um...
         lines = vec![
             with_focus(1, "middle", Some("revenge"), &[]),
@@ -967,11 +971,11 @@ mod tests {
             with_focus(3, "jungle", Some("caught"), &[]),
             with_focus(4, "middle", Some("laneCs"), &[]),
         ];
-        assert_eq!(active_rule(&lines, Some(JUNGLE)), Some("caught"));
-        assert_eq!(active_rule(&lines, Some(MIDDLE)), Some("revenge"));
+        assert_eq!(active_rule(&lines, Some(JUNGLE)), Some(CAUGHT));
+        assert_eq!(active_rule(&lines, Some(MIDDLE)), Some(REVENGE));
         // ... e, sem nenhuma na rota (ou sem rota), a mais nova de qualquer uma.
-        assert_eq!(active_rule(&lines, Some(0)), Some("revenge"));
-        assert_eq!(active_rule(&lines, None), Some("revenge"));
+        assert_eq!(active_rule(&lines, Some(0)), Some(REVENGE));
+        assert_eq!(active_rule(&lines, None), Some(REVENGE));
         // Regra que a janela não conhece, refeita e ARAM não valem.
         lines[0]
             .detail
@@ -986,7 +990,7 @@ mod tests {
             map: 12,
             ..with_focus(5, "middle", Some("deaths"), &[])
         });
-        assert_eq!(active_rule(&lines, Some(MIDDLE)), Some("caught"));
+        assert_eq!(active_rule(&lines, Some(MIDDLE)), Some(CAUGHT));
         assert_eq!(active_rule(&[], Some(MIDDLE)), None);
         // Foco que os fatos não conferem (CS contra o elo) é pulado: vale o mais novo que confere.
         let lines = vec![
@@ -994,9 +998,14 @@ mod tests {
             with_focus(2, "jungle", Some("vision"), &[]),
             with_focus(3, "jungle", Some("greedy"), &[]),
         ];
-        assert_eq!(active_rule(&lines, Some(JUNGLE)), Some("greedy"));
-        assert!(checkable("objectiveDeaths") && checkable("laneCs") && checkable("revenge"));
-        assert!(!checkable("cs") && !checkable("costlyDeath") && !checkable("thrown"));
+        assert_eq!(active_rule(&lines, Some(JUNGLE)), Some(GREEDY));
+        for r in [TipId::ObjectiveDeaths, TipId::LaneCs] {
+            assert!(checkable(r.into()), "{r}");
+        }
+        assert!(checkable(REVENGE));
+        for r in [TipId::Cs, TipId::CostlyDeath, TipId::Thrown] {
+            assert!(!checkable(r.into()), "{r}");
+        }
         // `kept` e `checkable` concordam em todas as regras da análise.
         let f = Facts {
             deaths_log: Some(vec![]),
@@ -1005,7 +1014,7 @@ mod tests {
             cs_diff10: Some(0.0),
             ..Default::default()
         };
-        for r in review::RULES {
+        for r in RuleId::all() {
             assert_eq!(kept(r, &f, Some(MIDDLE)).is_some(), checkable(r), "{r}");
         }
     }
@@ -1023,48 +1032,90 @@ mod tests {
             f(&mut x);
             x
         };
-        let k = |rule: &str, f: &Facts, lane: usize| kept(rule, f, Some(lane));
+        let k = |rule: RuleId, f: &Facts, lane: usize| kept(rule, f, Some(lane));
         // Mortes cedo: 4 no meio já disparam; 3 só no caçador.
         assert_eq!(
-            k("earlyDeaths", &with(&|f| f.deaths15 = 4), MIDDLE),
+            k(
+                TipId::EarlyDeaths.into(),
+                &with(&|f| f.deaths15 = 4),
+                MIDDLE
+            ),
             Some(false)
         );
         assert_eq!(
-            k("earlyDeaths", &with(&|f| f.deaths15 = 3), MIDDLE),
+            k(
+                TipId::EarlyDeaths.into(),
+                &with(&|f| f.deaths15 = 3),
+                MIDDLE
+            ),
             Some(true)
         );
         assert_eq!(
-            k("earlyDeaths", &with(&|f| f.deaths15 = 3), JUNGLE),
+            k(
+                TipId::EarlyDeaths.into(),
+                &with(&|f| f.deaths15 = 3),
+                JUNGLE
+            ),
             Some(false)
         );
         // Pego: 2 já é o ponto.
-        assert_eq!(k("caught", &with(&|f| f.caught = 2), MIDDLE), Some(false));
-        assert_eq!(k("caught", &with(&|f| f.caught = 1), MIDDLE), Some(true));
+        assert_eq!(
+            k(TipId::Caught.into(), &with(&|f| f.caught = 2), MIDDLE),
+            Some(false)
+        );
+        assert_eq!(
+            k(TipId::Caught.into(), &with(&|f| f.caught = 1), MIDDLE),
+            Some(true)
+        );
         // Ouro aos 15: atrás pelo corte da rota (atirador 1.700); na frente cumpre; sem o dado, nada.
         assert_eq!(
-            k("laneGold", &with(&|f| f.gold_diff15 = Some(-1700.0)), 3),
+            k(
+                TipId::LaneGold.into(),
+                &with(&|f| f.gold_diff15 = Some(-1700.0)),
+                3
+            ),
             Some(false)
         );
         assert_eq!(
-            k("laneGold", &with(&|f| f.gold_diff15 = Some(-1600.0)), 3),
+            k(
+                TipId::LaneGold.into(),
+                &with(&|f| f.gold_diff15 = Some(-1600.0)),
+                3
+            ),
             Some(true)
         );
         assert_eq!(
-            k("laneGold", &with(&|f| f.gold_diff15 = Some(3000.0)), 3),
+            k(
+                TipId::LaneGold.into(),
+                &with(&|f| f.gold_diff15 = Some(3000.0)),
+                3
+            ),
             Some(true)
         );
-        assert_eq!(k("laneGold", &base, 3), None);
+        assert_eq!(k(TipId::LaneGold.into(), &base, 3), None);
         // CS aos 10: o suporte não tem a regra.
         assert_eq!(
-            k("laneCs", &with(&|f| f.cs_diff10 = Some(-17.0)), MIDDLE),
+            k(
+                TipId::LaneCs.into(),
+                &with(&|f| f.cs_diff10 = Some(-17.0)),
+                MIDDLE
+            ),
             Some(false)
         );
         assert_eq!(
-            k("laneCs", &with(&|f| f.cs_diff10 = Some(-16.0)), MIDDLE),
+            k(
+                TipId::LaneCs.into(),
+                &with(&|f| f.cs_diff10 = Some(-16.0)),
+                MIDDLE
+            ),
             Some(true)
         );
         assert_eq!(
-            k("laneCs", &with(&|f| f.cs_diff10 = Some(-40.0)), SUPPORT),
+            k(
+                TipId::LaneCs.into(),
+                &with(&|f| f.cs_diff10 = Some(-40.0)),
+                SUPPORT
+            ),
             None
         );
         // Morte com objetivo do inimigo logo depois; sem a lista das mortes, nada.
@@ -1073,20 +1124,30 @@ mod tests {
             ..death(600, Zone::River, DeathKind::Skirmish)
         };
         let died = |d: DeathFact| with(&move |f: &mut Facts| f.deaths_log = Some(vec![d.clone()]));
-        assert_eq!(k("objectiveDeaths", &died(lost), MIDDLE), Some(false));
+        assert_eq!(
+            k(TipId::ObjectiveDeaths.into(), &died(lost), MIDDLE),
+            Some(false)
+        );
         let plain = death(600, Zone::River, DeathKind::Skirmish);
         assert_eq!(
-            k("objectiveDeaths", &died(plain.clone()), MIDDLE),
+            k(TipId::ObjectiveDeaths.into(), &died(plain.clone()), MIDDLE),
             Some(true)
         );
-        assert_eq!(k("objectiveDeaths", &Facts::default(), MIDDLE), None);
-        // Detectoras: comprou uma; o suporte não tem a regra.
-        assert_eq!(k("controlWards", &base, MIDDLE), Some(false));
         assert_eq!(
-            k("controlWards", &with(&|f| f.control_wards = 1), MIDDLE),
+            k(TipId::ObjectiveDeaths.into(), &Facts::default(), MIDDLE),
+            None
+        );
+        // Detectoras: comprou uma; o suporte não tem a regra.
+        assert_eq!(k(TipId::ControlWards.into(), &base, MIDDLE), Some(false));
+        assert_eq!(
+            k(
+                TipId::ControlWards.into(),
+                &with(&|f| f.control_wards = 1),
+                MIDDLE
+            ),
             Some(true)
         );
-        assert_eq!(k("controlWards", &base, SUPPORT), None);
+        assert_eq!(k(TipId::ControlWards.into(), &base, SUPPORT), None);
         // Cada causa: nenhuma morte com ela. Fatos de antes das causas, ou sem as mortes: nada.
         for tag in DeathTag::ALL {
             let marked = DeathFact {
@@ -1094,12 +1155,12 @@ mod tests {
                 ..plain.clone()
             };
             assert_eq!(
-                k(tag.id(), &died(marked.clone()), MIDDLE),
+                k(tag.into(), &died(marked.clone()), MIDDLE),
                 Some(false),
                 "{tag:?}"
             );
             assert_eq!(
-                k(tag.id(), &died(plain.clone()), MIDDLE),
+                k(tag.into(), &died(plain.clone()), MIDDLE),
                 Some(true),
                 "{tag:?}"
             );
@@ -1107,30 +1168,30 @@ mod tests {
                 v: FACTS_V - 1,
                 ..died(marked)
             };
-            assert_eq!(k(tag.id(), &old, MIDDLE), None, "{tag:?}");
-            assert_eq!(k(tag.id(), &Facts::default(), MIDDLE), None, "{tag:?}");
+            assert_eq!(k(tag.into(), &old, MIDDLE), None, "{tag:?}");
+            assert_eq!(k(tag.into(), &Facts::default(), MIDDLE), None, "{tag:?}");
         }
-        assert_eq!(k(Greedy.id(), &base, MIDDLE), Some(true));
+        assert_eq!(k(Greedy.into(), &base, MIDDLE), Some(true));
         // O que os fatos não guardam: nada, em qualquer partida.
         let unchecked = [
-            "cs",
-            "damage",
-            "deaths",
-            "kp",
-            "vision",
-            "costlyDeath",
-            "thrown",
-            "farmDrop",
-        ];
+            TipId::Cs,
+            TipId::Damage,
+            TipId::Deaths,
+            TipId::Kp,
+            TipId::Vision,
+            TipId::CostlyDeath,
+            TipId::Thrown,
+            TipId::FarmDrop,
+        ]
+        .map(RuleId::from);
         let full = with(&|f| {
             f.gold_diff15 = Some(0.0);
             f.cs_diff10 = Some(0.0);
         });
-        for rule in review::RULES {
+        for rule in RuleId::all() {
             let got = k(rule, &full, MIDDLE);
             assert_eq!(got.is_none(), unchecked.contains(&rule), "{rule}: {got:?}");
         }
-        assert_eq!(k("nada", &full, MIDDLE), None);
     }
 
     /// Partidas no meio, sem hábito, da mais nova para a mais velha: o foco de cada uma é a regra da
@@ -1164,7 +1225,7 @@ mod tests {
         assert_eq!(
             r,
             RuleCheck {
-                rule: "greedy",
+                rule: GREEDY,
                 kept: false,
                 games: 3,
                 kept_games: 2
@@ -1173,7 +1234,7 @@ mod tests {
         // Na 3, a regra era a mesma desde ela: 1 de 1.
         let r = game_rule(&lines, 3).unwrap();
         assert_eq!((r.kept, r.games, r.kept_games), (true, 1, 1));
-        assert_eq!(game_rule(&lines, 4).unwrap().rule, "revenge");
+        assert_eq!(game_rule(&lines, 4).unwrap().rule, REVENGE);
         // A mais velha não tinha regra; partida que não está aqui, nada.
         assert_eq!(game_rule(&lines, 5), None);
         assert_eq!(game_rule(&lines, 99), None);
@@ -1186,7 +1247,7 @@ mod tests {
         assert_eq!(game_rule(&unchecked, 1), None);
         // ... e ela não entra no "cumprida em": vale, mas não se confere.
         let mixed = chain(&[(None, false), (Some("cs"), false), (Some("cs"), false)]);
-        assert_eq!(record(&mixed, 0, "cs"), (0, 0));
+        assert_eq!(record(&mixed, 0, TipId::Cs.into()), (0, 0));
     }
 
     #[test]
@@ -1203,7 +1264,7 @@ mod tests {
         assert_eq!(
             p.rule,
             Some(PlanRule {
-                rule: "greedy",
+                rule: GREEDY,
                 games: 3,
                 kept: 2
             })
@@ -1222,7 +1283,7 @@ mod tests {
         set(&mut lines, 0, "caught");
         assert_eq!(
             plan(&lines, Some(MIDDLE), 0).rule.map(|r| r.rule),
-            Some("greedy")
+            Some(GREEDY)
         );
         // Repetida tanto quanto a outra e mais recente, a regra nova entra, ainda sem partidas.
         set(&mut lines, 1, "caught");
@@ -1230,7 +1291,7 @@ mod tests {
         assert_eq!(
             p.rule,
             Some(PlanRule {
-                rule: "caught",
+                rule: CAUGHT,
                 games: 0,
                 kept: 0
             })
@@ -1261,14 +1322,14 @@ mod tests {
         }
         assert_eq!(a.games, b.games);
         let rule = |a: &Account, id| game_rule(&a.games, id).map(|r| (r.rule, r.kept));
-        assert_eq!(rule(&a, 1), Some(("greedy", false)));
-        assert_eq!(rule(&a, 2), Some(("revenge", true)));
+        assert_eq!(rule(&a, 1), Some((GREEDY, false)));
+        assert_eq!(rule(&a, 2), Some((REVENGE, true)));
         assert_eq!(rule(&a, 3), None);
         // Lida de novo: nada muda.
         assert!(!a.merge(lines[0].clone()));
         // A análise da 2 mostrou outra regra: ela vira a regra ativa da 1.
-        assert!(a.set_game_focus(2, Some("caught")));
-        assert_eq!(rule(&a, 1), Some(("caught", true)));
+        assert!(a.set_game_focus(2, Some(CAUGHT)));
+        assert_eq!(rule(&a, 1), Some((CAUGHT, true)));
     }
 
     #[test]

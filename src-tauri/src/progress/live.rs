@@ -44,7 +44,7 @@ pub struct LivePlan {
     pub(super) achievements: Vec<LiveAchievement>,
     pub(super) best_cs10: Option<f64>,
     /// A regra ativa para esta partida (`career::live_rule`): vira um aviso no começo dela.
-    pub rule: Option<&'static str>,
+    pub rule: Option<crate::review::RuleId>,
 }
 
 /// Uma conquista que acende na partida: o valor de antes dela, a medalha de agora e a regra.
@@ -323,7 +323,7 @@ impl Live {
             if let Some(rule) = self.plan.rule.filter(|_| start < RULE_LATE) {
                 self.queue.push_front(LiveToast {
                     kind: "rule",
-                    id: rule.into(),
+                    id: rule.to_string(),
                     medal: 0,
                     value: 0.0,
                 });

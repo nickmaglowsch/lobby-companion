@@ -509,7 +509,7 @@ pub async fn history_plan(shared: &Shared) -> Option<crate::history::HistoryPlan
 /// A regra ativa para a partida que começa (`history::active_rule`, a mesma do "Seu plano"): a rota é
 /// a sua posição na seleção (sem ela, a mais jogada nas 20 últimas do Rift). Vai para o
 /// `Snapshot::live_rule` (tela de carregamento) e para o aviso do overlay (`LivePlan::rule`).
-pub async fn live_rule(shared: &Shared) -> Option<&'static str> {
+pub async fn live_rule(shared: &Shared) -> Option<crate::review::RuleId> {
     let position = crate::app::my_lane(shared).await;
     let store = shared.career.store.lock().await;
     let a = store.current()?;

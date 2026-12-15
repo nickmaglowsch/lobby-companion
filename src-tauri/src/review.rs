@@ -41,14 +41,7 @@ const SWING: i64 = 90_000;
 const MIN_SWING: f64 = 0.08;
 const MAX_TIPS: usize = 5;
 const MAX_HIGHLIGHTS: usize = 3;
-/// Pontos que falam das mesmas mortes (no máximo `MAX_DEATH_TIPS` deles na lista).
-const DEATH_TIPS: [&str; 5] = [
-    "deaths",
-    "costlyDeath",
-    "earlyDeaths",
-    "objectiveDeaths",
-    "caught",
-];
+/// No máximo tantos pontos que falam das mesmas mortes (`TipId::about_deaths`) na lista.
 const MAX_DEATH_TIPS: usize = 3;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -216,7 +209,7 @@ fn top(mut list: Vec<Tip>, max: usize) -> Vec<Tip> {
     list.sort_by(|a, b| key(b).total_cmp(&key(a)));
     let mut deaths = 0;
     list.retain(|t| {
-        let death = DEATH_TIPS.contains(&t.id);
+        let death = t.id.about_deaths();
         deaths += usize::from(death);
         !death || deaths <= MAX_DEATH_TIPS
     });
@@ -261,16 +254,12 @@ fn pick(
     let rift = g.map == RIFT_MAP;
     let (mut tips, mut highlights) = (Vec::new(), Vec::new());
     for m in metrics {
-        // Ouro repete CS e abates; dano a objetivos e torres depende demais do campeão.
-        if matches!(
-            m.id,
-            "gold" | "takedowns" | "objectives" | "turrets" | "damageShare"
-        ) {
+        if !m.id.becomes_tip() {
             continue;
         }
         let Some(mut t) = m.tip() else { continue };
         // As mortes só têm custo como ponto a melhorar.
-        if rift && (m.verdict == Some(Verdict::Bad) || m.id == "cs") {
+        if rift && (m.verdict == Some(Verdict::Bad) || m.id == TipId::Cs) {
             price(g, me, deaths, &mut t);
         }
         match m.verdict {
@@ -482,11 +471,11 @@ mod tests {
         review(&g, 1, &line, Some(reference()), None)
     }
 
-    fn metric<'a>(r: &'a Review, id: &str) -> &'a Metric {
+    fn metric(r: &Review, id: TipId) -> &Metric {
         r.metrics.iter().find(|m| m.id == id).unwrap()
     }
 
-    fn ids(list: &[Tip]) -> Vec<&str> {
+    fn ids(list: &[Tip]) -> Vec<TipId> {
         list.iter().map(|t| t.id).collect()
     }
 
@@ -494,24 +483,24 @@ mod tests {
     fn compares_with_the_reference() {
         let r = run(Vec::new());
         // 180 de CS em 30 min = 6/min contra 8/min; 18 mil de dano contra 12 mil.
-        let cs = metric(&r, "cs");
+        let cs = metric(&r, TipId::Cs);
         assert_eq!((cs.mine, cs.reference), (6.0, Some(8.0)));
         assert_eq!(cs.verdict, Some(Verdict::Bad));
-        assert_eq!(metric(&r, "damage").verdict, Some(Verdict::Good));
-        assert_eq!(metric(&r, "gold").verdict, Some(Verdict::Even));
+        assert_eq!(metric(&r, TipId::Damage).verdict, Some(Verdict::Good));
+        assert_eq!(metric(&r, TipId::Gold).verdict, Some(Verdict::Even));
         // 3 mortes contra 5: passa de uma e meia.
-        let deaths = metric(&r, "deaths");
+        let deaths = metric(&r, TipId::Deaths);
         assert_eq!(
             (deaths.verdict, deaths.lower_better),
             (Some(Verdict::Good), true)
         );
-        assert_eq!(metric(&r, "kp").opponent, Some(0.5));
-        assert_eq!(ids(&r.tips), ["cs"]);
-        assert!(ids(&r.highlights).contains(&"damage"));
+        assert_eq!(metric(&r, TipId::Kp).opponent, Some(0.5));
+        assert_eq!(ids(&r.tips), [TipId::Cs]);
+        assert!(ids(&r.highlights).contains(&TipId::Damage));
         assert_eq!(r.tips[0].against, "reference");
         // O foco é o primeiro ponto; não é sobre mortes, a regra é a dele.
         let focus = r.focus.as_ref().unwrap();
-        assert_eq!((focus.tip, focus.rule), ("cs", "cs"));
+        assert_eq!((focus.tip, focus.rule), (TipId::Cs, TipId::Cs.into()));
         assert_eq!((r.champion, r.opponent, r.lane), (102, 107, "jungle"));
         assert_eq!(r.rows.iter().filter(|x| x.me).count(), 1);
         assert_eq!(r.mine.kills, 20);
@@ -527,12 +516,12 @@ mod tests {
     fn one_death_more_is_noise() {
         let m = Metric {
             usual: Some(3.0),
-            ..Metric::new("deaths", 4.0)
+            ..Metric::new(TipId::Deaths, 4.0)
         };
         assert_eq!(m.clone().judge().verdict, Some(Verdict::Even));
         let m = Metric { mine: 5.0, ..m };
         assert_eq!(m.judge().verdict, Some(Verdict::Bad));
-        assert_eq!(Metric::new("kp", 0.5).judge().verdict, None);
+        assert_eq!(Metric::new(TipId::Kp, 0.5).judge().verdict, None);
     }
 
     #[test]
@@ -567,9 +556,9 @@ mod tests {
         // O dragão entregue pesa na chance.
         assert!(r.deaths[1].chance < r.deaths[2].chance);
         let tips = ids(&r.tips);
-        assert!(tips.contains(&"earlyDeaths") && tips.contains(&"objectiveDeaths"));
-        assert!(tips.iter().filter(|t| DEATH_TIPS.contains(t)).count() <= MAX_DEATH_TIPS);
-        let early = r.tips.iter().find(|t| t.id == "earlyDeaths").unwrap();
+        assert!(tips.contains(&TipId::EarlyDeaths) && tips.contains(&TipId::ObjectiveDeaths));
+        assert!(tips.iter().filter(|t| t.about_deaths()).count() <= MAX_DEATH_TIPS);
+        let early = r.tips.iter().find(|t| t.id == TipId::EarlyDeaths).unwrap();
         assert_eq!(early.times, vec![300_000, 500_000, 700_000]);
         let total: i64 = r.deaths.iter().map(|d| d.loss.total).sum();
         assert_eq!(early.gold, Some(-total as f64));
@@ -605,22 +594,26 @@ mod tests {
     #[test]
     fn cost_ranks_tips_and_death_tips_are_capped() {
         let tip = |id, weight, chance: Option<f64>| Tip {
-            id,
             weight,
             chance,
-            ..Default::default()
+            ..Tip::of(id)
         };
         let list = vec![
-            tip("vision", 0.4, None),
-            tip("deaths", 0.3, Some(-0.2)),
-            tip("caught", 0.3, Some(-0.01)),
-            tip("earlyDeaths", 0.7, Some(-0.05)),
-            tip("objectiveDeaths", 0.5, Some(-0.08)),
-            tip("costlyDeath", 0.5, Some(-0.1)),
+            tip(TipId::Vision, 0.4, None),
+            tip(TipId::Deaths, 0.3, Some(-0.2)),
+            tip(TipId::Caught, 0.3, Some(-0.01)),
+            tip(TipId::EarlyDeaths, 0.7, Some(-0.05)),
+            tip(TipId::ObjectiveDeaths, 0.5, Some(-0.08)),
+            tip(TipId::CostlyDeath, 0.5, Some(-0.1)),
         ];
         assert_eq!(
             ids(&top(list, 5)),
-            ["deaths", "costlyDeath", "earlyDeaths", "vision"]
+            [
+                TipId::Deaths,
+                TipId::CostlyDeath,
+                TipId::EarlyDeaths,
+                TipId::Vision
+            ]
         );
     }
 
@@ -633,7 +626,7 @@ mod tests {
         };
         let r = run(vec![far(1_000_000), far(1_200_000)]);
         assert!(r.deaths.iter().all(|d| d.caught && d.allies == 0));
-        assert!(ids(&r.tips).contains(&"caught"));
+        assert!(ids(&r.tips).contains(&TipId::Caught));
     }
 
     #[test]
@@ -657,7 +650,7 @@ mod tests {
             .map(|i| monster(400_000 + i, 2, "DRAGON"))
             .chain([monster(1_200_000, 2, "BARON_NASHOR")])
             .collect();
-        assert!(!ids(&run(souls.clone()).tips).contains(&"thrown"));
+        assert!(!ids(&run(souls.clone()).tips).contains(&TipId::Thrown));
         let mut lost = details();
         for p in lost["participants"].as_array_mut().unwrap() {
             let blue = p["teamId"] == 100;
@@ -665,7 +658,7 @@ mod tests {
         }
         let g = Game::parse(&lost, Some(&timeline(souls))).unwrap();
         let r = review(&g, 1, &Line::from_game(&g, 1), None, None);
-        assert!(ids(&r.tips).contains(&"thrown"), "{:?}", r.tips);
+        assert!(ids(&r.tips).contains(&TipId::Thrown), "{:?}", r.tips);
     }
 
     #[test]
@@ -772,7 +765,11 @@ mod tests {
         assert!(r.points.iter().all(|p| p.win.is_none()));
         let with = review(&g, 1, &Line::from_game(&g, 1), Some(reference()), None);
         assert!(with.points.iter().all(|p| p.reference_cs.is_none()));
-        assert!(r.metrics.iter().all(|m| m.id != "cs" && m.id != "vision"));
+        assert!(
+            r.metrics
+                .iter()
+                .all(|m| m.id != TipId::Cs && m.id != TipId::Vision)
+        );
         assert!(r.tips.is_empty());
     }
 
@@ -797,7 +794,7 @@ mod tests {
         }
     }
 
-    fn habit_ids(h: &[Habit]) -> Vec<(&str, usize, usize)> {
+    fn habit_ids(h: &[Habit]) -> Vec<(TipId, usize, usize)> {
         h.iter().map(|h| (h.id, h.games, h.total)).collect()
     }
 
@@ -811,7 +808,7 @@ mod tests {
         ];
         let g = Game::parse(&details(), Some(&timeline(events))).unwrap();
         let ds = deaths(&g, 1);
-        let fired: Vec<&str> = moments(&g, 1, &ds, &points(&g, 1, None))
+        let fired: Vec<TipId> = moments(&g, 1, &ds, &points(&g, 1, None))
             .into_iter()
             .filter(|(worse, _)| *worse)
             .map(|(_, t)| t.id)
@@ -824,12 +821,20 @@ mod tests {
             })
             .collect();
         let habits = recurring(&lines);
-        assert!(habits.iter().any(|h| h.id == "earlyDeaths"), "{habits:?}");
+        assert!(
+            habits.iter().any(|h| h.id == TipId::EarlyDeaths),
+            "{habits:?}"
+        );
         for h in &habits {
             assert!(fired.contains(&h.id), "{} não é ponto na partida", h.id);
             assert_eq!((h.games, h.total), (3, 3));
         }
-        for id in ["earlyDeaths", "caught", "laneGold", "laneCs"] {
+        for id in [
+            TipId::EarlyDeaths,
+            TipId::Caught,
+            TipId::LaneGold,
+            TipId::LaneCs,
+        ] {
             if fired.contains(&id) {
                 assert!(habits.iter().any(|h| h.id == id), "{id} ficou de fora");
             }
@@ -844,7 +849,7 @@ mod tests {
         // 3 de 9: um terço, vale.
         let mut nine: Vec<Line> = (1..=3).map(|i| habit_line(i, "middle", early(5))).collect();
         nine.extend((4..=9).map(|i| habit_line(i, "middle", early(1))));
-        assert_eq!(habit_ids(&recurring(&nine)), [("earlyDeaths", 3, 9)]);
+        assert_eq!(habit_ids(&recurring(&nine)), [(TipId::EarlyDeaths, 3, 9)]);
         // 3 de 10: menos de um terço.
         nine.push(habit_line(10, "middle", early(0)));
         assert!(recurring(&nine).is_empty());
@@ -854,7 +859,7 @@ mod tests {
     fn habits_keep_the_role_exceptions() {
         // Três mortes cedo: ponto só para o caçador.
         let jungle: Vec<Line> = (1..=3).map(|i| habit_line(i, "jungle", early(3))).collect();
-        assert_eq!(habit_ids(&recurring(&jungle)), [("earlyDeaths", 3, 3)]);
+        assert_eq!(habit_ids(&recurring(&jungle)), [(TipId::EarlyDeaths, 3, 3)]);
         let mid: Vec<Line> = (1..=3).map(|i| habit_line(i, "middle", early(3))).collect();
         assert!(recurring(&mid).is_empty());
         // CS atrás aos 10 não conta para o suporte (nem entra no total); o ouro conta.
@@ -866,16 +871,16 @@ mod tests {
         let mut list: Vec<Line> = (1..=3)
             .map(|i| habit_line(i, "support", behind.clone()))
             .collect();
-        assert_eq!(habit_ids(&recurring(&list)), [("laneGold", 3, 3)]);
+        assert_eq!(habit_ids(&recurring(&list)), [(TipId::LaneGold, 3, 3)]);
         list.extend((4..=6).map(|i| habit_line(i, "bottom", behind.clone())));
         let h = recurring(&list);
         assert!(h.contains(&Habit {
-            id: "laneCs",
+            id: TipId::LaneCs,
             games: 3,
             total: 3
         }));
         assert!(h.contains(&Habit {
-            id: "laneGold",
+            id: TipId::LaneGold,
             games: 6,
             total: 6
         }));
@@ -892,7 +897,7 @@ mod tests {
 
     /// Os pontos da fase de rotas de uma partida com você na rota `lane`, `gold` de ouro aos 15 e
     /// `cs` de CS aos 10 contra o oponente (o mesmo do outro time).
-    fn lane_points(lane: usize, gold: i64, cs: i64) -> Vec<&'static str> {
+    fn lane_points(lane: usize, gold: i64, cs: i64) -> Vec<TipId> {
         let mut g = Game::parse(&details(), Some(&timeline(Vec::new()))).unwrap();
         let foe = g.opponent(1).unwrap();
         g.players[1].lane = Some(lane);
@@ -907,21 +912,21 @@ mod tests {
         moments(&g, 1, &ds, &points(&g, 1, None))
             .into_iter()
             .map(|(_, t)| t.id)
-            .filter(|id| matches!(*id, "laneGold" | "laneCs"))
+            .filter(|id| matches!(*id, TipId::LaneGold | TipId::LaneCs))
             .collect()
     }
 
     #[test]
     fn lane_cuts_follow_the_role() {
         // Ouro aos 15: 900 atrás já é ponto para o suporte, não para o atirador.
-        assert_eq!(lane_points(4, -900, 0), ["laneGold"]);
+        assert_eq!(lane_points(4, -900, 0), [TipId::LaneGold]);
         assert!(lane_points(3, -900, 0).is_empty());
-        assert_eq!(lane_points(3, -1700, 0), ["laneGold"]);
+        assert_eq!(lane_points(3, -1700, 0), [TipId::LaneGold]);
         // CS aos 10: 20 atrás é ponto no meio, não no topo nem para o caçador (cortes próprios).
-        assert_eq!(lane_points(2, 0, -20), ["laneCs"]);
+        assert_eq!(lane_points(2, 0, -20), [TipId::LaneCs]);
         assert!(lane_points(0, 0, -20).is_empty());
         assert!(lane_points(1, 0, -20).is_empty());
-        assert_eq!(lane_points(1, 0, -21), ["laneCs"]);
+        assert_eq!(lane_points(1, 0, -21), [TipId::LaneCs]);
         // O suporte não tem corte de CS.
         assert!(lane_points(4, 0, -40).is_empty());
         // Mortes cedo e cortes sem rota: os do meio.
@@ -959,7 +964,7 @@ mod tests {
         list.push(habit_line(4, "top", early(5)));
         assert_eq!(
             habit_ids(&recurring(&list)),
-            [("earlyDeaths", 4, 4), ("caught", 3, 4)]
+            [(TipId::EarlyDeaths, 4, 4), (TipId::Caught, 3, 4)]
         );
     }
 
@@ -1172,11 +1177,10 @@ mod tests {
         assert_eq!(gold, [Some(1400), None, Some(900), None, None]);
     }
 
-    fn death_tip(id: &'static str, times: &[i64]) -> Tip {
+    fn death_tip(id: TipId, times: &[i64]) -> Tip {
         Tip {
-            id,
             times: times.to_vec(),
-            ..Default::default()
+            ..Tip::of(id)
         }
     }
 
@@ -1191,25 +1195,32 @@ mod tests {
         ];
         assert_eq!(focus(&[], &ds), None);
         // Ponto que não é sobre mortes: a regra é a dele.
-        let f = focus(&[death_tip("cs", &[]), death_tip("earlyDeaths", &[])], &ds).unwrap();
-        assert_eq!((f.tip, f.rule), ("cs", "cs"));
-        // Mortes cedo (as 3 primeiras): a ganância aparece em 2 delas e empata com a vingança, que
-        // vem antes na ordem; a regra é a da causa e os momentos, os do ponto.
         let f = focus(
-            &[death_tip("earlyDeaths", &[100_000, 200_000, 300_000])],
+            &[
+                death_tip(TipId::Cs, &[]),
+                death_tip(TipId::EarlyDeaths, &[]),
+            ],
             &ds,
         )
         .unwrap();
-        assert_eq!((f.tip, f.rule), ("earlyDeaths", "revenge"));
+        assert_eq!((f.tip, f.rule), (TipId::Cs, TipId::Cs.into()));
+        // Mortes cedo (as 3 primeiras): a ganância aparece em 2 delas e empata com a vingança, que
+        // vem antes na ordem; a regra é a da causa e os momentos, os do ponto.
+        let f = focus(
+            &[death_tip(TipId::EarlyDeaths, &[100_000, 200_000, 300_000])],
+            &ds,
+        )
+        .unwrap();
+        assert_eq!((f.tip, f.rule), (TipId::EarlyDeaths, Revenge.into()));
         assert_eq!(f.times, [100_000, 200_000, 300_000]);
-        let f = focus(&[death_tip("caught", &[100_000, 200_000])], &ds).unwrap();
-        assert_eq!(f.rule, "greedy");
+        let f = focus(&[death_tip(TipId::Caught, &[100_000, 200_000])], &ds).unwrap();
+        assert_eq!(f.rule, RuleId::Cause(Greedy));
         // Uma morte só: nenhuma causa se repete.
-        let f = focus(&[death_tip("costlyDeath", &[300_000])], &ds).unwrap();
-        assert_eq!(f.rule, "costlyDeath");
+        let f = focus(&[death_tip(TipId::CostlyDeath, &[300_000])], &ds).unwrap();
+        assert_eq!(f.rule, RuleId::Tip(TipId::CostlyDeath));
         // A métrica de mortes olha todas: 3 vinganças.
-        let f = focus(&[death_tip("deaths", &[])], &ds).unwrap();
-        assert_eq!((f.tip, f.rule), ("deaths", "revenge"));
+        let f = focus(&[death_tip(TipId::Deaths, &[])], &ds).unwrap();
+        assert_eq!((f.tip, f.rule), (TipId::Deaths, Revenge.into()));
         assert_eq!(f.times, [100_000, 200_000, 300_000, 900_000]);
         // Sem causas nas mortes: a regra do ponto.
         let plain: Vec<Death> = ds
@@ -1219,8 +1230,8 @@ mod tests {
                 ..d.clone()
             })
             .collect();
-        let f = focus(&[death_tip("deaths", &[])], &plain).unwrap();
-        assert_eq!(f.rule, "deaths");
+        let f = focus(&[death_tip(TipId::Deaths, &[])], &plain).unwrap();
+        assert_eq!(f.rule, RuleId::Tip(TipId::Deaths));
     }
 
     #[test]
@@ -1478,25 +1489,86 @@ mod tests {
     }
 
     #[test]
-    fn every_rule_the_review_can_give_is_known() {
-        for id in DEATH_TIPS
-            .iter()
-            .copied()
-            .chain(DeathTag::ALL.map(DeathTag::id))
-            .chain(HABIT_RULES.map(|(id, _)| id))
-            .chain([
+    fn ids_keep_the_names_the_window_and_the_saved_games_use() {
+        // Os nomes de antes dos enums (`&str`), um por variante: o JSON e o `Facts::focus` guardado
+        // não mudam.
+        let tips = [
+            (TipId::Cs, "cs"),
+            (TipId::Gold, "gold"),
+            (TipId::Damage, "damage"),
+            (TipId::Deaths, "deaths"),
+            (TipId::Takedowns, "takedowns"),
+            (TipId::Kp, "kp"),
+            (TipId::DamageShare, "damageShare"),
+            (TipId::Vision, "vision"),
+            (TipId::Objectives, "objectives"),
+            (TipId::Turrets, "turrets"),
+            (TipId::EarlyDeaths, "earlyDeaths"),
+            (TipId::ObjectiveDeaths, "objectiveDeaths"),
+            (TipId::Caught, "caught"),
+            (TipId::CostlyDeath, "costlyDeath"),
+            (TipId::Thrown, "thrown"),
+            (TipId::FarmDrop, "farmDrop"),
+            (TipId::ControlWards, "controlWards"),
+            (TipId::LaneGold, "laneGold"),
+            (TipId::LaneCs, "laneCs"),
+        ];
+        assert_eq!(tips.map(|(t, _)| t), TipId::ALL);
+        let causes = [
+            (DeathTag::Behind, "behind"),
+            (DeathTag::BeforeObjective, "beforeObjective"),
+            (DeathTag::Revenge, "revenge"),
+            (DeathTag::FirstInFight, "firstInFight"),
+            (DeathTag::Overextended, "overextended"),
+            (DeathTag::Greedy, "greedy"),
+        ];
+        assert_eq!(causes.map(|(c, _)| c), DeathTag::ALL);
+        for (t, name) in tips {
+            assert_eq!(serde_json::to_value(t).unwrap(), json!(name));
+            assert_eq!(serde_json::from_value::<TipId>(json!(name)).unwrap(), t);
+            assert_eq!(t.to_string(), name);
+        }
+        let rules = tips
+            .map(|(t, name)| (RuleId::Tip(t), name))
+            .into_iter()
+            .chain(causes.map(|(c, name)| (RuleId::Cause(c), name)));
+        for (r, name) in rules {
+            assert_eq!(serde_json::to_value(r).unwrap(), json!(name));
+            assert_eq!(serde_json::from_value::<RuleId>(json!(name)).unwrap(), r);
+            assert_eq!(RuleId::parse(name), Some(r));
+            assert_eq!(r.to_string(), name);
+        }
+        // Texto que o app não conhece (de uma versão mais nova): nada, sem erro.
+        assert_eq!(RuleId::parse("nada"), None);
+        assert_eq!(RuleId::parse(""), None);
+        // As regras que a janela conhece (`review.rule.<id>`): as 20 de antes dos enums. As
+        // métricas que nunca viram ponto não viram regra.
+        let names: Vec<String> = RuleId::all().iter().map(|r| r.to_string()).collect();
+        assert_eq!(
+            names,
+            [
                 "cs",
                 "damage",
+                "deaths",
                 "kp",
                 "vision",
+                "earlyDeaths",
+                "objectiveDeaths",
+                "caught",
+                "costlyDeath",
                 "thrown",
                 "farmDrop",
                 "controlWards",
-            ])
-        {
-            assert_eq!(rule_id(id), Some(id), "{id}");
-        }
-        assert_eq!(rule_id("nada"), None);
+                "laneGold",
+                "laneCs",
+                "behind",
+                "beforeObjective",
+                "revenge",
+                "firstInFight",
+                "overextended",
+                "greedy",
+            ]
+        );
     }
 
     #[test]
@@ -1519,7 +1591,7 @@ mod tests {
         }
         let mut r = review(&g, 1, &Line::from_game(&g, 1), None, None);
         r.rule = Some(crate::history::RuleCheck {
-            rule: "greedy",
+            rule: RuleId::Cause(DeathTag::Greedy),
             kept: true,
             games: 3,
             kept_games: 2,

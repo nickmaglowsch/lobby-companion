@@ -52,8 +52,9 @@ pub struct Facts {
     /// as conquistas não a enxergam (`achievements::row`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deaths_log: Option<Vec<DeathFact>>,
-    /// A regra do foco da partida (`review::Focus::rule`), para a fase 3 ("cumpriu o plano?").
-    /// Texto: as conquistas não o enxergam (`achievements::row`).
+    /// A regra do foco da partida (`review::Focus::rule`), para a fase 3 ("cumpriu o plano?"), pelo
+    /// nome da janela (`RuleId::parse`). Fica como texto para uma regra de versão mais nova do app
+    /// passar intacta (só é ignorada). As conquistas não o enxergam (`achievements::row`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub focus: Option<String>,
     /// Em derrota: a fase em que o ouro do time mais caiu (`review::lost_phase`); `None` em vitória.

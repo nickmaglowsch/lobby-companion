@@ -104,7 +104,7 @@ export const againstName = (r: Review, against: ReviewTip["against"]) =>
 /** Métricas comparadas (o resto são momentos da partida, cada um com o seu texto). */
 const COMPARED = ["cs", "damage", "deaths", "kp", "vision"];
 /** [título, explicação] de um ponto. */
-/** Pontos que falam das suas mortes (`review::DEATH_TIPS`): levam ao mapa das mortes. */
+/** Pontos que falam das suas mortes (`TipId::about_deaths`): levam ao mapa das mortes. */
 export const DEATH_TIPS = ["deaths", "costlyDeath", "earlyDeaths", "objectiveDeaths", "caught"];
 export const deathKindName = (k: DeathKind) => t(`review.kind.${k}`);
 /** Ouro com sinal ("−1.259 de ouro") e a chance em pontos ("−11,1% de chance"). */
