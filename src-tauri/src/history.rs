@@ -11,11 +11,13 @@
 //! Só estatística sobre as suas partidas (nada de LLM, nada de outros jogadores, nada de nota,
 //! ranking ou MMR). Funções puras: `career::history_plan` só junta o portão, a rota e o campeão.
 
-use crate::game::{RIFT_MAP, Zone};
+use crate::game::Zone;
 use crate::profile::Line;
 use crate::progress::{DeathFact, FACTS_V, Facts};
-use crate::review::{self, DeathKind, DeathTag, GamePhase, HABIT_GAMES, HABIT_RULES, Habit};
-use crate::scout::LANES;
+use crate::review::{
+    self, DeathKind, DeathTag, GamePhase, HABIT_GAMES, HABIT_RULES, Habit, HabitRule,
+};
+use crate::scout::{LANES, SUPPORT};
 use serde::Serialize;
 
 /// Partidas para haver plano e para ficar só na rota pedida: com menos, uma partida ruim sozinha
@@ -55,8 +57,6 @@ const LOST_MIN: usize = 3;
 const LOST_PCT: usize = 40;
 /// "Cumprida em N das M": das partidas desde que a regra virou a ativa, no máximo estas.
 const RULE_GAMES: usize = 10;
-/// O suporte em `LANES` (a regra das detectoras não vale para ele, como na análise).
-const SUPPORT: usize = 4;
 /// As mortes que dava para evitar (`review::DeathKind`), na ordem de desempate.
 const AVOIDABLE: [DeathKind; 3] = [DeathKind::Solo, DeathKind::Ganked, DeathKind::Caught];
 /// Zonas na ordem de desempate (a da declaração de `Zone`).
@@ -157,22 +157,29 @@ pub struct RuleCheck {
     pub kept_games: usize,
 }
 
+#[cfg(test)]
 fn facts_of(l: &Line) -> Option<&Facts> {
-    l.detail.as_ref()?.facts.as_ref()
+    l.facts()
 }
 
 fn deaths_of(l: &Line) -> Option<&[DeathFact]> {
-    facts_of(l)?.deaths_log.as_deref()
+    l.facts()?.deaths_log.as_deref()
 }
 
-/// A rota da partida em `LANES` (`None` fora do Rift ou desconhecida).
-fn lane_of(l: &Line) -> Option<usize> {
-    LANES.iter().position(|x| *x == l.lane)
-}
-
-/// Partida que conta: Rift, sem refeita.
-fn counts(l: &Line) -> bool {
-    l.map == RIFT_MAP && !l.remake
+/// A mais comum entre `keys` pela contagem `count`; empate, a primeira de `keys`. `None` só sem
+/// chaves.
+pub(crate) fn most_common<K: Copy>(
+    keys: impl IntoIterator<Item = K>,
+    count: impl Fn(K) -> usize,
+) -> Option<(K, usize)> {
+    let mut best: Option<(K, usize)> = None;
+    for k in keys {
+        let n = count(k);
+        if best.is_none_or(|(_, b)| n > b) {
+            best = Some((k, n));
+        }
+    }
+    best
 }
 
 /// `n` é pelo menos `pct`% de `total`.
@@ -233,7 +240,7 @@ pub fn rule_lane(position: Option<&str>, lines: &[Line]) -> Option<usize> {
 /// anteriores): do Rift, sem refeitas, com as mortes; só as da rota `lane` se ela tem `MIN_GAMES`,
 /// senão todas (a rota vem `None`).
 fn chosen(lines: &[Line], lane: Option<usize>) -> (Option<&'static str>, Vec<&Line>) {
-    let usable = |l: &&Line| counts(l) && deaths_of(l).is_some();
+    let usable = |l: &&Line| l.counts() && deaths_of(l).is_some();
     let wanted = lane.and_then(|i| LANES.get(i)).copied();
     let in_lane: Vec<&Line> = wanted.map_or_else(Vec::new, |name| {
         lines
@@ -257,16 +264,11 @@ fn lost_phase(recent: &[&Line]) -> Option<PlanShare<GamePhase>> {
     let phases: Vec<GamePhase> = recent
         .iter()
         .filter(|l| !l.win)
-        .filter_map(|l| facts_of(l)?.lost_phase)
+        .filter_map(|l| l.facts()?.lost_phase)
         .collect();
-    let mut best: Option<(GamePhase, usize)> = None;
-    for k in GamePhase::ALL {
-        let n = phases.iter().filter(|p| **p == k).count();
-        if best.is_none_or(|(_, b)| n > b) {
-            best = Some((k, n));
-        }
-    }
-    let (key, n) = best?;
+    let (key, n) = most_common(GamePhase::ALL, |k| {
+        phases.iter().filter(|p| **p == k).count()
+    })?;
     (n >= LOST_MIN && share(n, phases.len(), LOST_PCT)).then_some(PlanShare {
         key,
         n,
@@ -299,27 +301,20 @@ pub(crate) fn active_rule(before: &[Line], lane: Option<usize>) -> Option<&'stat
         return Some(h.id);
     }
     let wanted = lane.and_then(|i| LANES.get(i)).copied();
+    // Empate: a que apareceu primeiro (a mais recente).
     let focus = |same: bool| {
-        before
+        let rules: Vec<&'static str> = before
             .iter()
-            .filter(|l| counts(l) && (!same || Some(l.lane.as_str()) == wanted))
-            .filter_map(|l| review::rule_id(facts_of(l)?.focus.as_deref()?))
+            .filter(|l| l.counts() && (!same || Some(l.lane.as_str()) == wanted))
+            .filter_map(|l| review::rule_id(l.facts()?.focus.as_deref()?))
             .filter(|r| checkable(r))
             .take(FOCUS_GAMES)
-            .enumerate()
-            .fold(
-                Vec::<(&'static str, usize, usize)>::new(),
-                |mut acc, (i, r)| {
-                    match acc.iter_mut().find(|(x, _, _)| *x == r) {
-                        Some(e) => e.1 += 1,
-                        None => acc.push((r, 1, i)),
-                    }
-                    acc
-                },
-            )
-            .into_iter()
-            .max_by_key(|(_, n, first)| (*n, std::cmp::Reverse(*first)))
-            .map(|(r, _, _)| r)
+            .collect();
+        // Uma repetida nunca passa a primeira vez dela (`most_common` só troca com mais).
+        most_common(rules.iter().copied(), |r| {
+            rules.iter().filter(|x| **x == r).count()
+        })
+        .map(|(r, _)| r)
     };
     focus(true).or_else(|| focus(false))
 }
@@ -337,17 +332,39 @@ pub(crate) fn active_rule(before: &[Line], lane: Option<usize>) -> Option<&'stat
 ///   a morte que mais custou, a vantagem jogada fora e a queda do farm dependem do que os fatos não
 ///   guardam: `None`.
 pub(crate) fn kept(rule: &str, f: &Facts, lane: Option<usize>) -> Option<bool> {
-    if let Some((_, fired)) = HABIT_RULES.iter().find(|(id, _)| *id == rule) {
-        return fired(lane, f).map(|x| !x);
-    }
     let deaths = f.deaths_log.as_deref();
+    match check_of(rule)? {
+        Check::Habit(fired) => fired(lane, f).map(|x| !x),
+        Check::Cause(tag) => {
+            let tagged = deaths.filter(|_| f.v >= FACTS_V)?;
+            Some(!tagged.iter().any(|d| d.tags.contains(&tag)))
+        }
+        Check::ObjectiveDeaths => deaths.map(|d| !d.iter().any(|x| x.lost.is_some())),
+        Check::ControlWards => (lane != Some(SUPPORT)).then_some(f.control_wards > 0),
+    }
+}
+
+/// Como os fatos conferem uma regra (`kept`).
+enum Check {
+    /// A regra de um hábito (`review::HABIT_RULES`).
+    Habit(HabitRule),
+    /// Uma causa de morte.
+    Cause(DeathTag),
+    ObjectiveDeaths,
+    ControlWards,
+}
+
+/// Como conferir a regra pelos fatos; `None` = não dá.
+fn check_of(rule: &str) -> Option<Check> {
+    if let Some((_, fired)) = HABIT_RULES.iter().find(|(id, _)| *id == rule) {
+        return Some(Check::Habit(*fired));
+    }
     if let Some(tag) = DeathTag::ALL.into_iter().find(|t| t.id() == rule) {
-        let tagged = deaths.filter(|_| f.v >= FACTS_V)?;
-        return Some(!tagged.iter().any(|d| d.tags.contains(&tag)));
+        return Some(Check::Cause(tag));
     }
     match rule {
-        "objectiveDeaths" => deaths.map(|d| !d.iter().any(|x| x.lost.is_some())),
-        "controlWards" => (lane != Some(SUPPORT)).then_some(f.control_wards > 0),
+        "objectiveDeaths" => Some(Check::ObjectiveDeaths),
+        "controlWards" => Some(Check::ControlWards),
         _ => None,
     }
 }
@@ -355,14 +372,12 @@ pub(crate) fn kept(rule: &str, f: &Facts, lane: Option<usize>) -> Option<bool> {
 /// Dá para conferir a regra pelos fatos (`kept` não devolve sempre `None`): as dos hábitos, as
 /// causas de morte, as mortes em objetivo e as detectoras.
 pub(crate) fn checkable(rule: &str) -> bool {
-    HABIT_RULES.iter().any(|(id, _)| *id == rule)
-        || DeathTag::ALL.iter().any(|t| t.id() == rule)
-        || matches!(rule, "objectiveDeaths" | "controlWards")
+    check_of(rule).is_some()
 }
 
 /// A partida conta para a regra: do Rift, sem refeita, com os fatos.
 fn with_facts(l: &Line) -> Option<&Facts> {
-    facts_of(l).filter(|_| counts(l))
+    l.facts().filter(|_| l.counts())
 }
 
 /// Das partidas a partir de `from` (ela inclusive, para as mais velhas), as seguidas com os fatos em
@@ -373,7 +388,7 @@ fn record(lines: &[Line], from: usize, rule: &str) -> (usize, usize) {
         let Some(f) = with_facts(&lines[j]) else {
             continue;
         };
-        let lane = lane_of(&lines[j]);
+        let lane = lines[j].lane_index();
         if active_rule(&lines[j + 1..], lane) != Some(rule) {
             break;
         }
@@ -395,7 +410,7 @@ fn record(lines: &[Line], from: usize, rule: &str) -> (usize, usize) {
 pub(crate) fn game_rule(lines: &[Line], id: i64) -> Option<RuleCheck> {
     let i = lines.iter().position(|l| l.id == id)?;
     let f = with_facts(&lines[i])?;
-    let lane = lane_of(&lines[i]);
+    let lane = lines[i].lane_index();
     let rule = active_rule(&lines[i + 1..], lane)?;
     let kept = kept(rule, f, lane)?;
     let (games, kept_games) = record(lines, i, rule);
@@ -415,7 +430,7 @@ pub(crate) fn settle(lines: &mut [Line]) -> bool {
     let found: Vec<Option<(Option<String>, Option<bool>)>> = (0..lines.len())
         .map(|i| {
             let f = with_facts(&lines[i])?;
-            let lane = lane_of(&lines[i]);
+            let lane = lines[i].lane_index();
             let rule = active_rule(&lines[i + 1..], lane);
             Some((
                 rule.map(str::to_string),
@@ -425,8 +440,7 @@ pub(crate) fn settle(lines: &mut [Line]) -> bool {
         .collect();
     let mut changed = false;
     for (l, v) in lines.iter_mut().zip(found) {
-        let (Some((rule, kept)), Some(f)) = (v, l.detail.as_mut().and_then(|d| d.facts.as_mut()))
-        else {
+        let (Some((rule, kept)), Some(f)) = (v, l.facts_mut()) else {
             continue;
         };
         if f.rule != rule || f.rule_kept != kept {
@@ -442,23 +456,13 @@ pub(crate) fn settle(lines: &mut [Line]) -> bool {
 fn tag(recent: &[&Line]) -> Option<PlanShare<DeathTag>> {
     let deaths: Vec<&DeathFact> = recent
         .iter()
-        .filter(|l| {
-            l.detail
-                .as_ref()
-                .and_then(|d| d.facts.as_ref())
-                .is_some_and(|f| f.v >= FACTS_V)
-        })
+        .filter(|l| l.facts().is_some_and(|f| f.v >= FACTS_V))
         .filter_map(|l| deaths_of(l))
         .flatten()
         .collect();
-    let mut best: Option<(DeathTag, usize)> = None;
-    for k in DeathTag::ALL {
-        let n = deaths.iter().filter(|d| d.tags.contains(&k)).count();
-        if best.is_none_or(|(_, b)| n > b) {
-            best = Some((k, n));
-        }
-    }
-    let (key, n) = best?;
+    let (key, n) = most_common(DeathTag::ALL, |k| {
+        deaths.iter().filter(|d| d.tags.contains(&k)).count()
+    })?;
     (n >= TAG_MIN && share(n, deaths.len(), TAG_PCT)).then_some(PlanShare {
         key,
         n,
@@ -506,17 +510,15 @@ fn risk_window(deaths: &[&DeathFact]) -> Option<RiskWindow> {
     if early.len() < RISK_MIN_EARLY {
         return None;
     }
-    let mut best: Option<(i64, usize)> = None;
-    for from in (0..=EARLY - RISK_SPAN).step_by(RISK_STEP as usize) {
-        let n = early
-            .iter()
-            .filter(|t| (from..from + RISK_SPAN).contains(*t))
-            .count();
-        if best.is_none_or(|(_, b)| n > b) {
-            best = Some((from, n));
-        }
-    }
-    let (from, n) = best?;
+    let (from, n) = most_common(
+        (0..=EARLY - RISK_SPAN).step_by(RISK_STEP as usize),
+        |from| {
+            early
+                .iter()
+                .filter(|t| (from..from + RISK_SPAN).contains(*t))
+                .count()
+        },
+    )?;
     (n >= RISK_MIN && share(n, early.len(), RISK_PCT)).then_some(RiskWindow {
         from,
         to: from + RISK_SPAN,
@@ -533,14 +535,9 @@ fn most<K: Copy + PartialEq>(
     min: usize,
     pct: usize,
 ) -> Option<PlanShare<K>> {
-    let mut best: Option<(K, usize)> = None;
-    for &k in keys {
-        let n = deaths.iter().filter(|d| key(d) == k).count();
-        if best.is_none_or(|(_, b)| n > b) {
-            best = Some((k, n));
-        }
-    }
-    let (k, n) = best?;
+    let (k, n) = most_common(keys.iter().copied(), |k| {
+        deaths.iter().filter(|d| key(d) == k).count()
+    })?;
     (n >= min && share(n, deaths.len(), pct)).then_some(PlanShare {
         key: k,
         n,
@@ -556,7 +553,7 @@ fn champion_record(lines: &[Line], lane: Option<&str>, champion: i64) -> Option<
     }
     let games: Vec<&Line> = lines
         .iter()
-        .filter(|l| counts(l) && l.champion == champion)
+        .filter(|l| l.counts() && l.champion == champion)
         .filter(|l| lane.is_none_or(|name| l.lane == name))
         .collect();
     (!games.is_empty()).then(|| ChampionRecord {
@@ -569,6 +566,7 @@ fn champion_record(lines: &[Line], lane: Option<&str>, champion: i64) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::RIFT_MAP;
     use crate::profile::Detail;
     use crate::progress::Facts;
 

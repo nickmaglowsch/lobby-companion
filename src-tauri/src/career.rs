@@ -3,23 +3,30 @@
 //! campos de `game.rs` (nenhum nome). Da tela de fim (`eog-stats-block`), só `gameId` e o campeão e o
 //! time do `localPlayer`: ela traz nomes, PUUIDs e as credenciais do chat pós-jogo.
 
+mod cli;
+pub(crate) mod clock;
+
+pub use cli::{cli, plan_cli, progress_cli};
+
 use crate::app::{Shared, update};
 use crate::assets::lolalytics_slug;
 use crate::game::{Game, RIFT_MAP};
+use crate::history::RuleCheck;
 use crate::lcu::{Lcu, LcuError};
 use crate::lola::Lolalytics;
 use crate::lola::averages::{self, Reference};
 use crate::opgg::{OpGg, RiotId};
-use crate::profile::{self, Compare, Home, Ladder, Line, Store};
+use crate::profile::{self, Account, Compare, Home, Ladder, Line, Store, Usual};
 use crate::progress::{self, FACTS_V, FocusChoice, GameProgress, LivePlan, Pillar, Progress};
-use crate::review::{self, Review};
+use crate::review::{self, Habit, Review};
 use crate::scout::{int, text};
+use clock::{due as opgg_due, now_ms as now};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 
@@ -79,14 +86,24 @@ impl Career {
             eprintln!("[perfil] não gravou: {e}");
         }
     }
-}
 
-fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|d| i64::try_from(d.as_millis()).ok())
-        .unwrap_or(0)
+    /// Muda o histórico com `f` (`true` = mudou algo): mudou, grava e, com `app`, avisa a janela.
+    pub(crate) async fn commit(
+        &self,
+        app: Option<&AppHandle>,
+        f: impl FnOnce(&mut Store) -> bool,
+    ) -> bool {
+        let mut store = self.store.lock().await;
+        if !f(&mut store) {
+            return false;
+        }
+        self.save(&mut store);
+        drop(store);
+        if let Some(app) = app {
+            changed(app);
+        }
+        true
+    }
 }
 
 /// Avisa a janela que o perfil mudou (ela pede os dados de novo).
@@ -115,29 +132,35 @@ pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>, opgg_every: i64) {
     let ranked = lcu.get(RANKED).await.ok();
     let history = lcu.get(HISTORY).await.ok();
     let region = lcu.get("/riotclient/region-locale").await.ok();
-    {
-        let mut store = shared.career.store.lock().await;
-        let Some(a) = store.log_in(&me) else { return };
-        if let Some(r) = region
-            .as_ref()
-            .map(|v| text(v, "region"))
-            .filter(|r| !r.is_empty())
-        {
-            a.region = r.to_string();
-        }
-        if let Some(r) = &ranked {
-            profile::record_ranks(a, r, now());
-        }
-        for line in history
-            .as_ref()
-            .map(profile::parse_history)
-            .unwrap_or_default()
-        {
-            a.merge(line);
-        }
-        shared.career.save(&mut store);
+    let logged = shared
+        .career
+        .commit(Some(app), |store| {
+            let Some(a) = store.log_in(&me) else {
+                return false;
+            };
+            if let Some(r) = region
+                .as_ref()
+                .map(|v| text(v, "region"))
+                .filter(|r| !r.is_empty())
+            {
+                a.region = r.to_string();
+            }
+            if let Some(r) = &ranked {
+                profile::record_ranks(a, r, now());
+            }
+            for line in history
+                .as_ref()
+                .map(profile::parse_history)
+                .unwrap_or_default()
+            {
+                a.merge(line);
+            }
+            true
+        })
+        .await;
+    if !logged {
+        return;
     }
-    changed(app);
     let (app, shared) = (app.clone(), shared.clone());
     tauri::async_runtime::spawn(async move {
         opgg_sync(&app, &shared, opgg_every).await;
@@ -145,15 +168,6 @@ pub async fn refresh(app: &AppHandle, shared: &Arc<Shared>, opgg_every: i64) {
         crate::backup::sync(&app, &shared, false).await;
         fill(&app, &shared, &lcu).await;
     });
-}
-
-/// Hora de consultar o OP.GG de novo? Marca a consulta (só uma passa por vez).
-fn opgg_due(at: &AtomicI64, every: i64, t: i64) -> bool {
-    let last = at.load(Ordering::SeqCst);
-    t - last >= every
-        && at
-            .compare_exchange(last, t, Ordering::SeqCst, Ordering::SeqCst)
-            .is_ok()
 }
 
 /// Com a opção do OP.GG ligada, junta à evolução os registros que o OP.GG guardou (de antes do app,
@@ -182,33 +196,35 @@ pub async fn opgg_sync(app: &AppHandle, shared: &Arc<Shared>, every: i64) {
     }
     let found = api.evolution(id.clone()).await;
     let games = api.matches(id).await;
-    let mut store = shared.career.store.lock().await;
-    // A conta pode ter trocado durante a consulta.
-    if store.last != key {
-        return;
-    }
-    let Some(a) = store.current_mut() else { return };
-    let mut changed_any = games.is_some_and(|g| a.link_opgg(&g));
-    if let Some(found) = found {
-        for (ladder, list) in &found.ranks {
-            changed_any |= a.import_ranks(*ladder, list);
-        }
-        let ends: Vec<_> = found
-            .ends
-            .iter()
-            .map(|&(id, end)| profile::SeasonEnd { id, end })
-            .collect();
-        changed_any |= a.import_seasons(&ends);
-        if found.current > 0 && a.current_season != found.current {
-            a.current_season = found.current;
-            changed_any = true;
-        }
-    }
-    if changed_any {
-        shared.career.save(&mut store);
-        drop(store);
-        changed(app);
-    }
+    shared
+        .career
+        .commit(Some(app), |store| {
+            // A conta pode ter trocado durante a consulta.
+            if store.last != key {
+                return false;
+            }
+            let Some(a) = store.current_mut() else {
+                return false;
+            };
+            let mut changed_any = games.is_some_and(|g| a.link_opgg(&g));
+            if let Some(found) = found {
+                for (ladder, list) in &found.ranks {
+                    changed_any |= a.import_ranks(*ladder, list);
+                }
+                let ends: Vec<_> = found
+                    .ends
+                    .iter()
+                    .map(|&(id, end)| profile::SeasonEnd { id, end })
+                    .collect();
+                changed_any |= a.import_seasons(&ends);
+                if found.current > 0 && a.current_season != found.current {
+                    a.current_season = found.current;
+                    changed_any = true;
+                }
+            }
+            changed_any
+        })
+        .await;
 }
 
 /// Lê, uma por vez, as partidas que `to_fill` escolhe: as ranqueadas recentes sem o detalhe
@@ -256,20 +272,13 @@ async fn fill(app: &AppHandle, shared: &Arc<Shared>, lcu: &Lcu) {
         }
         if pending >= SAVE_EVERY {
             pending = 0;
-            save_and_tell(app, career).await;
+            career.commit(Some(app), |_| true).await;
         }
     }
     if pending > 0 {
-        save_and_tell(app, career).await;
+        career.commit(Some(app), |_| true).await;
     }
     career.filling.store(false, Ordering::SeqCst);
-}
-
-async fn save_and_tell(app: &AppHandle, career: &Career) {
-    let mut store = career.store.lock().await;
-    career.save(&mut store);
-    drop(store);
-    changed(app);
 }
 
 /// O que o `fill` lê de novo, na ordem: as ranqueadas recentes sem o detalhe e depois **todas** as
@@ -286,11 +295,9 @@ fn to_fill(a: &profile::Account) -> Vec<Line> {
     let old = a
         .games
         .iter()
-        .filter(|g| !g.remake && g.rift() && !g.gone)
+        .filter(|g| g.counts_with_lane() && !g.gone)
         .filter(|g| {
-            g.detail
-                .as_ref()
-                .and_then(|d| d.facts.as_ref())
+            g.facts()
                 .is_none_or(|f| f.deaths_log.is_none() || f.v < FACTS_V)
         });
     for g in old {
@@ -322,12 +329,15 @@ fn untried(tried: &HashSet<i64>, todo: Vec<Line>) -> Vec<Line> {
         .collect()
 }
 
-/// Completa a linha com o detalhe da partida, na conta de onde ela veio.
+/// Completa a linha com o detalhe da partida, na conta de onde ela veio (sem gravar).
 async fn store_detail(shared: &Shared, key: &str, game: &Game, line: &Line) -> bool {
+    merge_detail(&mut *shared.career.store.lock().await, key, game, line)
+}
+
+fn merge_detail(store: &mut Store, key: &str, game: &Game, line: &Line) -> bool {
     let Some(me) = game.find(line.pid, line.team, line.champion) else {
         return false;
     };
-    let mut store = shared.career.store.lock().await;
     store
         .accounts
         .get_mut(key)
@@ -344,6 +354,25 @@ enum Answer<G> {
     Failed,
     /// Sem conexão com o cliente (fechou ou reiniciou).
     Offline,
+}
+
+impl<G> Answer<G> {
+    /// A partida, se veio.
+    fn game(self) -> Option<G> {
+        match self {
+            Self::Game(g, _) => Some(g),
+            _ => None,
+        }
+    }
+
+    fn map<H>(self, f: impl FnOnce(G) -> H) -> Answer<H> {
+        match self {
+            Self::Game(g, no_timeline) => Answer::Game(f(g), no_timeline),
+            Self::NotFound => Answer::NotFound,
+            Self::Failed => Answer::Failed,
+            Self::Offline => Answer::Offline,
+        }
+    }
 }
 
 /// Como um erro do cliente conta. Só o 404 diz que a partida não existe.
@@ -375,39 +404,30 @@ async fn fetch_answer(lcu: &Lcu, id: i64) -> Answer<Game> {
 }
 
 async fn fetch(lcu: &Lcu, id: i64) -> Option<Game> {
-    match fetch_answer(lcu, id).await {
-        Answer::Game(g, _) => Some(g),
-        _ => None,
-    }
+    fetch_answer(lcu, id).await.game()
 }
 
 /// A partida, da memória ou do cliente.
 async fn load(career: &Career, lcu: &Lcu, id: i64) -> Option<Arc<Game>> {
-    match load_answer(career, lcu, id).await {
-        Answer::Game(g, _) => Some(g),
-        _ => None,
-    }
+    load_answer(career, lcu, id).await.game()
 }
 
 async fn load_answer(career: &Career, lcu: &Lcu, id: i64) -> Answer<Arc<Game>> {
     if let Some(g) = career.games.lock().await.get(&id) {
         return Answer::Game(g.clone(), false);
     }
-    let (game, no_timeline) = match fetch_answer(lcu, id).await {
-        Answer::Game(g, t) => (Arc::new(g), t),
-        Answer::NotFound => return Answer::NotFound,
-        Answer::Failed => return Answer::Failed,
-        Answer::Offline => return Answer::Offline,
-    };
+    let answer = fetch_answer(lcu, id).await.map(Arc::new);
     // Sem a timeline não fica guardada: da próxima vez ela pode vir.
-    if !game.frames.is_empty() {
+    if let Answer::Game(game, _) = &answer
+        && !game.frames.is_empty()
+    {
         let mut cache = career.games.lock().await;
         if cache.len() >= MAX_CACHED {
             cache.clear();
         }
         cache.insert(id, game.clone());
     }
-    Answer::Game(game, no_timeline)
+    answer
 }
 
 /// A linha de uma partida **sua** (do histórico da conta em uso). `None` = não é sua.
@@ -551,6 +571,58 @@ pub async fn compare(shared: &Shared, ladder: Ladder) -> Result<Compare, String>
         .unwrap_or_default())
 }
 
+/// O que a análise de uma partida precisa do histórico, lido de uma vez (antes de ir ao lolalytics).
+/// O mesmo na janela (`review`) e no terminal (`cli`).
+struct Context {
+    line: Line,
+    usual: Option<Usual>,
+    /// Elo da referência do lolalytics.
+    target: &'static str,
+    recurring: Vec<Habit>,
+    rule: Option<RuleCheck>,
+}
+
+impl Context {
+    /// `line` = a partida, da conta `a`; `tier` = o elo pedido (sem ele ou desconhecido, o próximo
+    /// do seu); `habits` = com os pontos que se repetem (o terminal não mostra).
+    fn of(a: &Account, line: Line, tier: Option<&str>, habits: bool) -> Self {
+        let target = tier
+            .and_then(averages::known_tier)
+            .unwrap_or_else(|| averages::next_tier(a.tier_for(line.queue)));
+        Self {
+            usual: a.usual(&line),
+            target,
+            recurring: if habits {
+                review::recurring(&a.games)
+            } else {
+                Vec::new()
+            },
+            rule: crate::history::game_rule(&a.games, line.id),
+            line,
+        }
+    }
+
+    /// A média do campeão na rota no elo da referência (só no Rift).
+    async fn reference(&self, lola: &Lolalytics, slug: Option<String>) -> Option<Reference> {
+        match slug {
+            Some(slug) if self.line.rift() => {
+                averages::fetch(lola, &slug, &self.line.lane, self.target)
+                    .await
+                    .ok()
+                    .flatten()
+            }
+            _ => None,
+        }
+    }
+
+    fn review(self, game: &Game, me: usize, reference: Option<Reference>) -> Review {
+        let mut r = review::review(game, me, &self.line, reference, self.usual.as_ref());
+        r.recurring = self.recurring;
+        r.rule = self.rule;
+        r
+    }
+}
+
 /// A análise de uma partida sua, contra o elo `tier` (sem ele ou desconhecido, o próximo do seu).
 pub async fn review(
     app: &AppHandle,
@@ -576,53 +648,32 @@ pub async fn review(
     let me = game
         .find(line.pid, line.team, line.champion)
         .ok_or_else(missing)?;
-    if store_detail(shared, &key, &game, &line).await {
+    // O detalhe entra na conta já (a análise usa), mas só é gravado no fim, junto com o foco.
+    let (detail_changed, context) = {
         let mut store = shared.career.store.lock().await;
-        shared.career.save(&mut store);
-        drop(store);
-        changed(app);
-    }
-    let (line, usual, target, habits, rule) = {
-        let store = shared.career.store.lock().await;
+        let detail_changed = merge_detail(&mut store, &key, &game, &line);
         let a = store.accounts.get(&key).ok_or_else(missing)?;
         let line = a.line(id).cloned().unwrap_or(line);
-        let target = tier
-            .as_deref()
-            .and_then(averages::known_tier)
-            .unwrap_or_else(|| averages::next_tier(a.tier_for(line.queue)));
-        (
-            line.clone(),
-            a.usual(&line),
-            target,
-            review::recurring(&a.games),
-            crate::history::game_rule(&a.games, id),
-        )
+        (detail_changed, Context::of(a, line, tier.as_deref(), true))
     };
-    let reference = match slug(shared, line.champion).await {
-        Some(slug) if line.rift() => averages::fetch(&shared.lola, &slug, &line.lane, target)
-            .await
-            .ok()
-            .flatten(),
-        _ => None,
-    };
-    let mut r = review::review(&game, me, &line, reference, usual.as_ref());
-    r.recurring = habits;
-    r.rule = rule;
+    let slug = slug(shared, context.line.champion).await;
+    let reference = context.reference(&shared.lola, slug).await;
+    let r = context.review(&game, me, reference);
     // A regra que a análise mostrou (no elo de sempre) vira a do foco guardado: os fatos só sabem
-    // a da partida sem a referência do elo (`review::plain_focus`).
-    if tier.is_none() {
-        let rule = r.focus.as_ref().map(|f| f.rule);
-        let mut store = shared.career.store.lock().await;
-        if store
-            .accounts
-            .get_mut(&key)
-            .is_some_and(|a| a.set_game_focus(id, rule))
-        {
-            shared.career.save(&mut store);
-            drop(store);
-            changed(app);
-        }
-    }
+    // a da partida sem a referência do elo (`review::plain`).
+    let focus = tier.is_none().then(|| r.focus.as_ref().map(|f| f.rule));
+    shared
+        .career
+        .commit(Some(app), |store| {
+            let focus_changed = focus.is_some_and(|rule| {
+                store
+                    .accounts
+                    .get_mut(&key)
+                    .is_some_and(|a| a.set_game_focus(id, rule))
+            });
+            detail_changed || focus_changed
+        })
+        .await;
     Ok(r)
 }
 
@@ -638,35 +689,45 @@ async fn reference_cs(shared: &Shared) -> Option<f64> {
 /// pilar sugerido) e guarda: a meta passa a valer a partir de agora.
 pub async fn progress(shared: &Shared) -> Option<Progress> {
     let reference = reference_cs(shared).await;
-    let mut store = shared.career.store.lock().await;
-    let t = now();
-    let a = store.current_mut()?;
-    let catalog = crate::achievements::current();
-    // Foco que o app escolheu num pilar que não existe na rota dele (o farm do suporte, de antes
-    // dos pilares por rota; sem rota guardada, a mais jogada agora): o app escolhe de novo.
-    let main = progress::main_lane(&a.games);
-    if !a.focus.is_empty()
-        && a.focus.iter().all(|c| c.suggested)
-        && a.focus
-            .iter()
-            .any(|c| !progress::focus_fits(c, main.as_deref()))
-    {
-        a.focus.clear();
-    }
-    let (mut p, _) = progress::compute(&a.games, &a.focus, reference, t, &catalog);
-    if !a.focus.is_empty() || p.games < AUTO_FOCUS {
-        return Some(p);
-    }
-    a.focus = vec![FocusChoice {
-        pillar: progress::suggest(&p.pillars),
-        since: t,
-        suggested: true,
-        lane: progress::main_lane(&a.games),
-    }];
-    a.focus_at = t;
-    p = progress::compute(&a.games, &a.focus, reference, t, &catalog).0;
-    shared.career.save(&mut store);
-    Some(p)
+    let mut out = None;
+    shared
+        .career
+        .commit(None, |store| {
+            let t = now();
+            let Some(a) = store.current_mut() else {
+                return false;
+            };
+            let catalog = crate::achievements::current();
+            // Foco que o app escolheu num pilar que não existe na rota dele (o farm do suporte, de
+            // antes dos pilares por rota; sem rota guardada, a mais jogada agora): o app escolhe de
+            // novo.
+            let main = progress::main_lane(&a.games);
+            if !a.focus.is_empty()
+                && a.focus.iter().all(|c| c.suggested)
+                && a.focus
+                    .iter()
+                    .any(|c| !progress::focus_fits(c, main.as_deref()))
+            {
+                a.focus.clear();
+            }
+            let (p, _) = progress::compute(&a.games, &a.focus, reference, t, &catalog);
+            if !a.focus.is_empty() || p.games < AUTO_FOCUS {
+                out = Some(p);
+                return false;
+            }
+            // O foco muda as metas: a conta é refeita com ele.
+            a.focus = vec![FocusChoice {
+                pillar: progress::suggest(&p.pillars),
+                since: t,
+                suggested: true,
+                lane: main,
+            }];
+            a.focus_at = t;
+            out = Some(progress::compute(&a.games, &a.focus, reference, t, &catalog).0);
+            true
+        })
+        .await;
+    out
 }
 
 /// O que uma partida sua trouxe (metas, medalhas, recordes e cada pilar contra a sua mediana).
@@ -693,24 +754,31 @@ pub async fn set_focus(
     if pillars.is_empty() || pillars.len() > progress::MAX_FOCUS {
         return Err(format!("1 a {} pilares", progress::MAX_FOCUS));
     }
-    {
-        let mut store = shared.career.store.lock().await;
-        let a = store
-            .current_mut()
-            .ok_or_else(|| crate::t!("err.clientClosed"))?;
-        let lane = progress::main_lane(&a.games);
-        // Só os pilares da sua rota (`Pillar::fits`): um que ela não tem sai (a janela só mostra os
-        // dela, mas um foco de antes pode vir junto).
-        let index = lane.as_deref().and_then(crate::scout::lane_index);
-        let pillars: Vec<Pillar> = pillars.iter().copied().filter(|p| p.fits(index)).collect();
-        if pillars.is_empty() {
-            return Err(format!("1 a {} pilares", progress::MAX_FOCUS));
-        }
-        a.focus = progress::choose(&a.focus, &pillars, now(), lane.as_deref());
-        a.focus_at = now();
-        shared.career.save(&mut store);
+    let mut refused = None;
+    shared
+        .career
+        .commit(Some(app), |store| {
+            let Some(a) = store.current_mut() else {
+                refused = Some(crate::t!("err.clientClosed"));
+                return false;
+            };
+            let lane = progress::main_lane(&a.games);
+            // Só os pilares da sua rota (`Pillar::fits`): um que ela não tem sai (a janela só
+            // mostra os dela, mas um foco de antes pode vir junto).
+            let index = lane.as_deref().and_then(crate::scout::lane_index);
+            let pillars: Vec<Pillar> = pillars.iter().copied().filter(|p| p.fits(index)).collect();
+            if pillars.is_empty() {
+                refused = Some(format!("1 a {} pilares", progress::MAX_FOCUS));
+                return false;
+            }
+            a.focus = progress::choose(&a.focus, &pillars, now(), lane.as_deref());
+            a.focus_at = now();
+            true
+        })
+        .await;
+    if let Some(e) = refused {
+        return Err(e);
     }
-    changed(app);
     Ok(progress(shared).await)
 }
 
@@ -757,14 +825,15 @@ pub async fn game_ended(app: AppHandle, shared: Arc<Shared>) {
         return;
     };
     let (remake, ladder) = (line.remake, line.ladder());
-    {
-        let mut store = shared.career.store.lock().await;
-        if let Some(a) = store.current_mut() {
-            a.merge(line);
-        }
-        shared.career.save(&mut store);
-    }
-    changed(&app);
+    shared
+        .career
+        .commit(Some(&app), |store| {
+            if let Some(a) = store.current_mut() {
+                a.merge(line);
+            }
+            true
+        })
+        .await;
     let wanted = shared.settings.lock().await.post_game;
     // Já está em outra seleção ou partida: a análise fica no histórico.
     if !remake && !busy(&shared).await {
@@ -782,12 +851,12 @@ pub async fn game_ended(app: AppHandle, shared: Arc<Shared>) {
             && let Some(lp) = profile::parse_lp(&v, id)
         {
             // Grava já: o `refresh` abaixo não grava com o cliente fechado, e o aviso não volta.
-            let mut store = shared.career.store.lock().await;
-            if store.current_mut().is_some_and(|a| a.set_lp(id, lp)) {
-                shared.career.save(&mut store);
-                drop(store);
-                changed(&app);
-            }
+            shared
+                .career
+                .commit(Some(&app), |store| {
+                    store.current_mut().is_some_and(|a| a.set_lp(id, lp))
+                })
+                .await;
             break;
         }
         tokio::time::sleep(Duration::from_secs(3)).await;
@@ -823,284 +892,6 @@ async fn wait_for_game(lcu: &Lcu, shared: &Shared, id: i64) -> Option<Line> {
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
     None
-}
-
-/// O cliente e a sua conta, para os comandos de terminal (só GET).
-async fn cli_account(store: &mut Store) -> Option<(Lcu, &mut profile::Account)> {
-    let Some(lcu) = crate::lcu::discover().and_then(|c| Lcu::new(&c).ok()) else {
-        println!("cliente: fechado (lockfile não encontrado)");
-        return None;
-    };
-    let me = lcu
-        .get("/lol-summoner/v1/current-summoner")
-        .await
-        .unwrap_or_default();
-    let Some(a) = store.log_in(&me) else {
-        println!("conta: não lida");
-        return None;
-    };
-    Some((lcu, a))
-}
-
-/// `--progresso`: os fatos das suas 20 últimas partidas do Rift e o progresso que sairia deles,
-/// com o foco que o app sugeriria. Só GET; nada é gravado.
-pub async fn progress_cli() {
-    let mut store = Store::default();
-    let Some((lcu, a)) = cli_account(&mut store).await else {
-        return;
-    };
-    let lines = profile::parse_history(&lcu.get(HISTORY).await.unwrap_or_default());
-    for line in lines.into_iter().filter(|l| !l.remake && l.rift()) {
-        let Some(game) = fetch(&lcu, line.id).await else {
-            println!("{}: o cliente não respondeu", line.id);
-            continue;
-        };
-        let Some(i) = game.find(line.pid, line.team, line.champion) else {
-            continue;
-        };
-        let full = Line::from_game(&game, i);
-        println!(
-            "{} {} {}: {:?}",
-            line.id,
-            line.lane,
-            if line.win { "vitória" } else { "derrota" },
-            full.detail.as_ref().and_then(|d| d.facts.as_ref())
-        );
-        a.merge(full);
-    }
-    let catalog = crate::achievements::current();
-    let (mut p, _) = progress::compute(&a.games, &a.focus, None, now(), &catalog);
-    if p.games >= AUTO_FOCUS {
-        a.focus = vec![FocusChoice {
-            pillar: p.suggested,
-            since: now() - 7 * 86_400_000,
-            suggested: true,
-            lane: progress::main_lane(&a.games),
-        }];
-        p = progress::compute(&a.games, &a.focus, None, now(), &catalog).0;
-        println!(
-            "(foco de exemplo: {:?} valendo desde 7 dias atrás)",
-            p.suggested
-        );
-    }
-    println!("{p:#?}");
-}
-
-/// `--plano [rota] [campeão]`: o "Seu plano" (`history.rs`) das partidas guardadas no
-/// `profile.json` da última conta vista, para a rota (sem ela, a mais jogada nas 20 últimas do Rift)
-/// e o campeão (id; 0 = nenhum). Só lê o arquivo: nada vai ao cliente e nada é gravado. Sem nomes.
-pub fn plan_cli(lane: Option<String>, champion: i64) {
-    let path = std::env::var_os("APPDATA")
-        .map_or_else(std::env::temp_dir, PathBuf::from)
-        .join("dev.nickmaglowsch.lobbycompanion")
-        .join("profile.json");
-    let Some(store) = std::fs::read(&path)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Store>(&b).ok())
-    else {
-        return println!("profile.json: ausente ou ilegível");
-    };
-    let Some(a) = store.current() else {
-        return println!("conta: nenhuma guardada");
-    };
-    let rift = a.games.iter().filter(|g| !g.remake && g.rift());
-    let facts = |g: &&Line| g.detail.as_ref().and_then(|d| d.facts.as_ref()).cloned();
-    let with_deaths = rift
-        .clone()
-        .filter(|g| facts(g).is_some_and(|f| f.deaths_log.is_some()))
-        .count();
-    let with_tags = rift
-        .clone()
-        .filter(|g| facts(g).is_some_and(|f| f.v >= FACTS_V))
-        .count();
-    println!(
-        "partidas guardadas: {} ({} do Rift, {with_deaths} com as mortes, {with_tags} com as causas, {} perdidas no cliente)",
-        a.games.len(),
-        rift.count(),
-        a.games.iter().filter(|g| g.gone).count()
-    );
-    let lane = lane.or_else(|| progress::main_lane(&a.games));
-    let index = lane
-        .as_deref()
-        .and_then(|l| crate::scout::LANES.iter().position(|x| *x == l));
-    println!("rota pedida: {lane:?}");
-    let plan = crate::history::plan(&a.games, index, champion);
-    println!("{plan:#?}");
-    match &plan.tag {
-        Some(t) => println!("causa mais comum: {} ({} de {})", t.key.id(), t.n, t.total),
-        None => println!("causa mais comum: nenhuma acima do corte"),
-    }
-    match &plan.rule {
-        Some(r) => println!(
-            "regra ativa: {} (cumprida em {} das {} partidas com ela em que dava para conferir)",
-            r.rule, r.kept, r.games
-        ),
-        None => println!("regra ativa: nenhuma"),
-    }
-    match &plan.lost_phase {
-        Some(p) => println!(
-            "fase em que o ouro mais cai nas derrotas: {:?} ({} de {})",
-            p.key, p.n, p.total
-        ),
-        None => println!("fase das derrotas: nenhuma acima do corte"),
-    }
-    // A regra de cada partida guardada, como a análise mostraria (as 20 mais novas do Rift).
-    for l in a.games.iter().filter(|g| !g.remake && g.rift()).take(20) {
-        println!(
-            "{} {} {}: {:?}",
-            l.id,
-            l.lane,
-            if l.win { "vitória" } else { "derrota" },
-            crate::history::game_rule(&a.games, l.id)
-        );
-    }
-}
-
-/// `--perfil`: o seu elo, o histórico e a comparação com o próximo elo. `--partida [id]`: a análise
-/// (da última, sem o id). Só GET; nada é gravado.
-pub async fn cli(id: Option<i64>, home: bool) {
-    let mut store = Store::default();
-    let Some((lcu, a)) = cli_account(&mut store).await else {
-        return;
-    };
-    if let Ok(r) = lcu.get(RANKED).await {
-        profile::record_ranks(a, &r, now());
-    }
-    for line in profile::parse_history(&lcu.get(HISTORY).await.unwrap_or_default()) {
-        a.merge(line);
-    }
-    let assets = crate::assets::Assets::load(&lcu).await.unwrap_or_default();
-    let name = |id: i64| {
-        assets
-            .champion(id)
-            .map_or_else(|| id.to_string(), |c| c.name.clone())
-    };
-    let slug = |id: i64| assets.champion(id).map(|c| lolalytics_slug(&c.alias));
-    let lola = Lolalytics::new(std::env::temp_dir().join("lobby-companion-cli"));
-    if home {
-        for l in Ladder::ALL {
-            println!("{l:?}: {:?} → {}", a.rank(l), a.target(l));
-            let mut refs = BTreeMap::new();
-            for (champion, lane) in a.combos(l).into_iter().take(MAX_COMBOS) {
-                let Some(slug) = slug(champion) else { continue };
-                let r = averages::fetch(&lola, &slug, &lane, a.target(l)).await;
-                println!(
-                    "  {} {lane}: {:?}",
-                    name(champion),
-                    r.as_ref().map(|r| r.as_ref().map(|r| &r.averages))
-                );
-                if let Ok(Some(r)) = r {
-                    refs.insert((champion, lane), r);
-                }
-            }
-            println!("{:#?}", a.compare(l, &refs));
-        }
-        for g in &a.games {
-            println!(
-                "{} fila {} {} {} {} {}/{}/{} CS {} ouro {} {}",
-                g.id,
-                g.queue,
-                if g.remake {
-                    "refeita"
-                } else if g.win {
-                    "vitória"
-                } else {
-                    "derrota"
-                },
-                name(g.champion),
-                g.lane,
-                g.kills,
-                g.deaths,
-                g.assists,
-                g.cs,
-                g.gold,
-                g.patch
-            );
-        }
-        if let Ok(v) = lcu.get(LP).await {
-            println!("PDL: {:?}", profile::parse_lp(&v, int(&v, "gameId")));
-        }
-        return;
-    }
-    let Some(line) = a
-        .games
-        .iter()
-        .find(|g| id.map_or(!g.remake && g.map == RIFT_MAP, |id| g.id == id))
-        .cloned()
-    else {
-        return println!("partida: não está no seu histórico");
-    };
-    let Some(game) = fetch(&lcu, line.id).await else {
-        return println!("partida: o cliente não respondeu");
-    };
-    let Some(i) = game.find(line.pid, line.team, line.champion) else {
-        return println!("partida: você não foi achado nela");
-    };
-    let line = Line::from_game(&game, i);
-    let target = averages::next_tier(a.tier_for(line.queue));
-    let reference = match slug(line.champion) {
-        Some(s) if line.rift() => averages::fetch(&lola, &s, &line.lane, target)
-            .await
-            .ok()
-            .flatten(),
-        _ => None,
-    };
-    let mut r = review::review(&game, i, &line, reference, a.usual(&line).as_ref());
-    // Só com as 20 do histórico do cliente (sem o `profile.json`): a regra sai das que têm os fatos.
-    a.merge(line.clone());
-    r.rule = crate::history::game_rule(&a.games, line.id);
-    println!("{r:#?}");
-    for d in &r.deaths {
-        let tags: Vec<&str> = d.tags.iter().map(|t| t.id()).collect();
-        println!(
-            "morte {}:{:02} {:?}: causas {tags:?}, ouro no bolso {:?}",
-            d.t / 60_000,
-            d.t / 1000 % 60,
-            d.kind,
-            d.gold
-        );
-    }
-    match &r.focus {
-        Some(f) => println!(
-            "foco: ponto {} → regra {} (momentos {:?})",
-            f.tip, f.rule, f.times
-        ),
-        None => println!("foco: nenhum (sem pontos a melhorar)"),
-    }
-    let clock = |t: i64| format!("{}:{:02}", t / 60_000, t / 1000 % 60);
-    match &r.lost_phase {
-        Some(p) => println!("perdida em: {:?} (ouro do time {:+})", p.phase, p.gold),
-        None => println!("perdida em: — (vitória ou fora do Rift)"),
-    }
-    for m in &r.missed {
-        println!(
-            "sem você {} {:?} {:?}: {}",
-            clock(m.t),
-            m.kind,
-            m.objective,
-            if m.dead {
-                "você estava morto".to_string()
-            } else {
-                format!("a {} u", m.distance)
-            }
-        );
-    }
-    let replay: Vec<String> = r
-        .replay
-        .iter()
-        .map(|m| format!("{} {:?}", clock(m.t), m.kind))
-        .collect();
-    println!("para rever: {replay:?}; boa para rever: {}", r.close);
-    match &r.rule {
-        Some(x) => println!(
-            "regra da partida: {} → {} (cumprida em {} das {})",
-            x.rule,
-            if x.kept { "cumpriu" } else { "não cumpriu" },
-            x.kept_games,
-            x.games
-        ),
-        None => println!("regra da partida: nenhuma (ou não dá para conferir pelos fatos)"),
-    }
 }
 
 #[cfg(test)]
