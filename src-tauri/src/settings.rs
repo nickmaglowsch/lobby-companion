@@ -175,35 +175,66 @@ pub struct OverlaySettings {
     pub spells_copy: bool,
     /// Tecla do placar (código virtual do Windows; 9 = Tab).
     pub scoreboard_key: u32,
-    /// Posição da janelinha do CS/min (fração da tela, canto superior esquerdo). `None` = padrão.
-    pub cs_pos: Option<(f64, f64)>,
-    /// Idem para o próximo item.
-    pub item_pos: Option<(f64, f64)>,
-    /// Idem para as cartas do ARAM: Desordem.
-    pub cards_pos: Option<(f64, f64)>,
-    /// Idem para os feitiços inimigos.
-    pub spells_pos: Option<(f64, f64)>,
-    /// Idem para o scout.
-    pub scout_pos: Option<(f64, f64)>,
+    /// Posição de cada janelinha (no JSON, `csPos`, `itemPos`… direto no bloco do overlay).
+    #[serde(flatten)]
+    pub pos: WidgetPositions,
     /// Meta do foco e aviso de conquista na partida (`progress.rs`).
     pub goals: bool,
     /// Som do aviso (ligado baixo por padrão, pedido do usuário) e o volume, de 0 a 100.
     pub sound: bool,
     pub volume: u8,
-    /// Posição da meta do foco.
-    pub goal_pos: Option<(f64, f64)>,
-    /// Idem para a próxima habilidade, os objetivos, o adversário da rota, as suas estatísticas e o
-    /// aviso do berloque.
-    pub skill_pos: Option<(f64, f64)>,
-    pub objectives_pos: Option<(f64, f64)>,
-    pub opponent_pos: Option<(f64, f64)>,
-    pub stats_pos: Option<(f64, f64)>,
-    pub trinket_pos: Option<(f64, f64)>,
     /// Tamanho que o jogador deu a cada janelinha (`OVERLAY_WIDGETS`) no modo de ajuste: multiplica
     /// o do tema. Sem a chave = 1.
     pub sizes: BTreeMap<String, f64>,
     /// Widgets de navegador (`web.rs`): uma página fixa cada, quantos o jogador quiser.
     pub webs: Vec<WebWidget>,
+}
+
+/// Posição das janelinhas do overlay que se arrastam (`OVERLAY_WIDGETS`), em fração da tela do jogo
+/// (canto superior esquerdo). `None` = a do tema.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WidgetPositions {
+    /// CS/min.
+    pub cs_pos: Option<(f64, f64)>,
+    /// Próximo item.
+    pub item_pos: Option<(f64, f64)>,
+    /// Cartas do ARAM: Desordem.
+    pub cards_pos: Option<(f64, f64)>,
+    /// Feitiços inimigos.
+    pub spells_pos: Option<(f64, f64)>,
+    pub scout_pos: Option<(f64, f64)>,
+    /// Meta do foco.
+    pub goal_pos: Option<(f64, f64)>,
+    /// Próxima habilidade.
+    pub skill_pos: Option<(f64, f64)>,
+    pub objectives_pos: Option<(f64, f64)>,
+    /// Adversário da rota.
+    pub opponent_pos: Option<(f64, f64)>,
+    /// Suas estatísticas.
+    pub stats_pos: Option<(f64, f64)>,
+    /// Aviso do berloque.
+    pub trinket_pos: Option<(f64, f64)>,
+}
+
+impl WidgetPositions {
+    /// A posição de uma janelinha pelo nome (`OVERLAY_WIDGETS`); `None` = não existe.
+    pub fn slot_mut(&mut self, widget: &str) -> Option<&mut Option<(f64, f64)>> {
+        Some(match widget {
+            "cs" => &mut self.cs_pos,
+            "item" => &mut self.item_pos,
+            "cards" => &mut self.cards_pos,
+            "spells" => &mut self.spells_pos,
+            "scout" => &mut self.scout_pos,
+            "goal" => &mut self.goal_pos,
+            "skill" => &mut self.skill_pos,
+            "objectives" => &mut self.objectives_pos,
+            "opponent" => &mut self.opponent_pos,
+            "stats" => &mut self.stats_pos,
+            "trinket" => &mut self.trinket_pos,
+            _ => return None,
+        })
+    }
 }
 
 /// Widget de navegador no overlay (`web.rs`, pedido do usuário em 2026-12-05): uma página fixa numa
@@ -327,20 +358,10 @@ impl Default for OverlaySettings {
             spells: false,
             spells_copy: true,
             scoreboard_key: 9,
-            cs_pos: None,
-            item_pos: None,
-            cards_pos: None,
-            spells_pos: None,
-            scout_pos: None,
+            pos: WidgetPositions::default(),
             goals: true,
             sound: true,
             volume: 30,
-            goal_pos: None,
-            skill_pos: None,
-            objectives_pos: None,
-            opponent_pos: None,
-            stats_pos: None,
-            trinket_pos: None,
             sizes: BTreeMap::new(),
             webs: Vec::new(),
         }
@@ -442,9 +463,134 @@ impl Settings {
     }
 }
 
+/// Mudar as configurações em memória e gravar o arquivo, com a trava delas o tempo todo.
+impl crate::app::Shared {
+    /// Muda e grava; devolve o que `f` devolver.
+    pub async fn edit_settings<R>(&self, f: impl FnOnce(&mut Settings) -> R) -> Result<R, String> {
+        self.try_edit_settings(|s| Ok(f(s))).await
+    }
+
+    /// Como `edit_settings`, mas `f` pode recusar: no erro, nada é gravado.
+    pub async fn try_edit_settings<R>(
+        &self,
+        f: impl FnOnce(&mut Settings) -> Result<R, String>,
+    ) -> Result<R, String> {
+        let mut s = self.settings.lock().await;
+        let out = f(&mut s)?;
+        s.save(&self.settings_path).map_err(|e| e.to_string())?;
+        Ok(out)
+    }
+}
+
+/// O que mudou nas configurações salvas pela janela (o que precisa ser refeito).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct SettingsChange {
+    /// Elo, região ou patch do lolalytics: o build em tela, os bans e os picks.
+    pub filters: bool,
+    pub runes: bool,
+    pub items: bool,
+    pub bans: bool,
+    pub picks: bool,
+}
+
+/// O que refazer depois de salvar as configurações (`SettingsChange::redo`).
+#[derive(Debug)]
+pub struct Redo {
+    /// Sugestão de pick.
+    pub picks: bool,
+    /// Sugestão de bans.
+    pub bans: bool,
+    /// Recarrega o build em tela, que já vai para o cliente.
+    pub lookup: bool,
+    /// Sem recarregar: importa de novo só essa parte do build em tela.
+    pub apply: Option<crate::app::Scope>,
+}
+
+impl SettingsChange {
+    /// `champion_id`: o campeão em tela (0 = nenhum); `in_select`: na seleção de campeões.
+    pub fn redo(&self, champion_id: i64, in_select: bool) -> Redo {
+        // Filtro mudou: recarrega o build em tela.
+        let lookup = self.filters && champion_id > 0;
+        // Os bans dependem do filtro. Fora da seleção, com campeão em tela, o lookup já recalcula.
+        let lookup_redoes_bans = lookup && !in_select;
+        let apply = !lookup && (self.runes || self.items);
+        Redo {
+            picks: self.picks || self.filters,
+            bans: self.bans || (self.filters && !lookup_redoes_bans),
+            lookup,
+            apply: apply.then_some(crate::app::Scope {
+                runes: self.runes,
+                items: self.items,
+                spells: false,
+            }),
+        }
+    }
+}
+
+/// A janela manda as configurações inteiras, mas alguns campos são do backend: o idioma do cliente
+/// (`detect_locale`), o tema (estúdio, `choose_theme`) e as posições e tamanhos do overlay (a janela
+/// do overlay, `save_overlay_pos`/`_size`). Esses ficam como estão em `cur`; o volume vai até 100.
+/// Devolve o que mudou.
+pub fn keep_backend_fields(cur: &Settings, settings: &mut Settings) -> SettingsChange {
+    settings.client_locale.clone_from(&cur.client_locale);
+    settings.theme.clone_from(&cur.theme);
+    settings.theme_size = cur.theme_size;
+    settings.backup_dir.clone_from(&cur.backup_dir);
+    let (o, c) = (&mut settings.overlay, &cur.overlay);
+    o.pos.clone_from(&c.pos);
+    o.volume = o.volume.min(100);
+    o.sizes.clone_from(&c.sizes);
+    crate::web::merge(&mut o.webs, &c.webs);
+    let metric = cur.metric != settings.metric;
+    SettingsChange {
+        filters: cur.tier != settings.tier
+            || cur.region != settings.region
+            || cur.patch != settings.patch,
+        runes: cur.rune_choice != settings.rune_choice,
+        items: cur.min_games != settings.min_games || metric,
+        bans: cur.suggest_bans != settings.suggest_bans || metric,
+        picks: cur.suggest_picks != settings.suggest_picks
+            || cur.pick_pool != settings.pick_pool
+            || metric,
+    }
+}
+
+/// Posição de uma janelinha do overlay, em fração da tela do jogo (0 a 1).
+pub fn set_overlay_pos(s: &mut Settings, widget: &str, x: f64, y: f64) -> Result<(), String> {
+    // NaN passaria pelo `clamp` e viraria `null` no JSON: o arquivo inteiro deixaria de abrir.
+    if !x.is_finite() || !y.is_finite() {
+        return Err("posição inválida".into());
+    }
+    let slot = s
+        .overlay
+        .pos
+        .slot_mut(widget)
+        .ok_or_else(|| format!("janelinha desconhecida: {widget}"))?;
+    *slot = Some((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
+    Ok(())
+}
+
+/// Tamanho de uma janelinha (multiplica o do tema); 1 = o padrão, que não fica guardado.
+pub fn set_overlay_size(s: &mut Settings, widget: &str, scale: f64) -> Result<(), String> {
+    if !OVERLAY_WIDGETS.contains(&widget) {
+        return Err(format!("janelinha desconhecida: {widget}"));
+    }
+    if !scale.is_finite() {
+        return Err("tamanho inválido".into());
+    }
+    let scale = widget_scale(scale);
+    if (scale - 1.0).abs() < 1e-3 {
+        s.overlay.sizes.remove(widget);
+    } else {
+        s.overlay.sizes.insert(widget.to_string(), scale);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings;
 
     #[test]
     fn partial_json_uses_defaults() {
@@ -475,7 +621,7 @@ mod tests {
             serde_json::from_str(r#"{"overlay": {"goldDiff": false, "csPos": [0.5, 0.25]}}"#)
                 .unwrap();
         assert!(!s.overlay.gold_diff && s.overlay.next_item);
-        assert_eq!(s.overlay.cs_pos, Some((0.5, 0.25)));
+        assert_eq!(s.overlay.pos.cs_pos, Some((0.5, 0.25)));
         assert!(s.overlay.sizes.is_empty() && s.overlay.webs.is_empty());
         let s: Settings =
             serde_json::from_str(r#"{"overlay": {"sizes": {"cs": 1.4, "scout": 0.8}}}"#).unwrap();
@@ -589,5 +735,202 @@ mod tests {
         s.client_locale.clear();
         assert_eq!(s.locale(Some("pt-BR")), "pt_BR");
         assert_eq!(s.locale(None), "en_US");
+    }
+
+    #[test]
+    fn settings_from_the_window_keep_what_the_backend_owns() {
+        let mut cur = Settings {
+            client_locale: "pt_BR".into(),
+            theme: "neon".into(),
+            theme_size: Some((800.0, 700.0)),
+            ..Settings::default()
+        };
+        cur.overlay.pos.cs_pos = Some((0.1, 0.2));
+        cur.overlay.pos.trinket_pos = Some((0.3, 0.4));
+        cur.overlay.sizes.insert("cs".into(), 1.5);
+        // A cópia da janela é velha nesses campos (outra janela mudou depois).
+        let mut new = Settings {
+            client_locale: "en_US".into(),
+            theme: String::new(),
+            ..cur.clone()
+        };
+        new.overlay.pos.cs_pos = None;
+        new.overlay.pos.trinket_pos = None;
+        new.overlay.sizes.clear();
+        new.overlay.volume = 250;
+        let changed = keep_backend_fields(&cur, &mut new);
+        assert_eq!(changed, SettingsChange::default(), "nada que refazer");
+        assert_eq!(new.client_locale, "pt_BR");
+        assert_eq!(new.theme, "neon");
+        assert_eq!(new.theme_size, Some((800.0, 700.0)));
+        assert_eq!(new.overlay.pos.cs_pos, Some((0.1, 0.2)));
+        assert_eq!(new.overlay.pos.trinket_pos, Some((0.3, 0.4)));
+        assert_eq!(new.overlay.sizes.get("cs"), Some(&1.5));
+        assert_eq!(new.overlay.volume, 100);
+    }
+
+    #[test]
+    fn settings_changes_say_what_to_redo() {
+        let cur = Settings::default();
+        let change = |f: fn(&mut Settings)| {
+            let mut new = cur.clone();
+            f(&mut new);
+            keep_backend_fields(&cur, &mut new)
+        };
+        assert_eq!(
+            change(|s| s.tier = "diamond".into()),
+            SettingsChange {
+                filters: true,
+                ..Default::default()
+            }
+        );
+        assert!(change(|s| s.patch = "16.1".into()).filters);
+        assert!(change(|s| s.region = "br".into()).filters);
+        assert_eq!(
+            change(|s| s.rune_choice = "win".into()),
+            SettingsChange {
+                runes: true,
+                ..Default::default()
+            }
+        );
+        assert_eq!(
+            change(|s| s.min_games += 1),
+            SettingsChange {
+                items: true,
+                ..Default::default()
+            }
+        );
+        // A métrica muda os ganhos de itens, bans e picks.
+        let metric = if cur.metric == "wpa" { "wr" } else { "wpa" };
+        let mut new = cur.clone();
+        new.metric = metric.into();
+        assert_eq!(
+            keep_backend_fields(&cur, &mut new),
+            SettingsChange {
+                items: true,
+                bans: true,
+                picks: true,
+                ..Default::default()
+            }
+        );
+        assert!(change(|s| s.suggest_bans = !s.suggest_bans).bans);
+        assert!(change(|s| s.suggest_picks = !s.suggest_picks).picks);
+        assert!(change(|s| s.pick_pool = "outro".into()).picks);
+    }
+
+    #[test]
+    fn every_overlay_widget_has_a_position_and_a_size() {
+        let mut s = Settings::default();
+        for w in settings::OVERLAY_WIDGETS {
+            set_overlay_pos(&mut s, w, 0.5, 0.5).unwrap_or_else(|e| panic!("{w}: {e}"));
+            set_overlay_size(&mut s, w, 1.2).unwrap_or_else(|e| panic!("{w}: {e}"));
+        }
+        assert_eq!(s.overlay.sizes.len(), settings::OVERLAY_WIDGETS.len());
+        // A posição fica dentro da tela do jogo.
+        set_overlay_pos(&mut s, "cs", -3.0, 9.0).unwrap();
+        assert_eq!(s.overlay.pos.cs_pos, Some((0.0, 1.0)));
+        assert!(set_overlay_pos(&mut s, "cs", f64::NAN, 0.5).is_err());
+        assert!(set_overlay_pos(&mut s, "cs", 0.5, f64::INFINITY).is_err());
+        assert_eq!(s.overlay.pos.cs_pos, Some((0.0, 1.0)), "nada muda no erro");
+        assert!(set_overlay_pos(&mut s, "chat", 0.5, 0.5).is_err());
+        // Tamanho: limitado; 1 volta ao padrão e sai do arquivo.
+        set_overlay_size(&mut s, "item", 9.0).unwrap();
+        assert_eq!(s.overlay.sizes.get("item"), Some(&2.5));
+        set_overlay_size(&mut s, "item", 1.0).unwrap();
+        assert!(!s.overlay.sizes.contains_key("item"));
+        assert!(set_overlay_size(&mut s, "item", f64::NAN).is_err());
+        assert!(set_overlay_size(&mut s, "chat", 1.2).is_err());
+        // O arquivo continua abrindo depois de tudo isso.
+        let text = serde_json::to_string(&s).unwrap();
+        let back: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.overlay.pos.cs_pos, s.overlay.pos.cs_pos);
+    }
+
+    #[test]
+    fn settings_changes_say_what_to_redo_after_saving() {
+        let redo = |c: SettingsChange, champion_id: i64, in_select: bool| {
+            let r = c.redo(champion_id, in_select);
+            let apply = r.apply.map(|s| (s.runes, s.items, s.spells));
+            (r.picks, r.bans, r.lookup, apply)
+        };
+        let filters = || SettingsChange {
+            filters: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            redo(SettingsChange::default(), 31, true),
+            (false, false, false, None)
+        );
+        // Filtro sem campeão em tela: picks e bans; nada a recarregar.
+        assert_eq!(redo(filters(), 0, false), (true, true, false, None));
+        // Fora da seleção, o build recarregado já refaz os bans.
+        assert_eq!(redo(filters(), 31, false), (true, false, true, None));
+        assert_eq!(redo(filters(), 31, true), (true, true, true, None));
+        // Runas ou itens: só importa de novo essa parte, a não ser que o build recarregue.
+        let runes = SettingsChange {
+            runes: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            redo(runes, 31, true),
+            (false, false, false, Some((true, false, false)))
+        );
+        let both = SettingsChange {
+            filters: true,
+            items: true,
+            ..Default::default()
+        };
+        assert_eq!(redo(both, 31, true), (true, true, true, None));
+        let both = SettingsChange {
+            filters: true,
+            items: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            redo(both, 0, true),
+            (true, true, false, Some((false, true, false)))
+        );
+        let bans = SettingsChange {
+            bans: true,
+            ..Default::default()
+        };
+        assert_eq!(redo(bans, 31, false), (false, true, false, None));
+    }
+
+    #[test]
+    fn widget_positions_stay_flat_in_the_overlay_json() {
+        let mut s = Settings::default();
+        for (i, w) in OVERLAY_WIDGETS.iter().enumerate() {
+            let at = i as f64 / 20.0;
+            set_overlay_pos(&mut s, w, at, at).unwrap();
+        }
+        let json = serde_json::to_value(&s.overlay).unwrap();
+        for key in [
+            "csPos",
+            "itemPos",
+            "cardsPos",
+            "spellsPos",
+            "scoutPos",
+            "goalPos",
+            "skillPos",
+            "objectivesPos",
+            "opponentPos",
+            "statsPos",
+            "trinketPos",
+        ] {
+            assert!(json[key].is_array(), "{key}");
+        }
+        assert!(json.get("pos").is_none());
+        let back: OverlaySettings = serde_json::from_value(json).unwrap();
+        assert_eq!(back, s.overlay);
+        // Arquivo de antes: posições com inteiros e `null` no meio do bloco.
+        let old: OverlaySettings = serde_json::from_str(
+            r#"{"enabled": false, "csPos": [0, 1], "itemPos": null, "volume": 40, "trinketPos": [0.5, 0.5]}"#,
+        )
+        .unwrap();
+        assert!(!old.enabled && old.volume == 40);
+        assert_eq!(old.pos.cs_pos, Some((0.0, 1.0)));
+        assert_eq!(old.pos.item_pos, None);
+        assert_eq!(old.pos.trinket_pos, Some((0.5, 0.5)));
     }
 }
