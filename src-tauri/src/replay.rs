@@ -13,8 +13,9 @@
 use crate::assets::Assets;
 use crate::hud::{self, HudConfig};
 use crate::live::{self, Game, Team};
-use crate::overlay::{self, Frame, GoldHistory, InhibTimer, Inputs, Me, NextItem, ObjectiveTimer};
+use crate::overlay::{self, Frame, GoldHistory, InhibTimer, Inputs, Me, ObjectiveTimer};
 use crate::settings::OverlaySettings;
+use crate::shop::NextItem;
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -382,7 +383,7 @@ fn replay_lines(text: &str, me: &Me, assets: Option<&Assets>) -> Vec<String> {
     for (game, frame) in replay_frames(text, me, assets) {
         if map != Some(game.map) {
             map = Some(game.map);
-            let note = if game.map == 11 {
+            let note = if game.is_rift() {
                 ""
             } else {
                 " (inibidores só no mapa 11)"

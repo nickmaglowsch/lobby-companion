@@ -47,7 +47,9 @@ pub mod replay;
 pub mod review;
 pub mod scout;
 pub mod settings;
+pub mod shop;
 pub mod store;
+pub mod sync_util;
 #[cfg(test)]
 mod testing;
 pub mod themes;
@@ -57,6 +59,7 @@ pub mod update;
 pub mod versus;
 pub mod waves;
 pub mod web;
+pub mod win32;
 pub mod winprob;
 
 pub use cli::cli;
