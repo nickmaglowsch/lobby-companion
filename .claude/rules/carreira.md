@@ -1,6 +1,7 @@
 ---
 paths:
   - "src-tauri/src/{career,profile,game,review,winprob,postgame,progress,achievements,backup}.rs"
+  - "src-tauri/src/{career,profile,review,progress}/**"
   - "cloud/**"
   - "scripts/official-achievements.mjs"
   - "src-tauri/src/lola/averages.rs"

@@ -2,6 +2,7 @@
 paths:
   - "src-tauri/src/{overlay,live,hud,enemy_spells,scout,opgg,web,versus,replay}.rs"
   - "src-tauri/src/overlay/**"
+  - "src-tauri/src/web/**"
   - "src-tauri/src/{win32,shop}.rs"
   - "src/lib/overlay/**"
   - "src/lib/views/parts/WebWidgets.svelte"
