@@ -202,7 +202,7 @@ pub async fn run(
     if scope.runes && settings.import_runes {
         // A página escolhida do campeão vale em qualquer lane e confronto.
         let body = match own_runes::choose(
-            &settings.rune_choice,
+            own_runes::RuneChoice::of_setting(&settings.rune_choice),
             build.runes_pick.as_ref(),
             build.runes_win.as_ref(),
             job.own_page,

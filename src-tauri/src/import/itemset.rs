@@ -529,41 +529,6 @@ fn other_core<'a>(
         })
 }
 
-/// Atalho dos testes: o conjunto da build `choice` ([`Plan::new`] + [`item_set`]).
-#[cfg(test)]
-#[allow(clippy::too_many_arguments)]
-fn build_item_set(
-    build: &Build,
-    champion_id: i64,
-    champion_name: &str,
-    lane_label: &str,
-    assets: &Assets,
-    min_games: u64,
-    lang: Lang,
-    metric: Metric,
-    choice: Option<&[String]>,
-) -> Value {
-    let info = SetInfo {
-        champion_id,
-        champion_name,
-        lane_label,
-        lang,
-        metric,
-    };
-    item_set(&Plan::new(build, assets, min_games, choice), &info)
-}
-
-/// Atalho dos testes: as duas ordens de compra da build `choice` ([`Plan::paths`]).
-#[cfg(test)]
-fn build_paths(
-    build: &Build,
-    assets: &Assets,
-    min_games: u64,
-    choice: Option<&[String]>,
-) -> (Vec<i64>, Vec<i64>) {
-    Plan::new(build, assets, min_games, choice).paths()
-}
-
 /// Nome do estilo da build no idioma (título dos blocos).
 fn style_name(lang: Lang, style: Style) -> String {
     lang.t(match style {
@@ -652,16 +617,15 @@ mod tests {
     fn block_titles_follow_the_language() {
         let b = parse_build_full(&fixture()).unwrap();
         let en = Lang { locale: "en_US" };
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Jungle",
-            &sample_assets(),
-            200,
-            en,
-            Metric::Wr,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &sample_assets(), 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Jungle",
+                lang: en,
+                metric: Metric::Wr,
+            },
         );
         let titles: Vec<&str> = set["blocks"]
             .as_array()
@@ -682,16 +646,15 @@ mod tests {
         let mut v = fixture();
         v["header"]["queue"] = json!(450);
         let b = parse_build_full(&v).unwrap();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "ARAM",
-            &sample_assets(),
-            200,
-            PT,
-            Metric::Wr,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &sample_assets(), 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "ARAM",
+                lang: PT,
+                metric: Metric::Wr,
+            },
         );
         assert_eq!(set["associatedMaps"], json!([12]));
         assert_eq!(set["title"], "LC: Cho'Gath ARAM · 16.23");
@@ -702,16 +665,15 @@ mod tests {
     #[test]
     fn builds_blocks_with_wr() {
         let b = parse_build_full(&fixture()).unwrap();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Selva",
-            &sample_assets(),
-            200,
-            PT,
-            Metric::Wr,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &sample_assets(), 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Selva",
+                lang: PT,
+                metric: Metric::Wr,
+            },
         );
         assert_eq!(set["uid"], "lc-31");
         assert_eq!(set["title"], "LC: Cho'Gath Selva · 16.23");
@@ -734,16 +696,15 @@ mod tests {
     fn core_first_back_and_situational_blocks() {
         let b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Selva",
-            &assets,
-            200,
-            PT,
-            Metric::Wr,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &assets, 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Selva",
+                lang: PT,
+                metric: Metric::Wr,
+            },
         );
         let blocks = set["blocks"].as_array().unwrap();
         let titles: Vec<&str> = blocks.iter().map(|b| b["type"].as_str().unwrap()).collect();
@@ -785,16 +746,15 @@ mod tests {
         let mut b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
         let titles = |b: &Build, min: u64| -> Vec<String> {
-            build_item_set(
-                b,
-                31,
-                "Cho'Gath",
-                "Selva",
-                &assets,
-                min,
-                PT,
-                Metric::Wr,
-                None,
+            item_set(
+                &Plan::new(b, &assets, min, None),
+                &SetInfo {
+                    champion_id: 31,
+                    champion_name: "Cho'Gath",
+                    lane_label: "Selva",
+                    lang: PT,
+                    metric: Metric::Wr,
+                },
             )["blocks"]
                 .as_array()
                 .unwrap()
@@ -840,16 +800,15 @@ mod tests {
     fn wpa_titles_and_situational() {
         let b = parse_build_full(&fixture()).unwrap();
         let assets = sample_assets();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Selva",
-            &assets,
-            200,
-            PT,
-            Metric::Wpa,
-            None,
+        let set = item_set(
+            &Plan::new(&b, &assets, 200, None),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Selva",
+                lang: PT,
+                metric: Metric::Wpa,
+            },
         );
         let titles: Vec<String> = set["blocks"]
             .as_array()
@@ -909,16 +868,15 @@ mod tests {
             },
         ];
         let choice: Vec<String> = ["3084", "3009", "3742"].map(String::from).into();
-        let set = build_item_set(
-            &b,
-            31,
-            "Cho'Gath",
-            "Selva",
-            &assets,
-            200,
-            PT,
-            Metric::Wr,
-            Some(&choice),
+        let set = item_set(
+            &Plan::new(&b, &assets, 200, Some(&choice)),
+            &SetInfo {
+                champion_id: 31,
+                champion_name: "Cho'Gath",
+                lane_label: "Selva",
+                lang: PT,
+                metric: Metric::Wr,
+            },
         );
         let blocks = set["blocks"].as_array().unwrap();
         let titles: Vec<&str> = blocks.iter().map(|b| b["type"].as_str().unwrap()).collect();
@@ -934,11 +892,11 @@ mod tests {
         assert_eq!(&path[..3], &[3084, 3009, 3742]);
         assert!(!path.contains(&3152));
         // As duas builds do conjunto, para o lembrete: a escolhida e a outra (núcleo de AP).
-        let (main, alt) = build_paths(&b, &assets, 200, Some(&choice));
+        let (main, alt) = Plan::new(&b, &assets, 200, Some(&choice)).paths();
         assert_eq!(main, path);
         assert_eq!(&alt[..3], &[3068, 3047, 2502]);
         assert_eq!(
-            build_paths(&b, &assets, 200, None).1[..3],
+            Plan::new(&b, &assets, 200, None).paths().1[..3],
             [3084, 3009, 3742]
         );
         // Núcleo fora da lista (outro build): vale o mais jogado, sem "outra build".

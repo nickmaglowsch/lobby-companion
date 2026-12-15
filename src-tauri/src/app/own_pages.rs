@@ -4,7 +4,7 @@ use super::Shared;
 use super::import::spawn_apply;
 use super::snapshot::update;
 use crate::import::{Outcome, Scope};
-use crate::own_runes::{self, OwnEntry, OwnPage, OwnPages};
+use crate::own_runes::{self, OwnEntry, OwnPage, OwnPages, RuneChoice};
 use std::sync::Arc;
 use tauri::AppHandle;
 
@@ -141,38 +141,6 @@ pub async fn delete_own_runes(
         spawn_apply(app, shared, Scope::RUNES);
     }
     Ok(list)
-}
-
-/// Escolha de runas na janela.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum RuneChoice {
-    /// Mais jogada.
-    Pick,
-    /// Maior WR.
-    Win,
-    /// Uma página sua.
-    Own,
-}
-
-impl RuneChoice {
-    fn parse(choice: &str) -> Option<Self> {
-        match choice {
-            "pick" => Some(Self::Pick),
-            "win" => Some(Self::Win),
-            "own" => Some(Self::Own),
-            _ => None,
-        }
-    }
-
-    /// Como fica em `settings.rune_choice`, a escolha geral (`None`: a página sua vale só para o
-    /// campeão dela).
-    fn setting(self) -> Option<&'static str> {
-        match self {
-            Self::Pick => Some("pick"),
-            Self::Win => Some("win"),
-            Self::Own => None,
-        }
-    }
 }
 
 /// Mais jogada / Maior WR / uma página sua (`page_id`) no campeão em tela. A página sua vale só
