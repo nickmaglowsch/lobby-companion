@@ -350,6 +350,9 @@ mod tests {
 
     #[test]
     fn new_champ_select_and_game_forget_the_previous_state() {
+        const GREEDY: Option<crate::review::RuleId> = Some(crate::review::RuleId::Cause(
+            crate::review::DeathTag::Greedy,
+        ));
         let dir = TempDir::new("phase");
         let shared = test_shared(&dir, |_| {});
         let mut s = Snapshot {
@@ -385,15 +388,15 @@ mod tests {
         ] {
             assert_eq!(g.load(Ordering::SeqCst), 1);
         }
-        enter_game(&mut s, "InProgress", Some("greedy"));
+        enter_game(&mut s, "InProgress", GREEDY);
         assert_eq!(s.phase, "InProgress");
         assert!(!s.in_champ_select && !s.banning && !s.can_ban && !s.can_pick);
         // A regra ativa vai para a tela de carregamento só no Rift; a seleção seguinte a tira.
-        assert_eq!(s.live_rule, Some("greedy"));
+        assert_eq!(s.live_rule, GREEDY);
         enter_champ_select(&mut s, &shared, "ChampSelect", false);
         assert_eq!(s.live_rule, None);
         s.mode = Mode::Aram;
-        enter_game(&mut s, "GameStart", Some("greedy"));
+        enter_game(&mut s, "GameStart", GREEDY);
         assert_eq!(s.live_rule, None);
     }
 

@@ -52,26 +52,19 @@ pub struct Facts {
     /// as conquistas não a enxergam (`achievements::row`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deaths_log: Option<Vec<DeathFact>>,
-    /// A regra do foco da partida (`review::Focus::rule`), para a fase 3 ("cumpriu o plano?").
-    /// Texto: as conquistas não o enxergam (`achievements::row`).
+    /// A regra do foco da partida (`review::Focus::rule`), para a fase 3 ("cumpriu o plano?"), pelo
+    /// nome da janela (`RuleId::parse`). Fica como texto para uma regra de versão mais nova do app
+    /// passar intacta (só é ignorada). As conquistas não o enxergam (`achievements::row`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub focus: Option<String>,
     /// Em derrota: a fase em que o ouro do time mais caiu (`review::lost_phase`); `None` em vitória.
-    /// Os campos daqui para baixo não são fatos de conquista (`achievements::NOT_FACTS`).
+    /// Texto: as conquistas não o enxergam (`achievements::row`).
+    ///
+    /// `profile.json` de antes guardava também `missedFights`, `missedObjectives`, `rule` e
+    /// `ruleKept`, que ninguém lia (a regra de uma partida é sempre refeita, `history::game_rule`):
+    /// o serde os ignora ao ler e eles somem na próxima gravação.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lost_phase: Option<crate::review::GamePhase>,
-    /// Lutas do seu time e objetivos épicos do inimigo sem você (`review::missed`).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub missed_fights: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub missed_objectives: Option<usize>,
-    /// A regra ativa antes da partida (`history::active_rule`) e se ela foi cumprida
-    /// (`history::kept`; `None` = não dá para conferir pelos fatos). Refeitos de todas as partidas
-    /// sempre que os fatos de alguma mudam (`history::settle`): a regra de uma depende das mais velhas.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rule: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rule_kept: Option<bool>,
     /// Versão dos fatos (`FACTS_V`); 0 = gravados antes dela. O `fill` lê de novo as partidas com
     /// versão mais velha (`career::to_fill`). Não é fato de conquista (`achievements::row`).
     pub v: u8,
@@ -81,7 +74,8 @@ pub struct Facts {
 /// da derrota e o que aconteceu sem você (fase 3); 3 =
 /// causas recalibradas com as mortes do usuário (2026-12-10); 2 = com as causas de cada morte
 /// (`DeathFact::tags`) e o foco (`Facts::focus`); 1 nunca foi gravado (os fatos com `deaths_log`,
-/// da fase 2, ficam com 0).
+/// da fase 2, ficam com 0). O que aconteceu sem você (4 e 5) saiu dos fatos depois, sem mudar a
+/// versão: tirar um campo não pede reler as partidas.
 pub const FACTS_V: u8 = 5;
 
 /// Uma morte sua, do seu ponto de vista: a posição espelhada no time vermelho (a sua base sempre
@@ -178,8 +172,6 @@ pub fn facts(g: &Game, me: usize) -> Option<Facts> {
     let sign = if team == 100 { 1.0 } else { -1.0 };
     let gold_at = |m: i64| at(m, |s| s.gold).and_then(|x| x.1);
     let deaths = crate::review::deaths(g, me);
-    let missed = crate::review::missed(g, me);
-    let missed_n = |kind| missed.iter().filter(|m| m.kind == kind).count();
     let plain = crate::review::plain(g, me, &deaths);
     Some(Facts {
         cs_min: p.cs as f64 / minutes,
@@ -211,11 +203,6 @@ pub fn facts(g: &Game, me: usize) -> Option<Facts> {
         deaths_log: Some(deaths.iter().map(|d| DeathFact::of(d, team)).collect()),
         focus: plain.focus.map(|f| f.rule.to_string()),
         lost_phase: plain.lost_phase,
-        missed_fights: Some(missed_n(crate::review::MissedKind::Fight)),
-        missed_objectives: Some(missed_n(crate::review::MissedKind::Objective)),
-        // A regra depende das partidas mais velhas: quem guarda a linha refaz (`history::settle`).
-        rule: None,
-        rule_kept: None,
         v: FACTS_V,
     })
 }

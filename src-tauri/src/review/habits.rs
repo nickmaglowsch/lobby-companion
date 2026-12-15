@@ -56,7 +56,7 @@ pub(super) fn lane_gap(diff: f64, cut: i64) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct Habit {
     /// O id do ponto (`Tip::id`).
-    pub id: &'static str,
+    pub id: TipId,
     pub games: usize,
     pub total: usize,
 }
@@ -92,42 +92,12 @@ fn lane_cs_fired(lane: Option<usize>, f: &Facts) -> Option<bool> {
 
 /// Os pontos que os fatos guardados conseguem refazer, pelas mesmas funções e cortes de `moments`:
 /// os hábitos (`tally`) e o "cumpriu a regra?" (`history::kept`).
-pub(crate) const HABIT_RULES: [(&str, HabitRule); 4] = [
-    ("earlyDeaths", early_deaths_fired),
-    ("caught", caught_fired),
-    ("laneGold", lane_gold_fired),
-    ("laneCs", lane_cs_fired),
+pub(crate) const HABIT_RULES: [(TipId, HabitRule); 4] = [
+    (TipId::EarlyDeaths, early_deaths_fired),
+    (TipId::Caught, caught_fired),
+    (TipId::LaneGold, lane_gold_fired),
+    (TipId::LaneCs, lane_cs_fired),
 ];
-
-/// Todas as regras que a janela conhece (`review.rule.<id>`, `focus.ts`): a de cada ponto a melhorar
-/// (métricas e momentos) e a de cada causa de morte (`DeathTag::id`).
-pub(crate) const RULES: [&str; 20] = [
-    "cs",
-    "damage",
-    "deaths",
-    "kp",
-    "vision",
-    "earlyDeaths",
-    "objectiveDeaths",
-    "caught",
-    "costlyDeath",
-    "thrown",
-    "farmDrop",
-    "controlWards",
-    "laneGold",
-    "laneCs",
-    "behind",
-    "beforeObjective",
-    "revenge",
-    "firstInFight",
-    "overextended",
-    "greedy",
-];
-
-/// O id de uma regra guardada como texto (`Facts::focus`); `None` se a janela não a conhece.
-pub(crate) fn rule_id(s: &str) -> Option<&'static str> {
-    RULES.iter().copied().find(|r| *r == s)
-}
 
 /// Os pontos da fase de rotas e das mortes que se repetem nas suas últimas partidas do Rift com os
 /// fatos (sem refeitas, as mais novas primeiro), pelas mesmas regras de `moments`: das que contam,

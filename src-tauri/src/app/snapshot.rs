@@ -78,7 +78,7 @@ pub struct Snapshot {
     pub lineup: Option<crate::lineup::Lineup>,
     /// A regra ativa (`career::live_rule`, `review.rule.<id>`) durante `GameStart`/`InProgress`/
     /// `Reconnect` no Rift: a janela mostra na tela de carregamento. `None` fora da partida.
-    pub live_rule: Option<&'static str>,
+    pub live_rule: Option<crate::review::RuleId>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -322,7 +322,7 @@ pub(super) fn enter_champ_select(s: &mut Snapshot, shared: &Shared, phase: &str,
 
 /// Partida começando (ou reaberta): sai da seleção (nada de ban ou pré-seleção pela janela) e põe
 /// a regra ativa `rule`, só no Rift (a regra é das suas partidas do Rift).
-pub(super) fn enter_game(s: &mut Snapshot, phase: &str, rule: Option<&'static str>) {
+pub(super) fn enter_game(s: &mut Snapshot, phase: &str, rule: Option<crate::review::RuleId>) {
     s.phase = phase.into();
     s.live_rule = rule.filter(|_| s.mode == Mode::Rift);
     s.end_turn();

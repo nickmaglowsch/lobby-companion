@@ -110,7 +110,7 @@ pub enum MissedKind {
     Fight,
 }
 
-/// Algo que aconteceu sem você (`missed`): no `t` (ms) do objetivo ou da primeira morte da luta,
+/// Algo que aconteceu sem você (`missed_in`): no `t` (ms) do objetivo ou da primeira morte da luta,
 /// com você morto (`dead`, `distance` = 0) ou longe (`distance` em unidades do mapa).
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -154,11 +154,8 @@ pub(super) fn dead_at(g: &Game, me: usize, t: i64) -> bool {
 ///   quadros, `Game::position`; objetivo sem posição só conta com você morto);
 /// - luta (`fights`): com alguém do seu time, sem você entre quem matou, morreu ou ajudou, você vivo
 ///   na primeira morte e a mais de `MISSED_FIGHT` do centro dela (a média das mortes).
-pub(crate) fn missed(g: &Game, me: usize) -> Vec<Missed> {
-    missed_in(g, me, &fights(g))
-}
-
-/// `missed` com as lutas da partida já achadas (`fights`).
+///
+/// `fights`: as lutas da partida, já achadas (`fights`).
 pub(super) fn missed_in(g: &Game, me: usize, fights: &[Vec<usize>]) -> Vec<Missed> {
     let team = g.players[me].team;
     let mut out = Vec::new();
