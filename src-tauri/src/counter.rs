@@ -114,7 +114,7 @@ pub fn counters(game: &Game, me: &Player, style: Option<Style>, assets: &Assets)
     let owned: Vec<i64> = me.items.iter().map(|(id, _)| *id).collect();
     let roots: Vec<i64> = owned.iter().map(|id| assets.item_root(*id)).collect();
     let has_any = |test: &dyn Fn(i64) -> bool| owned.iter().chain(&roots).any(|id| test(*id));
-    let cost = |id: i64| crate::overlay::remaining_cost(id, &owned, assets);
+    let cost = |id: i64| crate::shop::remaining_cost(id, &owned, assets);
     let mut out = Vec::new();
 
     let heal_items = enemies

@@ -22,8 +22,8 @@
 //!   janelas existem na partida e no modo de ajuste; fechar a partida fecha todas (a música para).
 
 use crate::app::Shared;
-use crate::overlay::{GameRect, win};
 use crate::settings::{OverlaySettings, WEB_MAX, WEB_MIN, WebWidget};
+use crate::win32::{self as win, GameRect};
 use serde::Serialize;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
