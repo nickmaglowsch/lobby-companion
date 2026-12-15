@@ -13,6 +13,7 @@ pub mod composition;
 pub mod counter;
 pub mod enemy_spells;
 pub mod fit;
+pub mod fsx;
 pub mod game;
 pub mod game_settings;
 #[cfg(test)]
@@ -36,6 +37,7 @@ pub mod overlay;
 pub mod own_runes;
 pub mod picks;
 pub mod plan;
+pub mod polite;
 pub mod postgame;
 pub mod profile;
 pub mod progress;

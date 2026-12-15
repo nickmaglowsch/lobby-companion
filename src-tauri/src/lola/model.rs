@@ -19,6 +19,7 @@
 //! - `graph`: `{dates, wr: {all, <elo>…}, wrs: {…}, pr, n, br}` (~30 dias, por dia);
 //! - `header.damage`: `{physical, magic, true}` (dano médio por partida).
 
+use super::table::{self, count as u, num as f, rows};
 use crate::assets::Assets;
 use crate::fit::{self, CoreFit};
 use serde::Serialize;
@@ -350,12 +351,8 @@ fn damage(v: Option<&Value>) -> Option<Damage> {
 
 /// `skill6`/`skill10`: `[[211314, wr, pr, n], ...]` → letras (`["W", "Q", "Q", ...]`).
 fn skill_list(v: Option<&Value>) -> Vec<Combo> {
-    let mut out: Vec<Combo> = v
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|row| {
-            let r = row.as_array()?;
+    let mut out: Vec<Combo> = rows(v)
+        .filter_map(|r| {
             let letters = skill_order_letters(r.first()?)?;
             Some(Combo {
                 ids: letters.chars().map(String::from).collect(),
@@ -372,38 +369,14 @@ fn skill_list(v: Option<&Value>) -> Vec<Combo> {
 
 /// `enemy: {lane: [[id, wr, d1, d2, pr, n], ...]}`.
 fn matchups(v: Option<&Value>) -> Vec<(String, Vec<Matchup>)> {
-    let Some(m) = v.and_then(Value::as_object) else {
-        return Vec::new();
-    };
-    m.iter()
-        .map(|(lane, rows)| {
-            let list = rows
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|row| {
-                    let r = row.as_array()?;
-                    Some(Matchup {
-                        id: r.first()?.as_i64()?,
-                        wr: f(r.get(1)),
-                        pr: f(r.get(4)),
-                        n: u(r.get(5)),
-                    })
-                })
-                .collect();
-            (lane.clone(), list)
+    table::by_lane(v, |r| {
+        Some(Matchup {
+            id: r.first()?.as_i64()?,
+            wr: f(r.get(1)),
+            pr: f(r.get(4)),
+            n: u(r.get(5)),
         })
-        .collect()
-}
-
-fn f(v: Option<&Value>) -> f64 {
-    v.and_then(Value::as_f64).unwrap_or(0.0)
-}
-
-/// Contagem (às vezes vem como número com casas).
-pub(super) fn u(v: Option<&Value>) -> u64 {
-    v.and_then(|x| x.as_u64().or_else(|| x.as_f64().map(|f| f.max(0.0) as u64)))
-        .unwrap_or(0)
+    })
 }
 
 /// Erros do lolalytics vêm como `{"status": 4042}` (campeão inválido) / `4044` (lane inválida).
@@ -423,12 +396,8 @@ fn ids(v: Option<&Value>) -> Vec<i64> {
 }
 
 fn item_list(v: Option<&Value>) -> Vec<ItemStat> {
-    let mut out: Vec<ItemStat> = v
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|row| {
-            let r = row.as_array()?;
+    let mut out: Vec<ItemStat> = rows(v)
+        .filter_map(|r| {
             Some(ItemStat {
                 id: r.first()?.as_i64()?,
                 wr: f(r.get(1)),
@@ -442,12 +411,8 @@ fn item_list(v: Option<&Value>) -> Vec<ItemStat> {
 }
 
 fn combo_list(v: Option<&Value>) -> Vec<Combo> {
-    let mut out: Vec<Combo> = v
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|row| {
-            let r = row.as_array()?;
+    let mut out: Vec<Combo> = rows(v)
+        .filter_map(|r| {
             let key: Cow<str> = match r.first()? {
                 Value::String(s) => Cow::Borrowed(s),
                 other => Cow::Owned(other.to_string()),
@@ -513,19 +478,11 @@ pub fn parse_build_full(v: &Value) -> Result<Build, String> {
     let win = v.pointer("/summary/win");
     // No ARAM o site preenche a lane com "middle" (100%): não quer dizer nada.
     let aram = header.get("queue").and_then(Value::as_i64) == Some(super::ARAM_QUEUE);
-    let lanes = v
-        .pointer("/nav/lanes")
-        .and_then(Value::as_object)
-        .map(|m| {
-            let mut l: Vec<(String, f64)> = m
-                .iter()
-                .map(|(k, x)| (k.clone(), x.as_f64().unwrap_or(0.0)))
-                .collect();
-            l.sort_by(|a, b| b.1.total_cmp(&a.1));
-            l
-        })
-        .filter(|_| !aram)
-        .unwrap_or_default();
+    let lanes = if aram {
+        Vec::new()
+    } else {
+        table::lane_shares(v.pointer("/nav/lanes"))
+    };
     Ok(Build {
         slug: String::new(),
         aram,
@@ -535,11 +492,7 @@ pub fn parse_build_full(v: &Value) -> Result<Build, String> {
             .filter(|_| !aram)
             .unwrap_or("")
             .to_string(),
-        patch: header
-            .get("patch")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string(),
+        patch: table::text(header.get("patch")),
         wr: f(header.get("wr")),
         pr: f(header.get("pr")),
         br: f(header.get("br")),
@@ -566,11 +519,7 @@ pub fn parse_build_full(v: &Value) -> Result<Build, String> {
             .filter(|id| *id > 0)
             .map(|id| VsInfo {
                 champion_id: id,
-                lane: header
-                    .get("vsLane")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string(),
+                lane: table::text(header.get("vsLane")),
                 usual_wr: f(header.get("usualWinRate")),
             }),
         matchups: matchups(v.get("enemy")),

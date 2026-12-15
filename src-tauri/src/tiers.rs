@@ -5,7 +5,7 @@
 use crate::app::Shared;
 use crate::champselect::LANES;
 use crate::lola::extra::{TierEntry, TierList, parse_list};
-use crate::lola::{Ep, Query};
+use crate::lola::{Ep, Lolalytics, Query};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -33,12 +33,8 @@ fn ranked(list: TierList) -> Vec<TierEntry> {
 fn query(lane: Option<String>, tier: String, region: String, patch: Option<String>) -> Query {
     let aram = lane.is_none();
     let q = Query {
-        ep: Ep::List,
         lane,
-        tier,
-        region,
-        patch,
-        ..Default::default()
+        ..Query::filtered(Ep::List, tier, region, patch)
     };
     if aram { q.into_aram() } else { q }
 }
@@ -72,8 +68,7 @@ pub async fn get(shared: &Shared, lane: Option<String>, tier: String) -> Result<
 pub async fn cli(lane: String, tier: String) {
     let lane = (lane != "aram").then_some(lane);
     let q = query(lane, tier, "all".into(), None);
-    let lola = crate::lola::Lolalytics::new(std::env::temp_dir().join("lobby-companion-cli"));
-    match lola.get(&q).await.and_then(|f| parse_list(&f.data)) {
+    match Lolalytics::cli().get_as(&q, parse_list).await {
         Err(e) => println!("erro: {e}"),
         Ok(list) => {
             let (all, avg) = (list.entries.len(), list.avg_wr);

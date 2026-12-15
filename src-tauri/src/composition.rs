@@ -110,6 +110,16 @@ pub enum Defense {
     MagicResist,
 }
 
+impl Defense {
+    /// O nome que vai para a janela (o mesmo do JSON): "armor" ou "magicResist".
+    pub fn key(self) -> &'static str {
+        match self {
+            Defense::Armor => "armor",
+            Defense::MagicResist => "magicResist",
+        }
+    }
+}
+
 /// A partir de quantos campeões conhecidos de um time vale dizer que ele puxa para um lado.
 const MIN_KNOWN: u32 = 3;
 /// Parte do dano do time de um tipo para dizer que ele puxa para esse lado.
@@ -290,6 +300,13 @@ mod tests {
             Some(Mixed)
         );
         assert_eq!(parse_damage_type(&json!({"tacticalInfo": {}})), None);
+    }
+
+    #[test]
+    fn defense_key_is_the_json_name() {
+        for d in [Defense::Armor, Defense::MagicResist] {
+            assert_eq!(serde_json::to_value(d).unwrap(), json!(d.key()));
+        }
     }
 
     #[test]
