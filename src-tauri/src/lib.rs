@@ -31,6 +31,7 @@ pub mod lola;
 pub mod main_window;
 pub mod matchups;
 pub mod mayhem;
+pub mod mcp;
 pub mod metric;
 pub mod mode;
 pub mod offer;

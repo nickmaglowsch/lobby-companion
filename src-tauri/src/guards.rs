@@ -313,3 +313,33 @@ async"
     assert!(install.contains("download_and_install"));
     assert_eq!(update.matches("download_and_install").count(), 1);
 }
+
+/// O servidor MCP da partida (`mcp.rs`, para o agente de IA do jogador) só lê a API da partida e
+/// sempre pelo `live::sanitize` (nenhum nome sai do PC por ele): nada do cliente, nada de rede
+/// própria, nada escrito. O stdout é o canal do protocolo: nada de `print!`.
+#[test]
+fn mcp_server_reads_only_the_sanitized_game_api() {
+    let (_, code) = sources()
+        .into_iter()
+        .find(|(rel, _)| rel == "mcp.rs")
+        .expect("mcp.rs");
+    assert!(code.contains("live::sanitize(raw)"));
+    assert!(code.contains("live::fetch("));
+    for forbidden in [
+        "lcu",
+        "Lcu",
+        "reqwest::Client::",
+        ".post(",
+        ".put(",
+        "fs::write",
+        "write_atomic",
+        "println!",
+        "print!",
+        "dbg!",
+        "riotId",
+        "summonerName",
+        "puuid",
+    ] {
+        assert!(!code.contains(forbidden), "mcp.rs: {forbidden}");
+    }
+}

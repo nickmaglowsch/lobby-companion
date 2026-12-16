@@ -3,9 +3,9 @@
 Responda sempre em português.
 
 ## O que é
-App de desktop leve (Tauri 2 + Rust + SvelteKit/TS) para o League of Legends. Na seleção de campeões, importa runas, feitiços e conjunto de itens do lolalytics e sugere bans e picks. Fora dela, mostra elo, histórico, análise do fim da partida e progresso. Na partida, desenha um overlay só com a API oficial do jogo. Também tem temas feitos pela comunidade, com estúdio e loja.
+App de desktop leve (Tauri 2 + Rust + SvelteKit/TS) para o League of Legends. Na seleção de campeões, importa runas, feitiços e conjunto de itens do lolalytics e sugere bans e picks. Fora dela, mostra elo, histórico, análise do fim da partida e progresso. Na partida, desenha um overlay só com a API oficial do jogo e serve os dados dela (sem nomes) por MCP ao agente de IA do jogador (`--mcp`). Também tem temas feitos pela comunidade, com estúdio e loja.
 
-O detalhe de cada área fica em `.claude/rules/` e carrega sozinho quando os arquivos dela são abertos: `selecao`, `lolalytics`, `desordem` (ARAM: Desordem), `carreira` (inicial, elo, fim de partida, progresso), `temas`, `interface` (janela, idiomas, `npm run dev`), `overlay` (overlay, scout, widgets, regras da Riot) e `release` (atualizador, auto-release, site).
+O detalhe de cada área fica em `.claude/rules/` e carrega sozinho quando os arquivos dela são abertos: `selecao`, `lolalytics`, `desordem` (ARAM: Desordem), `carreira` (inicial, elo, fim de partida, progresso), `temas`, `interface` (janela, idiomas, `npm run dev`), `overlay` (overlay, scout, widgets, MCP da partida, regras da Riot) e `release` (atualizador, auto-release, site).
 
 ## Regras
 Quase todas vêm da política da Riot ou de um pedido explícito do usuário. Mudar qualquer uma exige o pedido dele.
@@ -42,6 +42,7 @@ O teste é a fonte da verdade. Se ele quebrar, corrija o código. Só mude o tes
 | Nunca WR de carta | `mayhem::no_win_rate_reaches_the_window` |
 | Cache e intervalo do lolalytics e do arammayhem | `lola::tests::polite_to_the_site`, `mayhem::tests::polite_to_the_site` |
 | Conjuntos de itens do usuário ficam | `import::itemset::merge_keeps_user_sets` |
+| MCP da partida: só a API da partida passada pelo `sanitize`, nada do cliente, nada escrito, nenhum nome | `guards::mcp_server_reads_only_the_sanitized_game_api`, `mcp::names_never_reach_the_agent` |
 | Widget de navegador nunca abre `localhost` | `web::only_web_addresses_outside_the_app` |
 | Atualizador só instala no clique | `guards::updates_install_only_on_click` |
 | Importação: só o modo da sala, só o seu campeão, o que é do usuário fica | `app::tests::import_*`, `app::tests::spells_only_for_your_own_champion` |
@@ -91,5 +92,6 @@ cargo run -- --hud                     # HUD do game.cfg e onde o overlay desenh
 cargo run -- --live                    # API da partida, sem nomes (só GET)
 cargo run -- --gravar [arquivo]        # grava a partida sem nomes em %LOCALAPPDATA%/dev.nickmaglowsch.lobbycompanion/partidas/
 cargo run -- --replay <arquivo> [campeão] [item,…]  # o que o overlay faria em cada momento (HUD 1920×1080)
+cargo run -- --mcp [--momentos 1:30,4:00,20]       # servidor MCP da partida para o agente de IA (stdio; só a API da partida, sem nomes)
 cargo test -- --ignored live_server    # a cópia na nuvem contra o servidor de verdade (segredo novo, sem dado de jogador)
 ```

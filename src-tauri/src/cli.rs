@@ -92,6 +92,8 @@ enum Cli {
         tier: String,
     },
     Hud,
+    /// `--mcp [--momentos 1:30,4:00,…]`: servidor MCP da partida ao vivo (stdio).
+    Mcp(Option<String>),
     Live,
     Record(Option<PathBuf>),
     /// `file` vazio: mostra o uso.
@@ -173,6 +175,10 @@ fn parse_cli(args: &[String]) -> Option<Cli> {
             tier: arg(3, "platinum"),
         },
         "--hud" => Cli::Hud,
+        "--mcp" => Cli::Mcp(match args.get(1).map(String::as_str) {
+            Some("--momentos") => args.get(2).cloned(),
+            _ => None,
+        }),
         "--live" => Cli::Live,
         "--gravar" => Cli::Record(args.get(1).map(PathBuf::from)),
         "--replay" => Cli::Replay {
@@ -211,6 +217,9 @@ pub fn cli(args: &[String]) -> bool {
         Cli::Tiers { lane, tier } => block_on(tiers::cli(lane, tier)),
         Cli::Versus { slug, lane, tier } => block_on(versus::cli(slug, lane, tier)),
         Cli::Hud => hud_cli(),
+        Cli::Mcp(moments) => {
+            crate::mcp::serve(moments.as_deref().and_then(crate::mcp::parse_schedule))
+        }
         Cli::Live => block_on(live::diag()),
         Cli::Record(out) => block_on(replay::record(out)),
         Cli::Replay { file: None, .. } => {
@@ -821,6 +830,11 @@ mod tests {
             })
         );
         assert_eq!(p(&["--gravar"]), Some(Cli::Record(None)));
+        assert_eq!(p(&["--mcp"]), Some(Cli::Mcp(None)));
+        assert_eq!(
+            p(&["--mcp", "--momentos", "1:30,20"]),
+            Some(Cli::Mcp(Some("1:30,20".into())))
+        );
         assert_eq!(
             p(&["--plano", "jungle", "64"]),
             Some(Cli::Plan {
