@@ -176,7 +176,8 @@ pub struct Event {
     pub name: String,
     pub time: f64,
     /// Estrutura do evento de inibidor (`InhibKilled`/`InhibRespawned`:
-    /// "Inhib_TChaos_L1_P1_1931666598_0"; antes "Barracks_T1_L1").
+    /// "Inhib_TChaos_L1_P1_1931666598_0"; antes "Barracks_T1_L1"); no `Ace`, o time que fez o
+    /// ace (`AcingTeam`: "ORDER" ou "CHAOS").
     pub target: Option<String>,
     /// Tipo do dragão no `DragonKill` ("Fire", "Elder"…).
     pub dragon: Option<String>,
@@ -293,7 +294,10 @@ pub fn parse_clean(s: &Value) -> Option<Game> {
             let name = e.get("EventName").and_then(Value::as_str)?;
             Some(Event {
                 time: e.get("EventTime").and_then(Value::as_f64).unwrap_or(0.0),
-                target: e.get(name).and_then(Value::as_str).map(String::from),
+                target: e
+                    .get(if name == "Ace" { "AcingTeam" } else { name })
+                    .and_then(Value::as_str)
+                    .map(String::from),
                 dragon: e
                     .get("DragonType")
                     .and_then(Value::as_str)

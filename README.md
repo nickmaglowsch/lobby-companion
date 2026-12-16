@@ -22,6 +22,7 @@ Companion **leve** de League of Legends para Windows: builds do [lolalytics](htt
 - Com o Tab: diferença de ouro em itens por rota, gráfico dos times e o **scout** dos dois times (elo, sequência, jogos com o campeão). Quem o jogo esconde não aparece.
 - **Widgets de navegador**: até 8 páginas da web que você escolher, por cima do jogo.
 - Desligados por padrão: o timer dos feitiços inimigos, marcado à mão com Alt+clique (a Riot não aprovou este recurso: use por sua conta e risco), e o WR da temporada pelo [OP.GG](https://op.gg).
+- **Dicas de macro com o seu agente de IA** (MCP, opcional): o seu Claude (ou outro agente com MCP) recebe os dados da partida que você já vê, sem nomes, e é chamado nos momentos importantes (dragão e Barão para nascer, placas caindo, torre, inibidor, objetivo). Ele destaca a decisão e dá opções, nunca uma ordem. Veja [como ligar](#dicas-de-macro-com-o-seu-agente-de-ia-mcp).
 - Em tela cheia nenhuma janela aparece por cima do jogo. Por isso, com o overlay ligado, o app troca o jogo para "Sem bordas" antes da partida.
 
 **Fora da partida**
@@ -54,6 +55,7 @@ A janela abre sozinha na seleção e no fim da partida. O X só a esconde na ban
 - o arammayhem.com: só no Desordem;
 - o OP.GG: só se você ligar, com o Riot ID dos jogadores que o jogo mostra;
 - o GitHub: para saber se há versão nova, e dá para desligar.
+- o seu agente de IA: só se você configurar o MCP, com os dados da partida sem nomes de jogadores.
 
 Detalhes na [política](CODE_SIGNING_POLICY.md).
 
@@ -66,6 +68,49 @@ Detalhes na [política](CODE_SIGNING_POLICY.md).
 3. Entre numa fila e trave o campeão: runas, feitiços e itens entram sozinhos. Fora da seleção, a busca (Ctrl+K) mostra o build de qualquer campeão.
 
 Quando sai versão nova, aparece um aviso na janela e na bandeja. Nada é instalado sem o seu clique.
+
+## Dicas de macro com o seu agente de IA (MCP)
+
+O executável também é um servidor [MCP](https://modelcontextprotocol.io) por stdio (`lobby-companion --mcp`). Ele lê só a API oficial da partida (`127.0.0.1:2999`), tira os nomes dos jogadores e não escreve nada. A janela do app não precisa estar aberta.
+
+No Claude Desktop, em `claude_desktop_config.json`. O caminho é o do instalador `.exe`; troque `<você>` pelo seu usuário do Windows. Com o `.msi`, o app fica em `C:\Program Files\Lobby Companion\lobby-companion.exe`:
+
+```json
+{
+  "mcpServers": {
+    "lobby-companion": {
+      "command": "C:\\Users\\<você>\\AppData\\Local\\Lobby Companion\\lobby-companion.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+No Claude Code: `claude mcp add lobby-companion -- "C:\Users\<você>\AppData\Local\Lobby Companion\lobby-companion.exe" --mcp`.
+
+Alguns agentes cortam uma chamada de ferramenta em 60 s (o Claude Desktop, por exemplo): por isso a espera padrão é de 50 s, e o agente chama de novo.
+
+Na partida, use o prompt **`macro_coach`** do servidor (no Claude Code, `/mcp__lobby-companion__macro_coach português`). O agente chama a ferramenta `wait_for_moment` em laço. Ela segura a resposta até o próximo momento importante e devolve o momento junto com o estado da partida. A cada momento, o agente responde em até 3 linhas: qual decisão está na mesa e 2 ou 3 opções. A ferramenta `game_state` devolve o estado na hora.
+
+- **Momentos fixos** (Summoner's Rift, regras do patch 26.1): 1:30, 3:15, 4:00 (dragão às 5:00), 7:00 (Vastilarvas às 8:00), 13:00 e 14:00 (placas), 19:00 (Barão às 20:00), 25:00 e 30:00.
+- **Acontecimentos**: dragão, Barão e Arauto abatidos, torre e inibidor caídos, ace, e 1 minuto antes do dragão e do Barão voltarem.
+
+**Configurar o prompt e os gatilhos.** `lobby-companion --mcp-config > mcp.json` gera o arquivo padrão. Mude o que quiser e salve como `%LOCALAPPDATA%\dev.nickmaglowsch.lobbycompanion\mcp.json`, ou aponte para ele com `--mcp --config <arquivo>`. Campo que faltar fica no padrão. O arquivo pode estar em UTF-8 ou UTF-16 (o `>` do PowerShell grava assim). A regra da Riot (apontar a decisão e dar opções, nunca uma ordem) vai sempre junto e não sai pelo arquivo.
+
+| Campo | O que é |
+|---|---|
+| `prompt` | Texto do prompt `macro_coach`; `{language}` vira o idioma pedido. |
+| `instructions` | Instruções que o agente recebe ao conectar. |
+| `moments` | Momentos fixos: `{"id": "dragao", "at": "4:00", "about": "o que dizer ao agente"}` (`at` em m:ss ou minutos; `id` opcional). Lista vazia = nenhum. |
+| `anyMap` | `true` para os momentos fixos valerem fora do Summoner's Rift. |
+| `events` | Acontecimentos que chamam o agente: `dragon`, `baron`, `herald`, `inhibitor`, `turret`, `ace`, `respawn`. Lista vazia = nenhum. |
+| `respawnLeadSeconds` | Quanto antes da volta do dragão e do Barão avisar (60, máximo 240). |
+| `graceSeconds` | Momento que passou há mais que isso não é avisado (45, de 5 a 600). |
+| `waitSeconds` | Espera do `wait_for_moment` quando o agente não diz (50, máximo 600). |
+
+Para só trocar os tempos sem arquivo: `--mcp --momentos 1:30,4:00,14,20` (m:ss ou minutos; valem em qualquer mapa). Se o arquivo tiver erro, o servidor usa o padrão e avisa o agente, que repassa o aviso a você.
+- **O que o agente recebe**: relógio; o seu campeão, ouro, itens, KDA e CS; os aliados e os inimigos (campeão, rota, nível, itens, ouro em itens, morto e em quanto volta); dragões e Barões abatidos, timers, torres perdidas e inibidores caídos. Nada de nomes, Riot IDs, recarga de feitiço ou ultimate inimigo, nota ou elo estimado.
+- Os dados da partida vão para o provedor do seu agente. A Riot não aprova "apps that dictate player decisions", mas permite destacar decisões e oferecer opções. Por isso o prompt pede opções, nunca uma ordem.
 
 ## Desenvolvimento
 

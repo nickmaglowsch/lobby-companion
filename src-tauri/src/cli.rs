@@ -92,6 +92,14 @@ enum Cli {
         tier: String,
     },
     Hud,
+    /// `--mcp [--config arquivo] [--momentos 1:30,4:00,…]`: servidor MCP da partida ao vivo
+    /// (stdio).
+    Mcp {
+        config: Option<PathBuf>,
+        moments: Option<String>,
+    },
+    /// `--mcp-config`: o `mcp.json` padrão, para copiar e mudar.
+    McpConfig,
     Live,
     Record(Option<PathBuf>),
     /// `file` vazio: mostra o uso.
@@ -173,6 +181,24 @@ fn parse_cli(args: &[String]) -> Option<Cli> {
             tier: arg(3, "platinum"),
         },
         "--hud" => Cli::Hud,
+        "--mcp" => {
+            // Flag sem valor = valor vazio: o servidor avisa o agente em vez de ignorar calado.
+            let value = |flag: &str| {
+                let i = args.iter().position(|a| a == flag)?;
+                // Outra flag no lugar do valor também conta como vazio.
+                Some(
+                    args.get(i + 1)
+                        .filter(|v| !v.starts_with("--"))
+                        .cloned()
+                        .unwrap_or_default(),
+                )
+            };
+            Cli::Mcp {
+                config: value("--config").map(PathBuf::from),
+                moments: value("--momentos"),
+            }
+        }
+        "--mcp-config" => Cli::McpConfig,
         "--live" => Cli::Live,
         "--gravar" => Cli::Record(args.get(1).map(PathBuf::from)),
         "--replay" => Cli::Replay {
@@ -211,6 +237,8 @@ pub fn cli(args: &[String]) -> bool {
         Cli::Tiers { lane, tier } => block_on(tiers::cli(lane, tier)),
         Cli::Versus { slug, lane, tier } => block_on(versus::cli(slug, lane, tier)),
         Cli::Hud => hud_cli(),
+        Cli::Mcp { config, moments } => crate::mcp::serve(config.as_deref(), moments.as_deref()),
+        Cli::McpConfig => println!("{}", crate::mcp::default_config_json()),
         Cli::Live => block_on(live::diag()),
         Cli::Record(out) => block_on(replay::record(out)),
         Cli::Replay { file: None, .. } => {
@@ -821,6 +849,35 @@ mod tests {
             })
         );
         assert_eq!(p(&["--gravar"]), Some(Cli::Record(None)));
+        assert_eq!(
+            p(&["--mcp"]),
+            Some(Cli::Mcp {
+                config: None,
+                moments: None
+            })
+        );
+        assert_eq!(
+            p(&["--mcp", "--momentos", "1:30,20", "--config", "c.json"]),
+            Some(Cli::Mcp {
+                config: Some("c.json".into()),
+                moments: Some("1:30,20".into())
+            })
+        );
+        assert_eq!(
+            p(&["--mcp", "--momentos"]),
+            Some(Cli::Mcp {
+                config: None,
+                moments: Some(String::new())
+            })
+        );
+        assert_eq!(
+            p(&["--mcp", "--config", "--momentos", "4"]),
+            Some(Cli::Mcp {
+                config: Some(PathBuf::new()),
+                moments: Some("4".into())
+            })
+        );
+        assert_eq!(p(&["--mcp-config"]), Some(Cli::McpConfig));
         assert_eq!(
             p(&["--plano", "jungle", "64"]),
             Some(Cli::Plan {
