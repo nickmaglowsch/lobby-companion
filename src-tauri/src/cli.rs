@@ -185,7 +185,13 @@ fn parse_cli(args: &[String]) -> Option<Cli> {
             // Flag sem valor = valor vazio: o servidor avisa o agente em vez de ignorar calado.
             let value = |flag: &str| {
                 let i = args.iter().position(|a| a == flag)?;
-                Some(args.get(i + 1).cloned().unwrap_or_default())
+                // Outra flag no lugar do valor também conta como vazio.
+                Some(
+                    args.get(i + 1)
+                        .filter(|v| !v.starts_with("--"))
+                        .cloned()
+                        .unwrap_or_default(),
+                )
             };
             Cli::Mcp {
                 config: value("--config").map(PathBuf::from),
@@ -862,6 +868,13 @@ mod tests {
             Some(Cli::Mcp {
                 config: None,
                 moments: Some(String::new())
+            })
+        );
+        assert_eq!(
+            p(&["--mcp", "--config", "--momentos", "4"]),
+            Some(Cli::Mcp {
+                config: Some(PathBuf::new()),
+                moments: Some("4".into())
             })
         );
         assert_eq!(p(&["--mcp-config"]), Some(Cli::McpConfig));

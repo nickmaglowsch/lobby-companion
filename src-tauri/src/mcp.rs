@@ -479,6 +479,13 @@ fn side(team: Team, mine: Team) -> &'static str {
     if team == mine { "ally" } else { "enemy" }
 }
 
+fn team_key(team: Team) -> &'static str {
+    match team {
+        Team::Order => "order",
+        Team::Chaos => "chaos",
+    }
+}
+
 fn lane_of(code: &str) -> Option<&'static str> {
     Some(match code {
         "L0" => "bot",
@@ -516,7 +523,9 @@ fn inhib_lane(lane: char) -> &'static str {
 }
 
 /// Acontecimento da partida que vale um momento (o jogo anuncia todos para os dois times).
-/// A chave leva a estrutura (torre e inibidor): duas no mesmo segundo são dois momentos.
+/// A chave leva a estrutura (torre e inibidor) pelo time **absoluto** (o relativo só no texto):
+/// duas no mesmo segundo são dois momentos, e a mesma não sai duas vezes se o `find_me` de uma
+/// leitura achar você e o da outra não.
 fn event_moment(e: &live::Event, mine: Team) -> Option<(String, String)> {
     let mut what = String::new();
     let about = match e.name.as_str() {
@@ -541,7 +550,7 @@ fn event_moment(e: &live::Event, mine: Team) -> Option<(String, String)> {
         "HeraldKill" => "Rift Herald taken.".into(),
         "InhibKilled" => {
             let (team, lane) = parse_barracks(e.target.as_deref()?)?;
-            what = format!("_{}_{}", side(team, mine), inhib_lane(lane));
+            what = format!("_{}_{}", team_key(team), inhib_lane(lane));
             format!(
                 "The {} {} inhibitor fell (back in {}).",
                 side(team, mine),
@@ -554,7 +563,7 @@ fn event_moment(e: &live::Event, mine: Team) -> Option<(String, String)> {
             if tier == "nexus" {
                 return None;
             }
-            what = format!("_{}_{lane}_{tier}", side(team, mine));
+            what = format!("_{}_{lane}_{tier}", team_key(team));
             format!("The {} {lane} {tier} turret fell.", side(team, mine))
         }
         "Ace" => {
@@ -906,6 +915,19 @@ enum Source {
     Clean(std::collections::VecDeque<Value>),
 }
 
+/// O que a espera faz depois de atender o que chegou.
+enum Attend {
+    Continue,
+    /// Cancelada, ou o stdin fechou: termina sem resposta.
+    Stop,
+    /// Outra espera chegou (o agente desistiu da antiga sem cancelar): a antiga responde sem
+    /// momentos e a nova continua daqui.
+    Replace {
+        id: Value,
+        timeout: Duration,
+    },
+}
+
 /// O que fazer com um pedido: responder já, ou esperar um momento.
 enum Step {
     Reply(Option<Value>),
@@ -966,7 +988,8 @@ fn tools(wait: u32) -> Value {
                 events such as an objective taken, a turret or inhibitor down, an ace) and returns \
                 the moments with the match state. Returns timedOut=true if nothing happened in \
                 timeout_seconds: call it again. Each moment is returned only once; a cancelled \
-                call returns none. Some clients cut tool calls at 60 s: keep timeout_seconds below \
+                call returns none, and a new call replaces a running one (which then returns \
+                replaced=true and no moments). Some clients cut tool calls at 60 s: keep timeout_seconds below \
                 your client's limit. {POLICY}"),
             "inputSchema": {
                 "type": "object",
@@ -1043,10 +1066,12 @@ impl Server {
         (self.out)(v);
     }
 
-    /// Espera o próximo momento, atendendo o que chega pelo stdin enquanto isso. `None` = o
-    /// pedido foi cancelado (ou o stdin fechou): nada é respondido e nenhum momento é gasto.
-    async fn wait_for_moment(&mut self, id: &Value, timeout: Duration) -> Option<Value> {
-        let deadline = Instant::now() + timeout;
+    /// Espera o próximo momento, atendendo o que chega pelo stdin enquanto isso: (id do pedido
+    /// que responde, resultado). `None` = cancelado (ou o stdin fechou): nada é respondido e
+    /// nenhum momento é gasto.
+    async fn wait_for_moment(&mut self, id: Value, timeout: Duration) -> Option<(Value, Value)> {
+        let mut id = id;
+        let mut deadline = Instant::now() + timeout;
         let mut inbox = self.inbox.take();
         let out = loop {
             let read = self.read().await;
@@ -1070,77 +1095,94 @@ impl Server {
                 break Some(out);
             }
             let until = deadline.min(Instant::now() + self.poll);
-            if !self.attend(&mut inbox, id, until).await {
-                break None;
+            match self.attend(&mut inbox, &id, until).await {
+                Attend::Continue => {}
+                Attend::Stop => break None,
+                Attend::Replace {
+                    id: next,
+                    timeout: t,
+                } => {
+                    let old = json!({ "moments": [], "timedOut": true, "replaced": true });
+                    let old = reply(
+                        std::mem::replace(&mut id, next),
+                        text_result(&old, self.warning.as_deref()),
+                    );
+                    self.emit(&old);
+                    deadline = Instant::now() + t;
+                }
             }
         };
         self.inbox = inbox;
-        out
+        out.map(|out| (id, out))
     }
 
     /// Atende as linhas que chegarem até `until` (ao menos uma olhada, mesmo sem tempo).
-    /// `false` = o pedido `waiting` foi cancelado ou o stdin fechou.
     async fn attend(
         &mut self,
         inbox: &mut Option<tokio::sync::mpsc::UnboundedReceiver<String>>,
         waiting: &Value,
         until: Instant,
-    ) -> bool {
+    ) -> Attend {
         loop {
             let left = until.saturating_duration_since(Instant::now());
             let Some(rx) = inbox.as_mut() else {
                 tokio::time::sleep(left).await;
-                return true;
+                return Attend::Continue;
             };
             match tokio::time::timeout(left, rx.recv()).await {
-                Err(_) => return true,
+                Err(_) => return Attend::Continue,
                 Ok(None) => {
                     *inbox = None;
-                    return false;
+                    return Attend::Stop;
                 }
-                Ok(Some(line)) => {
-                    if self.while_waiting(&line, waiting).await {
-                        return false;
-                    }
-                }
+                Ok(Some(line)) => match self.while_waiting(&line, waiting).await {
+                    Attend::Continue => {}
+                    other => return other,
+                },
             }
             if left.is_zero() {
-                return true;
+                return Attend::Continue;
             }
         }
     }
 
-    /// Uma linha que chegou durante a espera. `true` = cancela a espera.
-    async fn while_waiting(&mut self, line: &str, waiting: &Value) -> bool {
+    /// Uma linha que chegou durante a espera.
+    async fn while_waiting(&mut self, line: &str, waiting: &Value) -> Attend {
         let msg = match parse_line(line) {
-            Line::Empty => return false,
+            Line::Empty => return Attend::Continue,
             Line::Bad(e) => {
                 self.emit(&e);
-                return false;
+                return Attend::Continue;
             }
-            Line::Batch(_) => {
-                self.emit(&error(
-                    Value::Null,
-                    -32600,
-                    "batches are not accepted while wait_for_moment runs",
-                ));
-                return false;
+            // Lote durante a espera: cada pedido dele recebe o erro pelo seu id.
+            Line::Batch(msgs) => {
+                let errors: Vec<Value> = msgs
+                    .iter()
+                    .filter_map(|m| m.get("id").filter(|_| m.get("method").is_some()))
+                    .map(|id| {
+                        error(
+                            id.clone(),
+                            -32600,
+                            "batches are not accepted while wait_for_moment runs",
+                        )
+                    })
+                    .collect();
+                if !errors.is_empty() {
+                    self.emit(&Value::Array(errors));
+                }
+                return Attend::Continue;
             }
             Line::One(msg) => msg,
         };
         if msg["method"] == "notifications/cancelled" && msg["params"]["requestId"] == *waiting {
-            return true;
+            return Attend::Stop;
         }
         match self.step(msg).await {
             Step::Reply(Some(r)) => self.emit(&r),
             Step::Reply(None) => {}
-            Step::Wait { id, .. } => self.emit(&error(
-                id,
-                -32600,
-                "another wait_for_moment is already running",
-            )),
+            Step::Wait { id, timeout } => return Attend::Replace { id, timeout },
         }
-        false
+        Attend::Continue
     }
 
     /// Uma mensagem JSON-RPC até o fim (a espera inclusive); `None` = sem resposta.
@@ -1148,7 +1190,7 @@ impl Server {
         match self.step(msg).await {
             Step::Reply(r) => r,
             Step::Wait { id, timeout } => {
-                let out = self.wait_for_moment(&id, timeout).await?;
+                let (id, out) = self.wait_for_moment(id, timeout).await?;
                 Some(reply(id, text_result(&out, self.warning.as_deref())))
             }
         }
@@ -1578,7 +1620,7 @@ mod tests {
             [
                 "DragonKill@410",
                 "grubs_soon",
-                "TurretKilled_enemy_mid_outer@420"
+                "TurretKilled_chaos_mid_outer@420"
             ]
         );
         assert_eq!(out["state"]["you"]["champion"], "Ahri");
@@ -1750,7 +1792,7 @@ mod tests {
             Some(r#"{"events": ["turret"], "moments": []}"#),
         );
         let out = tool(&mut s, "wait_for_moment", json!({"timeout_seconds": 0}));
-        assert_eq!(keys(&out), ["TurretKilled_enemy_mid_outer@420"]);
+        assert_eq!(keys(&out), ["TurretKilled_chaos_mid_outer@420"]);
         let mut s = configured(
             Source::Raw(vec![named_game()].into()),
             Some(r#"{"events": [], "moments": []}"#),
@@ -1837,10 +1879,10 @@ mod tests {
             [
                 "DragonKill@410",
                 "grubs_soon",
-                "TurretKilled_enemy_mid_outer@420",
-                "TurretKilled_enemy_bot_outer@420",
+                "TurretKilled_chaos_mid_outer@420",
+                "TurretKilled_chaos_bot_outer@420",
                 "HeraldKill@421",
-                "InhibKilled_ally_top@422",
+                "InhibKilled_order_top@422",
                 "Ace@425"
             ]
         );
@@ -1918,9 +1960,9 @@ mod tests {
         assert_eq!(r["error"]["code"], -32602);
     }
 
-    /// O laço do `serve`: durante a espera o `ping` é respondido na hora, uma segunda espera é
-    /// recusada, o cancelamento termina a espera sem resposta (e sem gastar momentos), e linhas
-    /// vazias, inválidas e lotes têm a resposta certa.
+    /// O laço do `serve`: durante a espera o `ping` é respondido na hora, uma espera nova substitui
+    /// a antiga (que responde sem momentos), e linhas vazias, inválidas e lotes têm a resposta
+    /// certa.
     #[test]
     fn the_loop_answers_while_waiting_and_honours_cancellation() {
         use std::sync::{Arc, Mutex};
@@ -1968,19 +2010,108 @@ mod tests {
             .collect();
         assert_eq!(
             ids,
-            [json!(8), json!(9), Value::Null, json!([10]), json!(11)]
+            [
+                json!(8),
+                json!(7),
+                json!(9),
+                Value::Null,
+                json!([10]),
+                json!(11)
+            ]
         );
+        let text = |r: &Value| -> Value {
+            serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
+        };
         assert_eq!(sent[0]["result"], json!({}));
-        assert!(
-            sent[1]["error"]["message"]
-                .as_str()
-                .unwrap()
-                .contains("already running")
+        assert_eq!(text(&sent[1])["replaced"], true);
+        assert_eq!(text(&sent[2])["timedOut"], true);
+        assert_eq!(sent[3]["error"]["code"], -32700);
+        assert_eq!(text(&sent[5])["timedOut"], true);
+    }
+
+    /// Servidor com stdin de mentira (as linhas dadas, depois fechado) e o que ele respondeu.
+    fn run_lines(source: Source, lines: Vec<Value>) -> Vec<Value> {
+        use std::sync::{Arc, Mutex};
+        let mut s = configured(source, None);
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let log = sent.clone();
+        s.out = Box::new(move |v| log.lock().unwrap().push(v.clone()));
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        s.inbox = Some(rx);
+        for line in lines {
+            tx.send(line.to_string()).unwrap();
+        }
+        drop(tx);
+        let started = Instant::now();
+        tauri::async_runtime::block_on(s.run());
+        assert!(started.elapsed() < Duration::from_secs(5), "esperou demais");
+        sent.lock().unwrap().clone()
+    }
+
+    fn wait_call(id: i64, secs: u64) -> Value {
+        json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+               "params": {"name": "wait_for_moment", "arguments": {"timeout_seconds": secs}}})
+    }
+
+    /// Cancelada, a espera não responde e não gasta o momento: ele sai na espera seguinte.
+    #[test]
+    fn a_cancelled_wait_keeps_its_moments() {
+        // 1ª leitura: fora da partida; 2ª: a partida com momentos.
+        let sent = run_lines(
+            Source::Raw(vec![json!({}), named_game()].into()),
+            vec![
+                wait_call(7, 30),
+                json!({"jsonrpc": "2.0", "method": "notifications/cancelled",
+                       "params": {"requestId": 7}}),
+                wait_call(9, 0),
+            ],
         );
-        assert_eq!(sent[2]["error"]["code"], -32700);
-        let last: Value =
-            serde_json::from_str(sent[4]["result"]["content"][0]["text"].as_str().unwrap())
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert_eq!(sent[0]["id"], 9);
+        let out: Value =
+            serde_json::from_str(sent[0]["result"]["content"][0]["text"].as_str().unwrap())
                 .unwrap();
-        assert_eq!(last["timedOut"], true);
+        assert!(keys(&out).contains(&"DragonKill@410".to_string()));
+    }
+
+    /// O stdin fecha no meio da espera: ela termina sem resposta e o laço sai.
+    #[test]
+    fn stdin_closing_mid_wait_ends_quietly() {
+        let sent = run_lines(Source::Raw(Default::default()), vec![wait_call(7, 30)]);
+        assert!(sent.is_empty(), "{sent:?}");
+    }
+
+    /// Lote durante a espera: cada pedido recebe o erro pelo seu id.
+    #[test]
+    fn a_batch_while_waiting_gets_an_error_per_request() {
+        let sent = run_lines(
+            Source::Raw(Default::default()),
+            vec![
+                wait_call(7, 30),
+                json!([{"jsonrpc": "2.0", "id": 1, "method": "ping"},
+                       {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                       {"jsonrpc": "2.0", "id": 2, "method": "ping"}]),
+            ],
+        );
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        let ids: Vec<&Value> = sent[0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| &e["id"])
+            .collect();
+        assert_eq!(ids, [&json!(1), &json!(2)]);
+    }
+
+    /// A mesma torre não sai de novo quando uma leitura acha você (lado vermelho) e a outra não.
+    #[test]
+    fn a_structure_is_announced_once_whatever_side_is_found() {
+        let mut m = Moments::new(&Settings::default());
+        let mut g = live::parse(named_game()).unwrap();
+        g.time = 425.0;
+        let first: Vec<String> = m.due(&g, Team::Order).into_iter().map(|x| x.key).collect();
+        assert!(first.contains(&"TurretKilled_chaos_mid_outer@420".to_string()));
+        g.time = 430.0;
+        assert!(m.due(&g, Team::Chaos).is_empty());
     }
 }
