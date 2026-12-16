@@ -73,7 +73,7 @@ Quando sai versão nova, aparece um aviso na janela e na bandeja. Nada é instal
 
 O executável também é um servidor [MCP](https://modelcontextprotocol.io) por stdio (`lobby-companion --mcp`). Ele lê só a API oficial da partida (`127.0.0.1:2999`), tira os nomes dos jogadores e não escreve nada. A janela do app não precisa estar aberta.
 
-No Claude Desktop, em `claude_desktop_config.json`. O caminho é o do instalador padrão; troque `<você>` pelo seu usuário do Windows:
+No Claude Desktop, em `claude_desktop_config.json`. O caminho é o do instalador `.exe`; troque `<você>` pelo seu usuário do Windows. Com o `.msi`, o app fica em `C:\Program Files\Lobby Companion\lobby-companion.exe`:
 
 ```json
 {
@@ -88,12 +88,14 @@ No Claude Desktop, em `claude_desktop_config.json`. O caminho é o do instalador
 
 No Claude Code: `claude mcp add lobby-companion -- "C:\Users\<você>\AppData\Local\Lobby Companion\lobby-companion.exe" --mcp`.
 
+Alguns agentes cortam uma chamada de ferramenta em 60 s (o Claude Desktop, por exemplo): por isso a espera padrão é de 50 s, e o agente chama de novo.
+
 Na partida, use o prompt **`macro_coach`** do servidor (no Claude Code, `/mcp__lobby-companion__macro_coach português`). O agente chama a ferramenta `wait_for_moment` em laço. Ela segura a resposta até o próximo momento importante e devolve o momento junto com o estado da partida. A cada momento, o agente responde em até 3 linhas: qual decisão está na mesa e 2 ou 3 opções. A ferramenta `game_state` devolve o estado na hora.
 
 - **Momentos fixos** (Summoner's Rift, regras do patch 26.1): 1:30, 3:15, 4:00 (dragão às 5:00), 7:00 (Vastilarvas às 8:00), 13:00 e 14:00 (placas), 19:00 (Barão às 20:00), 25:00 e 30:00.
 - **Acontecimentos**: dragão, Barão e Arauto abatidos, torre e inibidor caídos, ace, e 1 minuto antes do dragão e do Barão voltarem.
 
-**Configurar o prompt e os gatilhos.** `lobby-companion --mcp-config > mcp.json` gera o arquivo padrão. Mude o que quiser e salve como `%LOCALAPPDATA%\dev.nickmaglowsch.lobbycompanion\mcp.json`, ou aponte para ele com `--mcp --config <arquivo>`. Campo que faltar fica no padrão.
+**Configurar o prompt e os gatilhos.** `lobby-companion --mcp-config > mcp.json` gera o arquivo padrão. Mude o que quiser e salve como `%LOCALAPPDATA%\dev.nickmaglowsch.lobbycompanion\mcp.json`, ou aponte para ele com `--mcp --config <arquivo>`. Campo que faltar fica no padrão. O arquivo pode estar em UTF-8 ou UTF-16 (o `>` do PowerShell grava assim). A regra da Riot (apontar a decisão e dar opções, nunca uma ordem) vai sempre junto e não sai pelo arquivo.
 
 | Campo | O que é |
 |---|---|
@@ -102,8 +104,8 @@ Na partida, use o prompt **`macro_coach`** do servidor (no Claude Code, `/mcp__l
 | `moments` | Momentos fixos: `{"id": "dragao", "at": "4:00", "about": "o que dizer ao agente"}` (`at` em m:ss ou minutos; `id` opcional). Lista vazia = nenhum. |
 | `anyMap` | `true` para os momentos fixos valerem fora do Summoner's Rift. |
 | `events` | Acontecimentos que chamam o agente: `dragon`, `baron`, `herald`, `inhibitor`, `turret`, `ace`, `respawn`. Lista vazia = nenhum. |
-| `respawnLeadSeconds` | Quanto antes da volta do dragão e do Barão avisar (60). |
-| `graceSeconds` | Momento que passou há mais que isso não é avisado (45). |
+| `respawnLeadSeconds` | Quanto antes da volta do dragão e do Barão avisar (60, máximo 240). |
+| `graceSeconds` | Momento que passou há mais que isso não é avisado (45, de 5 a 600). |
 | `waitSeconds` | Espera do `wait_for_moment` quando o agente não diz (50, máximo 600). |
 
 Para só trocar os tempos sem arquivo: `--mcp --momentos 1:30,4:00,14,20` (m:ss ou minutos; valem em qualquer mapa). Se o arquivo tiver erro, o servidor usa o padrão e avisa o agente, que repassa o aviso a você.

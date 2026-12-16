@@ -325,20 +325,45 @@ fn mcp_server_reads_only_the_sanitized_game_api() {
         .expect("mcp.rs");
     assert!(code.contains("live::sanitize(raw)"));
     assert!(code.contains("live::fetch("));
+    // A única leitura da partida é o `live::fetch`, e o que vem dele passa pelo `sanitize`.
+    assert_eq!(code.matches("live::fetch(").count(), 1);
     for forbidden in [
+        // cliente do League
         "lcu",
         "Lcu",
+        // rede própria
         "reqwest::Client::",
+        "http://",
+        "https://",
+        "http.get(",
+        "http.request(",
+        "client.get(",
         ".post(",
         ".put(",
+        "TcpStream",
+        "UdpSocket",
+        // escrita em disco ou outro processo
         "fs::write",
         "write_atomic",
+        "File::create",
+        "OpenOptions",
+        "create_dir",
+        "remove_file",
+        "fs::rename",
+        "fs::copy",
+        "Command::new",
+        // o stdout é o canal do protocolo
         "println!",
         "print!",
         "dbg!",
+        // nomes e identificadores
         "riotId",
         "summonerName",
         "puuid",
+        "KillerName",
+        "VictimName",
+        "Assisters",
+        "Acer",
     ] {
         assert!(!code.contains(forbidden), "mcp.rs: {forbidden}");
     }

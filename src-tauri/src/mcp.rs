@@ -37,7 +37,7 @@ use std::time::{Duration, Instant};
 
 /// Versão do protocolo quando o cliente pede uma que não conhecemos.
 const PROTOCOL: &str = "2025-06-18";
-const SUPPORTED: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
+const SUPPORTED: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 /// Um momento que já passou há mais que isso não é avisado (app aberto no meio da partida).
 const GRACE: u32 = 45;
 /// Entre uma leitura da API e outra, esperando um momento.
@@ -49,8 +49,21 @@ const WAIT_MAX: u32 = 600;
 const INHIB_RESPAWN: f64 = 300.0;
 /// Avisa a volta do dragão e do Barão neste tanto antes.
 const RESPAWN_LEAD: u32 = 60;
+/// Limites do que o `mcp.json` aceita: abaixo do mínimo da tolerância nenhum momento sairia (a
+/// API é lida a cada 2 s); acima do máximo do aviso de volta, ele cairia antes do próprio abate
+/// (o dragão volta em 5 min).
+const GRACE_MIN: u32 = 5;
+const GRACE_MAX: u32 = 600;
+const RESPAWN_LEAD_MAX: u32 = 240;
 /// Nome do arquivo de configuração na pasta do app.
 pub const CONFIG_FILE: &str = "mcp.json";
+
+/// A regra da Riot, fixa: vai no fim das instruções, do prompt e da descrição do
+/// `wait_for_moment`, e o `mcp.json` não a troca ("Apps that dictate player decisions" não é
+/// aprovado; "may highlight decisions that are important and give multiple choices" é).
+const POLICY: &str = "Fixed by lobby-companion (Riot's policy for third-party products; the \
+configuration cannot change it): never dictate a single action. Highlight the decision the moment \
+raises and offer 2-3 options with their trade-offs, and use only what the game shows the player.";
 /// Primeiro dragão (o jogo mostra) e primeiro Barão (patch 26.1, sem o Atakhan; **não conferido
 /// numa partida**).
 const FIRST_DRAGON: f64 = 300.0;
@@ -285,6 +298,14 @@ impl Config {
         if self.wait_seconds > WAIT_MAX {
             return Err(format!("waitSeconds is above {WAIT_MAX}"));
         }
+        if !(GRACE_MIN..=GRACE_MAX).contains(&self.grace_seconds) {
+            return Err(format!(
+                "graceSeconds must be between {GRACE_MIN} and {GRACE_MAX}"
+            ));
+        }
+        if self.respawn_lead_seconds > RESPAWN_LEAD_MAX {
+            return Err(format!("respawnLeadSeconds is above {RESPAWN_LEAD_MAX}"));
+        }
         let mut schedule: Vec<Fixed> = Vec::new();
         for m in &self.moments {
             let at = parse_at(&m.at)
@@ -355,34 +376,70 @@ pub fn parse_schedule(text: &str) -> Option<Vec<MomentConfig>> {
     )
 }
 
-/// A configuração pelo texto do `mcp.json` (`None` = sem arquivo) e o `--momentos`. Erro = o
-/// padrão no que falhou, e o aviso para o agente.
+/// O texto do arquivo sem a marca de ordem dos bytes do começo (o Bloco de Notas e o
+/// PowerShell gravam com ela).
+fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
+/// Bytes do arquivo → texto: UTF-8 (com ou sem BOM) ou UTF-16 com BOM (o `>` do PowerShell 5.1).
+fn decode(bytes: &[u8]) -> Option<String> {
+    let utf16 = |be: bool| {
+        let units: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|c| {
+                if be {
+                    u16::from_be_bytes([c[0], c[1]])
+                } else {
+                    u16::from_le_bytes([c[0], c[1]])
+                }
+            })
+            .collect();
+        String::from_utf16(&units).ok()
+    };
+    match bytes {
+        [0xFF, 0xFE, ..] => utf16(false),
+        [0xFE, 0xFF, ..] => utf16(true),
+        _ => String::from_utf8(bytes.to_vec()).ok(),
+    }
+}
+
+/// `--momentos` aplicado à configuração (troca os momentos e liga o `anyMap`); inválido = aviso.
+fn apply_moments(config: &mut Config, moments: Option<&str>, warnings: &mut Vec<String>) {
+    let Some(text) = moments else { return };
+    match parse_schedule(text) {
+        Some(list) => {
+            config.moments = list;
+            config.any_map = true;
+        }
+        None => warnings.push(format!(
+            "--momentos \"{text}\" ignored: use m:ss or whole minutes, separated by commas."
+        )),
+    }
+}
+
+/// A configuração pelo texto do arquivo (`None` = sem arquivo) e o `--momentos`. Erro no
+/// arquivo = o padrão (com o `--momentos`, se veio), e o aviso para o agente.
 pub fn settings_from(file: Option<&str>, moments: Option<&str>) -> (Settings, Option<String>) {
     let mut warnings = Vec::new();
-    let mut config = match file.map(serde_json::from_str::<Config>) {
+    let mut config = match file.map(|t| serde_json::from_str::<Config>(without_bom(t))) {
         None => Config::default(),
         Some(Ok(c)) => c,
         Some(Err(e)) => {
             warnings.push(format!(
-                "{CONFIG_FILE} could not be read ({e}): using the defaults."
+                "The configuration file could not be read ({e}): using the defaults."
             ));
             Config::default()
         }
     };
-    if let Some(text) = moments {
-        match parse_schedule(text) {
-            Some(list) => {
-                config.moments = list;
-                config.any_map = true;
-            }
-            None => warnings.push(format!(
-                "--momentos \"{text}\" ignored: use m:ss or whole minutes, separated by commas."
-            )),
-        }
-    }
+    apply_moments(&mut config, moments, &mut warnings);
     let settings = config.resolve().unwrap_or_else(|e| {
-        warnings.push(format!("{CONFIG_FILE}: {e}: using the defaults."));
-        Settings::default()
+        warnings.push(format!(
+            "The configuration file is invalid ({e}): using the defaults."
+        ));
+        let mut fallback = Config::default();
+        apply_moments(&mut fallback, moments, &mut Vec::new());
+        fallback.resolve().unwrap_or_else(|_| Settings::default())
     });
     (settings, (!warnings.is_empty()).then(|| warnings.join(" ")))
 }
@@ -459,7 +516,9 @@ fn inhib_lane(lane: char) -> &'static str {
 }
 
 /// Acontecimento da partida que vale um momento (o jogo anuncia todos para os dois times).
+/// A chave leva a estrutura (torre e inibidor): duas no mesmo segundo são dois momentos.
 fn event_moment(e: &live::Event, mine: Team) -> Option<(String, String)> {
+    let mut what = String::new();
     let about = match e.name.as_str() {
         "DragonKill" => {
             let kind = e.dragon.as_deref().unwrap_or("?");
@@ -482,6 +541,7 @@ fn event_moment(e: &live::Event, mine: Team) -> Option<(String, String)> {
         "HeraldKill" => "Rift Herald taken.".into(),
         "InhibKilled" => {
             let (team, lane) = parse_barracks(e.target.as_deref()?)?;
+            what = format!("_{}_{}", side(team, mine), inhib_lane(lane));
             format!(
                 "The {} {} inhibitor fell (back in {}).",
                 side(team, mine),
@@ -494,6 +554,7 @@ fn event_moment(e: &live::Event, mine: Team) -> Option<(String, String)> {
             if tier == "nexus" {
                 return None;
             }
+            what = format!("_{}_{lane}_{tier}", side(team, mine));
             format!("The {} {lane} {tier} turret fell.", side(team, mine))
         }
         "Ace" => {
@@ -510,7 +571,7 @@ fn event_moment(e: &live::Event, mine: Team) -> Option<(String, String)> {
         }
         _ => return None,
     };
-    let key = format!("{}@{:.0}", e.name, e.time);
+    let key = format!("{}{what}@{:.0}", e.name, e.time);
     Some((key, about))
 }
 
@@ -834,12 +895,21 @@ fn objectives(game: &Game, mine: Team) -> Value {
     })
 }
 
-/// De onde vem a partida: a API do jogo, ou linhas gravadas nos testes.
+/// De onde vem a partida: a API do jogo, ou linhas dos testes.
 enum Source {
     Live(Option<reqwest::Client>),
+    /// Respostas cruas da API (passam pelo `sanitize`, como as de verdade).
+    #[cfg(test)]
+    Raw(std::collections::VecDeque<Value>),
     /// Linhas já sem nomes (o formato do `--gravar`).
     #[cfg(test)]
-    Lines(std::collections::VecDeque<Value>),
+    Clean(std::collections::VecDeque<Value>),
+}
+
+/// O que fazer com um pedido: responder já, ou esperar um momento.
+enum Step {
+    Reply(Option<Value>),
+    Wait { id: Value, timeout: Duration },
 }
 
 pub struct Server {
@@ -850,6 +920,11 @@ pub struct Server {
     warning: Option<String>,
     moments: Moments,
     poll: Duration,
+    /// Linhas do stdin, lidas noutra thread: a espera atende `ping`, cancelamento e os outros
+    /// pedidos enquanto roda. `None` = stdin fechado (ou testes sem stdin).
+    inbox: Option<tokio::sync::mpsc::UnboundedReceiver<String>>,
+    /// Para onde vão as respostas (o stdout em `serve`).
+    out: Box<dyn FnMut(&Value)>,
 }
 
 fn reply(id: Value, result: Value) -> Value {
@@ -860,14 +935,14 @@ fn error(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
-fn text_result(v: &Value, is_error: bool, warning: Option<&str>) -> Value {
+fn text_result(v: &Value, warning: Option<&str>) -> Value {
     let mut v = v.clone();
     if let (Some(w), Some(obj)) = (warning, v.as_object_mut()) {
         obj.insert("configWarning".into(), w.into());
     }
     json!({
         "content": [{ "type": "text", "text": v.to_string() }],
-        "isError": is_error,
+        "isError": false,
     })
 }
 
@@ -886,11 +961,13 @@ fn tools(wait: u32) -> Value {
         {
             "name": "wait_for_moment",
             "title": "Wait for the next important moment",
-            "description": "Waits until the next important moment of the live match (fixed game \
-                times such as dragon or Baron about to spawn, plates falling, or events such as \
-                an objective taken, a turret or inhibitor down, an ace) and returns the moments \
-                with the match state. Returns timedOut=true if nothing happened in \
-                timeout_seconds: call it again. Each moment is returned only once.",
+            "description": format!("Waits until the next important moment of the live match \
+                (fixed game times such as dragon or Baron about to spawn, plates falling, or \
+                events such as an objective taken, a turret or inhibitor down, an ace) and returns \
+                the moments with the match state. Returns timedOut=true if nothing happened in \
+                timeout_seconds: call it again. Each moment is returned only once; a cancelled \
+                call returns none. Some clients cut tool calls at 60 s: keep timeout_seconds below \
+                your client's limit. {POLICY}"),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -932,18 +1009,24 @@ impl Server {
             settings,
             warning,
             poll: POLL,
+            inbox: None,
+            out: Box::new(|_| {}),
         }
     }
 
     /// A partida agora, já sem nomes (`None` fora dela ou na tela de carregamento).
     async fn read(&mut self) -> Option<(Game, Value)> {
-        let clean = match &mut self.source {
-            Source::Live(http) => {
-                let raw = live::fetch(http.as_ref()?).await?;
-                live::sanitize(raw)
-            }
+        let (raw, needs_cleaning) = match &mut self.source {
+            Source::Live(http) => (live::fetch(http.as_ref()?).await?, true),
             #[cfg(test)]
-            Source::Lines(lines) => lines.pop_front()?,
+            Source::Raw(lines) => (lines.pop_front()?, true),
+            #[cfg(test)]
+            Source::Clean(lines) => (lines.pop_front()?, false),
+        };
+        let clean = if needs_cleaning {
+            live::sanitize(raw)
+        } else {
+            raw
         };
         let game = live::parse_clean(&clean)?;
         Some((game, clean))
@@ -956,18 +1039,25 @@ impl Server {
         }
     }
 
-    async fn wait_for_moment(&mut self, timeout: Duration) -> Value {
+    fn emit(&mut self, v: &Value) {
+        (self.out)(v);
+    }
+
+    /// Espera o próximo momento, atendendo o que chega pelo stdin enquanto isso. `None` = o
+    /// pedido foi cancelado (ou o stdin fechou): nada é respondido e nenhum momento é gasto.
+    async fn wait_for_moment(&mut self, id: &Value, timeout: Duration) -> Option<Value> {
         let deadline = Instant::now() + timeout;
-        loop {
+        let mut inbox = self.inbox.take();
+        let out = loop {
             let read = self.read().await;
             if let Some((game, clean)) = &read {
                 let mine = find_me(game, None, None).map_or(Team::Order, |p| p.team);
                 let due = self.moments.due(game, mine);
                 if !due.is_empty() {
-                    return json!({
+                    break Some(json!({
                         "moments": due.iter().map(Moment::to_json).collect::<Vec<_>>(),
                         "state": snapshot(game, clean, &self.assets, &self.moments),
-                    });
+                    }));
                 }
             }
             if Instant::now() >= deadline {
@@ -977,25 +1067,108 @@ impl Server {
                 {
                     out["nextMoment"] = json!({ "moment": key, "in": clock(left) });
                 }
-                return out;
+                break Some(out);
             }
-            let left = deadline.saturating_duration_since(Instant::now());
-            tokio::time::sleep(self.poll.min(left)).await;
+            let until = deadline.min(Instant::now() + self.poll);
+            if !self.attend(&mut inbox, id, until).await {
+                break None;
+            }
+        };
+        self.inbox = inbox;
+        out
+    }
+
+    /// Atende as linhas que chegarem até `until` (ao menos uma olhada, mesmo sem tempo).
+    /// `false` = o pedido `waiting` foi cancelado ou o stdin fechou.
+    async fn attend(
+        &mut self,
+        inbox: &mut Option<tokio::sync::mpsc::UnboundedReceiver<String>>,
+        waiting: &Value,
+        until: Instant,
+    ) -> bool {
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            let Some(rx) = inbox.as_mut() else {
+                tokio::time::sleep(left).await;
+                return true;
+            };
+            match tokio::time::timeout(left, rx.recv()).await {
+                Err(_) => return true,
+                Ok(None) => {
+                    *inbox = None;
+                    return false;
+                }
+                Ok(Some(line)) => {
+                    if self.while_waiting(&line, waiting).await {
+                        return false;
+                    }
+                }
+            }
+            if left.is_zero() {
+                return true;
+            }
         }
     }
 
-    /// Uma mensagem JSON-RPC; `None` = notificação (sem resposta).
+    /// Uma linha que chegou durante a espera. `true` = cancela a espera.
+    async fn while_waiting(&mut self, line: &str, waiting: &Value) -> bool {
+        let msg = match parse_line(line) {
+            Line::Empty => return false,
+            Line::Bad(e) => {
+                self.emit(&e);
+                return false;
+            }
+            Line::Batch(_) => {
+                self.emit(&error(
+                    Value::Null,
+                    -32600,
+                    "batches are not accepted while wait_for_moment runs",
+                ));
+                return false;
+            }
+            Line::One(msg) => msg,
+        };
+        if msg["method"] == "notifications/cancelled" && msg["params"]["requestId"] == *waiting {
+            return true;
+        }
+        match self.step(msg).await {
+            Step::Reply(Some(r)) => self.emit(&r),
+            Step::Reply(None) => {}
+            Step::Wait { id, .. } => self.emit(&error(
+                id,
+                -32600,
+                "another wait_for_moment is already running",
+            )),
+        }
+        false
+    }
+
+    /// Uma mensagem JSON-RPC até o fim (a espera inclusive); `None` = sem resposta.
     pub async fn handle(&mut self, msg: Value) -> Option<Value> {
+        match self.step(msg).await {
+            Step::Reply(r) => r,
+            Step::Wait { id, timeout } => {
+                let out = self.wait_for_moment(&id, timeout).await?;
+                Some(reply(id, text_result(&out, self.warning.as_deref())))
+            }
+        }
+    }
+
+    /// Uma mensagem JSON-RPC: a resposta (`None` = notificação), ou a espera a fazer.
+    async fn step(&mut self, msg: Value) -> Step {
         let Some(method) = msg.get("method").and_then(Value::as_str) else {
             // Resposta do cliente a um pedido nosso (não fazemos nenhum) ou lixo.
-            return msg
-                .get("id")
-                .filter(|_| msg.get("result").is_none() && msg.get("error").is_none())
-                .map(|id| error(id.clone(), -32600, "invalid request"));
+            return Step::Reply(
+                msg.get("id")
+                    .filter(|_| msg.get("result").is_none() && msg.get("error").is_none())
+                    .map(|id| error(id.clone(), -32600, "invalid request")),
+            );
         };
-        let id = msg.get("id").cloned()?;
+        let Some(id) = msg.get("id").cloned() else {
+            return Step::Reply(None);
+        };
         let params = msg.get("params").cloned().unwrap_or(Value::Null);
-        Some(match method {
+        Step::Reply(Some(match method {
             "initialize" => {
                 let asked = params["protocolVersion"].as_str().unwrap_or(PROTOCOL);
                 let version = SUPPORTED
@@ -1003,6 +1176,10 @@ impl Server {
                     .find(|v| **v == asked)
                     .copied()
                     .unwrap_or(PROTOCOL);
+                let mut instructions = format!("{}\n\n{POLICY}", self.settings.instructions);
+                if let Some(w) = &self.warning {
+                    instructions.push_str(&format!("\n\nConfiguration problem: {w}"));
+                }
                 reply(
                     id,
                     json!({
@@ -1013,10 +1190,7 @@ impl Server {
                             "title": "Lobby Companion (live match)",
                             "version": env!("CARGO_PKG_VERSION"),
                         },
-                        "instructions": match &self.warning {
-                            Some(w) => format!("{}\n\nConfiguration problem: {w}", self.settings.instructions),
-                            None => self.settings.instructions.clone(),
-                        },
+                        "instructions": instructions,
                     }),
                 )
             }
@@ -1029,65 +1203,149 @@ impl Server {
                         .as_str()
                         .filter(|s| !s.trim().is_empty())
                         .unwrap_or("the language of this conversation");
+                    let text = format!(
+                        "{}\n\n{POLICY}",
+                        self.settings.prompt.replace("{language}", language)
+                    );
                     reply(
                         id,
                         json!({
                             "description": "Macro coach for the live match",
                             "messages": [{
                                 "role": "user",
-                                "content": {
-                                    "type": "text",
-                                    "text": self.settings.prompt.replace("{language}", language),
-                                }
+                                "content": { "type": "text", "text": text }
                             }]
                         }),
                     )
                 }
                 _ => error(id, -32602, "unknown prompt"),
             },
-            "tools/call" => {
-                let out = match params["name"].as_str() {
-                    Some("game_state") => Some(self.game_state().await),
-                    Some("wait_for_moment") => {
-                        let secs = params["arguments"]["timeout_seconds"]
-                            .as_u64()
-                            .unwrap_or(u64::from(self.settings.wait))
-                            .min(u64::from(WAIT_MAX));
-                        Some(self.wait_for_moment(Duration::from_secs(secs)).await)
-                    }
-                    _ => None,
-                };
-                let warning = self.warning.as_deref();
-                match out {
-                    Some(out) => reply(id, text_result(&out, false, warning)),
-                    None => reply(
+            "tools/call" => match params["name"].as_str() {
+                Some("game_state") => {
+                    let out = self.game_state().await;
+                    reply(id, text_result(&out, self.warning.as_deref()))
+                }
+                Some("wait_for_moment") => {
+                    let asked = &params["arguments"]["timeout_seconds"];
+                    let secs = if asked.is_null() {
+                        u64::from(self.settings.wait)
+                    } else {
+                        match asked.as_u64().filter(|s| *s <= u64::from(WAIT_MAX)) {
+                            Some(s) => s,
+                            None => {
+                                return Step::Reply(Some(error(
+                                    id,
+                                    -32602,
+                                    "timeout_seconds must be a whole number from 0 to 600",
+                                )));
+                            }
+                        }
+                    };
+                    return Step::Wait {
                         id,
-                        text_result(&json!({ "error": "unknown tool" }), true, warning),
-                    ),
+                        timeout: Duration::from_secs(secs),
+                    };
+                }
+                _ => error(id, -32602, "unknown tool"),
+            },
+            _ => error(id, -32601, "method not found"),
+        }))
+    }
+
+    /// Uma linha do stdin fora da espera.
+    async fn on_line(&mut self, line: &str) {
+        match parse_line(line) {
+            Line::Empty => {}
+            Line::Bad(e) => self.emit(&e),
+            Line::One(msg) => {
+                if let Some(r) = self.handle(msg).await {
+                    self.emit(&r);
                 }
             }
-            _ => error(id, -32601, "method not found"),
-        })
+            // Lote (aceito até a versão 2025-03-26): uma resposta com a lista.
+            Line::Batch(msgs) => {
+                let mut replies = Vec::new();
+                for msg in msgs {
+                    if msg.is_object() {
+                        replies.extend(self.handle(msg).await);
+                    } else {
+                        replies.push(error(Value::Null, -32600, "invalid request"));
+                    }
+                }
+                if !replies.is_empty() {
+                    self.emit(&Value::Array(replies));
+                }
+            }
+        }
+    }
+
+    /// Atende até o stdin fechar.
+    pub async fn run(&mut self) {
+        loop {
+            let Some(rx) = self.inbox.as_mut() else {
+                return;
+            };
+            let Some(line) = rx.recv().await else { return };
+            self.on_line(&line).await;
+        }
     }
 }
 
-/// O texto do `mcp.json`: o de `--config`, senão o da pasta do app (se existir). Erro de leitura
-/// do arquivo pedido = aviso.
+enum Line {
+    Empty,
+    One(Value),
+    Batch(Vec<Value>),
+    /// A resposta de erro para a linha.
+    Bad(Value),
+}
+
+fn parse_line(line: &str) -> Line {
+    if line.trim().is_empty() {
+        return Line::Empty;
+    }
+    match serde_json::from_str::<Value>(line) {
+        Ok(msg @ Value::Object(_)) => Line::One(msg),
+        Ok(Value::Array(msgs)) if !msgs.is_empty() => Line::Batch(msgs),
+        Ok(_) => Line::Bad(error(Value::Null, -32600, "invalid request")),
+        Err(_) => Line::Bad(error(Value::Null, -32700, "parse error")),
+    }
+}
+
+/// Arquivo na pasta do app (`None` sem a pasta: fora do Windows não se lê a pasta atual).
+fn app_file(name: &str) -> Option<std::path::PathBuf> {
+    let dir = crate::cli::app_data_dir();
+    (!dir.as_os_str().is_empty()).then(|| dir.join(name))
+}
+
+/// O texto do arquivo de configuração: o de `--config`, senão o `mcp.json` da pasta do app (se
+/// existir), e o aviso se não deu para ler.
 fn read_config(path: Option<&Path>) -> (Option<String>, Option<String>) {
-    match path {
-        Some(p) => match std::fs::read_to_string(p) {
-            Ok(text) => (Some(text), None),
-            Err(e) => (
+    let (path, asked) = match path {
+        Some(p) => (p.to_path_buf(), true),
+        None => match app_file(CONFIG_FILE) {
+            Some(p) => (p, false),
+            None => return (None, None),
+        },
+    };
+    match std::fs::read(&path) {
+        Ok(bytes) => match decode(&bytes) {
+            Some(text) => (Some(text), None),
+            None => (
                 None,
                 Some(format!(
-                    "--config file could not be read ({e}): using the defaults."
+                    "{} is not UTF-8 or UTF-16 text: using the defaults.",
+                    path.display()
                 )),
             ),
         },
-        None => (
-            std::fs::read_to_string(crate::cli::app_data_dir().join(CONFIG_FILE)).ok(),
+        Err(e) if asked => (
             None,
+            Some(format!(
+                "--config {} could not be read ({e}): using the defaults.",
+                path.display()
+            )),
         ),
+        Err(_) => (None, None),
     }
 }
 
@@ -1100,27 +1358,26 @@ pub fn serve(config: Option<&Path>, moments: Option<&str>) {
         (Some(a), Some(b)) => Some(format!("{a} {b}")),
         (a, b) => a.or(b),
     };
-    let assets =
-        Assets::load_cached(&crate::cli::app_data_dir().join("assets.json")).unwrap_or_default();
+    let assets = app_file("assets.json")
+        .and_then(|p| Assets::load_cached(&p))
+        .unwrap_or_default();
     let mut server = Server::new(settings, warning, assets);
-    let stdin = std::io::stdin();
-    let mut stdout = std::io::stdout().lock();
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
-        if line.trim().is_empty() {
-            continue;
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            let Ok(line) = line else { break };
+            if tx.send(line).is_err() {
+                break;
+            }
         }
-        let out = match serde_json::from_str::<Value>(&line) {
-            Ok(msg @ Value::Object(_)) => tauri::async_runtime::block_on(server.handle(msg)),
-            Ok(_) => Some(error(Value::Null, -32600, "invalid request")),
-            Err(_) => Some(error(Value::Null, -32700, "parse error")),
-        };
-        if let Some(out) = out
-            && (writeln!(stdout, "{out}").is_err() || stdout.flush().is_err())
-        {
-            break;
-        }
-    }
+    });
+    server.inbox = Some(rx);
+    server.out = Box::new(|v| {
+        let mut stdout = std::io::stdout().lock();
+        let _ = writeln!(stdout, "{v}");
+        let _ = stdout.flush();
+    });
+    tauri::async_runtime::block_on(server.run());
 }
 
 #[cfg(test)]
@@ -1136,20 +1393,28 @@ mod tests {
             .collect()
     }
 
+    /// Servidor com linhas já sem nomes (a partida sintética).
     fn server(lines: Vec<Value>) -> Server {
-        configured(lines, None)
+        configured(Source::Clean(lines.into()), None)
     }
 
-    /// Servidor com o `mcp.json` dado (texto) e as linhas da partida.
-    fn configured(lines: Vec<Value>, file: Option<&str>) -> Server {
+    /// Servidor com respostas cruas da API (passam pelo `sanitize` no `read`).
+    fn raw(lines: Vec<Value>) -> Server {
+        configured(Source::Raw(lines.into()), None)
+    }
+
+    /// Servidor com o arquivo de configuração dado (texto) e a fonte da partida.
+    fn configured(source: Source, file: Option<&str>) -> Server {
         let (settings, warning) = settings_from(file, None);
         Server {
-            source: Source::Lines(lines.into()),
+            source,
             assets: Assets::default(),
             moments: Moments::new(&settings),
             settings,
             warning,
             poll: Duration::ZERO,
+            inbox: None,
+            out: Box::new(|_| {}),
         }
     }
 
@@ -1204,11 +1469,6 @@ mod tests {
             ]},
             "gameData": {"gameMode": "CLASSIC", "gameTime": 430.0, "mapNumber": 11}
         })
-    }
-
-    /// A partida com nomes, como o `read` a entrega (passada pelo `sanitize`).
-    fn named() -> Value {
-        live::sanitize(named_game())
     }
 
     #[test]
@@ -1285,7 +1545,7 @@ mod tests {
     /// Nenhum nome, Riot ID ou PUUID chega ao agente, nem os de quem matou nos eventos.
     #[test]
     fn names_never_reach_the_agent() {
-        let mut s = server(vec![named(), named()]);
+        let mut s = raw(vec![named_game(), named_game()]);
         let state = tool(&mut s, "game_state", json!({})).to_string();
         let moment = tool(&mut s, "wait_for_moment", json!({"timeout_seconds": 0})).to_string();
         for text in [&state, &moment] {
@@ -1303,7 +1563,7 @@ mod tests {
 
     #[test]
     fn moments_are_announced_once_and_old_ones_skipped() {
-        let mut s = server(vec![named(), named()]);
+        let mut s = raw(vec![named_game(), named_game()]);
         // Aberto aos 7:10: dragão (6:50), Vastilarvas (7:00) e torre (7:00) agora; 4:00 e antes
         // ficam de fora.
         let out = tool(&mut s, "wait_for_moment", json!({"timeout_seconds": 0}));
@@ -1313,7 +1573,14 @@ mod tests {
             .iter()
             .map(|m| m["moment"].as_str().unwrap())
             .collect();
-        assert_eq!(keys, ["DragonKill@410", "grubs_soon", "TurretKilled@420"]);
+        assert_eq!(
+            keys,
+            [
+                "DragonKill@410",
+                "grubs_soon",
+                "TurretKilled_enemy_mid_outer@420"
+            ]
+        );
         assert_eq!(out["state"]["you"]["champion"], "Ahri");
         assert_eq!(out["state"]["you"]["gold"], 1234);
         assert_eq!(out["state"]["nextMoment"]["moment"], "plates_end_soon");
@@ -1437,23 +1704,28 @@ mod tests {
             "events": ["dragon"],
             "waitSeconds": 30
         }"#;
-        let mut s = configured(vec![named(), named()], Some(file));
+        let mut s = configured(
+            Source::Raw(vec![named_game(), named_game()].into()),
+            Some(file),
+        );
         let init = call(
             &mut s,
             json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}}),
         )
         .unwrap();
-        assert_eq!(init["result"]["instructions"], "Só opções.");
+        let instructions = init["result"]["instructions"].as_str().unwrap();
+        assert!(instructions.starts_with("Só opções.") && instructions.ends_with(POLICY));
         let prompt = call(
             &mut s,
             json!({"jsonrpc": "2.0", "id": 1, "method": "prompts/get",
                    "params": {"name": "macro_coach", "arguments": {"language": "português"}}}),
         )
         .unwrap();
-        assert_eq!(
-            prompt["result"]["messages"][0]["content"]["text"],
-            "Dicas em português, curtas."
-        );
+        let text = prompt["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap();
+        // A regra da Riot vai junto, qualquer que seja o prompt.
+        assert_eq!(text, format!("Dicas em português, curtas.\n\n{POLICY}"));
         let tools = call(
             &mut s,
             json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
@@ -1474,12 +1746,15 @@ mod tests {
     #[test]
     fn events_can_be_turned_off() {
         let mut s = configured(
-            vec![named(), named()],
+            Source::Raw(vec![named_game(), named_game()].into()),
             Some(r#"{"events": ["turret"], "moments": []}"#),
         );
         let out = tool(&mut s, "wait_for_moment", json!({"timeout_seconds": 0}));
-        assert_eq!(keys(&out), ["TurretKilled@420"]);
-        let mut s = configured(vec![named()], Some(r#"{"events": [], "moments": []}"#));
+        assert_eq!(keys(&out), ["TurretKilled_enemy_mid_outer@420"]);
+        let mut s = configured(
+            Source::Raw(vec![named_game()].into()),
+            Some(r#"{"events": [], "moments": []}"#),
+        );
         let out = tool(&mut s, "wait_for_moment", json!({"timeout_seconds": 0}));
         assert_eq!(out["timedOut"], true);
         // A volta do dragão só com o `respawn`.
@@ -1510,8 +1785,10 @@ mod tests {
             (r#"{"waitSeconds": 9999}"#, "waitSeconds"),
             (r#"{"events": ["dragao"]}"#, "dragao"),
             ("não é json", "could not be read"),
+            (r#"{"graceSeconds": 0}"#, "graceSeconds"),
+            (r#"{"respawnLeadSeconds": 400}"#, "respawnLeadSeconds"),
         ] {
-            let mut s = configured(vec![], Some(file));
+            let mut s = configured(Source::Raw(Default::default()), Some(file));
             let w = s.warning.clone().unwrap_or_default();
             assert!(w.contains(needle), "{file}: {w}");
             assert_eq!(s.settings.prompt, COACH_PROMPT, "{file}");
@@ -1529,5 +1806,181 @@ mod tests {
             let out = tool(&mut s, "game_state", json!({}));
             assert!(out["configWarning"].as_str().unwrap().contains(needle));
         }
+    }
+
+    /// Partida crua com os eventos dados (além dos do `named_game`), aos 7:10.
+    fn game_with(events: Value) -> Value {
+        let mut g = named_game();
+        let list = g["events"]["Events"].as_array_mut().unwrap();
+        list.extend(events.as_array().unwrap().iter().cloned());
+        g
+    }
+
+    /// Ace, Arauto e inibidor do jeito que a API manda (passando pelo `sanitize`), duas torres no
+    /// mesmo segundo, e os inibidores caídos no estado.
+    #[test]
+    fn raw_events_become_moments() {
+        let g = game_with(json!([
+            {"EventID": 4, "EventName": "HeraldKill", "EventTime": 421.0, "KillerName": "Eu",
+             "Stolen": "False"},
+            {"EventID": 5, "EventName": "InhibKilled", "EventTime": 422.0, "KillerName": "Outro",
+             "InhibKilled": "Inhib_TOrder_L2_P1_1_0"},
+            {"EventID": 6, "EventName": "TurretKilled", "EventTime": 420.4, "KillerName": "Eu",
+             "TurretKilled": "Turret_TChaos_L0_P3_9_0"},
+            {"EventID": 7, "EventName": "Ace", "EventTime": 425.0, "Acer": "Outro",
+             "AcingTeam": "CHAOS"}
+        ]));
+        let mut s = raw(vec![g]);
+        let out = tool(&mut s, "wait_for_moment", json!({"timeout_seconds": 0}));
+        assert_eq!(
+            keys(&out),
+            [
+                "DragonKill@410",
+                "grubs_soon",
+                "TurretKilled_enemy_mid_outer@420",
+                "TurretKilled_enemy_bot_outer@420",
+                "HeraldKill@421",
+                "InhibKilled_ally_top@422",
+                "Ace@425"
+            ]
+        );
+        let text = out.to_string();
+        assert!(text.contains("The enemy team aced your team."), "{text}");
+        assert!(
+            !text.contains("Outro") && !text.contains("\"Eu\""),
+            "{text}"
+        );
+        assert_eq!(
+            out["state"]["objectives"]["inhibitorsDown"],
+            json!([{"side": "ally", "lane": "top", "backIn": "4:52"}])
+        );
+    }
+
+    /// Arquivo inválido com `--momentos`: o padrão, mas os momentos da linha de comando ficam.
+    #[test]
+    fn command_line_moments_survive_a_bad_file() {
+        let (s, warning) = settings_from(Some(r#"{"waitSeconds": 9999}"#), Some("4,10"));
+        assert!(warning.unwrap().contains("waitSeconds"));
+        let keys: Vec<&str> = s.schedule.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(keys, ["at_4:00", "at_10:00"]);
+        assert!(s.any_map);
+        // Flag sem valor (vem vazio do `cli`): aviso.
+        let (_, warning) = settings_from(None, Some(""));
+        assert!(warning.unwrap().contains("--momentos"));
+    }
+
+    /// O arquivo gravado pelo Bloco de Notas ou pelo `>` do PowerShell 5.1 (BOM, UTF-16).
+    #[test]
+    fn config_with_bom_or_utf16_is_read() {
+        let (_, warning) = settings_from(Some("\u{feff}{\"waitSeconds\": 20}"), None);
+        assert_eq!(warning, None);
+        let utf16le: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain(
+                "{\"waitSeconds\": 20}"
+                    .encode_utf16()
+                    .flat_map(u16::to_le_bytes),
+            )
+            .collect();
+        let text = decode(&utf16le).unwrap();
+        let (s, warning) = settings_from(Some(&text), None);
+        assert_eq!((s.wait, warning), (20, None));
+        let utf16be: Vec<u8> = [0xFE, 0xFF]
+            .into_iter()
+            .chain("{}".encode_utf16().flat_map(u16::to_be_bytes))
+            .collect();
+        assert_eq!(decode(&utf16be).as_deref(), Some("{}"));
+        assert_eq!(decode(&[0xC3, 0x28]), None);
+    }
+
+    #[test]
+    fn bad_arguments_and_unknown_tools_are_errors() {
+        let mut s = server(vec![]);
+        for args in [
+            json!({"timeout_seconds": "5"}),
+            json!({"timeout_seconds": -1}),
+            json!({"timeout_seconds": 601}),
+        ] {
+            let r = call(
+                &mut s,
+                json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                       "params": {"name": "wait_for_moment", "arguments": args}}),
+            )
+            .unwrap();
+            assert_eq!(r["error"]["code"], -32602, "{args}");
+        }
+        let r = call(
+            &mut s,
+            json!({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                   "params": {"name": "nada", "arguments": {}}}),
+        )
+        .unwrap();
+        assert_eq!(r["error"]["code"], -32602);
+    }
+
+    /// O laço do `serve`: durante a espera o `ping` é respondido na hora, uma segunda espera é
+    /// recusada, o cancelamento termina a espera sem resposta (e sem gastar momentos), e linhas
+    /// vazias, inválidas e lotes têm a resposta certa.
+    #[test]
+    fn the_loop_answers_while_waiting_and_honours_cancellation() {
+        use std::sync::{Arc, Mutex};
+        let mut s = raw(vec![]);
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let log = sent.clone();
+        s.out = Box::new(move |v| log.lock().unwrap().push(v.clone()));
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        s.inbox = Some(rx);
+        let call = |id: i64, name: &str, args: Value| {
+            json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+                   "params": {"name": name, "arguments": args}})
+            .to_string()
+        };
+        for line in [
+            call(7, "wait_for_moment", json!({"timeout_seconds": 30})),
+            json!({"jsonrpc": "2.0", "id": 8, "method": "ping"}).to_string(),
+            call(9, "wait_for_moment", json!({"timeout_seconds": 0})),
+            json!({"jsonrpc": "2.0", "method": "notifications/cancelled",
+                   "params": {"requestId": 7, "reason": "timeout"}})
+            .to_string(),
+            String::new(),
+            "lixo".into(),
+            json!([{"jsonrpc": "2.0", "id": 10, "method": "ping"},
+                   {"jsonrpc": "2.0", "method": "notifications/initialized"}])
+            .to_string(),
+            call(11, "wait_for_moment", json!({"timeout_seconds": 0})),
+        ] {
+            tx.send(line).unwrap();
+        }
+        drop(tx);
+        let started = Instant::now();
+        tauri::async_runtime::block_on(s.run());
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "esperou os 30 s"
+        );
+        let sent = sent.lock().unwrap();
+        let ids: Vec<Value> = sent
+            .iter()
+            .map(|r| match r {
+                Value::Array(a) => Value::Array(a.iter().map(|x| x["id"].clone()).collect()),
+                r => r["id"].clone(),
+            })
+            .collect();
+        assert_eq!(
+            ids,
+            [json!(8), json!(9), Value::Null, json!([10]), json!(11)]
+        );
+        assert_eq!(sent[0]["result"], json!({}));
+        assert!(
+            sent[1]["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("already running")
+        );
+        assert_eq!(sent[2]["error"]["code"], -32700);
+        let last: Value =
+            serde_json::from_str(sent[4]["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        assert_eq!(last["timedOut"], true);
     }
 }

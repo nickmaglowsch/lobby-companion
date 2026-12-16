@@ -182,9 +182,10 @@ fn parse_cli(args: &[String]) -> Option<Cli> {
         },
         "--hud" => Cli::Hud,
         "--mcp" => {
+            // Flag sem valor = valor vazio: o servidor avisa o agente em vez de ignorar calado.
             let value = |flag: &str| {
                 let i = args.iter().position(|a| a == flag)?;
-                args.get(i + 1).cloned()
+                Some(args.get(i + 1).cloned().unwrap_or_default())
             };
             Cli::Mcp {
                 config: value("--config").map(PathBuf::from),
@@ -854,6 +855,13 @@ mod tests {
             Some(Cli::Mcp {
                 config: Some("c.json".into()),
                 moments: Some("1:30,20".into())
+            })
+        );
+        assert_eq!(
+            p(&["--mcp", "--momentos"]),
+            Some(Cli::Mcp {
+                config: None,
+                moments: Some(String::new())
             })
         );
         assert_eq!(p(&["--mcp-config"]), Some(Cli::McpConfig));
