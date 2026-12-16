@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300" font-family="Segoe UI Variable Text, Segoe UI, system-ui, sans-serif">
+  <!-- Dica de macro do agente de IA do jogador pelo MCP (desenho nosso, sem marca de nenhum agente): o momento e as opções. -->
+  <rect x="40" y="30" width="400" height="240" rx="8" fill="#090d13" fill-opacity="0.92" stroke="#c8aa6e" stroke-opacity="0.45"/>
+  <text x="64" y="64" font-size="12" font-weight="600" fill="#a09b8c" letter-spacing="1.2">SEU AGENTE DE IA · 4:00</text>
+  <rect x="64" y="80" width="352" height="40" rx="6" fill="#c8aa6e" fill-opacity="0.12"/>
+  <text x="80" y="106" font-size="15" fill="#f0e6d2">O dragão nasce às 5:00. Opções:</text>
+  <g font-size="14" fill="#e6dfd0">
+    <circle cx="80" cy="146" r="4" fill="#c8aa6e"/>
+    <text x="94" y="151">Empurrar o meio e ir junto com o caçador</text>
+    <circle cx="80" cy="180" r="4" fill="#c8aa6e"/>
+    <text x="94" y="185">Voltar agora e comprar antes de lutar</text>
+    <circle cx="80" cy="214" r="4" fill="#c8aa6e"/>
+    <text x="94" y="219">Trocar pelas placas do topo do outro lado</text>
+  </g>
+  <text x="64" y="252" font-size="12" fill="#a09b8c">Só o que o jogo mostra, sem nomes. A decisão é sua.</text>
+</svg>
