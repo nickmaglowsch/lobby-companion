@@ -90,8 +90,23 @@ No Claude Code: `claude mcp add lobby-companion -- "C:\Users\<você>\AppData\Loc
 
 Na partida, use o prompt **`macro_coach`** do servidor (no Claude Code, `/mcp__lobby-companion__macro_coach português`). O agente chama a ferramenta `wait_for_moment` em laço. Ela segura a resposta até o próximo momento importante e devolve o momento junto com o estado da partida. A cada momento, o agente responde em até 3 linhas: qual decisão está na mesa e 2 ou 3 opções. A ferramenta `game_state` devolve o estado na hora.
 
-- **Momentos fixos** (Summoner's Rift, regras do patch 26.1): 1:30, 3:15, 4:00 (dragão às 5:00), 7:00 (Vastilarvas às 8:00), 13:00 e 14:00 (placas), 19:00 (Barão às 20:00), 25:00 e 30:00. Para trocar: `--mcp --momentos 1:30,4:00,14,20` (m:ss ou minutos). Com a lista própria, ela vale em qualquer mapa.
+- **Momentos fixos** (Summoner's Rift, regras do patch 26.1): 1:30, 3:15, 4:00 (dragão às 5:00), 7:00 (Vastilarvas às 8:00), 13:00 e 14:00 (placas), 19:00 (Barão às 20:00), 25:00 e 30:00.
 - **Acontecimentos**: dragão, Barão e Arauto abatidos, torre e inibidor caídos, ace, e 1 minuto antes do dragão e do Barão voltarem.
+
+**Configurar o prompt e os gatilhos.** `lobby-companion --mcp-config > mcp.json` gera o arquivo padrão. Mude o que quiser e salve como `%LOCALAPPDATA%\dev.nickmaglowsch.lobbycompanion\mcp.json`, ou aponte para ele com `--mcp --config <arquivo>`. Campo que faltar fica no padrão.
+
+| Campo | O que é |
+|---|---|
+| `prompt` | Texto do prompt `macro_coach`; `{language}` vira o idioma pedido. |
+| `instructions` | Instruções que o agente recebe ao conectar. |
+| `moments` | Momentos fixos: `{"id": "dragao", "at": "4:00", "about": "o que dizer ao agente"}` (`at` em m:ss ou minutos; `id` opcional). Lista vazia = nenhum. |
+| `anyMap` | `true` para os momentos fixos valerem fora do Summoner's Rift. |
+| `events` | Acontecimentos que chamam o agente: `dragon`, `baron`, `herald`, `inhibitor`, `turret`, `ace`, `respawn`. Lista vazia = nenhum. |
+| `respawnLeadSeconds` | Quanto antes da volta do dragão e do Barão avisar (60). |
+| `graceSeconds` | Momento que passou há mais que isso não é avisado (45). |
+| `waitSeconds` | Espera do `wait_for_moment` quando o agente não diz (50, máximo 600). |
+
+Para só trocar os tempos sem arquivo: `--mcp --momentos 1:30,4:00,14,20` (m:ss ou minutos; valem em qualquer mapa). Se o arquivo tiver erro, o servidor usa o padrão e avisa o agente, que repassa o aviso a você.
 - **O que o agente recebe**: relógio; o seu campeão, ouro, itens, KDA e CS; os aliados e os inimigos (campeão, rota, nível, itens, ouro em itens, morto e em quanto volta); dragões e Barões abatidos, timers, torres perdidas e inibidores caídos. Nada de nomes, Riot IDs, recarga de feitiço ou ultimate inimigo, nota ou elo estimado.
 - Os dados da partida vão para o provedor do seu agente. A Riot não aprova "apps that dictate player decisions", mas permite destacar decisões e oferecer opções. Por isso o prompt pede opções, nunca uma ordem.
 

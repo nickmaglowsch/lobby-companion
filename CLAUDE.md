@@ -92,6 +92,7 @@ cargo run -- --hud                     # HUD do game.cfg e onde o overlay desenh
 cargo run -- --live                    # API da partida, sem nomes (só GET)
 cargo run -- --gravar [arquivo]        # grava a partida sem nomes em %LOCALAPPDATA%/dev.nickmaglowsch.lobbycompanion/partidas/
 cargo run -- --replay <arquivo> [campeão] [item,…]  # o que o overlay faria em cada momento (HUD 1920×1080)
-cargo run -- --mcp [--momentos 1:30,4:00,20]       # servidor MCP da partida para o agente de IA (stdio; só a API da partida, sem nomes)
+cargo run -- --mcp [--config mcp.json] [--momentos 1:30,4:00,20]  # servidor MCP da partida para o agente de IA (stdio; só a API da partida, sem nomes)
+cargo run -- --mcp-config              # o mcp.json padrão (prompt, instruções, momentos e acontecimentos que chamam o agente)
 cargo test -- --ignored live_server    # a cópia na nuvem contra o servidor de verdade (segredo novo, sem dado de jogador)
 ```
